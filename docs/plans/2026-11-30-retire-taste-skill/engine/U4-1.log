@@ -1,0 +1,41 @@
+# Security Review — branch all-2026-12-03-0053 against 7facb158 (develop)
+
+Scope: 4 commits (d2d8746d, 8204b1cb, 2e75f8fe, 4052c6f6), 26 files, +366 / -595.
+
+## Summary
+
+No HIGH or MEDIUM security vulnerabilities found.
+
+## What the delta contains
+
+- **Executable code: only deletions.**
+  - `plugins/vwf/skills/doctor/scripts/lib/stack.mjs`: removes `addonRows()` and the
+    import of `configGet`, which goes unused. The function was a read-only check
+    (`bootstrap describe` / `bootstrap config get`). It ran through the existing
+    `bootstrapRead` wrapper and built no shell string from input.
+  - `plugins/vwf/skills/doctor/scripts/lib/index.mjs`: drops the import of
+    `addonRows` and its call site.
+  - `scripts/src/doctor-checks.test.ts`: removes the tests for that check, which
+    is test-only and out of scope.
+- **`plugins/stackgen/assets/addons.yaml` deleted.** This removes the only listing
+  of a third-party marketplace (`Leonxlnx/taste-skill`) that vwf setup could add to
+  a repo's `tools.claude.plugins.project`. It shrinks the supply-chain surface. It
+  does not add to it.
+- **Everything else is skill and reference prose** (`*.md`) plus the plan's
+  `index.json`. The new migration step in
+  `plugins/vwf/skills/setup/references/migrate-pipeline.md` tells the agent to
+  remove `taste-skill@*` keys through
+  `bootstrap config set tools.claude.plugins.project '<JSON object>' --json` and to
+  run `mise run setup:ai`. Both actions need the user's consent and only remove a
+  plugin. Documentation is excluded from findings in any case.
+
+## Candidates considered and rejected
+
+- Command injection in the `bootstrap config set` JSON argument (in the migration
+  prose): the value comes from the repo's own trusted config, the step is
+  instructions for the agent and not shipped code, and it falls under the
+  documentation exclusion. Rejected.
+- Removing the `addon` doctor check: this is a missing-hardening concern and not a
+  vulnerability. The addon axis it checked no longer exists. Rejected.
+
+No findings reach the confidence threshold of 8 or higher.
