@@ -9,7 +9,8 @@ keep out of a log.
 
 ```text
 docs/design/<project>/
-  design-system.md      the design system, in the shape taste-skill authors
+  design-system.md      the design system, in vwf's design-system template
+                        sections
   brand/
     logo.svg            the one source every variant derives from
     <variant>.svg       mark, wordmark, lockup, mono, dark — as authored
@@ -65,15 +66,9 @@ serves only the canvas directory, carries no auth and no TLS — a surface for
 one person on one machine, never a deployment. It needs `node` on `PATH`,
 which the repo's toolchain provides: `mise run setup` installs it.
 
-**The plugin this entry needs.** Authoring runs through the `taste-skill`
-plugin's design skills, and this entry does not install it: `taste-skill` is an
-optional tool, picked on the tools round of `/vwf:architecture`. The entry
-vendors none of that doctrine and vwf depends on none of it. `design-session`
-checks for the plugin first and halts with the one sentence below when it is
-absent; the three import skills do not need it and keep working:
-
-> `taste-skill` is not installed. Add `taste-skill` in `/vwf:architecture`'s
-> tools menu, run `/vwf:setup`, then restart the session.
+**The doctrine it authors with.** `design-session` authors with vwf's
+`vwf:design-system-authoring` doctrine, invoked by name. The entry needs no
+other Claude plugin.
 
 **The `design_system_id` is the canvas path** —
 `docs/design/<project>/design-system.md` — rather than a hash of its content.

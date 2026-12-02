@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-02 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-03T00:56 in .worktrees/all-2026-12-03-0053"
   },
   "consent": {
     "merge": true,
@@ -83,11 +83,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-02T19:26:46.411Z",
+      "ended": "2026-12-02T19:40:04.456Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U2",
@@ -107,11 +107,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-02T19:26:46.485Z",
+      "ended": "2026-12-02T19:32:16.787Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -139,11 +139,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-02T19:26:46.558Z",
+      "ended": "2026-12-02T19:45:09.101Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U4",
@@ -239,8 +239,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-02T19:26:46.373Z",
       "ended": ""
     },
     {
@@ -498,6 +498,24 @@
       "ruling": "Not a gap. .config/vwf.yaml lists mise run p:plugins:local under after_landing:, and /vwf:execute runs it after every green landing. The planner rule (change-plan gates-consent.md section b) says not to propose a command already in that list, so after_landing stays [].",
       "rejected": "Add it to the plan (the step then runs two times)",
       "units": []
+    },
+    {
+      "id": "D24",
+      "decision": "Q1: Restore the word addon in the materialize.md sync-trigger passage and the stack-checks.md retired-kinds passage, which describe the kept RETIRED_KINDS guard?",
+      "ruling": "Put addon back in both passages — the docs describe what RETIRED_KINDS and stackgen-sync still do with an old pack/addon row.",
+      "rejected": "Leave them as they are — the docs stop mentioning addon rows, but the code still flags and cleans them",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q2: vwf-config.md history bullet for the 24 to 25 step still says lockfile tools go into addons:, contradicting D13. Amend it or keep it?",
+      "ruling": "Amend the bullet with one \"Amended with format 29\" sentence — the history stays and agrees with the pipeline.",
+      "rejected": "Keep the bullet as written — vwf-config.md describes a step the pipeline no longer runs",
+      "units": [
+        "U3"
+      ]
     }
   ],
   "stages": {
@@ -527,7 +545,12 @@
     }
   },
   "gaps": [],
-  "overrides": [],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-12-03-0053; hold landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-12-03-0053",
     "log": "~/Library/Caches/vwf/claude-plugins/2026-11-30-retire-taste-skill.jsonl"
