@@ -1,0 +1,532 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "Retire taste-skill and the addon axis",
+  "requires": [],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-02 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit",
+      "mise x -- mise run p:plugins:check",
+      "mise x -- mise run p:plugins:inventory -- --check",
+      "mise x -- mise run p:plugins:marketplace -- --check",
+      "mise x -- pnpm vitest run",
+      "mise x -- mise run p:site:check"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "The retired-name grep: rg -n 'taste-skill|addons\\.yaml|addonRows|axis: addon' plugins .claude site/src/content/docs readme.md CLAUDE.md",
+        "pass": "Every hit sits in an allowed passage only: the 28 to 29 migration step and its history rows (plugins/vwf/skills/setup/references/migrate-pipeline.md, format-lineage.md, migration-and-consent.md, plugins/vwf/assets/vwf-config.md, site/src/content/docs/plugins/vwf.md and how-to/brownfield/migrate-old-vwf-repo.md migration passages, .claude/skills/vwf-plugin history lines); the old-shape mapping in plugins/stackgen/design-tools/claude-code/references/design-import-design-system.md; the stackgen-sync legacy pack/addon lock-row removal; the history lines of .claude/skills/stackgen-plugin and site/src/content/docs/plugins/stackgen.md that say the axis was retired."
+      },
+      {
+        "id": "K2",
+        "check": "node plugins/vwf/skills/doctor/scripts/checks.mjs --repo . in the worktree",
+        "pass": "Exit 0, valid JSON on stdout, and no finding whose rule or message names addon. This repo has no registry, so the project checks are skipped; the vitest suite covers the rest."
+      }
+    ]
+  },
+  "after_landing": [],
+  "release_levels": [
+    {
+      "id": "vwf",
+      "level": "MAJOR",
+      "reason": "The addon axis, the architecture tools round and the addons: key are removed, and config_format goes 28 to 29 with a migration that uninstalls taste-skill."
+    },
+    {
+      "id": "stackgen",
+      "level": "MAJOR",
+      "reason": "The stack menu payload loses its addon entries and addons.yaml is deleted; the claude-code design tool no longer needs taste-skill and writes a new canvas shape."
+    },
+    {
+      "id": "site",
+      "level": "PATCH",
+      "reason": "The manual reconciles with the change; no site behaviour changes."
+    },
+    {
+      "id": "repo",
+      "level": "NONE",
+      "reason": "scripts/ tests and .claude/ context only; nothing a user runs."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "claude-code design tool authors without taste-skill",
+      "wave": 1,
+      "file": "01-design-tool.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/stackgen/design-tools/claude-code/skills/design-session/SKILL.md",
+        "plugins/stackgen/design-tools/claude-code/conventions.md",
+        "plugins/stackgen/design-tools/claude-code/references/design-import-design-system.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "stackgen drops the addon axis",
+      "wave": 1,
+      "file": "02-stackgen-axis.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/stackgen/assets/addons.yaml",
+        "plugins/stackgen/assets/pack-format.md",
+        "plugins/stackgen/assets/taxonomy.md",
+        "plugins/stackgen/assets/output-tree.md",
+        "plugins/stackgen/skills/stackgen-stack-menu/SKILL.md",
+        "plugins/stackgen/skills/stackgen-stack-template/SKILL.md",
+        "plugins/stackgen/skills/stackgen-stack-template/references/bootstrap-handoff.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "vwf retires the addon axis at config_format 29",
+      "wave": 1,
+      "file": "03-vwf-axis.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/assets/stack-adapter.md",
+        "plugins/vwf/assets/stack-vocabulary.md",
+        "plugins/vwf/assets/vwf-config.md",
+        "plugins/vwf/skills/architecture/SKILL.md",
+        "plugins/vwf/skills/architecture/references/stack-menu.md",
+        "plugins/vwf/skills/setup/SKILL.md",
+        "plugins/vwf/skills/setup/references/materialize.md",
+        "plugins/vwf/skills/setup/references/migrate-pipeline.md",
+        "plugins/vwf/skills/setup/references/migration-and-consent.md",
+        "plugins/vwf/skills/setup/references/format-lineage.md",
+        "plugins/vwf/skills/doctor/SKILL.md",
+        "plugins/vwf/skills/doctor/references/stack-checks.md",
+        "plugins/vwf/skills/doctor/scripts/lib/stack.mjs",
+        "plugins/vwf/skills/doctor/scripts/lib/index.mjs",
+        "scripts/src/doctor-checks.test.ts"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "Review: the wave 1 delta",
+      "wave": 2,
+      "file": "04-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U5",
+      "title": "Docs",
+      "wave": 3,
+      "file": "05-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "readme.md",
+        "CLAUDE.md",
+        ".claude/docs/plugins.md",
+        ".claude/settings.json",
+        ".claude/skills/stackgen-plugin/SKILL.md",
+        ".claude/skills/vwf-plugin/SKILL.md",
+        ".claude/skills/vwf-plugin/references/dependencies.md",
+        ".claude/skills/vwf-plugin/references/assets.md",
+        ".claude/skills/vwf-plugin/references/skills-and-agents.md",
+        "site/src/content/docs/plugins/vwf.md",
+        "site/src/content/docs/plugins/stackgen.md",
+        "site/src/content/docs/how-to/operate/choosing-your-stack.md",
+        "site/src/content/docs/how-to/greenfield/ui-with-design-tool.md",
+        "site/src/content/docs/how-to/brownfield/migrate-old-vwf-repo.md",
+        "docs/memory/decisions/2026-11-30-design-session-without-taste-skill.md",
+        "docs/memory/decisions/2026-11-30-addon-axis-retired.md",
+        "docs/memory/gaps/2026-11-06-claude-code-design-tool-parked.md",
+        "docs/memory/gaps/2026-11-06-notion-workspace-parked.md",
+        "site/src/content/docs/how-to/index.md",
+        ".claude/skills/vwf-plugin/references/docs-tree.md",
+        "site/src/content/docs/how-to/greenfield/single-repo.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U6",
+      "title": "Gates",
+      "wave": 4,
+      "file": "06-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/stackgen/design-tools/claude-code/tool.yaml",
+        "plugins/stackgen/stacks/inventory.md",
+        ".claude-plugin/marketplace.json",
+        "plugins/stackgen/.claude-plugin/plugin.json"
+      ],
+      "depends_on": [
+        "U5"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "plugins/stackgen/stacks/inventory.md",
+      "why": "generated by p:plugins:inventory from the design tool's tool.yaml; regenerating mid-wave races",
+      "owner": "U6"
+    },
+    {
+      "id": "S2",
+      "file": ".claude-plugin/marketplace.json",
+      "why": "generated by p:plugins:marketplace from the stackgen plugin.json description U2 edits",
+      "owner": "U6"
+    },
+    {
+      "id": "S3",
+      "file": "plugins/stackgen/design-tools/claude-code/tool.yaml",
+      "why": "the design tool's version, bumped once in the gates unit beside the inventory it feeds",
+      "owner": "U6"
+    },
+    {
+      "id": "S4",
+      "file": "readme.md, CLAUDE.md, .claude/**, site/src/content/docs/**, docs/memory/**",
+      "why": "every human-facing doc that names taste-skill or the addon axis",
+      "owner": "U5"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "How design-session gets vwf's design-system doctrine: it ships in stackgen, is installed into vwf-tools, and cannot cite a vwf path",
+      "ruling": "design-session invokes vwf:design-system-authoring with the Skill tool and follows its routing per layer. design-session lists the vwf template section headings itself, so the shape is in the file the session reads. vwf is always installed when vwf-tools exists.",
+      "rejected": "A copy of the doctrine in design-session/references/ (two copies drift); no doctrine, the headings alone (lower quality)",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "Who authors the screen HTML in §6.3 and applies the comments in §7.4, now that taste-skill:taste-skill is gone",
+      "ruling": "The session writes the HTML itself, from the brief, the canvas design-system.md and brand/, with the components, anti-patterns and accessibility rules of vwf:design-system-authoring. It takes every token from the design system and nowhere else. The OS frames, the 1440x900 web frame and the per-code pages stay as they are. §7.4 applies comments the same way.",
+      "rejected": "A frontend skill from the repo's materialized stack (a design-only repo has none)",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "The opening move of §3, which today is taste-skill's design read, three dials and one question",
+      "ruling": "The session keeps the move in its own words: a one-line design read of the brief, and one question to the user, in the terminal, where the brief is ambiguous. The three dials go.",
+      "rejected": "Keep the three dials",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "Who does the logo concepting in §4, now that taste-skill:brandkit is gone",
+      "ruling": "The session explores the logo concepts itself (monogram, product action, metaphor, negative space, construction geometry), with the brand reference of vwf:design-system-authoring. The SVG files and brand/README.md do not change.",
+      "rejected": "taste-skill:brandkit, which moved to Leonxlnx/imagegen-skills",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "What the config_format 28 to 29 step does with an installed addon",
+      "ruling": "For each name in addons:, remove its key from tools.claude.plugins.project by the procedure of D14, run mise run setup:ai (which uninstalls it), then delete the addons: key, on the one setup consent. This follows the 25 to 26 precedent for context7 and notion. A user who still wants taste-skill installs it at user scope by hand.",
+      "rejected": "Delete the addons: key only (the plugin stays installed and vwf no longer knows it)",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "What happens to a canvas already written in the seven taste-skill headings",
+      "ruling": "design-import-design-system reads both shapes: the vwf template headings 1:1, and today's mapping for the seven old headings. An old canvas imports with no change, and the next /design-session <project> run rewrites it in the new headings. The design tool goes 1.0.1 to 1.1.0.",
+      "rejected": "The new shape only, tool 2.0.0 (an old canvas imports null sections with no warning)",
+      "units": [
+        "U1",
+        "U6"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "Whether the change plan gets a review unit",
+      "ruling": "One review unit after wave 1, because U3 changes the shipped doctor scripts stack.mjs and index.mjs and their test.",
+      "rejected": "No review unit, the wave review alone",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "Whether the guards against old addon data go too",
+      "ruling": "Kept: stackgen-sync's legacy pack/addon lock-row removal and the checker's RETIRED_STACK_TYPES entry in scripts/src/check.ts. They refuse and clean old data.",
+      "rejected": "Remove them with the axis",
+      "units": [
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "The execution mode",
+      "ruling": "teams: the edit units and the wave reviewer can send messages. No technical reason forces solo.",
+      "rejected": "solo",
+      "units": []
+    },
+    {
+      "id": "D10",
+      "decision": "Reversals of standing decisions",
+      "ruling": "Confirmed by the user 2026-11-30. 2026-11-06-claude-code-design-tool-pack.md: taste-skill is no longer a requirement of the claude-code design tool; design-session authors from vwf's doctrine and vendors none of taste-skill's text; the tool-owns-authoring line stays. 2026-11-02-optional-tools-in-vwf-tools.md D6 and D7: the addon axis and the addons: key are retired at config_format 29. U5 writes one decisions doc for each.",
+      "rejected": "Keep the standing decisions",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "Where the generated files and the design tool version are edited",
+      "ruling": "The gates unit U6 bumps plugins/stackgen/design-tools/claude-code/tool.yaml from 1.0.1 to 1.1.0 (D6) and removes the addon sentence from the description in plugins/stackgen/.claude-plugin/plugin.json, then runs p:plugins:inventory and p:plugins:marketplace, which rewrite inventory.md and .claude-plugin/marketplace.json. No other unit edits these four files. The description edit is U6's because the plugins-marketplace pre-commit hook refuses a commit whose plugin.json description differs from marketplace.json.",
+      "rejected": "U1 and U2 edit them (the template gives every generated file to the gates unit)",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "How the 28 to 29 step finds the plugin key of an addon name, now that addons.yaml is deleted, and in which repo it runs",
+      "ruling": "The step knows the one addon a shipped menu ever offered after config_format 26: the name taste-skill maps to the key taste-skill@taste-skill. Any other name in addons: is reported by name and left for the user to remove from tools.claude.plugins.project by hand; the addons: key is still deleted. The step runs in the base repo only, where the declare step wrote the key.",
+      "rejected": "Keep addons.yaml as a retired lookup table (a file that only a migration reads); drop the key without unsetting the plugin (D5 rejects it)",
+      "units": [
+        "U3",
+        "U5"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "Whether the 24 to 25 and 25 to 26 steps still add taste-skill to addons: for a repo that migrates through them",
+      "ruling": "The old steps stop adding taste-skill. U3 edits the 24 to 25 and 25 to 26 steps (migrate-pipeline.md), their lineage rows (format-lineage.md) and the re-pin offer (migration-and-consent.md:43): they add nothing to addons: now, and each row gets one note that the 28 to 29 step retires the key. A migrating repo never installs a plugin that it removes two steps later.",
+      "rejected": "Keep the old steps as they are and let 28 to 29 remove what they added (the repo installs and uninstalls taste-skill in one pass)",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "How the 28 to 29 step removes the key from tools.claude.plugins.project",
+      "ruling": "Read, edit and write the whole map: bootstrap config get tools.claude.plugins.project --json; remove the key of each addons: name (D12); quote the serialized map per ## Passing values of assets/bootstrap-contract.md; write it back with bootstrap config set tools.claude.plugins.project <JSON object> --json. A map that would not change writes nothing. The procedure is written out in full in the migrate-pipeline step, because U3 deletes the Declare the addons section of materialize.md that holds it today.",
+      "rejected": "bootstrap config unset on the dotted key ending in taste-skill@taste-skill (not verified that it addresses one map entry)",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "What the 28 to 29 step does in a base repo whose addons: is [] or absent",
+      "ruling": "No consent row. The step removes an empty addons: [] and moves the stamp to 29 with the normal stamp write of the setup spine; it asks nothing, because nothing is installed or removed. This matches the format 23 rule that a config that never carried the block only takes the stamp. A consent row is shown only when addons: names at least one entry.",
+      "rejected": "Always show a consent row (a row that removes an empty list wastes a turn)",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Which vwf template sections the design-session canvas carries",
+      "ruling": "The canvas carries nine sections, in the template order: Brand & Mood, Color Tokens, Typography, Spacing & Layout, Motion, Accessibility Standard, Component Behaviors, Terminal UX only when cli is one of the project platforms, and Anti-Patterns. It leaves out Brand assets (the product supplies them and /vwf:design-system elicits them), Brand (import-only, written from brand/) and Open Questions (vwf doc only). Brand & Mood replaces the old Visual Theme & Atmosphere.",
+      "rejected": "All twelve sections (Brand duplicates brand/README.md, and Brand assets gets values the product must supply)",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "What the import does with canvas sections that map to no payload field",
+      "ruling": "The import drops Brand & Mood and Terminal UX, and the old Visual Theme & Atmosphere heading, and states in its step 3 that it does not read them. /vwf:design-system asks the user for these sections, as it does today for sections no tool decides. The adapter contract (design-adapter.md Payload 2) does not change.",
+      "rejected": "Add mood and terminal fields to Payload 2 (changes the vwf adapter contract, U3 scope and every design tool adapter)",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "What the 28 to 29 step does when claude is not selected or tools.claude.plugins.project is absent",
+      "ruling": "Skip the map write. When the base repo does not select the claude tool, or tools.claude.plugins.project is absent, the step writes no map and does not run setup:ai; it still deletes addons: and moves the stamp to 29, with one report line that no plugin was removed. Any other failed bootstrap call stops the step with bootstrap errors messages.",
+      "rejected": "Stop the step on any failed config get (the stamp stays 28 and the user repairs a config that has no plugin to remove)",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "Whether the 28 to 29 step examines the shape of the other keys in tools.claude.plugins.project",
+      "ruling": "Keep the check. Before the step writes the map, it examines every key. A key that is not <name>@<marketplace> (a name and a marketplace of letters, digits, ., _ and -, one @ between them) stops the step with a report that names the key; the step writes nothing and the stamp stays 28. This is the check of materialize.md step 3 today.",
+      "rejected": "Remove the check (the quoting rule of bootstrap-contract.md is then the only guard on a map that a cloned repo controls)",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "Whether the plan gates run the site gate",
+      "ruling": "Add mise x -- mise run p:site:check to the plan gates. U5 edits seven site pages and removes the stackgen addon section that site/src/content/docs/plugins/vwf.md:641 links to; the site gate catches a broken link before the landing.",
+      "rejected": "No site gate (a broken link stays hidden until the next site release)",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "Whether code:format --all and code:lint --all need the -- separator",
+      "ruling": "Not a gap. Both tasks declare --all in their usage spec (mise tasks info code:lint), so mise accepts the bare flag. The -- separator is necessary only for a task that does not declare the flag, such as p:plugins:inventory -- --check.",
+      "rejected": "Add the separator everywhere (both forms operate, and CLAUDE.md writes code:lint --all)",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "What the 28 to 29 step does when the map write succeeds and mise run setup:ai then fails",
+      "ruling": "Stop, and let the next pass finish. The step stops and shows the setup:ai error; addons: stays and the stamp stays 28. The next migrate pass reads a map with no addon key, so it writes nothing (D14); it runs setup:ai again, then deletes addons: and moves the stamp to 29. The consent row of that pass names only the uninstall.",
+      "rejected": "Continue (delete addons: and move the stamp to 29 with the plugin still installed)",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "Whether the plan records mise run p:plugins:local as an after-landing step",
+      "ruling": "Not a gap. .config/vwf.yaml lists mise run p:plugins:local under after_landing:, and /vwf:execute runs it after every green landing. The planner rule (change-plan gates-consent.md section b) says not to propose a command already in that list, so after_landing stays [].",
+      "rejected": "Add it to the plan (the step then runs two times)",
+      "units": []
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
