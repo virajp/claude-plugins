@@ -230,11 +230,11 @@
         "U5"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-02T20:24:58.134Z",
+      "ended": "2026-12-02T20:25:51.832Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -258,8 +258,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-02T20:24:58.093Z",
       "ended": ""
     }
   ],
