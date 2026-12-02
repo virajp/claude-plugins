@@ -1,8 +1,15 @@
 GAP 2026-09-14 ★2 | claude-code design tool follow-ons | open — no doctor row
 checks that the plugins init's question 5 records are installed, and the favicon
-mark is not derived from the `brand:` logo | parked, no plan
+mark is not derived from the `brand:` logo | resolved 2026-11-30 by
+2026-11-30-retire-taste-skill
 
 **Source plan** `2026-09-14-terminal-design-tool`.
+
+**Resolved** by the plan `2026-11-30-retire-taste-skill`: `taste-skill` left
+the `claude-code` design tool, and `design-session` authors with vwf's own
+design-system doctrine, so no design tool requires a plugin and no doctor row
+is needed. The two other points below stay open in
+`2026-12-03-claude-code-design-tool-followups-parked.md`.
 
 - Required plugins: the pack's skills halt at first use when `taste-skill` is
   missing. Doctor has an LSP plugin check but no row for a pack's required

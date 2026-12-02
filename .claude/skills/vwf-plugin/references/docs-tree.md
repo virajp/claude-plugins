@@ -138,8 +138,10 @@ window: any stamp reconciles to the shipped one. **Do not restate the per-format
 history here** — what each past format changed is git's job; a second narrative
 copy is precisely the drift the density doctrine warns about, and it was 105
 lines of this file before format 16. The *current* shape is what this section
-describes throughout; the paired `config_format` (currently **28**, the bump
-that slimmed each project's stack — `services` and `deploy` in place of
+describes throughout; the paired `config_format` (currently **29**, the bump
+that retired the `addon` axis and the `addons:` list, uninstalling the plugins
+it declared, after **28**, the bump that slimmed each project's stack —
+`services` and `deploy` in place of
 `backing_template` and `deploy_template`, no `languages` or
 `package_manager`, no workspace `harness:` block — and moved each project's
 folder to bootstrap's `repo.projects.<name>.folder`, shipped with

@@ -16,7 +16,7 @@ paths:
 `stackgen` is the **principles-driven stack materializer** and the only stack
 plugin left — vwf's one dependency. It implements vwf's stack-adapter contract:
 `skills/stackgen-stack-menu` returns the stack options as a vwf menu payload —
-the shipped bundles, the repo's own bundles, the design tools and the addons —
+the shipped bundles, the repo's own bundles and the design tools —
 and, as `compose:`, writes a **repo bundle** at
 `.claude/stackgen/bundles/<slug>.md` for a combination no shipped bundle
 covers; `skills/stackgen-stack-template` returns one stack as a template
@@ -56,8 +56,7 @@ restate a count or a rule that an asset below already owns.
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `assets/taxonomy.md`          | the closed component **types** and **categories**; capability tokens stay vwf's                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `assets/kinds.md`             | the **kind vocabulary** — each kind a closed topic bar, one artifact per topic                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `assets/pack-format.md`       | the shape of a pack (`<type>/<slug>/pack.yaml` + prose + optional skills/agents/`config/`), of a tool-knowledge entry, of a design tool, of a bundle's `tools:` and `packs:`, and of an addon                                                                                                                                                                                                                                                                                                                 |
-| `assets/addons.yaml`          | the **addons** — the optional Claude plugins the `addon` axis offers — `name`, `summary`, `plugin`, `marketplace`, `repo`, `design_tools` — which `/vwf:setup` declares in the `claude` tool's `plugins.project` and `setup:ai` installs                                                                                                                                                                                                                                                                      |
+| `assets/pack-format.md`       | the shape of a pack (`<type>/<slug>/pack.yaml` + prose + optional skills/agents/`config/`), of a tool-knowledge entry, of a design tool, and of a bundle's `tools:` and `packs:`                                                                                                                                                                                                                                                                                                                              |
 | `assets/output-tree.md`       | where a materialization lands, the lockfile, the two targets outside `.claude/`                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `assets/ids.md`               | one **slug rule**, two independent tokens: a project's **id** (`p:<id>/` and the commit scopes) and a repo's **name** (`REPO_NAME`, the checkout folder); flags name member **repos**                                                                                                                                                                                                                                                                                                                         |
 | `assets/artifact-doctrine.md` | the **host rules** deciding whether a generated skill, agent or hook is valid at all                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -193,30 +192,18 @@ the canvas from the repo, waits for **Done**, then applies every open comment).
 The server is the skill's own `scripts/serve.mjs`, a single-file Node program
 with no dependencies: it binds `127.0.0.1` on an ephemeral port, serves only the
 canvas, carries no auth and no TLS, and appends each comment to a **committed**
-`comments/<flow>--<platform>.yaml`. It does not install `taste-skill`:
-`design-session` halts plainly when the plugin is absent, naming the tools menu,
-and the three role skills do not need it.
+`comments/<flow>--<platform>.yaml`. It needs no third-party plugin:
+`design-session` authors the design system, the logo and the screens itself,
+with vwf's `vwf:design-system-authoring` doctrine, in vwf's design-system
+template sections; the import still reads a canvas in the old seven headings.
 
-**The `addon` axis holds the optional Claude plugins** that
-`assets/addons.yaml` lists — no pack, no bundle and no kind, none flagged
-`default: true`; each entry carries `name` (equal to its `plugin`), `summary`,
-`plugin`, `marketplace`, `repo` (the marketplace's owner/repo) and
-`design_tools`. One ships today: `taste-skill`
-(`taste-skill@taste-skill`, from the `Leonxlnx/taste-skill` marketplace),
-serving the `claude-code` design tool. The menu carries them for
-`/vwf:architecture`'s tools round, with a `needed_by` note on an entry that
-serves a design tool. `.config/vwf.yaml`'s product-level `addons:` list records
-the
-pick, and `/vwf:setup` declares each in the base repo's `claude` tool as
-`tools.claude.plugins.project."<plugin>@<marketplace>" = "<repo>"` through
-`bootstrap config set`, unsets a dropped one, and runs `mise run setup:ai`,
-which installs it — an addon is never landed or removed by the stack-template.
+**The `addon` axis retired at `config_format` 29**; `assets/addons.yaml` is
+gone, and the old `pack/addon` lock rows are still dropped by `stackgen-sync`.
 The stack-template's `remove: <slug>` takes any slug a lockfile records, the
 form setup's format steps use to retire a component — a pin dropped from an axis
 setup deletes itself, its bootstrap tools left selected;
-`remove: key <name>` deletes one server key from `vwf-tools`. `addon` is the
-eighth axis and not a tool axis:
-"the three tool axes" stays `design`, `cicd` and `stylesheet`.
+`remove: key <name>` deletes one server key from `vwf-tools`.
+"The three tool axes" are `design`, `cicd` and `stylesheet`.
 
 A project-axis bundle may also carry an **`os:` map**, `<platform>: [ <os> ]`,
 since 2026-10-10: its keys a subset of the bundle's `platforms:`, the first OS

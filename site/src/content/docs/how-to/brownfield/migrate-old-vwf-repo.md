@@ -66,9 +66,16 @@ move, never as a question. Jotter's `.config/vwf.yaml` still carries the
 `memory:` block an older format wrote, and its root a `mempalace.yaml`: the
 `config_format` 24 step offers each for removal as one numbered row.
 
-Nine lineage rows are about recent formats rather than about old spellings,
-and they behave differently from each other. `config_format` **28**, the
-current one, with `blueprint_format` **26**, slims each project's stack to a
+Ten lineage rows are about recent formats rather than about old spellings,
+and they behave differently from each other. `config_format` **29**, the
+current one, retires the addon axis, in the base repo only: for each
+`addons:` name it removes the plugin's key from the `claude` tool's
+`tools.claude.plugins.project` (`taste-skill` is `taste-skill@taste-skill`; any
+other name is reported for you to remove by hand), runs `mise run setup:ai`,
+which uninstalls it, and deletes `addons:`. It is one consent row, and none
+when `addons:` is empty; declined, the stamp stays at 28 and the next pass
+offers it again. `config_format` **28**, with `blueprint_format` **26**, slims
+each project's stack to a
 decision record and moves each project's folder to bootstrap. Per repo, each
 present member before the base, it sets `repo.projects.<name>.folder` from the
 registry `path`, runs `bootstrap detect` and, on your yes,
@@ -94,22 +101,23 @@ per repo; declined, the stamp stays at 26 and the next pass offers it again.
 runs once: it
 removes the retired `context7` and `notion` tools and their `addons:` entries,
 asks one question that re-pins every project on `claude-design` to `claude-code`
-(the default), `lovable` or `stitch` — offering `taste-skill` with `claude-code`
-— and clears that tool's `design.*` values, and deletes every MCP record in each
+(the default), `lovable` or `stitch` — adding nothing to `addons:` — and clears
+that tool's `design.*` values, and deletes every MCP record in each
 stackgen lockfile directly, so none survives. Each accepted part stays; the
 stamp stays at 25 until every part is applied, and the next pass offers only
 what is left. Its machine part runs on every `/vwf:setup`: when this machine's
 `vwf-tools` still holds an MCP server, one consent removes them all and setup
 lists them for you to install by hand. `config_format` **25** added the
-top-level `addons:` list of optional tools and keeps what a repo has: `notion`
-leaves every `backing_template` and is removed, and `taste-skill` joins when a
-lockfile records it. It is one numbered row; declined, the stamp stays at 24 and
+top-level `addons:` list, written `[]`: `notion` leaves every
+`backing_template` and is removed, and no tool joins the list, which
+`config_format` 29 retires. It is one numbered row; declined, the stamp stays at
+24 and
 the next pass offers it again. `config_format` **23** retires the top-level
 `answers:` block: a repo's secrets provider is bootstrap's now, the forge is
 read live, and the dependency-bot key goes with the bot config it chose. Its
 step is applied by `/vwf:setup reshape`, and until then a repo still stamped 22
 stays as it is: its `answers:` block is ignored wherever it would have been
-read, and `/vwf:doctor` reports 22 against 28. A repo carrying
+read, and `/vwf:doctor` reports 22 against 29. A repo carrying
 `.config/stackgen.yaml`, `.config/mise/conf.d/tools.toml`,
 `.config/mise/conf.d/env.toml` or a root `.config/mise.dev.toml` that
 bootstrap's shaped test refuses is **shaped on the old layout**: setup and

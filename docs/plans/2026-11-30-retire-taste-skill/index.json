@@ -197,7 +197,8 @@
         "docs/memory/gaps/2026-11-06-notion-workspace-parked.md",
         "site/src/content/docs/how-to/index.md",
         ".claude/skills/vwf-plugin/references/docs-tree.md",
-        "site/src/content/docs/how-to/greenfield/single-repo.md"
+        "site/src/content/docs/how-to/greenfield/single-repo.md",
+        "docs/memory/gaps/2026-12-03-claude-code-design-tool-followups-parked.md"
       ],
       "depends_on": [
         "U1",
@@ -206,11 +207,11 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-02T19:52:58.640Z",
+      "ended": "2026-12-02T20:21:29.081Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U6",
@@ -251,8 +252,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-02T19:52:58.600Z",
       "ended": ""
     },
     {
@@ -516,35 +517,52 @@
       "units": [
         "U3"
       ]
+    },
+    {
+      "id": "D26",
+      "decision": "Q3: File the two other open points of the claude-code design-tool gap record (favicon from brand/, a sibling doctrine pack) as a new parked gap record?",
+      "ruling": "New parked record — the two points stay findable as open gaps. U5 files them as a new parked gap record under docs/memory/gaps/ (add that file to U5 Owns).",
+      "rejected": "Leave as is — the points stay only inside a record marked resolved",
+      "units": [
+        "U5"
+      ]
     }
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers — a change plan has no blueprint slice, acceptance criteria or Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-02T19:52:54.152Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers — a change plan has no blueprint slice, acceptance criteria or Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-02T19:52:54.271Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers — a change plan has no blueprint slice, acceptance criteria or Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-02T19:52:54.386Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers (no stamps) and no code unit (nothing to persist); no Reconcile commit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-02T19:52:54.578Z"
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U5",
+      "stage": "",
+      "text": "U5 Owns lacked a file for the new parked gap record D26 asks for · Owns widened with docs/memory/gaps/2026-12-03-claude-code-design-tool-followups-parked.md under D26",
+      "state": "closed"
+    }
+  ],
   "overrides": [
     {
       "id": "O1",

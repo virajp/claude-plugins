@@ -1,13 +1,19 @@
 GAP 2026-09-14 ★2 | notion addon has no consuming vwf step | open: no vwf step
 reads Notion, and no ruling names which step or what the agent may write back
+| resolved 2026-11-30: backlog item B136 closed, vwf will not add Notion
 
 **Source plan** `2026-09-14-notion-workspace`.
 
-The plan wired Notion as "available" only. The server choice (hosted over
-stdio) and the no-token reason live in the addon pack's references. The
-`workspace` contract and the moves to the `addon` axis are in the current tree.
+**Resolved** 2026-11-30: backlog item B136 (the Notion addon) was closed, and
+vwf will not add Notion. The `addon` axis itself retired with the plan
+`2026-11-30-retire-taste-skill`.
 
-Still open:
+History: the plan wired Notion as "available" only. The server choice (hosted
+over stdio) and the no-token reason lived in the addon pack's references, and
+the `workspace` contract and the moves to the `addon` axis landed; the axis has
+since retired.
+
+Open until the resolution above, and closed by it:
 
 - A vwf step that uses Notion, for example `/vwf:feedback` harvesting a
   database or `/vwf:product` reading a page as its source. Decide first which

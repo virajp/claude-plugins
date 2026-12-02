@@ -224,9 +224,7 @@ grouping the axes holding a bundle slug the target repo's adapter lockfile does
 not name, deduping by slug per repo; adding each bundle `tools:` entry the repo
 does not select with `bootstrap add tool` and linking it with
 `bootstrap detect --add`, on one consent line; invoking `-stack-template` once
-per `(repo, slug)` with the contract's `repo:` line; and, in the base alone,
-declaring the `addons:` in the `claude` tool's `plugins.project` with
-`bootstrap config set` and running `mise run setup:ai`. A template pinned months
+per `(repo, slug)` with the contract's `repo:` line. A template pinned months
 after `init` ran lands the same way; an **absent** axis is written `unresolved`
 and a pinned slug is never rewritten. On the spine it runs before the doctor
 gate, and a declined landing is the expected way to reach doctor's blocking

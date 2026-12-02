@@ -1,6 +1,6 @@
 ---
 title: "Decide which stack your product pins"
-description: "Decide which stackgen bundle each of your product's eight axes pins, and why, before it reaches /vwf:architecture."
+description: "Decide which stackgen bundle each of your product's seven axes pins, and why, before it reaches /vwf:architecture."
 order: 1
 ---
 
@@ -9,7 +9,7 @@ technology: vwf names no language, no framework and no cloud, so every concrete
 option you are ever offered comes from `stackgen`. That plugin arrives as vwf's
 dependency, so there is no install decision left to make — but there is still a
 decision, and it is now one axis at a time rather than one plugin at a time.
-This guide is that decision: which **bundle** each of your product's eight axes
+This guide is that decision: which **bundle** each of your product's seven axes
 pins, and why, **before** it reaches `/vwf:architecture`. At the end you have a
 pin list you can defend.
 
@@ -197,16 +197,12 @@ the kind's edge, not a gap — and a Flutter checkout's `pub` is tool knowledge
 that lands with the `dart-flutter` project bundle's `flutter` tool, not a repo
 bundle of its own.
 
-**The addon axis is the optional tools**, shown as a tools menu after the other
-rounds, once per product, with **nothing preselected**: only what you pick is
-ever installed, and picking nothing is a complete answer. It holds what serves
-the agent rather than the product. One ships today: `taste-skill`, the plugin
-the `claude-code` design tool's `design-session` authors through, and that skill
-halts without it. `/vwf:setup` declares a picked tool in the `claude` tool's
-`plugins.project` and runs `mise run setup:ai`, which installs it — and
-uninstalls one you drop. No tool on the menu installs an MCP server: every MCP
-server
-is yours to install. A pack that needs one names it in its `conventions.md`, and
+**There is no addon axis any more.** The optional-tools round retired in
+`config_format` 29: the `claude-code` design tool's `design-session` authors
+with vwf's own design-system doctrine and needs no third-party plugin, and
+`/vwf:setup` uninstalls the plugins an old `addons:` list declared. Every MCP
+server is yours to install. A pack that needs one names it in its
+`conventions.md`, and
 the agent asks you to install it when a skill needs it. stackgen's generator
 asks for none: it uses Context7 when Context7 is installed, else the official
 documentation.
