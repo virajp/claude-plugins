@@ -13,7 +13,7 @@ product that is realization rather than description: each project's **stack**.
 That lives here precisely so no blueprint-authoring or reviewing surface can
 reach it, which is what makes a vendor name in a blueprint doc structurally
 impossible rather than merely discouraged. Since **format 11** the stack is
-**structured** — a template selection plus the eight axes `/vwf:doctor` checks
+**structured** — a template selection plus the seven axes `/vwf:doctor` checks
 the repo against — and is written for **every** project, always. Since
 **format 13** every technology choice is **per project**: the backing and deploy
 axes, the design tool and the CI tool all live under `projects.<name>`, because
@@ -57,12 +57,13 @@ folder is bootstrap's `[projects.<name>]`, its languages and package manager
 are the bootstrap tools linked to it, and a capability is present when its
 task exists — so the stack lost its language and package-manager keys, the
 backing and deploy keys became `services` and `deploy`, `repo.stack` kept only
-its pin, and the workspace harness block went.
+its pin, and the workspace harness block went. **Format 29** retired the
+`addon` axis and the `addons:` list, uninstalling the plugins it had declared.
 
-## Schema (config_format 28)
+## Schema (config_format 29)
 
 ```yaml
-config_format: 28 # this file's own schema version — setup migrates it
+config_format: 29 # this file's own schema version — setup migrates it
 blueprint_format: 26 # the docs/blueprint format stamp
 
 # NO `product:`, `topology:`, `topology_reason:`, `linkage:`, `members:`, `environments:` or `production_env:` key since FORMAT 27 — each lives in bootstrap's repo.toml (The repo facts, below). A leftover key is format drift, see `26 → 27` below
@@ -78,7 +79,7 @@ integrations: true # external integration/secret exists → environment.md requi
 
 stacks: [ stackgen ] # the ADAPTER ROSTER — stack-plugin names, verbatim, in menu order (`[stackgen]` today; assets/stack-adapter.md). Product-wide: it names WHICH plugins are asked for a menu, never what any project picked. Written by `setup` (confirmed with the user); read by setup's topology-detection and workspace-structure references, and by each adapter's menu skill (stackgen's `stackgen-stack-menu`), which is invoked only when its plugin is listed here. Present since format 10 as the roster — the retired `stacks:` the `enforcement:` note below names was `enforcement.stacks`, a different key. Every name must be an installed plugin: a missing one is a halt, never an empty menu
 
-addons: [] # FORMAT 25. The OPTIONAL TOOLS the product picked — one list per product, each element a name of the stack plugin's `addon` axis — an entry of stackgen's assets/addons.yaml, the name being the Claude plugin's. Written by /vwf:architecture's tools round, where nothing is ever preselected; declared by /vwf:setup on every run in the base repo's `tools.claude.plugins.project` (`<plugin>@<marketplace>` = `<owner/repo>`), installed by `mise run setup:ai`, and a name dropped from the list is unset there (assets/stack-adapter.md, The addon axis). Absent or `[]` means none. Always a list: never `unresolved`, and never a pending decision
+# NO `addons:` key since FORMAT 29 — the addon axis is retired. A leftover key is format drift, see `28 → 29` below
 
 repo: # REPO-level tooling, the counterpart to a project's stack. One block per repo; in multi-repo topology the base and each member carry their own
   stack:
@@ -92,7 +93,7 @@ projects: # per-project REALIZATION + nuances — no role/path/folder keys, ever
       template: project/<slug> # the PROJECT-axis BUNDLE — one an INSTALLED stack plugin ships, or a repo bundle in .claude/stackgen/bundles/ that /vwf:architecture composed — or `unresolved` (format 16 — deferred, see The three axis states). NOT a default: /vwf:architecture presents the menu and the user picks. `custom` was RETIRED in format 14 — the menu is the whole vocabulary, and a platform nothing fits halts rather than recording free text. Format 15 dropped the `<role>/` path segment: a template declares the platforms it serves in its own frontmatter (one template can serve several — a Flutter template covers mobile+tablet+desktop+auto), which a directory name cannot express. The pin must COVER every platform this project declares in the registry
       services: [
         <slug>,
-      ] # the BACKING axis, PER PROJECT since format 13 (was one product-wide `backing:` block); named `services` since format 28. A LIST: one slug per capability the project needs — datastore, identity, queue, object storage, telemetry sink. `[]` when the project talks to no backing service at all (a `packages` platform, or a client app talking only to a `service`, usually does not). `unresolved` — the bare scalar, never an element — when the axis is deferred. An `addon` slug never sits here: an optional tool is the product's, in the top-level `addons:` list (format 25)
+      ] # the BACKING axis, PER PROJECT since format 13 (was one product-wide `backing:` block); named `services` since format 28. A LIST: one slug per capability the project needs — datastore, identity, queue, object storage, telemetry sink. `[]` when the project talks to no backing service at all (a `packages` platform, or a client app talking only to a `service`, usually does not). `unresolved` — the bare scalar, never an element — when the axis is deferred
       deploy: [
         <slug>,
       ] # the DEPLOY axis, PER PROJECT since format 13 (was one product-wide `deploy:` block); named `deploy` since format 28. A LIST since format 16, the same shape change the backing axis made in 13: one slug per DELIVERY MECHANISM the project ships through, because a project routinely has more than one — a `cli` may publish to a package registry AND a container image AND a signed archive, and format 15 could record exactly one. Keyed on PLATFORM: a project whose platforms are all SCREEN platforms other than `site`/`webapp` — `mobile`, `tablet`, `desktop`, `auto`, `watch`, `tv`, `spatial` — records `[]`, since it ships through a store rather than to a deploy target, as does an `iac` platform, which IS the deploy path. A `cli` platform pins a deploy template for its package registry — WHICH one is the stack plugin's answer and vwf names NO slug here, on this axis or any other. `unresolved` when deferred
@@ -256,11 +257,6 @@ deferred. A project declaring neither of those platforms carries no `stylesheet`
 key at all — absence there is the key not applying, which is why `[]` would say
 nothing.
 
-**The `addon` axis stands outside this table.** `addons:` is product-level and
-always a list, so it has two spellings of one state: `[]`, or absent, is *no
-optional tool*, and that is complete. It never holds `unresolved`, its round
-offers no deferral, and `/vwf:doctor` never reports `[]` as a pending decision.
-
 **A pin is decided in one command and materialized in another.**
 `/vwf:architecture` writes the slug and materializes nothing; `/vwf:setup`'s
 materialize pass lands it, once per (repo, slug), in the repo the project
@@ -303,7 +299,6 @@ at answering the question, never at installing something.
 | `repo.product_name`, `repo.topology` (repo.toml) | `setup` (spine step 2, confirmed with the user); `architecture` (Step 5: `repo.topology`) — through `bootstrap config set` | every command that names the product or branches on its shape — through `bootstrap config get`                  |
 | `repo.projects`, tool links (repo.toml) | `setup` (the `27 → 28` migration; `bootstrap detect --add` on consent), `architecture` (a new project whose folder exists), the plan unit that creates a project's folder — through `bootstrap config set` | `plan`, `execute`, `doctor`, the verifiers — the folder through `bootstrap config get`, the languages, package manager and ports through `bootstrap describe` |
 | `stacks`             | `setup` (confirmed with the user)                                                                                                        | `setup`'s topology-detection and workspace-structure references, `architecture`, `doctor` (the preflight), each adapter's menu skill |
-| `addons`             | `architecture` (the tools round, elicited); `setup` (the `24 → 25` and `25 → 26` migrations)                                             | `setup` (the materialize pass), `doctor` (drift, never blocking), `architecture` (the current pick on a re-run) |
 | `blueprint`          | `blueprint` (after every sweep)                                                                                                           | `plan` (the coverage gate)                                                                                      |
 | `projects.*`         | `setup` / `architecture` (`stack`, `design`, `cicd` — all elicited; `repo` — the member a project is placed in); `execute` reconcile       | `plan`, `execute`, `doctor`, the verifiers, the design adapter (`design`) and the pinned CI system (`cicd`) — **never** `blueprint` or the reviewers, which must not see a stack |
 | `repo`               | `setup` / `architecture` (elicited)                                                                                                       | `doctor`, `plan`, `execute`                                                                                     |
@@ -379,19 +374,6 @@ earlier than 65/90/80), never loosen.
   after-landing steps" override covers them too. `change-plan` and `plan` never
   propose a listed command as a plan step. The key is **additive**, so it
   needed no `config_format` bump.
-- **`addons`** is a list of `addon`-axis names, one list per product; absent or
-  `[]` means no optional tool. Each is the name of an entry of the stack
-  plugin's `assets/addons.yaml`, which is the Claude plugin's name.
-  `/vwf:architecture` writes it, showing the tools round after the stack menu
-  with nothing preselected. `/vwf:setup`'s materialize pass reads it on every
-  run and declares each name in the base repo's `tools.claude.plugins.project`
-  — in a single repo, the repo is the base — as the key
-  `<plugin>@<marketplace>` with the value `<owner/repo>`, unsets the key of a
-  name dropped from it, and runs `mise run setup:ai`, which installs and
-  uninstalls them; it makes no stack-template pin for an addon
-  (`${CLAUDE_PLUGIN_ROOT}/assets/stack-adapter.md`, "The `addon` axis").
-  `/vwf:doctor` reads it against that map and reports a difference as drift,
-  never blocking: a missing tool stops no `plan` and no `execute`.
 - **A stamped config with no registry is a legal state**, not drift. `setup`
   writes this file at the end of its own run; `registry.yaml` arrives later,
   from `/vwf:architecture`. Between the two the product is
@@ -862,7 +844,9 @@ earlier than 65/90/80), never loosen.
   `25 → 26` step then removes; a retired tool that a lockfile records is removed
   through the stack adapter's `remove:` under the step's consent, in the base
   and each member. The slugs and the lockfile keys are the setup skill's
-  `format-lineage` row for 25.
+  `format-lineage` row for 25. **Amended with format 29:** the step writes only
+  `addons: []` and moves no tool into it, since the `28 → 29` step retires the
+  key.
 
   A config still reading **24** is not broken for a reader: an absent `addons:`
   reads as none, and `/vwf:doctor`'s stamp check reports 24 against 25 until the
@@ -980,6 +964,30 @@ earlier than 65/90/80), never loosen.
   **Neither 13 nor 17 is in play on this bump.** `blueprint_format` **moves
   with it, 25 → 26**: the registry's `path` leaves, because a project's folder
   is bootstrap's.
+
+- **`28 → 29` migration** (performed by `/vwf:setup`, its migrate pipeline):
+  **the addon axis retires.** In the base repo only — in a single repo, the
+  repo is the base — for each name in `addons:`, remove its key from the
+  `claude` tool's `tools.claude.plugins.project` map: the name `taste-skill`
+  is the key `taste-skill@taste-skill`, and any other name is reported for the
+  user to remove from that map by hand. The map is read with
+  `bootstrap config get`, edited and written back whole with
+  `bootstrap config set`, each value quoted per `## Passing values` of
+  `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`; a map that would not
+  change writes nothing. Then, when `claude` is selected and the map exists,
+  run `mise run setup:ai`, which uninstalls the plugin; then delete
+  `addons:`. One consent covers the step; a declined step writes nothing and
+  the stamp stays 28. An empty or absent `addons:` takes the stamp with no
+  consent row. The cases are the setup skill's `format-lineage` row for 29.
+
+  A config still reading **28** is drift: `/vwf:doctor`'s stamp check reports
+  28 against 29 until the next `/vwf:setup` applies the step, and no reader
+  takes `addons:` from this file as a value.
+
+  **Neither 13 nor 17 is in play on this bump.** `blueprint_format` is
+  **untouched** and stays **26**: nothing under `docs/blueprint/` changes, the
+  twelfth config bump to ship without a paired blueprint bump, after `14`,
+  `16`, `18`, `20`, `21`, `22`, `23`, `24`, `25`, `26` and `27`.
 
 - **`10 → 11` migration** (performed by `/vwf:setup`): stacks stop being
   *enforced with an escape hatch* and become a **menu**, and the flat

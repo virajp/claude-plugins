@@ -66,15 +66,14 @@ written for a tool land because the project links that tool (or the bundle
 names it), never because anyone picked them from a menu: there is no menu
 entry for them, and vwf names none.
 
-## The eight axes
+## The seven axes
 
-A stack is **composed from eight independent templates** — `project | backing |
-deploy | repo | design | cicd | stylesheet | addon` — not one monolith. Each axis
+A stack is **composed from seven independent templates** — `project | backing |
+deploy | repo | design | cicd | stylesheet` — not one monolith. Each axis
 answers a different question, and a project's `.config/vwf.yaml` answers each one
 (the first three in its `stack` block — `template`, `services` and `deploy` —
-the `repo` axis as `repo.stack.template`, the three tool axes as `design`,
-`cicd` and `stylesheet` pins, and `addon` as the top-level `addons:` list, one
-per product, absent or `[]` meaning no optional tool):
+the `repo` axis as `repo.stack.template`, and the three tool axes as `design`,
+`cicd` and `stylesheet` pins):
 
 | Axis           | Scope       | Cardinality           | Owns                                                    |
 | -------------- | ----------- | --------------------- | ------------------------------------------------------- |
@@ -85,18 +84,15 @@ per product, absent or `[]` meaning no optional tool):
 | **design**     | per project | one                   | The design tool and its adapter, for screen platforms   |
 | **cicd**       | per project | one                   | The CI system that builds and releases the project      |
 | **stylesheet** | per project | one                   | The stylesheet approach and how the design-system tokens are realized, for `site` and `webapp` platforms |
-| **addon**      | per product | a list (any number, or none) | The optional tools the product picked, none preselected |
 
 The templates themselves live in the **stack plugins**, never in vwf
 (`${CLAUDE_PLUGIN_ROOT}/assets/stack-adapter.md`). Since config_format 13 every
 axis but `repo` is pinned **per project** — a product may run its site on one
-cloud and its API on another — and `addon`, added in `config_format` 25, is the
-product's.
+cloud and its API on another.
 
 **An axis may also be unanswered.** Since `config_format` 16 any of the seven
-other than `addon` may read `unresolved` — deferred rather than decided
-(`${CLAUDE_PLUGIN_ROOT}/assets/vwf-config.md`, "The three axis states"); `addons:`
-is always a list and never holds it. The
+may read `unresolved` — deferred rather than decided
+(`${CLAUDE_PLUGIN_ROOT}/assets/vwf-config.md`, "The three axis states"). The
 axes stay independent under deferral too: one may be pinned while the other
 three are not, and nothing infers one from another. Deferral costs the doc
 surfaces nothing and costs `plan` and `execute` everything — they have no

@@ -35,15 +35,13 @@ to read.
   (`${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`), and, per repo, the
   tools it selects with their category and each `repo.projects.<name>`, read
   with `bootstrap describe --json`.
-- **The stack adapter's menu payload** — each bundle's `tools:`, and each
-  `addons.yaml` entry's `plugin`, `marketplace` and `repo`
+- **The stack adapter's menu payload** — each bundle's `tools:`
   (`${CLAUDE_PLUGIN_ROOT}/assets/stack-adapter.md`, the menu payload).
 - **`.config/vwf.yaml`** — each `projects.<name>.repo`, and every stack
   axis: each `projects.<name>.stack.template`, `services` and `deploy`,
   plus `repo.stack.template` and, since `config_format` 19,
   each `projects.<name>.stylesheet`
-  (`${CLAUDE_PLUGIN_ROOT}/assets/vwf-config.md`, "The three axis states"), and,
-  since `config_format` 25, the product-level `addons:` list.
+  (`${CLAUDE_PLUGIN_ROOT}/assets/vwf-config.md`, "The three axis states").
 - **Each repo's adapter lockfile** — `.claude/stackgen/lock.yaml`, the
   materialization record. Read the **slugs** its `entries:` carry and nothing
   else: which paths landed, with what hash, is the adapter's bookkeeping, and
@@ -71,8 +69,6 @@ in the base's lockfile, with no `repo:` line, as
 `repo` and `monorepo` there are no
 members and everything is the base's. The `repo.stack.template` axis describes
 a checkout rather than a project, so its target is the repo that declares it.
-The `addons:` list belongs to the **base**: in a multi-repo product members
-declare no addon, and in a single repo the repo is the base.
 
 A member that is declared but **not on this machine** — an uncloned sibling, or
 an empty submodule directory — is a blind spot, never a finding. Report it
@@ -87,8 +83,7 @@ The pass runs these steps per repo of the product, base first, in order:
 1. [convert old lock rows](#convert-old-lock-rows);
 2. [add and link the bundle tools](#add-and-link-the-bundle-tools), for the
    repo's [landing list](#build-the-landing-list);
-3. [invoke the adapter](#invoke-the-adapter-once-per-entry), once per entry;
-4. in the base alone, [declare the addons](#declare-the-addons).
+3. [invoke the adapter](#invoke-the-adapter-once-per-entry), once per entry.
 
 **A declined step stops that repo's pass** with a report line naming the step;
 the other repos go on. **A failed `bootstrap` or `mise` call stops that repo's
@@ -124,12 +119,6 @@ that slug, record one entry `(repo, slug)`. Then:
 - **`[]` on a list axis is a decision, not a landing** — the project ships
   through nothing / talks to no backing service, and that is complete.
 
-**The landing list holds bundle slugs only.** An `addons:` name is no landing
-entry and goes to no `-stack-template` call: an addon is a Claude plugin the
-`claude` tool declares, and [declare the addons](#declare-the-addons) is what
-adds and drops it. An absent `addons:` and `[]` both mean no addon, and this
-pass never writes `unresolved` there.
-
 An empty landing list is the ordinary state of a re-run: say every pinned axis
 is materialized, and move on. That sentence is what makes the pass idempotent
 on a repo setup stamped minutes ago.
@@ -140,8 +129,7 @@ For each landing `(repo, slug)`, read the bundle's `tools:` from the menu
 payload. Then, in that repo:
 
 1. **Add.** Every bundle tool the repo does not select is added with
-   `bootstrap add tool <t> --yes --json`. In the base, `claude` joins the list
-   when `addons:` names an addon and the base does not select it. A bundle
+   `bootstrap add tool <t> --yes --json`. A bundle
    can sit in the cloned repo, so each `<t>` is checked first per
    `## Passing values` of `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`
    — letters, digits, `_` and `-`, and a name of
@@ -196,36 +184,6 @@ into one gate, and does not present a plan of its own in front of the
 adapter's. The adapter materializes the bundle's packs, its tool knowledge,
 the LSP servers and the design tool, on that same consent gate.
 
-## Declare the addons
-
-In the base only, after its landings. Each addon is a key
-`<plugin>@<marketplace>` = `<owner/repo>` in the `claude` tool's
-`plugins.project` map, built from the `plugin`, `marketplace` and `repo` of its
-`addons.yaml` entry in the menu payload.
-
-1. **`claude` first.** When the base does not select `claude` and the add step
-   did not add it, this step asks its own consent to add it with
-   `bootstrap add tool claude --yes --json`; `addons:` empty or absent with no
-   key to drop asks nothing.
-2. **Read** the map with
-   `bootstrap config get tools.claude.plugins.project --json`.
-3. **Edit** it: add the key of each `addons:` name; drop each key that matches
-   an `addons.yaml` entry not in `addons:`; keep every other key, the user's
-   own plugins among them. A key that is not `<name>@<marketplace>` — a
-   name and a marketplace of letters, digits, `.`, `_` and `-`, one `@`
-   between them — stops the base's pass with a report naming it; setup
-   writes nothing.
-4. **Quote.** Quote the serialized map per `## Passing values` of
-   `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`. The map comes from
-   the repo's committed config, which a cloned repo controls.
-5. **Write** the whole map back, on one consent line naming the keys it adds
-   and drops, with
-   `bootstrap config set tools.claude.plugins.project '<JSON object>' --json`.
-   A map that would not change asks nothing and writes nothing.
-6. **Install.** When `claude` is selected and this run added or dropped a key,
-   `mise run setup:ai` installs the added plugins and uninstalls the dropped
-   ones.
-
 ## Record the payload's OS map
 
 A project-axis template payload may carry an `os:` map — which OS the template
@@ -255,10 +213,7 @@ additive and moves no `config_format`.
 ## Remove a dropped pack
 
 A slug a repo's lockfile records that no axis targeting that repo names any
-more — `/vwf:architecture` replaced it — has been **dropped**. An addon
-dropped from `addons:` is no dropped slug: [declare the
-addons](#declare-the-addons) drops its key, and no `remove:` call is made for
-it.
+more — `/vwf:architecture` replaced it — has been **dropped**.
 
 **After every removal in this section, one more call reconciles this
 machine's claims**,
@@ -367,8 +322,6 @@ One block, carried back to the spine:
   **linked** by `config set`, or **declined**;
 - one line per entry in the landing list — the repo, the slug, and one of
   **landed**, **declined**, or **already materialized**;
-- one line for the addons — the `plugins.project` keys **added** and
-  **dropped**, whether `setup:ai` ran, or **declined**;
 - one line per repo whose pass stopped on a failed `bootstrap` or `mise` call,
   with its errors;
 - one line per dropped pack — the repo, the slug, and **removed** or

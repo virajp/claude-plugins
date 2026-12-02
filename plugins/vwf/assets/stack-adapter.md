@@ -12,7 +12,7 @@ This is the same shape as the design-adapter contract
 
 | vwf owns (abstract)                                                 | A stack plugin owns (concrete)                              |
 | ------------------------------------------------------------------- | ----------------------------------------------------------- |
-| The **eight axes** (`project` / `backing` / `deploy` / `design` / `cicd` / `stylesheet` per project, `repo` per repo, `addon` per product) | Which templates exist on each axis |
+| The **seven axes** (`project` / `backing` / `deploy` / `design` / `cicd` / `stylesheet` per project, `repo` per repo) | Which templates exist on each axis |
 | The **template frontmatter contract** (`stack-vocabulary.md`)       | The templates themselves                                    |
 | The **platform** vocabulary a project template declares             | Which platforms it offers a template for                    |
 | Harness **capability names** (`dev`, `e2e_local`, `screenshots`, …) | What *satisfies* each one — the tool, the task, the command |
@@ -84,7 +84,7 @@ projects:
       deploy: unresolved
 ```
 
-**A pin names a bundle** on every axis but `design` and `addon`: a bundle the
+**A pin names a bundle** on every axis but `design`: a bundle the
 plugin ships, or a **repo bundle** the menu's `compose` verb wrote into the
 repo's `.claude/stackgen/bundles/` ([Composing a bundle](#composing-a-bundle)).
 vwf cannot tell the two apart and need not: both are menu entries, and both
@@ -112,10 +112,6 @@ never sees the value and needs no handling for it.
 
 The `repo` axis stays per repo (`repo.stack.template`) — it describes the
 checkout, not a project.
-
-The `addon` axis is per product (`addons:`, since **config_format 25**) — it
-records the optional tools the product picked, not anything about one project
-or one checkout. See [The `addon` axis](#the-addon-axis).
 
 ## The delegation protocol
 
@@ -194,24 +190,20 @@ missing plugin is a **halt** with the install command, never an empty menu.
 
 Returned by `-stack-menu`. One entry per option the plugin offers — each
 **shipped bundle**, each **repo bundle** in the repo's
-`.claude/stackgen/bundles/`, each **design tool** and each **addon** — plus
-the one open entry, **compose a bundle**:
+`.claude/stackgen/bundles/` and each **design tool** — plus the one open
+entry, **compose a bundle**:
 
 ```yaml
 plugin: <name>
 templates:
-  - slug: <kebab> # unique within the plugin — a bundle's filename, a design tool's token, an addon's name
-    axis: project | backing | deploy | repo | design | cicd | stylesheet | addon
+  - slug: <kebab> # unique within the plugin — a bundle's filename, a design tool's token
+    axis: project | backing | deploy | repo | design | cicd | stylesheet
     kind: <bundle kind> # BUNDLES ONLY
     platforms: [ <platform> ] # PROJECT AXIS ONLY — which registry platforms this bundle serves
     tools: [ <bootstrap tool name> ] # BUNDLES ONLY — the bootstrap tools the bundle needs, no version; [] when none
     name: <display name> # what the menu shows
     summary: <one line> # why you would pick it
-    default: true # OPTIONAL — at most one entry per axis per platform; vwf preselects the one it offers. Never on a repo bundle, a design tool or an addon
-    needed_by: <string> # OPTIONAL, ADDON AXIS ONLY — names what needs this addon
-    plugin: <plugin> # ADDON AXIS ONLY — the Claude plugin the addon is; equals the slug
-    marketplace: <marketplace> # ADDON AXIS ONLY — the marketplace the plugin installs from
-    repo: <owner/repo> # ADDON AXIS ONLY — the marketplace's source repo
+    default: true # OPTIONAL — at most one entry per axis per platform; vwf preselects the one it offers. Never on a repo bundle or a design tool
 compose: # the OPEN ENTRY, present on every answer
   verb: compose
   axes: [ <axis> ] # the axes a composed bundle may sit on
@@ -224,8 +216,7 @@ bootstrap tools it needs under `tools:` and the knowledge packs it composes
 under `packs:`. The menu entry carries its `tools:` so `/vwf:setup` can add and
 link them before it materializes the bundle; its `packs:` stay the plugin's
 business. A **design tool** is one `design`-axis entry whose slug is the tool
-token; an **addon** is one `addon`-axis entry whose `plugin`, `marketplace` and
-`repo` are what `/vwf:setup` declares ([The `addon` axis](#the-addon-axis)).
+token.
 
 vwf renders the union of every configured plugin's menu, grouped by axis and
 (for the project axis) filtered to the **platforms** being decided. It never
@@ -302,9 +293,9 @@ it is invisible, which is why it shipped unnoticed. `stylesheet` joined them at
 written is a per-project choice, not a property of the framework template, and
 a menu is the only way to offer it.
 
-These three axes close that door; with the `addon` axis below, that makes eight
-axes in all. They differ from the `project`, `backing`, `deploy` and `repo` axes
-in one respect worth stating, because it is what keeps them cheap:
+These three axes close that door, and make seven axes in all. They differ
+from the `project`, `backing`, `deploy` and `repo` axes in one respect worth
+stating, because it is what keeps them cheap:
 
 **The slug *is* the config value.** `projects.<name>.design`,
 `projects.<name>.cicd` and `projects.<name>.stylesheet` already hold a tool
@@ -335,45 +326,6 @@ three role skills, and the pinned design tool installs its part of each into
 the machine's local plugin `vwf-tools`, as
 `skills/<role>/references/<tool>.md`. A design tool is no bundle: its entry
 names no `tools:` and no `packs:`.
-
-### The `addon` axis
-
-The optional Claude plugins a product may pick, recorded in
-`.config/vwf.yaml`'s top-level `addons:` list. The menu calls them optional
-tools; the axis and the key are `addon` so neither reads as `repo.stack.tools`
-or as the three tool axes above.
-
-**The `addon` round differs from every other round:**
-
-- **product-level** — asked once, never per project and never filtered by
-  platform;
-- **multi-select** — any of the entries, or none;
-- **no default** — no entry carries `default: true`, and nothing is preselected;
-- **no generate entry** — the open entry never appears on this round;
-- **no defer** — `addons:` is always a list, `[]` when none, so the round never
-  returns `unresolved`;
-- **`needed_by`** — an entry a design tool needs may name that tool in this
-  optional string, which the round shows beside the entry. It selects nothing.
-
-**An addon is a Claude plugin, and bootstrap installs it.** `/vwf:setup`
-declares each `addons:` slug in the `claude` tool's
-`tools.claude.plugins.project` map of the **base repo** — the key
-`<plugin>@<marketplace>`, the value `<repo>`, all three from the addon's menu
-entry — and in a multi-repo product members get none. In a single repo, the
-repo is the base. Setup reads the map with `bootstrap config get`, edits it,
-and writes the whole map back with `bootstrap config set
-tools.claude.plugins.project '<JSON object>'`, the JSON quoted in single quotes
-per `## Passing values` of `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`;
-a `claude` tool the repo has not selected is added first with
-`bootstrap add tool claude`, on a consent. **A slug dropped from `addons:` is
-unset in the same write**: each key that matches an addon entry no longer in
-`addons:` leaves the map, and every other key stays. When this run set or
-unset a key and `claude` is selected, setup runs `mise run setup:ai`, which
-installs what the map lists and uninstalls a project plugin that left it. **An
-addon is no stack-template pin**: setup makes no `-stack-template` call for it
-and no `remove:` call when it is dropped. **An addon lands no server**: no pack
-lands an MCP server, each is the user's to install, and a pack that needs one
-names it in the `## MCP servers` section of its conventions.
 
 **A slug leaves a lockfile through one call of its own**,
 `/<plugin>:<plugin>-stack-template remove: <slug>`, the form `/vwf:setup`'s
@@ -419,10 +371,6 @@ that run, beside the `repo:` line, and a call carrying one treats that offer as
 declined without asking. The next run starts without the line, so the offer
 comes back.
 
-`/vwf:plan` and `/vwf:execute` collect no `addon` pin when they resolve the
-conventions: an optional tool sizes no step, and a missing one halts nothing
-there. What needs a tool halts on its own terms.
-
 ## The template payload
 
 Returned by `-stack-template <slug>` once the user picks. Carries what
@@ -459,8 +407,7 @@ payload carries none.
 **The materialized entry carries the same `tools:`.** The entry a
 materialization writes, `.claude/stackgen/templates/<slug>.md`, records the
 bundle's `tools:` in its frontmatter, which is what `/vwf:doctor` reads to
-check that each tool is selected and linked. An `addon` slug has no payload:
-an addon is no stack-template pin ([The `addon` axis](#the-addon-axis)).
+check that each tool is selected and linked.
 
 ### Resolving the conventions
 

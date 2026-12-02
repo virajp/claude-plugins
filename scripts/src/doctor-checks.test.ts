@@ -744,43 +744,6 @@ describe("single repo", () => {
     });
   });
 
-  describe("addons (D8, D24, D26, D31)", () => {
-    const claude = (plugins: Json) =>
-      facts(base, (f) => {
-        f.describe.tools.push({ name: "claude", category: "ai", values: {} });
-        f["tools.claude.plugins.project"] = plugins;
-      });
-
-    beforeEach(() => {
-      edit(config(), "stacks: [ stackgen ]", "stacks: [ stackgen ]\naddons: [ loom-kit ]");
-    });
-
-    it("the claude tool not selected is a degraded repo-level row, not a refusal (D26)", () => {
-      const r = checks(base);
-      expect(r.status).toBe(0);
-      expect(find(r.json, "addon")).toEqual([
-        expect.objectContaining({ severity: "degraded", project: null, subject: "loom-kit", remedy: "/vwf:setup" }),
-      ]);
-      expect(find(r.json, "addon")[0].message).toContain("not selected");
-    });
-
-    it("a plugins.project key starting with <name>@ declares it, whatever the marketplace (D31)", () => {
-      claude({ "loom-kit@loom-market": "example/loom-kit" });
-      expect(checks(base).json.findings).toEqual([]);
-    });
-
-    it("no such key is the row", () => {
-      claude({ "loom-kitten@loom-market": "example/loom-kitten" });
-      const r = checks(base);
-      expect(rules(r.json)).toEqual(["addon:degraded"]);
-      expect(find(r.json, "addon")[0].message).toContain("tools.claude.plugins.project");
-    });
-
-    it("runs with --projects \"\" too: the check is the product's", () => {
-      expect(rules(checks(base, ["--projects", ""]).json)).toEqual(["addon:degraded"]);
-    });
-  });
-
   describe("retired pack rows (D6, D8)", () => {
     it("a lockfile row of a retired kind is one degraded row naming the refs", () => {
       const lock = join(base, ".claude", "stackgen", "lock.yaml");

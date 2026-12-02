@@ -57,27 +57,23 @@ Four sources define it, and none of them is a history:
    24 setup is current, does not re-enter this step and does not ask again,
    and `/vwf:doctor` reports the item as drift with its remedy. The step reads,
    rewrites and deletes no palace data outside the repo.
-   **`config_format` 24 → 25** adds `addons:` and moves into it each optional
-   tool the repo already records. It runs once the stamp reads 24, including
-   when this pass just moved it there; a config held at 22 takes none of it
-   yet. Build the list as the
-   [format lineage](format-lineage.md) row for 25 states, reading the
-   `.claude/stackgen/lock.yaml` of every repo of the product cloned locally,
-   with one warning line per member that is not. The step asks no question:
-   it adds no retired tool to `addons:`, so a repo at 24 is never asked about a
-   tool the `25 → 26` step then removes. The result is **one numbered row** in
-   the dry-run plan: the `addons:` list it writes, each `backing_template`
-   entry it removes, a list it empties reading `[]`, and each repo — the base
-   and each member — whose lockfile records the `capability-provider/notion`
-   pack, where the stack adapter's plain `remove:` takes that component's
-   skills and server. On consent it is applied and the stamp moves to
-   **25**, unless a member that records the pack is not cloned locally: that
-   member is a part not yet applied, the stamp stays at 24 and the next pass
-   offers only that part. A declined row leaves the config and the stamp at 24,
-   since a 25 stamp over a slug left in `backing_template` would claim a move
-   that did not happen, and the next migrate pass offers it again. The
-   lockfile's `local_plugin` rename is stackgen's, behind its own consent, run
-   by the [materialize pass](materialize.md) that follows.
+   **`config_format` 24 → 25** adds `addons:`, written `[]`. It runs once the
+   stamp reads 24, including when this pass just moved it there; a config
+   held at 22 takes none of it yet. The step asks no question and adds no tool
+   to `addons:`, so a repo at 24 is never asked about a tool a later step
+   removes; the `28 → 29` step retires the key. The result is **one numbered
+   row** in the dry-run plan: the `addons:` list it writes, each
+   `backing_template` entry it removes, a list it empties reading `[]`, and
+   each repo — the base and each member — whose lockfile records the
+   `capability-provider/notion` pack, where the stack adapter's plain `remove:`
+   takes that component's skills and server. On consent it is applied and the
+   stamp moves to **25**, unless a member that records the pack is not cloned
+   locally: that member is a part not yet applied, the stamp stays at 24 and
+   the next pass offers only that part. A declined row leaves the config and
+   the stamp at 24, since a 25 stamp over a slug left in `backing_template`
+   would claim a move that did not happen, and the next migrate pass offers it
+   again. The lockfile's `local_plugin` rename is stackgen's, behind its own
+   consent, run by the [materialize pass](materialize.md) that follows.
    **`config_format` 25 → 26** makes every MCP server the user's to install.
    It runs once the stamp reads 25, including when this pass just moved it
    there, and has the two parts the [format lineage](format-lineage.md) row for
@@ -88,10 +84,11 @@ Four sources define it, and none of them is a history:
    the row's one re-pin question, asked before the plan is shown, for every
    project pinned to `claude-design`, re-pinned to claude-code, lovable or
    stitch, then plain `remove: claude-design`, the picked tool's materialize
-   and the cleared `design.*` values; and one row that deletes every MCP
-   record left in each lockfile directly, whichever slug recorded it or none,
-   so no MCP record survives the migration. Each is a numbered row of the
-   dry-run plan; setup passes the consent to each `remove:` call it makes.
+   and the cleared `design.*` values — the re-pin adds nothing to `addons:`,
+   since the `28 → 29` step retires the key; and one row that deletes every
+   MCP record left in each lockfile directly, whichever slug recorded it or
+   none, so no MCP record survives the migration. Each is a numbered row of
+   the dry-run plan; setup passes the consent to each `remove:` call it makes.
    Each accepted row is applied and stays, a declined row writes nothing, and a
    member that is not cloned locally is a row not yet applied. The stamp moves
    to **26** only once every row is applied; until then each migrate pass
@@ -251,6 +248,55 @@ Four sources define it, and none of them is a history:
    [migration and consent](migration-and-consent.md): a declined row writes
    nothing, the stamp stays at 27, and the next migrate pass offers the step
    again.
+
+   **`config_format` 28 → 29** retires the addon axis, as the
+   [format lineage](format-lineage.md) row for 29 states. It runs once the
+   stamp reads 28, including when this pass just moved it there, in the
+   **base repo only** — in a single repo, the repo is the base — since the
+   base is where the addons were declared. It reaches bootstrap only through
+   its CLI, by `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`, and each
+   value follows `## Passing values` of that file. **The key of a name.** The
+   name `taste-skill` is the key `taste-skill@taste-skill`, the one addon a
+   shipped menu offered after `config_format` 26. Any other name in `addons:`
+   has no known key: the report names it, for the user to remove from
+   `tools.claude.plugins.project` by hand, and the step still deletes
+   `addons:`. **The step, in the base:**
+   1. **Empty.** When `addons:` is `[]` or absent, remove an `[]` key and
+      take the stamp 29 with the spine's stamp write. No consent row: nothing
+      is installed or removed.
+   2. **No map.** When the base does not select the `claude` tool (its
+      `bootstrap describe --json` lists no `claude`), or
+      `bootstrap config get tools.claude.plugins.project --json` reports no
+      value, write no map and run no `setup:ai`; delete `addons:`, take the
+      stamp 29, and report one line that no plugin was removed.
+   3. **Read** the map with
+      `bootstrap config get tools.claude.plugins.project --json`.
+   4. **Check** every key of the map before any write. A key that is not
+      `<name>@<marketplace>` — a name and a marketplace of letters, digits,
+      `.`, `_` and `-`, one `@` between them — stops the step with a report
+      naming the key; the step writes nothing, and the stamp stays at 28.
+   5. **Edit** the map: remove the key of each `addons:` name that has one,
+      and keep every other key, the user's own plugins among them. A map that
+      would not change writes nothing; go to step 7.
+   6. **Write** the whole map back with
+      `bootstrap config set tools.claude.plugins.project '<JSON object>' --json`,
+      quoted per `## Passing values` — the map comes from the repo's committed
+      config, which a cloned repo controls.
+   7. **Uninstall.** Run `mise run setup:ai`, which uninstalls a project
+      plugin once its key leaves the map. When it fails, stop the step and
+      show its error: `addons:` stays and the stamp stays at 28. The next
+      migrate pass reads a map with no addon key, so it writes nothing, runs
+      `setup:ai` again, and its consent row names only the uninstall.
+   8. **Delete** `addons:` and take the stamp 29 with the spine's stamp
+      write.
+
+   Any other failed `bootstrap` call stops the step with bootstrap's `errors`
+   messages, and nothing of the step is committed. When `addons:` names at
+   least one entry, the step is **one consent row** of the plan, per
+   [migration and consent](migration-and-consent.md), naming each key it
+   removes and each name left for the user: a declined row writes nothing,
+   the stamp stays at 28, and the next migrate pass offers it again. A user
+   who still wants a removed plugin installs it at user scope by hand.
 2. **Resolve every unrecognised spelling through
    [format lineage](format-lineage.md)** before recording it as a gap. A tree
    written against an older format is usually *correct for that format* and

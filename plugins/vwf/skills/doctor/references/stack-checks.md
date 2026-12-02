@@ -10,9 +10,9 @@ plugin installed at no scope). A project no bootstrap language tool links, a
 registry project with no `repo.projects.<name>` entry in bootstrap, a bundle
 tool not selected or not linked, a materialized entry with no `tools:` key and
 an LSP server missing from `vwf-tools` (§3), and a design tool with no
-reference in `vwf-tools`, an addon absent from `plugins.project` and a
-lockfile row of a retired pack kind (§5), and an `lsp-check` row of
-`code:lsp:check` (§3) are each a **degraded** row, never blocking.
+reference in `vwf-tools` and a lockfile row of a retired pack kind (§5), and
+an `lsp-check` row of `code:lsp:check` (§3) are each a **degraded** row, never
+blocking.
 
 **These checks are one script.** The findings `/vwf:execute` stops on —
 pinned not materialized (§3), a `custom` pin, template platform coverage, the
@@ -203,25 +203,22 @@ the truth and the config is what needs updating.
 
 ## 5. Repo tooling
 
-**The eight stack axes.** Since format 19 a stack is composed from independent
-axes — `project`, `backing`, `deploy`, `repo`, `design`, `cicd`, since
-`config_format` 19 `stylesheet`, and since `config_format` 25 `addon`
-(`assets/stack-adapter.md` holds the enum) — and every one but `repo` and `addon`
-is **per project** (the three technology axes since format 13); `addon` is per
-product, and has its own check, **Addons**, below. Check each pin resolves
-to a template an installed stack plugin actually offers:
-`projects.<name>.stack.template` (project axis), each entry of
+**The seven stack axes.** Since format 19 a stack is composed from independent
+axes — `project`, `backing`, `deploy`, `repo`, `design`, `cicd`, and since
+`config_format` 19 `stylesheet` (`assets/stack-adapter.md` holds the enum) —
+and every one but `repo` is **per project** (the three technology axes since
+format 13). Check each pin resolves to a template an installed stack plugin
+actually offers: `projects.<name>.stack.template` (project axis), each entry of
 `projects.<name>.stack.services`, `projects.<name>.stack.deploy`,
-`repo.stack.template`, the `projects.<name>.design` and
-`projects.<name>.cicd` pins, whose slug is the config value itself, and
-`projects.<name>.stylesheet`, whose slug is likewise the config value and which
-is **required only for a project declaring a `site` or a `webapp` platform** —
-on any other project the key's absence is correct and is not a finding — and
-each slug of the top-level `addons:` list. A pin naming
-a template that isn't there is **drift** — usually a template renamed under the
-user's feet, or a stack plugin that was never installed. A pin naming a tool
-the stack plugin removed is the same **drift**, never blocking, remedy
-`/vwf:setup`, whose format step re-pins or removes it: a `design:` pin to
+`repo.stack.template`, the `projects.<name>.design` and `projects.<name>.cicd`
+pins, whose slug is the config value itself, and `projects.<name>.stylesheet`,
+whose slug is likewise the config value and which is **required only for a
+project declaring a `site` or a `webapp` platform** — on any other project the
+key's absence is correct and is not a finding. A pin naming a template that
+isn't there is **drift** — usually a template renamed under the user's feet, or
+a stack plugin that was never installed. A pin naming a tool the stack plugin
+removed is the same **drift**, never blocking, remedy `/vwf:setup`, whose
+format step re-pins or removes it: a `design:` pin to
 claude-design — re-pin to claude-code, lovable or stitch with `/vwf:setup`. An
 axis reading
 `unresolved` is not a pin: report the degradation above and resolve nothing. A
@@ -255,23 +252,6 @@ exactly the product-wide assumption format 13 removed. A config still carrying a
 product-wide `backing:`, `deploy:` or `design.tool` key is `12` drift: report it
 and nudge `/vwf:setup`.
 
-**Addons.** `addons:` is the top-level list of optional Claude plugins the
-product picked in `.config/vwf.yaml`; absent or `[]` means none. `[]` is a
-completed answer, **never a pending decision**, and the list never holds
-`unresolved`, so neither is a finding. An addon is no pack: `/vwf:setup`
-declares it in the base repo's `claude` tool, as a
-`<plugin>@<marketplace>` key of `tools.claude.plugins.project`, and
-`mise run setup:ai` installs it. An addon's name is its plugin's name, so in
-the **base repo** read `bootstrap config get tools.claude.plugins.project
---json` and look, for each name in `addons:`, for a key that starts with
-`<name>@` — the marketplace is not read (`checks.mjs` row `addon`). No such
-key is one **degraded** row naming the addon, remedy `/vwf:setup`, never
-blocking: a missing tool blocks no `execute`, since what needs a tool halts on
-its own when it does. When `bootstrap describe --json` in the base lists no
-`claude` tool, that `config get` cannot run: every name in `addons:` is the
-same row, saying the `claude` tool is not selected, never a refusal. Whether
-`setup:ai` installed the plugin is bootstrap's to report, not this check's.
-
 The `vwf-tools` manifest has three more rows, each **drift**, remedied by
 `/vwf:setup`, and never blocking:
 
@@ -303,13 +283,14 @@ that lack it, remedy `/vwf:setup`, whose materialize pass installs it. A
 
 **A lockfile row of a retired pack kind** (`checks.mjs` row `old-pack-row`).
 The `language`, `package-manager`, `toolchain-gate`, `design-tool` and `addon`
-packs are retired: their knowledge is a tool entry, a design tool or an addon
-now. In each repo that holds a project in scope, and in the base always, an
-`entries:` row of `.claude/stackgen/lock.yaml` whose `source:` is
-`pack/<kind>/<slug>@<version>` for one of those kinds is a row awaiting
-conversion: one **degraded** row per lockfile naming every such ref, remedy
-`/vwf:setup`, whose materialize pass converts them through
-`/stackgen:stackgen-sync` on consent, before anything lands.
+packs are retired: their knowledge is a tool entry or a design tool now, and
+an `addon` row is an old lock row of the retired addon axis. In each repo
+that holds a project in scope, and in the base always, an `entries:` row of
+`.claude/stackgen/lock.yaml` whose `source:` is `pack/<kind>/<slug>@<version>`
+for one of those kinds is a row awaiting conversion: one **degraded** row per
+lockfile naming every such ref, remedy `/vwf:setup`, whose materialize pass
+converts them through `/stackgen:stackgen-sync` on consent, before anything
+lands.
 
 **Declared MCP servers.** No plugin installs an MCP server: each is the user's.
 A pack that needs one declares it in the `## MCP servers` section of its

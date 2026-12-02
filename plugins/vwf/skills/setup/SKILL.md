@@ -163,33 +163,38 @@ check](#the-second-shape-check) under the pass.
 Read `.config/vwf.yaml`, then compare its `blueprint_format` and `config_format`
 against the shipped integers (`${CLAUDE_PLUGIN_ROOT}/assets/blueprint-format`, and the
 current `config_format` named in `${CLAUDE_PLUGIN_ROOT}/assets/vwf-config.md`).
-The current stamp is `config_format: 28`. The latest config step, `27 → 28`,
-renames `backing_template` and `deploy_template` to `services` and `deploy`,
-drops `languages`, `package_manager`, `repo.stack.package_manager`,
-`repo.stack.tools` and the workspace `harness` block — a project's language
-and package-manager tools are bootstrap's, linked by `bootstrap detect --add`,
-and a capability is present when its task exists — and moves each registry
-`path` to bootstrap's `repo.projects.<name>.folder`, stamping
-`blueprint_format: 26`; the [format lineage](references/format-lineage.md)
-row for 28 maps the keys and [migrate pipeline](references/migrate-pipeline.md)
-step 1 runs it, each member before the base. The step before it, `26 → 27`,
-moves the repo facts — the product name, the topology, the members and the
-deploy environments — out of `vwf.yaml` into bootstrap's `repo.toml` through
-`bootstrap config set`, asks only where the two disagree, and deletes each
-member's `.config/vwf-membership.yaml` once its `repo.home` resolves; the
+The current stamp is `config_format: 29`. The latest config step, `28 → 29`,
+retires the addon axis: in the base repo it removes each `addons:` name's key
+from the `claude` tool's `plugins.project` map, runs `mise run setup:ai` to
+uninstall it, and deletes `addons:` — the
+[format lineage](references/format-lineage.md) row for 29 and
+[migrate pipeline](references/migrate-pipeline.md) step 1 run it. The step
+before it, `27 → 28`, renames `backing_template` and `deploy_template` to
+`services` and `deploy`, drops `languages`, `package_manager`,
+`repo.stack.package_manager`, `repo.stack.tools` and the workspace `harness`
+block — a project's language and package-manager tools are bootstrap's, linked
+by `bootstrap detect --add`, and a capability is present when its task exists —
+and moves each registry `path` to bootstrap's `repo.projects.<name>.folder`,
+stamping `blueprint_format: 26`; the
+[format lineage](references/format-lineage.md) row for 28 maps the keys and
+[migrate pipeline](references/migrate-pipeline.md) step 1 runs it, each member
+before the base. The step before it, `26 → 27`, moves the repo facts — the
+product name, the topology, the members and the deploy environments — out of
+`vwf.yaml` into bootstrap's `repo.toml` through `bootstrap config set`, asks
+only where the two disagree, and deletes each member's
+`.config/vwf-membership.yaml` once its `repo.home` resolves; the
 [format lineage](references/format-lineage.md) row for 27 maps the keys and
 [migrate pipeline](references/migrate-pipeline.md) step 1 runs it. The step
-before it, `25 → 26`,
-makes every MCP server the user's to install: its repo part removes the retired
-tools from `addons:` and each lockfile, deletes every MCP record left in each
-lockfile, re-pins every project on `claude-design` to claude-code, lovable or
-stitch in one question, and moves the stamp only once every part is applied;
-its machine part runs on every run, beside the claims reconcile in the
-materialize pass. The
+before it, `25 → 26`, makes every MCP server the user's to install: its repo
+part removes the retired tools from `addons:` and each lockfile, deletes every
+MCP record left in each lockfile, re-pins every project on `claude-design` to
+claude-code, lovable or stitch in one question, adding nothing to `addons:`,
+and moves the stamp only once every part is applied; its machine part runs on
+every run, beside the claims reconcile in the materialize pass. The
 [format lineage](references/format-lineage.md) row for 26 names both. The step
-before it, `24 → 25`, adds `addons:` and moves into it each optional tool the
-repo already records, taking its slug out of `backing_template`, asking no
-question; the row for 25 names the tools and their sources. Before that,
+before it, `24 → 25`, writes `addons: []`, takes `notion` out of every
+`backing_template` and removes its pack, asking no question and adding no tool
+to `addons:`; the row for 25 names its parts. Before that,
 `23 → 24` retires the palace — the `memory:` block, each `mempalace.yaml`, and
 the `docs/memory/planning/`, `runs/` and `doctor/` folders, one removal row
 each on consent — and is this pipeline's, offered by state at any stamp;
@@ -256,16 +261,12 @@ behind the **adapter's own** consent line. Setup reads nothing from
 `.config/stackgen.yaml`, and a repo's secrets provider is bootstrap's. A
 declined landing leaves the pin untouched and is reported. An `unresolved`
 axis is skipped silently. An **absent** axis is written `unresolved` and the
-run continues — a slug is never rewritten. In the base, `addons:` names no
-landing: setup writes each addon's `<plugin>@<marketplace>` key into the
-`claude` tool's `plugins.project` map, drops the key of an addon no longer
-listed, and runs `mise run setup:ai`; an absent `addons:` reads as none and is
-never written `unresolved`. A declined step, or a failed `bootstrap` or `mise`
-call, stops that repo's pass; the others go on. Beside the claims reconcile,
-on every run, the pass offers the machine part of the `25 → 26` step: when
-this machine's stack plugin manifest holds an MCP server key, one consent
-removes every key and setup lists the servers for the user to install by
-hand.
+run continues — a slug is never rewritten. A declined step, or a failed
+`bootstrap` or `mise` call, stops that repo's pass; the others go on. Beside
+the claims reconcile, on every run, the pass offers the machine part of the
+`25 → 26` step: when this machine's stack plugin manifest holds an MCP server
+key, one consent removes every key and setup lists the servers for the user to
+install by hand.
 
 ### The second shape check
 

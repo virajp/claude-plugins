@@ -7,8 +7,7 @@
 // languages links (D18, D27), a bundle tool not selected or not linked to its
 // project, a materialized entry with no tools: key, an LSP server of
 // `bootstrap lsp --json` missing from vwf-tools, a design tool with no
-// reference in vwf-tools, an addon absent from the claude tool's
-// plugins.project, and a lockfile row of a retired pack kind (R5b D8). A
+// reference in vwf-tools, and a lockfile row of a retired pack kind (R5b D8). A
 // project's folder and its tools are read through bootstrap in the repo that
 // holds it (D9, D11). A capability a project's platforms imply and its repo
 // lacks is a degraded harness row too (D37, lib/harness.mjs).
@@ -21,7 +20,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import {
   BootstrapError,
-  configGet,
   describe,
   linkedTools,
   lspServers,
@@ -284,36 +282,6 @@ function designRows(name, entry) {
         "/vwf:setup",
       ),
     ];
-}
-
-/**
- * D8, D24, D26, D31: each addons: name has a key starting with <name>@ in
- * the base's tools.claude.plugins.project; the claude tool not selected is
- * the same row, never a refusal.
- */
-export function addonRows({ base, config }) {
-  const addons = (Array.isArray(config.addons) ? config.addons : [])
-    .filter((a) => typeof a === "string" && a !== "");
-  if (addons.length === 0) {
-    return [];
-  }
-  const selected = selectedTool(bootstrapRead(() => describe(base)), "claude") !== null;
-  const plugins = selected ? bootstrapRead(() => configGet(base, "tools.claude.plugins.project")) : null;
-  const keys = isObject(plugins) ? Object.keys(plugins) : [];
-  return addons
-    .filter((name) => !keys.some((key) => key.startsWith(`${name}@`)))
-    .map((name) =>
-      row(
-        "addon",
-        "degraded",
-        null,
-        name,
-        selected
-          ? `addon ${name} has no ${name}@<marketplace> key in tools.claude.plugins.project`
-          : `addon ${name} is not declared: the claude tool is not selected in ${base}`,
-        "/vwf:setup",
-      )
-    );
 }
 
 /** A bootstrap read, its failure a ChecksError (a refusal). */
