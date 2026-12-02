@@ -22,20 +22,30 @@ None. The canvas is a directory in the repo — no key, no server, no network.
 
    Never return a payload built from nothing — an empty design system reads
    as one nobody made, which is the failure the adapter contract forbids.
-2. **Read `design-system.md`.** It is in the shape `taste-skill` authors —
-   atmosphere, colour palette and roles, typography, component stylings,
-   layout, motion, anti-patterns.
+2. **Read `design-system.md`.** It is in vwf's design-system template
+   sections. A canvas written before that may carry the seven older headings
+   instead — Visual Theme & Atmosphere, Color Palette & Roles, Typography
+   Rules, Component Stylings, Layout Principles, Motion & Interaction,
+   Anti-Patterns. Read either shape.
 3. **Normalize into the payload.** Map what you found onto the contract's
-   fields:
-   - Semantic color **roles**, never raw swatch lists — the palette section
-     names each value's role in prose; carry the role, the value and the
-     one-line usage.
-   - Typography, spacing, radius and motion as scales with roles, from the
-     typography, layout and motion sections.
-   - Components with their variants, behaviors and anti-patterns, from the
-     component stylings and anti-patterns sections.
-   - The accessibility standard the doc declares; `null` when it declares
-     none, never an assumed one.
+   fields. The template sections map 1:1:
+   - Color Tokens → semantic color **roles**, never raw swatch lists; carry
+     the role, the value and the one-line usage.
+   - Typography, Spacing & Layout and Motion → typography, spacing, radius
+     and motion as scales with roles.
+   - Component Behaviors and Anti-Patterns → components with their variants,
+     behaviors and anti-patterns.
+   - Accessibility Standard → the standard the doc declares; `null` when it
+     declares none, never an assumed one.
+
+   An older canvas maps the same way from its own headings:
+   - the palette section → color roles;
+   - the typography, layout and motion sections → scales;
+   - the component stylings and anti-patterns sections → components.
+
+   The import does not read Brand & Mood, Terminal UX or the old Visual
+   Theme & Atmosphere, because the payload has no field for them;
+   `/vwf:design-system` asks the user for those sections.
 4. **Read `brand/` when it exists.** When `brand/logo.svg` is present, add the
    optional `brand:` block: `logo` is `docs/design/<project>/brand/logo.svg`,
    `variants` is every other `brand/*.svg` with its path and the use

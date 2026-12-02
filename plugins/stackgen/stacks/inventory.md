@@ -174,6 +174,6 @@ shape of a pack is `../assets/pack-format.md`.
 
 | Tool | Name | Version |
 | ---- | ---- | ------- |
-| `claude-code` | Claude Code | 1.0.1 |
+| `claude-code` | Claude Code | 1.1.0 |
 | `lovable` | Lovable | 1.0.0 |
 | `stitch` | Google Stitch | 1.0.0 |

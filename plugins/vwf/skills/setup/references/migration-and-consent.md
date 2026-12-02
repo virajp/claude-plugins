@@ -30,7 +30,7 @@ the finding: `/vwf:doctor` keeps reporting the `iac` own-repo case as a
 persistent warning.
 
 **`config_format` 24 → 25 takes one consent line and no question.** The
-consent line is one row of the plan: the `addons:` list, the
+consent line is one row of the plan: the `addons: []` it writes, the
 `backing_template` entries it removes, and each repo where the stack adapter's
 `remove:` takes the `capability-provider/notion` component. A decline is not
 recorded under `enforcement:` and is offered again on the next migrate pass,
@@ -40,8 +40,8 @@ the lockfile is stackgen's, under stackgen's own consent.
 **`config_format` 25 → 26 takes one question and one consent per part.** The
 question is the [format lineage](format-lineage.md) row for 26's re-pin: one
 MCQ naming every project pinned to `claude-design`, offering claude-code (the
-default, with `taste-skill` offered for `addons:`, yes the default), lovable
-and stitch, asked before the plan is shown; its answer applies to every project
+default), lovable and stitch, with no addon offered, asked before the plan is
+shown; its answer applies to every project
 it names. Each repo-part row of the plan is consented on its own, and setup
 passes that consent to each `remove:` call it makes, so the stack adapter asks
 no second time. A declined row is not recorded under `enforcement:`: it writes
@@ -69,6 +69,16 @@ from the one `repo.projects` holds, and the yes that lets
 is shown, one at a time. A declined row is not recorded under `enforcement:`:
 it writes nothing, the stamp stays at 27, and the next migrate pass offers the
 step again.
+
+**`config_format` 28 → 29 takes one consent row, in the base, and no
+question.** The row replaces the addon declaration the materialize pass used
+to consent: it names each `tools.claude.plugins.project` key the step removes,
+the `mise run setup:ai` that uninstalls it, and each `addons:` name left for
+the user to remove by hand, as the [migrate pipeline](migrate-pipeline.md)'s
+`28 → 29` entry runs them. An `addons:` that is `[]` or absent shows no row:
+the step only takes the stamp. A declined row is not recorded under
+`enforcement:`: it writes nothing, the stamp stays at 28, and the next migrate
+pass offers it again.
 
 **Idempotent re-run:** this governs the migrate pipeline's doc reconciliation,
 not structural change. Detect what already conforms and reconcile only what

@@ -14,7 +14,6 @@ import {
 import { lspCheckRows } from "./lsp.mjs";
 import { membershipRows } from "./membership.mjs";
 import {
-  addonRows,
   miseRows,
   oldPackRows,
   projectRows,
@@ -73,7 +72,6 @@ export function runChecks({ cwd, projects } = {}) {
     ...lspCheckRows({ base }),
     ...repoPinRows({ config }),
     ...oldPackRows(base, Array.isArray(config.stacks) ? config.stacks.filter((s) => typeof s === "string") : []),
-    ...addonRows({ base, config }),
   ];
   if (registry !== null) {
     findings.push(...projectRows({ base, config, members, registry, scope }));

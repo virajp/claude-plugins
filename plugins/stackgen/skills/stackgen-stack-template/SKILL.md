@@ -92,12 +92,6 @@ re-run**.
    removed pin's materialized skills stay until `/vwf:setup`'s step 26
    takes them out through `remove:`.
 
-   **An `addon` slug is this case.** An addon is a Claude plugin listed in
-   `${CLAUDE_PLUGIN_ROOT}/assets/addons.yaml`; vwf's setup declares a picked
-   one in the `claude` tool's `plugins.project` and runs `setup:ai`. This
-   skill materializes nothing for it, and its **skipped** line says the
-   plugin is vwf's setup to declare.
-
 ## Removing a component
 
 `/stackgen:stackgen-stack-template remove:` is the one call that takes a

@@ -48,9 +48,9 @@ rest of this step is the spine's
 [Install the plugins](./single-repo.md#install-the-plugins).
 
 There is no canvas to connect. The `claude-code` canvas is files in the repo,
-so there is no account, no server and nothing to sign in to; the one thing it
-needs is the `taste-skill` plugin, which `/design-session` authors through, and
-which you pick on the tools round in step 3. Lovable and Stitch are design tools
+so there is no account, no server and nothing to sign in to, and no plugin to
+add: `/design-session` authors with vwf's own design-system doctrine. Lovable
+and Stitch are design tools
 of
 their own and bring hosted canvases: a tool that reaches an MCP server names it
 in its conventions, and you install that server yourself.
@@ -85,8 +85,6 @@ the derive-and-correct shape. Two of Centwise's answers are the delta:
   key
   are one act. A product with two UI projects can answer it twice with two
   different tools: [stackgen](../../plugins/stackgen.md).
-- **Tools** — `taste-skill`, on the last round, the `addon` axis. Nothing is
-  preselected there, and `/design-session` halts without it.
 
 On the stack menu Centwise pins `dart-flutter` on the project axis — the
 stackgen bundle serving mobile, tablet, desktop and the car from one codebase,
