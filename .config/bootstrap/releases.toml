@@ -1,5 +1,5 @@
 format = 3
+installer = "PATCH"
 site = "MINOR"
 stackgen = "MAJOR"
 vwf = "MAJOR"
-installer = "PATCH"
