@@ -19,11 +19,7 @@ Read it from the materializer (step 1 and step 5), from
 bootstrap tool from memory.** A tool name comes from a bundle's `tools:`,
 and it is sent only when it is a `name` of `data.tools` of
 `bootstrap catalog --json`. stackgen asks for tools with
-`bootstrap add tool` and `bootstrap remove tool`. An addon is no part of
-this handoff: it is a Claude plugin listed in
-`${CLAUDE_PLUGIN_ROOT}/assets/addons.yaml`, which vwf's setup declares in
-the `claude` tool's `plugins.project` and installs with `setup:ai`, and no
-pack names one.
+`bootstrap add tool` and `bootstrap remove tool`.
 
 ## Steps
 
@@ -122,8 +118,6 @@ A removal called by [the materializer](materializer.md#removing-a-component)
 shows its calls inside that call's one consent rather than on a line of
 their own, and step 7's files join its one commit.
 
-**A `bootstrap.plugins` record an older stackgen wrote** — the
-`taste-skill@taste-skill` claim of the retired `addon/taste-skill` pack is
-the case — is no longer this handoff's. `/stackgen:stackgen-sync` drops it
-once, with the addon rows, and sends nothing: the plugin stays as bootstrap
-lists it.
+**A `bootstrap.plugins` record that a retired `addon/` pack wrote** is no
+longer this handoff's. `/stackgen:stackgen-sync` drops it once, with the
+addon rows, and sends nothing: the plugin stays as bootstrap lists it.

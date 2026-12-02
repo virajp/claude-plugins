@@ -73,11 +73,9 @@ The closed list. A component is exactly one of:
   differently, and the framework pack must not decide it for them. Pinned
   per project, and asked only of a project declaring a `site` or `webapp`
   platform. Composes into a Stylesheet-Bundle.
-- **A design tool and an addon are no type** since 2026-11-15. A design
-  tool is a folder of `${CLAUDE_PLUGIN_ROOT}/design-tools/`, installed into
-  the local plugin `vwf-tools`; an addon is a Claude plugin listed in
-  `${CLAUDE_PLUGIN_ROOT}/assets/addons.yaml`, which vwf's setup declares in
-  the `claude` tool's `plugins.project` and installs with `setup:ai`.
+- **A design tool is no type** since 2026-11-15: it is a folder of
+  `${CLAUDE_PLUGIN_ROOT}/design-tools/`, installed into the local plugin
+  `vwf-tools`. Nor is `addon`, a retired pack type the checker refuses.
 
 ## Categories
 
