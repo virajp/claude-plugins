@@ -30,9 +30,10 @@ def flag(name):
 
 
 def main():
-  # Shipped with the linter tool. Without ShellCheck, the task does not apply
-  # and prints nothing.
-  if not helpers.has_tool("shellcheck"):
+  # Shipped with the linter tool. When the mise config does not declare
+  # ShellCheck, the task does not apply and prints nothing. gate_tool stops the
+  # task when ShellCheck is declared but missing.
+  if not helpers.gate_tool("shellcheck", "shellcheck"):
     return 0
   os.chdir(os.environ["MISE_PROJECT_ROOT"])
 

@@ -56,21 +56,27 @@ def claude_step(label, *args):
 
 
 def claude_json(*args):
-  """The JSON list that `claude <args> --json` writes, or [] when it fails or
+  """The JSON list that `claude <args> --json` writes, or None when it fails or
   writes no list."""
   result = helpers.tool("claude", *args, stdout=subprocess.PIPE, text=True, errors="surrogateescape")
+  if result.returncode != 0:
+    return None
   try:
     answer = json.loads(result.stdout)
   except ValueError:
-    return []
-  return answer if isinstance(answer, list) else []
+    return None
+  return answer if isinstance(answer, list) else None
 
 
 def plugins_here(root):
   """The (plugin, scope) pairs of the plugins of this repository: each one at
-  user scope, and each one at project scope whose project is this repository."""
+  user scope, and each one at project scope whose project is this repository.
+  None when `claude plugin list` fails."""
+  listed = claude_json("plugin", "list", "--json")
+  if listed is None:
+    return None
   pairs = []
-  for entry in claude_json("plugin", "list", "--json"):
+  for entry in listed:
     if not isinstance(entry, dict) or entry.get("scope") not in ("user", "project"):
       continue
     plugin = text(entry.get("id"))
@@ -120,8 +126,14 @@ def main():
 
   failed = False
 
-  # The installed plugins, read once, before any change.
-  installed = set(plugins_here(root))
+  # The installed plugins, read once, before any change. Without this list,
+  # the task changes nothing: an empty list drops each plugin from the record,
+  # and a plugin that is not in the record is never uninstalled.
+  pairs = plugins_here(root)
+  if pairs is None:
+    helpers.print_error("`claude plugin list --json` failed. The task changed no plugin and no record.")
+    return 1
+  installed = set(pairs)
 
   # The plugins of [tools.claude.plugins.user] and [tools.claude.plugins.project]
   # in .config/bootstrap/tools.toml, with the entries that other tools
@@ -151,7 +163,7 @@ def main():
   # in the record. present gets the (plugin, scope) pair of each listed plugin
   # that is installed.
   present = []
-  listed = claude_json("plugin", "marketplace", "list", "--json")
+  listed = claude_json("plugin", "marketplace", "list", "--json") or []
   marketplaces = [text(m.get("name")) for m in listed if isinstance(m, dict)]
   for scope, plugins in (("user", wanted_user), ("project", wanted_project)):
     for plugin, source in plugins:

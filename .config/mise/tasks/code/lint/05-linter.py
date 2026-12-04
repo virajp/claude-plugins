@@ -30,9 +30,10 @@ def flag(name):
 
 
 def main():
-  # Shipped with the linter tool. Without the linter, the task does not apply
-  # and prints nothing.
-  if not helpers.has_tool("linter"):
+  # Shipped with the linter tool. When the mise config does not declare the
+  # linter, the task does not apply and prints nothing. gate_tool stops the task
+  # when the linter is declared but missing.
+  if not helpers.gate_tool("linter", "npm:@virajp.dev/linter"):
     return 0
   os.chdir(os.environ["MISE_PROJECT_ROOT"])
 

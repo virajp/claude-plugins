@@ -21,9 +21,10 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
 
-# Shipped with the python tool. Without uv, the task does not apply and prints
-# nothing.
-if not helpers.has_tool("uv"):
+# Shipped with the python tool. When the mise config does not declare uv, the task
+# does not apply and prints nothing. gate_tool stops the task when uv is
+# declared but missing.
+if not helpers.gate_tool("uv", "uv"):
   sys.exit(0)
 os.chdir(os.environ["MISE_PROJECT_ROOT"])
 

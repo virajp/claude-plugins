@@ -24,16 +24,19 @@ import helpers  # noqa: E402
 
 def copy_known_files(root, scan_dir):
   """Copy the files that git knows about in root into scan_dir with tar, and
-  return the code of the tar that extracts them."""
+  return 0, or the first code that is not 0 of git and the two tars. A failed
+  copy must stop the scan: a scan of a partial copy passes without a check."""
   # A tracked file that is deleted in the working tree is not on disk.
   listed = subprocess.run(
     ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
     cwd=root,
     stdout=subprocess.PIPE,
     check=False,
-  ).stdout
+  )
+  if listed.returncode != 0:
+    return listed.returncode
   names = b""
-  for name in listed.split(b"\0"):
+  for name in listed.stdout.split(b"\0"):
     if not name:
       continue
     path = os.path.join(os.fsencode(root), name)
@@ -44,11 +47,16 @@ def copy_known_files(root, scan_dir):
   )
   extract = subprocess.Popen(["tar", "-xf", "-", "-C", scan_dir], stdin=create.stdout)
   create.stdout.close()
-  create.stdin.write(names)
-  create.stdin.close()
+  # A tar that stops early closes its stdin. Both tars are still reaped, and
+  # the code of the tar that stopped tells the failure.
+  try:
+    create.stdin.write(names)
+    create.stdin.close()
+  except BrokenPipeError:
+    pass
   code = extract.wait()
-  create.wait()
-  return code
+  created = create.wait()
+  return code or created
 
 
 def main():
@@ -59,7 +67,7 @@ def main():
   # machine.
   if os.environ.get("usage_staged", "false") == "true":
     result = helpers.tool(
-      "gitleaks", "git", "--staged", "--config", f"{root}/.config/gitleaks.toml", "--redact", "50", *flags
+      "gitleaks", "git", "--staged", "--config", f"{root}/.config/gitleaks.toml", "--redact=50", *flags
     )
     return result.returncode
 
@@ -80,7 +88,7 @@ def main():
       return found.returncode
     gitleaks = found.stdout.rstrip("\n")
     result = subprocess.run(
-      [gitleaks, "dir", ".", "--config", f"{root}/.config/gitleaks.toml", "--redact", "50", *flags],
+      [gitleaks, "dir", ".", "--config", f"{root}/.config/gitleaks.toml", "--redact=50", *flags],
       cwd=scan_dir,
       check=False,
     )
