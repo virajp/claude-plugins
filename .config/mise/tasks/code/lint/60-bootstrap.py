@@ -34,12 +34,14 @@ ORIGINS = (
 
 
 def check(gate):
-  # Without bootstrap, the task does not apply and prints nothing. BOOTSTRAP_BIN,
-  # a local build, replaces the bootstrap of mise.
+  # When the mise config does not declare bootstrap (also in CI, which disables
+  # it), the task does not apply and prints nothing. gate_tool stops the task
+  # when bootstrap is declared but missing. BOOTSTRAP_BIN, a local build,
+  # replaces the bootstrap of mise.
   if os.environ.get("BOOTSTRAP_BIN", ""):
     binary = [os.environ["BOOTSTRAP_BIN"]]
   else:
-    if not helpers.has_tool("bootstrap"):
+    if not helpers.gate_tool("bootstrap", "github:virajp/bootstrap"):
       return 0
     binary = ["mise", "x", "--", "bootstrap"]
   os.chdir(os.environ["MISE_PROJECT_ROOT"])

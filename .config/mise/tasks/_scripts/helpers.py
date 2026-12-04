@@ -400,6 +400,38 @@ def has_tool(name):
   return result.returncode == 0
 
 
+def gate_tool(name, key):
+  """Whether a gate has its tool: True when mise finds the command name, False
+  when the active mise config does not declare the tool key (the key of
+  `[tools]`, for example `ruff` or `"pipx:pyrefly"`): the gate does not apply.
+  A declared tool that mise cannot find, for example after a failed install,
+  stops the task with code 1, because a gate that skips it passes without a
+  check."""
+  if has_tool(name):
+    return True
+  try:
+    result = subprocess.run(
+      ["mise", "ls", "--current", "--json"],
+      check=False,
+      stdin=subprocess.DEVNULL,
+      stdout=subprocess.PIPE,
+      stderr=subprocess.DEVNULL,
+      text=True,
+    )
+    declared = json.loads(result.stdout) if result.returncode == 0 else None
+  except (OSError, ValueError):
+    declared = None
+  if isinstance(declared, dict) and key not in declared:
+    return False
+  print_header(f"Finding the tool {key} ...")
+  if declared is None:
+    print_error(f"mise cannot find {name}, and `mise ls --current` cannot tell whether {key} is declared.")
+  else:
+    print_error(f"{key} is declared in the mise config, but mise cannot find {name}.")
+  print_error("- run `mise install`, then run the task again")
+  sys.exit(1)
+
+
 def bootstrap_get(key, repo=None):
   """The answer of `bootstrap config get <key> --format json` as a dict:
   `{"key": ..., "value": ..., "source": ...}`, with `"contributed_by": [<tool>,
