@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Release vwf (production) with its task p:plugins:release"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--dry-run" help="print what the release does, and change nothing"
 
 # The task of [release.vwf.production] in .config/bootstrap/repo.toml.
