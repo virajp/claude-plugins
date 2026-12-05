@@ -81,11 +81,7 @@ const FOLDER = obj({
   consent: obj({
     merge: bool(),
     end_all_run: bool(),
-    lsp: obj({}, {
-      cycle: true,
-      optional: true,
-      open: str({ enum: ["installed", "proceed without"] }),
-    }),
+    lsp: obj({}, { cycle: true, optional: true, open: str({ enum: ["installed", "proceed without"] }) }),
   }),
   gates: obj({
     unit: strings(),

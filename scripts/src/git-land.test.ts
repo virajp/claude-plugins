@@ -137,8 +137,7 @@ exit 1
 `;
 
 /** A `gh` that logs its arguments, opens a pull request, and reports its URL or $GH_STATE. */
-const GH = (log: string) =>
-  `#!/bin/sh
+const GH = (log: string) => `#!/bin/sh
 echo "$*" >> "${log}"
 case "$1 $2" in
   "pr create") echo "https://example.com/pr/7" ;;

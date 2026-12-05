@@ -273,8 +273,8 @@ release.
 
 ## Facts that make a failed publish legible
 
-- __npm allows exactly one Trusted Publisher per package, and it validates the
-  entry-point workflow's *filename*__ — so it is set to `release.yml` only.
+- **npm allows exactly one Trusted Publisher per package, and it validates the
+  entry-point workflow's *filename*** — so it is set to `release.yml` only.
   `workflow_call` therefore does **not** work: the repo shipped it that way for
   two months and both monthly runs died at the publish step with `ENEEDAUTH`,
   because npm saw `deps-update.yml` and matched nothing. `deps-update.yml`

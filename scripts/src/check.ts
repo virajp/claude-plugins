@@ -1508,9 +1508,10 @@ function checkBundleDefaults(
       if (value !== true && value !== false) {
         findings.push({
           scope: `${plugin.dir}:${file.path}`,
-          message: `bundle \`default\` is ${
-            JSON.stringify(value)
-          }, not a boolean — the menu preselects on \`default: true\` alone, `
+          message:
+            `bundle \`default\` is ${
+              JSON.stringify(value)
+            }, not a boolean — the menu preselects on \`default: true\` alone, `
             + `so any other spelling never preselects and reports nothing`,
         });
         continue;
