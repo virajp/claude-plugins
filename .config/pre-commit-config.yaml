@@ -126,7 +126,7 @@ repos:
         name: "npm→pnpm/bun hook tests"
         entry: "mise x -- mise run p:plugins:npm-normalize-test"
         language: "system"
-        files: "^plugins/stackgen/stacks/package-manager/pnpm/hooks/"
+        files: "^plugins/stackgen/tools/pnpm/hooks/"
         pass_filenames: false
       - id: plugins-marketplace
         name: "Marketplace manifest matches the plugin manifests"

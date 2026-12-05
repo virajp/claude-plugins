@@ -436,7 +436,7 @@ staged plugin loads in the next **restarted** session. Public second — the tag
 only at release. A plan records each project's release level, and `/vwf:execute`
 raises it at landing in `.config/bootstrap/releases.toml`, which the release
 tasks read and clear through `_scripts/local.py` (not `bootstrap config`: the
-engine is a macOS binary and `deps-update.yml` runs on Linux). Each release is
+engine is a macOS binary). Each release is
 a `[release.<project>.<kind>]` table of `.config/bootstrap/repo.toml`, and
 bootstrap ships its task `release:<project>:<kind>`, which runs the own task
 with fixed arguments: `release:vwf:production` and
@@ -452,9 +452,8 @@ makes one commit `ops: release <tag>` on `develop`, lands it on `main` and tags
 `p:plugins:release`, `p:i:release` or `p:site:release`** — always; no plan
 carries a release step.
 
-The mise environment split, the four workflows and why `deps-update.yml`
-dispatches rather than calls `release.yml`, the supply-chain settings and the
-one-time npm setup are [`.claude/docs/ci-and-releases.md`][ci]. The release
+The mise environment split, the three workflows, the supply-chain settings and
+the one-time npm setup are [`.claude/docs/ci-and-releases.md`][ci]. The release
 ritual itself is the [`release`][rel] skill — run `/release`.
 
 ## Hooks

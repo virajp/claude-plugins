@@ -32,7 +32,7 @@ uninstalled here; the exception is a merge that stops on a **conflict**, whose
 resolution ends in a real commit. Remotely, the `protected-branches` ruleset
 blocks force-push and deletion on both branches, and `release-tags` does the
 same for `refs/tags/*-v*`. Neither requires a PR or a green check, so the
-`release:*` tasks and `deps-update.yml` all still push directly.
+`release:*` tasks still push directly.
 
 **The landing model is per branch.** `repo.branches.<b>.landing` — the
 `[branches.<b>]` table of `.config/bootstrap/repo.toml` — sets how a branch
@@ -55,8 +55,8 @@ run `p:plugins:release --plugin <name>`, `release:installer:production` runs
 `release:site:production` runs `p:site:release`; `--dry-run` on a `release:*`
 task only prints the command. The three own tasks share one flow, `release()` in
 `.config/mise/tasks/_scripts/local.py`, which reads and clears the levels itself
-(tomllib and a line edit, not `bootstrap config`: the engine is a macOS binary
-and `deps-update.yml` runs on Linux). It reads only the project's own key, runs
+(tomllib and a line edit, not `bootstrap config`: the engine is a macOS binary).
+It reads only the project's own key, runs
 from `develop` on a clean tree, bumps the project from its **last tag** by the
 recorded level — never below the manifest, which is the floor — runs the
 project's preflight (`p:i:test`, `p:site:check`; none for a plugin), clears the
@@ -176,8 +176,8 @@ loads the working tree for that session, no install and no cache.
   permission.
 - **`release.yml`** — publishes `@virajp.dev/claude-plugins` to npm via **OIDC
   trusted publishing** (no stored token, provenance automatic). Triggered two
-  ways: a pushed `installer-v*` tag, or `workflow_dispatch` — which is also how
-  `deps-update.yml` publishes. Plugin tags never reach it; see The branch model
+  ways: a pushed `installer-v*` tag, or `workflow_dispatch`. Plugin tags never
+  reach it; see The branch model
   above. **Every publish path must enter through this file** (see below). It
   sets up mise (`MISE_ENV=ci`), checks out the triggering ref, verifies the tag
   matches `package.json` (whenever that ref is a tag),
@@ -187,36 +187,6 @@ loads the working tree for that session, no install and no cache.
   fail) if that version is already on npm, so tag re-points, dispatch retries,
   and re-runs are safe. **Publishing uses the npm CLI; everything else stays
   pnpm.** The local `p:i:publish` task mirrors the gates + `npm publish`.
-- **`deps-update.yml`** — monthly cron (+ manual dispatch): `pnpm update`
-  (bounded by the cooldown below); if anything changed, `osv-scanner` gates on
-  any known-vulnerable package, then it cuts a **patch release** — raising
-  `installer` to `PATCH` in `.config/bootstrap/releases.toml` the way a landing
-  plan does (through `_scripts/local.py`, since the engine does not run on
-  Linux),
-  committing the refresh and that level on **`develop`**, failing on a dirty
-  tree before anything is pushed, pushing `develop` with `-u` (`git:merge:main`
-  reads `develop@{u}`), pointing a local `main` at `origin/main` with
-  `git branch -f`, then running `mise run release:installer:ci` — which bumps,
-  commits, merges with `git:merge:main` and makes an annotated, unsigned tag,
-  with no tag push and no watch — and pushing the tag. It takes the same
-  merge-only route a human does. It
-  then **delegates the npm publish by dispatching `release.yml` on the new tag**
-  (`gh workflow run release.yml
-  --ref <tag>`, using the built-in
-  `GITHUB_TOKEN` and the job's `actions: write` grant) rather than publishing
-  inline.
-
-  **Why a dispatch and not `workflow_call`.** npm allows only **one Trusted
-  Publisher per package**, and it validates the **entry-point** workflow's
-  filename — not the workflow that actually runs `npm publish`. `workflow_call`
-  therefore does *not* work: this repo shipped it that way for two months and
-  both monthly runs died at the publish step with `ENEEDAUTH`, because npm saw
-  `deps-update.yml` and matched nothing. A dispatch makes `release.yml` the
-  entry point, so the single Trusted Publisher authorizes it. The tag push alone
-  cannot trigger `release.yml` — refs pushed with `GITHUB_TOKEN` don't start
-  workflow runs — but **`workflow_dispatch` and `repository_dispatch` are
-  explicit exceptions to that rule**, so no PAT or GitHub App token is needed.
-  The dispatch is fire-and-forget: the `release.yml` run is the publish record.
 - **`site.yml`** — builds and deploys the website at
   `claude-plugins.virajp.dev`, the Astro site under `site/`, served from
   Cloudflare Workers Static Assets. Two jobs. **`build`** is the gate: it runs
@@ -244,7 +214,7 @@ loads the working tree for that session, no install and no cache.
 ## Supply-chain settings
 
 `pnpm-workspace.yaml` sets **`minimumReleaseAge`** (a publish cooldown, in
-minutes) so neither installs nor the monthly update adopt brand-new —
+minutes) so installs do not adopt brand-new —
 potentially compromised — releases.
 
 ## One-time manual setup (not automatable here)
@@ -255,8 +225,8 @@ published cannot be configured at all, so the first version under a new name is
 published **by hand** (`mise run p:i:build && mise run p:i:publish` under the
 user's npm login) and the publisher is added afterwards. The workflow-filename
 field takes a **single file** and a package has **exactly one** Trusted
-Publisher — set it to `release.yml` only (not a comma-separated list, and not
-`deps-update.yml`, which publishes by *dispatching* `release.yml`). A mismatch
+Publisher — set it to `release.yml` only (not a comma-separated list). A
+mismatch
 surfaces only at publish time as `ENEEDAUTH`. Until configured, `release.yml`
 cannot publish.
 

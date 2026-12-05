@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
 
-HOOK = "plugins/stackgen/stacks/package-manager/pnpm/hooks/npm-normalize.sh"
+HOOK = "plugins/stackgen/tools/pnpm/hooks/npm-normalize.sh"
 
 # (input, expected); expected == input means the hook must not change it.
 PNPM = [

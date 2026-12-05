@@ -9,8 +9,8 @@
 # USAGE flag "--dry-run" help="print the last tag, the level and the version it releases; change nothing"
 
 # The task of [release.installer.production] and, with --ci, of
-# [release.installer.ci] in .config/bootstrap/repo.toml. deps-update.yml
-# runs the ci kind. The steps are in _scripts/local.py (release).
+# [release.installer.ci] in .config/bootstrap/repo.toml. The steps are in
+# _scripts/local.py (release).
 
 import os
 import sys

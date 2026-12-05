@@ -101,8 +101,8 @@ level per project — `NONE`, `PATCH`, `MINOR` or `MAJOR` — and `/vwf:execute`
 raises it at landing in `.config/bootstrap/releases.toml` (`format = 3`, then
 one `<project> = "LEVEL"` line each), the highest level winning. The release
 tasks read and clear it through `.config/mise/tasks/_scripts/local.py`, not
-`bootstrap config`, because the engine is a macOS binary and `deps-update.yml`
-runs on Linux. All three share one flow, `release()` in that module:
+`bootstrap config`, because the engine is a macOS binary. All three share one
+flow, `release()` in that module:
 
 - **The base is always the project's last tag** — `<name>-v*`, `installer-v*`,
   `site-v*` — never the manifest.
@@ -195,10 +195,9 @@ for reachability.
 
 `--ci` (the task `release:installer:ci`) runs the same bump, commit and merge,
 then makes an annotated, unsigned tag with `git tag --annotate` and stops, with
-no push of the tag and no watch. `deps-update.yml` runs it, having raised the
-installer to `PATCH` and committed the refresh first, then pushes the tag and
-dispatches `release.yml` — a tag a bot pushes cannot start a workflow. Do not
-run it by hand.
+no push of the tag and no watch. No workflow runs it now. A caller in CI must
+push the tag and dispatch `release.yml` itself — a tag a bot pushes cannot
+start a workflow. Do not run it by hand.
 
 ### 2. Cut the GitHub Release
 
@@ -275,10 +274,9 @@ release.
 
 - **npm allows exactly one Trusted Publisher per package, and it validates the
   entry-point workflow's *filename*** — so it is set to `release.yml` only.
-  `workflow_call` therefore does **not** work: the repo shipped it that way for
-  two months and both monthly runs died at the publish step with `ENEEDAUTH`,
-  because npm saw `deps-update.yml` and matched nothing. `deps-update.yml`
-  publishes by **dispatching** `release.yml` on the new tag.
+  `workflow_call` therefore does **not** work: npm sees the calling workflow's
+  filename, matches nothing and fails the publish with `ENEEDAUTH`. A workflow
+  that publishes **dispatches** `release.yml` on the new tag.
 - **Refs pushed with `GITHUB_TOKEN` do not start workflow runs** — but
   `workflow_dispatch` and `repository_dispatch` are explicit exceptions, which
   is why no PAT or GitHub App token is needed. The dispatch is fire-and-forget;
