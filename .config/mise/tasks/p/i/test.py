@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Smoke-test the built installer CLI (non-mutating)"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # Tests the built bin/, not the source: see installer/CLAUDE.md. The
 # invocations never change anything: each exits before an install runs.

@@ -5,7 +5,7 @@
 # ///
 # MISE description="Check or sort the keys of the package.json files"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--debug" help="emit debug logs"
 # USAGE flag "--fix" help="apply fixes"
 # USAGE arg "[files]" var=#true help="the files to format; only the package.json files are used; the default is the whole tree"

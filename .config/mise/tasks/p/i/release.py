@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Release the installer: bump it from its level, land develop on main, tag main and watch release.yml"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--ci" help="CI mode: make the tag and stop; the workflow pushes it and starts release.yml"
 # USAGE flag "--dry-run" help="print the last tag, the level and the version it releases; change nothing"
 

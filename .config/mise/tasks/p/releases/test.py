@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Unit-test the version and level functions of _scripts/local.py (table-driven)"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # Each file case runs in a temporary folder; .config/bootstrap/releases.toml
 # is never touched.

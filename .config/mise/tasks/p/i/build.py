@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Bundle installer/ into bin/ and verify the publishable package"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import os
 import subprocess

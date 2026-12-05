@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Generate plugins/stackgen/stacks/inventory.md from the stacks tree (--check to assert freshness)"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # Runs the TypeScript directly: node 22.6 or newer strips the types.
 # The arguments (--check) pass through; deliberately not a # USAGE flag.

@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Type-check, build and link-check the website (the site gate)"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The site gate: what the wave gate and release:site:production run.
 

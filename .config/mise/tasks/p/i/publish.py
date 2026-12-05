@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Publish the installer to npmjs.org"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--dry-run" help="run all checks and packaging without publishing"
 
 # The local fallback: prefer release:installer:production, so CI publishes

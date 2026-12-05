@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Build the website and its search index into site/dist"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import os
 import sys

@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Run the website's dev server"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The arguments pass through to astro dev.
 

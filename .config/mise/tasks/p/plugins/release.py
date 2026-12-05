@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Release one plugin: bump it from its level, land develop on main, and tag main"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--plugin <name>" required=#true help="the plugin to release, for example vwf"
 # USAGE flag "--dry-run" help="print the last tag, the level and the version it releases; change nothing"
 
