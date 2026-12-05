@@ -313,9 +313,8 @@ and a line edit (`read_level` refuses an unknown value), and `release_target`
 turns a tag and a level into the next version through `next_version`, with the
 manifest as its floor. `release()` is the one release flow the three release
 tasks call. The release tasks and `p:releases:test` import it with the preamble
-of a bootstrap task; `deps-update.yml` imports it too, to raise the installer's
-level, because the bootstrap engine is a macOS binary and the workflow runs on
-Linux. `helpers.py` is bootstrap's and is replaced on every sync, `local.py` is
+of a bootstrap task. `helpers.py` is bootstrap's and is replaced on every sync,
+`local.py` is
 the repo's and never is — and nothing a pack lands may import it.
 
 `p:plugins:check` is deliberately much smaller than the checker it replaced, and
