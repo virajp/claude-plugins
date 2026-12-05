@@ -14,8 +14,7 @@
 #
 # The release levels of .config/bootstrap/releases.toml: read_level,
 # raise_level, clear_level. The file is read and written here, not with
-# `bootstrap config`, because the engine is a macOS binary and
-# deps-update.yml runs on Linux.
+# `bootstrap config`, because the engine is a macOS binary.
 #
 # release(): the one release flow of the four projects (vwf, stackgen,
 # installer, site). The [release.<project>.production] tables of
