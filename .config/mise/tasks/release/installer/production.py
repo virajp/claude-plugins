@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Release installer (production) with its task p:i:release"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--dry-run" help="print what the release does, and change nothing"
 
 # The task of [release.installer.production] in .config/bootstrap/repo.toml.
