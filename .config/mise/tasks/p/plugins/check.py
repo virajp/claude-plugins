@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Static validation of the authored plugins/ tree"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import glob
 import os

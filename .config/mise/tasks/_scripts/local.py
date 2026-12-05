@@ -5,7 +5,7 @@
 # ///
 # MISE description="This repo's own library for the release tasks"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # This repo's own library; nothing that bootstrap ships may import it.
 #

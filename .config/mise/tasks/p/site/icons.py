@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Rasterize the favicon set from public/brand/vwf-favicon.svg"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import os
 import shutil

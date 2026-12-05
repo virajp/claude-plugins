@@ -5,7 +5,7 @@
 # ///
 # MISE description="The scripts project's own tasks - none written yet"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # PLACEHOLDER
 
 import os

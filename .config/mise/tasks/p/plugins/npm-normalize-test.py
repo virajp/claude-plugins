@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Unit-test the npm-normalize hook (table-driven)"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # Runs under the system sed on purpose: the hook must work with BSD sed.
 

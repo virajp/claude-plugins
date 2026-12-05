@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Stage changed plugins into the dev marketplace under an X.Y.Z+N version and update the local install"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--plugin <name>" help="stage only this plugin; the default is each plugin"
 
 # Releases nothing. The task of [release.<plugin>.local] in

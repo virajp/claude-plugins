@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Release the website: bump it from its level, land develop on main, tag main and watch site.yml"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--dry-run" help="print the last tag, the level and the version it releases; change nothing"
 
 # The task of [release.site.production] in .config/bootstrap/repo.toml.
