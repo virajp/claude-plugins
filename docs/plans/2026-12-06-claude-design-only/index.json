@@ -882,5 +882,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/claude-design-only",
+    "log": "~/Library/Caches/vwf/claude-plugins/2026-12-06-claude-design-only.jsonl"
+  }
 }
