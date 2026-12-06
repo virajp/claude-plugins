@@ -4,11 +4,10 @@
 
 What this tree ships, rendered from the tree itself: every `<type>/<slug>/pack.yaml`
 under `stacks/`, every `bundles/<slug>.md` frontmatter, the kind headings in
-`../assets/kinds.md`, every `../tools/<slug>/tool.yaml` and every
-`../design-tools/<tool>/tool.yaml`. The narrative is [`readme.md`](readme.md); the
-shape of a pack is `../assets/pack-format.md`.
+`../assets/kinds.md` and every `../tools/<slug>/tool.yaml`. The narrative is
+[`readme.md`](readme.md); the shape of a pack is `../assets/pack-format.md`.
 
-**51 packs, 62 bundles, 9 kinds, 18 tool entries, 3 design tools.**
+**51 packs, 62 bundles, 9 kinds, 18 tool entries.**
 
 ## Kinds
 
@@ -169,11 +168,3 @@ shape of a pack is `../assets/pack-format.md`.
 | `tsconfig` | 1.0.0 | `node`, `bun` |
 | `typescript` | 1.0.2 | `node`, `bun` |
 | `uv` | 1.0.0 | `python` |
-
-## Design tools
-
-| Tool | Name | Version |
-| ---- | ---- | ------- |
-| `claude-code` | Claude Code | 1.1.0 |
-| `lovable` | Lovable | 1.0.0 |
-| `stitch` | Google Stitch | 1.0.0 |

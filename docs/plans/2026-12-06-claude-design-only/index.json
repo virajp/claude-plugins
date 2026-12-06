@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-06 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-06T18:24Z in .worktrees/claude-design-only"
   },
   "consent": {
     "merge": true,
@@ -135,11 +135,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-06T18:25:05.080Z",
+      "ended": "2026-12-06T18:30:12.522Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -426,8 +426,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-06T18:25:05.043Z",
       "ended": ""
     },
     {

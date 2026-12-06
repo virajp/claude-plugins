@@ -130,8 +130,8 @@ describe("the generated marketplace manifest", () => {
 
   it("does not copy the MCP or LSP server declarations across", () => {
     // Claude reads both from the installed bundle. A second copy in the
-    // marketplace is a copy that drifts, and `design-tools`, `flutter` and
-    // `typescript` are the three that would carry one.
+    // marketplace is a copy that drifts, and `flutter` and `typescript` are
+    // the two that would carry one.
     for (const entry of parsed.plugins) {
       expect(entry["mcpServers"], entry["name"] as string).toBeUndefined();
       expect(entry["lspServers"], entry["name"] as string).toBeUndefined();
