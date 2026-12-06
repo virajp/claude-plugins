@@ -6,7 +6,7 @@ description: Diff the repo's materialized entries — the .claude/ tree and
   generated component), presenting the delta for consent — the explicit
   re-sync that makes drift visible without ever overwriting silently. Also
   diffs the generated local plugin on this machine, and converts, once, a
-  lockfile written before tool knowledge and design tools. Run after
+  lockfile written before tool knowledge. Run after
   upgrading stackgen,
   or any time you want to see how far the repo's copies have drifted;
   /vwf:setup also invokes it, on consent, to convert old lock rows.
@@ -56,8 +56,8 @@ ever happens on the user's say-so.
    the tools stackgen asked bootstrap for — is inventoried here and diffed
    at step 2.
 
-   **The conversion, once.** A lockfile written before tool knowledge and
-   design tools holds rows of the retired kinds. Sync converts them before
+   **The conversion, once.** A lockfile written before tool knowledge holds
+   rows of the retired kinds. Sync converts them before
    anything else, with no consent line of its own — it lands nothing and
    deletes nothing — and the report lists each change:
 
@@ -65,11 +65,10 @@ ever happens on the user's say-so.
      `pack/package-manager/<slug>@<v>` or `pack/toolchain-gate/<slug>@<v>`
      becomes `tool/<slug>@1.0.0`, its component `tool/<slug>`, the file kept
      and its hash unchanged;
-   - a row whose source is `pack/design-tool/<tool>@<v>` is removed, and the
-     tool is offered for `vwf-tools` on step 5's tier-3 line, as
-     materializing installs it; its old `.claude/skills/design-import-*`
-     files are left in place and reported, and are the repo's own from then
-     on;
+   - a row whose source is `pack/design-tool/<tool>@<v>` is removed, and
+     nothing is offered for `vwf-tools`; its old
+     `.claude/skills/design-import-*` files are left in place and reported,
+     and are the repo's own from then on;
    - a row whose source is `pack/addon/<slug>@<v>` is removed, with any
      `bootstrap.plugins` record whose components are all addon refs; the
      files are left in place, nothing is sent to bootstrap, and the plugin
@@ -189,10 +188,15 @@ ever happens on the user's say-so.
      6 with no prompt, and the report names the rewrite. The repo's servers
      then merge behind the normal tier-3 line, as a first write when
      `vwf-tools` does not exist.
-   Then the diff — of LSP keys and design tools only; sync subtracts and
-   offers no MCP key. No `local_plugin` block, no server in
-   `data.servers` of `mise x -- bootstrap lsp --json` and no design tool a
-   project of `.config/vwf.yaml` names
+   - **The retired design tools leave `vwf-tools`.** On the conversion and
+     on every run that finds them, from any lock state, sync removes every
+     `design-tool:<tool>` key from `claims.json` and the `design-import-*`
+     role skills and `design-session` from `vwf-tools`' `skills/`, on step
+     5's tier-3 line, said in one line; the removal bumps the `vwf-tools`
+     version and prints the update pair, as any manifest change does.
+   Then the diff — of LSP keys only; sync subtracts and offers no MCP key.
+   No `local_plugin` block and no server in `data.servers` of
+   `mise x -- bootstrap lsp --json`
    → skip the rest of this step; this repo has never written to the
    machine and a sync must not start. Otherwise read
    `~/.claude/plugins/local/vwf-tools/.claude-plugin/plugin.json` and
@@ -214,10 +218,7 @@ ever happens on the user's say-so.
      key alone, deletes the key only when no repo claims it, and
      touches no other repo's;
    - a key the manifest holds that this repo does not claim — invisible
-     here, always. It is another repo's, or the user's;
-   - a design tool a project names that this repo does not claim yet, or
-     whose files this stackgen ships differently — **offer** it; a claimed
-     design tool no project names any more — offer removal by subtraction.
+     here, always. It is another repo's, or the user's.
 
    Everything in this step is **outside the repo and outside the commit**;
    only the `local_plugin` block moves with the lockfile.
@@ -245,7 +246,7 @@ ever happens on the user's say-so.
    - the bootstrap delta of step 2 — each instruction as it will be sent,
      on the terms of step 6 of the bootstrap handoff;
    - anything from step 4 or the conversion — the **tier-3** line, LSP
-     servers and design tools only, which shows
+     servers and the retired design tools' removal only, which shows
      each server's full declaration (`command`, `args`, the `env` keys and
      their values), says plainly that it writes to this machine outside the
      repo and that a server landing in `vwf-tools` starts in every repo on
@@ -310,6 +311,6 @@ ever happens on the user's say-so.
   the machine's shared file, not a repo copy, so a stale key there is
   another repo's problem rather than a note the user can ignore. Removal
   drops only this repo's claims, and a key leaves the plugin only when no
-  repo claims it; the directory and the
-  registration go only when subtracting leaves no server and no design tool
-  at all, and only after the user confirms the two printed commands.
+  repo claims it; the directory and the registration go only when
+  subtracting leaves no server at all, and only after the user confirms the
+  two printed commands.

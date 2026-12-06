@@ -4,8 +4,7 @@ description: Return one stackgen stack as a vwf template payload — reading the
   materialized entry from the target repo's .claude/ tree, or, on a first pin,
   reading the bundle's bootstrap tools and knowledge packs and dispatching
   per pack (shipped packs copied, @generated refs generated), with the tool
-  knowledge those tools call for, behind a consent gate; a design-tool pin
-  installs that tool into the local plugin vwf-tools. Invoked by /vwf:setup,
+  knowledge those tools call for, behind a consent gate. Invoked by /vwf:setup,
   which materializes a first pin, and by /vwf:plan and /vwf:execute, which
   fetch an already-materialized entry. /vwf:setup also calls it to remove
   a component or a server key, and to reconcile this repo's claims — not a
@@ -43,16 +42,7 @@ re-run**.
    **Stop — never regenerate, never diff.** Drift against packs and tool
    knowledge is `/stackgen:stackgen-sync`'s job, on the user's clock — and it
    acts per component.
-2. **A design tool?** A slug naming a folder of
-   `${CLAUDE_PLUGIN_ROOT}/design-tools/` that holds a `tool.yaml` is a
-   `design`-axis pin. It lands nothing in the repo: the tool installs into
-   the local plugin `vwf-tools`
-   ([the materializer](references/materializer.md#the-design-tools)), and the
-   call returns the payload from the plugin's own folder — `axis: design`,
-   `name` from `tool.yaml`, the tool's `conventions.md` as `conventions:`. A
-   tool this repo already claims in `vwf-tools` is the plain read: no gate,
-   no write.
-3. **A first pin? Read the recorded composition.** The slug names a **bundle
+2. **A first pin? Read the recorded composition.** The slug names a **bundle
    file**: `${CLAUDE_PLUGIN_ROOT}/stacks/bundles/<slug>.md`, a shipped
    bundle, or `.claude/stackgen/bundles/<slug>.md` in the target repo, a repo
    bundle `/stackgen:stackgen-stack-menu compose:` wrote. Its frontmatter
@@ -64,7 +54,7 @@ re-run**.
    would silently produce a different stack than the one the user picked.
    A combination no bundle covers is composed first, through the menu's
    `compose:` verb, never inferred here.
-4. **Dispatch.** Each pack ref with a shipped pack
+3. **Dispatch.** Each pack ref with a shipped pack
    (`stacks/<type>/<slug>/pack.yaml`) is a copy — read
    [the materializer](references/materializer.md). Each `@generated` ref
    is a generation — read [the generator](references/generator.md):
@@ -74,15 +64,15 @@ re-run**.
    the replacement, never the generator. Beside the packs, the
    materializer selects the **tool knowledge** the tools call for
    ([the materializer](references/materializer.md#tool-knowledge)), takes
-   the LSP servers from `bootstrap lsp --json`, and installs the design tool
-   each project's `design` names. The whole composition then lands
+   and the LSP servers from `bootstrap lsp --json`. The whole composition
+   then lands
    **once** through the materializer — one dry-run plan, one consent, one
    commit — with the template entry recording the bundle's `tools:` and
    `packs:` and the lockfile recording every landing per component, so a
    later re-sync can act on one component alone. Return the payload from
    the freshly materialized entry.
-5. **Anything else is reported and skipped, never a guess.** A slug with no
-   materialized entry, no design tool and no bundle file — on any axis, a pin
+4. **Anything else is reported and skipped, never a guess.** A slug with no
+   materialized entry and no bundle file — on any axis, a pin
    whose bundle was removed among them — returns one line, **skipped**,
    naming the slug, the bundles that do exist and the menu's `compose:`
    verb. It is never an error, and a pack ref inside a bundle whose pack no
@@ -99,12 +89,10 @@ component out, and the one `/vwf:setup` reaches to do it. It skips the
 resolution order and returns no payload: one line, **removed** or
 **declined**. It has two forms:
 
-- **`remove: <slug>`** — any materialized slug, on any axis: a pin whose
-  bundle was removed, a re-pinned design tool. It deletes the component with
-  all its records and keys, MCP ones included; for a design tool, it drops
-  this repo's claim on that tool in `vwf-tools`. A slug the lockfile does not
-  record and `vwf-tools` does not hold for this repo has nothing to remove,
-  and the call says so.
+- **`remove: <slug>`** — any materialized slug, on any axis, such as a pin
+  whose bundle was removed. It deletes the component with all its
+  records and keys, MCP ones included. A slug the lockfile does not record
+  has nothing to remove, and the call says so.
 - **`remove: key <name>`** — deletes one server key from the `vwf-tools`
   manifest and `claims.json`, whichever repos claim it, and returns the removed
   key name. It edits no lockfile and commits nothing. `/vwf:setup`'s machine
@@ -126,13 +114,13 @@ is [the materializer](references/materializer.md#removing-a-component).
 `/stackgen:stackgen-stack-template reconcile-claims:` takes no slug.
 `/vwf:setup` makes the call once per run in the base repo, because a claim
 dropped on another machine reaches this one by a pull: the lockfile no longer
-records the LSP server, or `.config/vwf.yaml` no longer names the design tool,
-so no `remove:` call is made, and this repo's claim stays. Every key in
-`claims.json` that claims this repo's path and that the repo no longer records
-loses this repo's claim, behind the normal tier-3 consent, and leaves
-`vwf-tools` only when no repo claims it. It skips the resolution order and
-returns no payload: one line, **removed**, **declined** or **unchanged**. A
-decline changes nothing and is offered again on the next run. The procedure is
+records the LSP server, so no `remove:` call is made, and this repo's claim
+stays. Every key in `claims.json` that claims this repo's path and that the
+repo no longer records loses this repo's claim, behind the normal tier-3
+consent, and leaves `vwf-tools` only when no repo claims it. It skips the
+resolution order and returns no payload: one line, **removed**, **declined**
+or **unchanged**. A decline changes nothing and is offered again on the next
+run. The procedure is
 [the materializer](references/materializer.md#reconciling-this-repos-claims).
 
 ## The payload
@@ -144,10 +132,10 @@ calls for:
 
 ```yaml
 slug: <the requested slug>
-axis: project | backing | deploy | repo | design | cicd | stylesheet
-kind: language-bundle | database | cloud-provider | workspace | capability-provider | ci-system | app-framework | deploy-target | stylesheet # assets/kinds.md — omitted on the design axis
-tools: [ <bootstrap tool name> ] # the bundle's tools:, from the entry's frontmatter — omitted on the design axis
-packs: # the bundle's packs: — the per-component dispatch record; omitted on the design axis
+axis: project | backing | deploy | repo | cicd | stylesheet
+kind: language-bundle | database | cloud-provider | workspace | capability-provider | ci-system | app-framework | deploy-target | stylesheet # assets/kinds.md
+tools: [ <bootstrap tool name> ] # the bundle's tools:, from the entry's frontmatter
+packs: # the bundle's packs: — the per-component dispatch record
   - <type>/<slug>@<pack version> # pack-sourced
   - <type>/<slug>@generated # generated
 platforms: [ <platform> ] # project axis only
@@ -174,9 +162,8 @@ when it does not, the key is omitted and vwf draws its generic frame.
 
 ## Rules
 
-- **Reads are cheap and pure.** Steps 3–4 run at most once per slug per repo;
-  every later fetch is step 1 — a file read — or, for a design tool already
-  claimed, step 2's read of this plugin's folder. `plan` and `execute` fetch
+- **Reads are cheap and pure.** Steps 2–3 run at most once per slug per repo;
+  every later fetch is step 1 — a file read. `plan` and `execute` fetch
   conventions mid-run and must never trigger research, network, or a write.
   The reputation check belongs to generation — where a name is first
   emitted — and never to a read: a materialized entry is returned as it
@@ -210,7 +197,7 @@ when it does not, the key is omitted and vwf draws its generic frame.
 - **Servers never land in a repo.** An LSP server comes from
   `bootstrap lsp --json`, copied unchanged into the generated local plugin,
   `vwf-tools` ([the local plugin](references/local-plugin.md)), which holds
-  LSP servers and the design tools; no pack or generator writes one. **No MCP
+  LSP servers alone; no pack or generator writes one. **No MCP
   server is installed by this skill**: the user owns every MCP install. A
   component that needs one names it in its `conventions.md`'s
   `## MCP servers` section, and the materializer records each line in the
@@ -254,7 +241,7 @@ when it does not, the key is omitted and vwf draws its generic frame.
   `<slug>`, one of the `remove:` forms or `reconcile-claims:`; there is no
   second positional. When the
   line is present every
-  read of `.claude/stackgen/…` in steps 1–4, every write the materializer
+  read of `.claude/stackgen/…` in steps 1–3, every write the materializer
   makes, and the lockfile it keeps
   (`<repo>/.claude/stackgen/lock.yaml`) resolve under that path; absent
   means the current repo. Each repo gets its own independent copies and
@@ -266,8 +253,8 @@ when it does not, the key is omitted and vwf draws its generic frame.
   input beside the catalog paths.
 - **The caller may pass context; this skill never reaches for another
   plugin's files.** vwf passes the principles-catalog paths into the
-  invocation (the design-adapter payload style). If a generation run needs
-  the catalog and none was passed, halt and say so — `${CLAUDE_PLUGIN_ROOT}`
-  names this plugin's root, nothing else's.
+  invocation (the stack-adapter contract's delegation protocol). If a
+  generation run needs the catalog and none was passed, halt and say so —
+  `${CLAUDE_PLUGIN_ROOT}` names this plugin's root, nothing else's.
 - **All writes go through the consent gate and the git workflow** — see the
   materializer. A fetch (step 1) writes nothing, ever.

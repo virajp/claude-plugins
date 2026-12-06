@@ -34,15 +34,6 @@ swift-format, SwiftLint, analysis_options, Ruff). An entry carries
 links, or a bundle names, one of its tools, and an entry naming no tool lands
 in every repo.
 
-**Design tools — `../design-tools/`.** The three import roles are generic
-skills at fixed names — `design-import-screens`,
-`design-import-design-system`, `design-import-conversations` — that read the
-named project's `design` value and follow that tool's reference. Each tool
-folder (`claude-code`, `lovable`, `stitch`) holds its `tool.yaml`,
-`conventions.md`, one `references/<role>.md` per role and any skill only that
-tool has, such as `claude-code`'s `design-session`; all of it installs into
-`vwf-tools`.
-
-**The inventory is [`inventory.md`](inventory.md)** — generated from this tree,
-`../tools/` and `../design-tools/` by `mise run p:plugins:inventory`, never
+**The inventory is [`inventory.md`](inventory.md)** — generated from this tree
+and `../tools/` by `mise run p:plugins:inventory`, never
 typed by hand, and guarded by `--check` in pre-commit and CI.

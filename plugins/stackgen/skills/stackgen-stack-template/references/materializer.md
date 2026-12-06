@@ -1,8 +1,8 @@
 # The Materializer
 
 Read this on a **first pin** — a slug with no
-`.claude/stackgen/templates/` entry yet — on a design-tool pin, and for the
-calls at the end of this file:
+`.claude/stackgen/templates/` entry yet — and for the calls at the end of
+this file:
 [removing a component](#removing-a-component) and
 [reconciling claims](#reconciling-this-repos-claims). It is the one code path
 that writes to a repo, and every write it makes is consent-gated and committed
@@ -290,13 +290,12 @@ once.
    as it will be sent, and for each tool the bundle that names it. A delta
    with no instruction shows no line.
 
-4. **The local plugin — its own gate, and a larger one.** Two things land in
+4. **The local plugin — its own gate, and a larger one.** One thing lands in
    the generated local plugin at `~/.claude/plugins/local/vwf-tools/`
    (`${CLAUDE_PLUGIN_ROOT}/assets/output-tree.md` — the fixed path, the
    manifest shape, the lockfile key): the repo's **LSP servers**, each entry
-   of `data.servers` of `mise x -- bootstrap lsp --json`, copied unchanged,
-   and the **design tools** the repo's projects name
-   ([the design tools](#the-design-tools)). No pack and no generator
+   of `data.servers` of `mise x -- bootstrap lsp --json`, copied unchanged.
+   No pack and no generator
    declares a server. This gate is asked once step 5 has sent the
    bootstrap instructions, so the servers it shows are the ones
    `bootstrap lsp --json` lists then, a server of a tool this landing added
@@ -328,9 +327,8 @@ once.
    - **The manifest write.** Show the exact `lspServers` keys being added,
      each with its full declaration (`command`, `args`, the `env` keys and
      their values) and whether it is new or already
-     present from another repo, and each design tool's files being added.
-     It **merges, never owns** — an existing key the
-     claims file does not list for this repo is left untouched, whatever the
+     present from another repo. It **merges, never owns** — an existing key
+     the claims file does not list for this repo is left untouched, whatever the
      committed lockfile names, and a key another repo already
      contributed is reported, not rewritten. This repo's path joins each key
      in the claims file beside the manifest, in the same step, and each
@@ -438,36 +436,6 @@ component `tool/<slug>` and the source `tool/<slug>@<version>`. An entry
 already landed in this repo by another slug is not landed twice: its records
 stay with the slug that landed it.
 
-## The design tools
-
-`${CLAUDE_PLUGIN_ROOT}/design-tools/` holds three generic role skills,
-`skills/design-import-screens/`, `skills/design-import-design-system/` and
-`skills/design-import-conversations/`, and one folder per tool: `tool.yaml`,
-`conventions.md`, one `references/<role>.md` per role, and `skills/` for a
-skill only that tool has, such as `claude-code`'s `design-session`. Nothing
-of it lands in the repo: it installs into `vwf-tools`.
-
-1. **Which tools.** A design-tool pin names one; a bundle materialization
-   takes each tool a `projects.<name>.design` value of `.config/vwf.yaml`
-   names. A tool no project names is not installed.
-2. **What lands**, under `~/.claude/plugins/local/vwf-tools/`:
-   the three role skills as `skills/<role>/`, once, whatever the tool;
-   each tool's `references/<role>.md` as
-   `skills/<role>/references/<tool>.md`; and each skill of the tool's
-   `skills/` as `skills/<skill>/`. A tool already present is not added
-   twice; this repo's claim is added to it.
-3. **Claims and version.** The tool's files join `claims.json` under the key
-   `design-tool:<tool>`, as an LSP key does
-   ([the local plugin](local-plugin.md#the-claims-file)): a repo whose
-   projects name the tool claims it. Adding or removing them bumps the
-   `vwf-tools` version and prints the update pair. The role skills stay while
-   any `design-tool:` key is claimed.
-4. **The gate** is step 4's manifest-write item: each tool with every file
-   it adds, and whether it is new or already present from another repo.
-
-The repo's claim is read from `.config/vwf.yaml`, never from the lockfile,
-which records no design tool.
-
 ## Removing a component
 
 `remove:` takes two forms, in the current repo or the one a `repo:` line
@@ -475,11 +443,9 @@ names — `/vwf:setup` calls it once inside each member repo, the way it
 materializes members, and it takes no repo argument of its own. `/vwf:setup`
 is the caller.
 
-- **`remove: <slug>`** takes out one materialized slug, on any axis: a
-  component whose pack was removed, a re-pinned design tool. It deletes the
-  component with all its records and keys, MCP ones included. For a design
-  tool it drops this repo's `design-tool:<tool>` claim, by the local
-  plugin's subtraction.
+- **`remove: <slug>`** takes out one materialized slug, on any axis, such
+  as a component whose pack was removed. It deletes the component
+  with all its records and keys, MCP ones included.
 - **`remove: key <name>`** deletes one server key from the `vwf-tools`
   manifest and its entry from `claims.json`, whichever repos claim it, and
   returns the removed key name. It touches no lockfile and commits nothing.
@@ -496,9 +462,8 @@ question. A call without one asks its own consent at step 3.
    slug. Every `local_plugin` key
    [a slug leaving](local-plugin.md#removal--by-subtraction) subtracts, its
    MCP keys included, and the component's `required_mcp_servers` records.
-   For a design tool, this repo's `design-tool:<tool>` claim. The
-   `key` form collects the one named key alone, with no lockfile read. Nothing
-   outside the lockfile and that claim is ever in the set. The lockfile is
+   The `key` form collects the one named key alone, with no lockfile read.
+   Nothing outside the lockfile is ever in the set. The lockfile is
    committed, so a
    recorded path is not trusted for being recorded: one that is absolute, climbs
    out with `..`, or whose parent directory resolves outside the repo root once
@@ -538,8 +503,7 @@ question. A call without one asks its own consent at step 3.
 the base repo, after its `remove:` calls. It is for an LSP server dropped on
 another machine: after a pull this repo's lockfile no longer records the
 server, so no `remove:` call is made, while this machine's claims file still
-holds this repo's claim — and for a design tool `.config/vwf.yaml` no longer
-names. It acts on LSP and `design-tool:` keys only: an MCP key in the manifest
+holds this repo's claim. It acts on LSP keys only: an MCP key in the manifest
 or the claims file, and an MCP record in the lockfile, are ignored and not
 reported — `/vwf:setup`'s machine cleanup removes them through
 `remove: key <name>`. It returns no payload: one line, **removed**,
@@ -548,10 +512,8 @@ reported — `/vwf:setup`'s machine cleanup removes them through
 1. **Collect what the claims file holds.** Every `lspServers` key in
    `claims.json` under `~/.claude/plugins/local/vwf-tools/.claude-plugin/`
    whose list holds this repo's path and that the lockfile's
-   `local_plugin.lsp_servers` does not name, and every `design-tool:<tool>`
-   key whose list holds this repo's path and whose tool no
-   `projects.<name>.design` of `.config/vwf.yaml` names. No claims file, or
-   no such key →
+   `local_plugin.lsp_servers` does not name. No claims file, or no such
+   key →
    no gate and no write: return **unchanged**.
 2. **The migration comes first**, when a key is in the set and
    `~/.claude/plugins/local/stackgen-lsp/` exists. Declined or stopped, now or
@@ -595,7 +557,7 @@ reported — `/vwf:setup`'s machine cleanup removes them through
   `~/.claude/plugins/local/vwf-tools/`, behind the tier-3
   gate. **Server configuration never lands in the repo** whatever the
   source ships; an LSP server goes from `bootstrap lsp --json` to the local
-  plugin, and the design tools go there too. **No
+  plugin. **No
   MCP server lands anywhere**: the user installs it. A repo's `.mcp.json` is
   never written, and no declaration is ever copied out of it.
 - **The `config/` tier is what a pack declares, and no more.** The

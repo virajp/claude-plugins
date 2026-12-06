@@ -73,9 +73,8 @@ The closed list. A component is exactly one of:
   differently, and the framework pack must not decide it for them. Pinned
   per project, and asked only of a project declaring a `site` or `webapp`
   platform. Composes into a Stylesheet-Bundle.
-- **A design tool is no type** since 2026-11-15: it is a folder of
-  `${CLAUDE_PLUGIN_ROOT}/design-tools/`, installed into the local plugin
-  `vwf-tools`. Nor is `addon`, a retired pack type the checker refuses.
+- **`design-tool` and `addon` are retired pack types** the checker refuses.
+  stackgen ships no design tool.
 
 ## Categories
 
@@ -186,14 +185,13 @@ A bundle is rooted per kind (`${CLAUDE_PLUGIN_ROOT}/assets/kinds.md`):
   condition rather than a property of the bundle, and listing platforms
   here would make the same pack read as a different answer per platform.
 
-The CI- and Stylesheet-Bundles share a property with the design tools that
-nothing else here has, and it is what makes the **tool axes** (`design`,
-`cicd`, `stylesheet`) cheap: **the slug is the token the project config
-already holds** — a bundle's slug, or a design tool's folder name. Picking
-from the menu and writing `projects.<name>.design` are one act rather than two
-that can disagree. They exist because a template no menu can offer is not an
-error — it is invisible, which is how a CI-system pack shipped that nothing
-could ever materialize.
+The CI- and Stylesheet-Bundles share a property that nothing else here has,
+and it is what makes the **tool axes** (`cicd`, `stylesheet`) cheap: **the
+slug is the token the project config already holds** — the bundle's slug.
+Picking from the menu and writing `projects.<name>.stylesheet` are one act
+rather than two that can disagree. They exist because a template no menu
+can offer is not an error — it is invisible, which is how a CI-system pack
+shipped that nothing could ever materialize.
 - A **Workspace-Bundle** is the package-manager tool that installs and locks
   the repo's members plus a `build-orchestrator` component where the repo has
   one — the one composition on the **`repo`** axis: `repo.stack.template` is

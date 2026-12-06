@@ -14,7 +14,7 @@ Server configuration stays **excluded from the repo**: a language server
 is a plugin-manifest feature no project file can express, so no `.claude/`
 artifact and no project file can carry one. The servers are bootstrap's —
 `bootstrap lsp --json` prints them — and what provides one is the local
-plugin, which holds LSP servers and the design tools, nothing else.
+plugin, which holds LSP servers, nothing else.
 
 The template payload carries no language facts, no package manager, no
 lockfile and no harness: a language's facts, its package manager and its
@@ -57,24 +57,16 @@ constraint bound to a glob is a rule. The kind definitions
 An LSP server can only be declared in a plugin manifest, so the one way to
 provide one is to **be** a plugin. stackgen generates `vwf-tools`, the one local
 plugin that holds every LSP server this machine's repos materialized — each
-copied unchanged from `data.servers` of `bootstrap lsp --json` — and the
-design tools their projects name, and registers it with Claude:
+copied unchanged from `data.servers` of `bootstrap lsp --json` — and
+registers it with Claude:
 
 ```text
 ~/.claude/plugins/local/vwf-tools/
 ├── .claude-plugin/
 │   ├── plugin.json       # lspServers, union across the user's stacks
 │   ├── marketplace.json  # a single-plugin directory marketplace, also vwf-tools
-│   └── claims.json       # server key or design-tool:<tool> -> the absolute repo paths that claim it
-└── skills/
-    ├── <role>/SKILL.md            # the three design-import role skills, once
-    ├── <role>/references/<tool>.md  # each claimed design tool's reference for that role
-    └── <skill>/                   # a skill only one design tool has, such as design-session
+│   └── claims.json       # server key -> the absolute repo paths that claim it
 ```
-
-The design tools come from `${CLAUDE_PLUGIN_ROOT}/design-tools/`: a role skill
-reads the named project's `design` value and follows that tool's reference in
-its own folder. Nothing of a design tool lands in a repo.
 
 Registration is two commands, and **stackgen prints them and asks — it never
 runs them unprompted**:
@@ -117,15 +109,14 @@ through the stack-template skill's `remove: key <name>`.
 
 **It merges, never owns.** The plugin is a union across every repo that
 materialized into it, so a landing adds its keys and leaves the rest. The claims
-file records which repos claim each key — a server, or a design tool as
-`design-tool:<tool>`: a materialization adds this repo's
-path, and a removal drops only this repo's path and deletes the key from the
-manifest only when its list is empty. An absent claims file means every key is
-unclaimed and kept; any write drops a claimed repo path that no longer exists on
-disk; a key no repo claims is never deleted automatically. A key is this repo's
-to rewrite only when the claims file, which lives on the machine, lists this
-repo; the committed lockfile naming it does not make it so. The directory and
-the registration go down only when the last key goes.
+file records which repos claim each server key: a materialization adds this
+repo's path, and a removal drops only this repo's path and deletes the key from
+the manifest only when its list is empty. An absent claims file means every key
+is unclaimed and kept; any write drops a claimed repo path that no longer exists
+on disk; a key no repo claims is never deleted automatically. A key is this
+repo's to rewrite only when the claims file, which lives on the machine, lists
+this repo; the committed lockfile naming it does not make it so. The directory
+and the registration go down only when the last key goes.
 
 ## The fourth target — repo config files
 
@@ -305,7 +296,7 @@ never meant stackgen put it there.
 3. **The local plugin gets its own, larger gate** — writing outside the repo
    and registering with a user-scoped tool is a bigger act than editing a
    project file, and is gated as two separate items: the write of its
-   servers and design tools, and the registration. Declining either is
+   servers, and the registration. Declining either is
    fine and leaves the rest landed; a declined registration leaves a valid
    plugin directory nobody has installed, and says so, with the two
    commands printed for later.
@@ -358,8 +349,7 @@ local_plugin: # the generated local plugin — absent when none was written
 **Every item records its owners as a list**: a `local_plugin` server its
 `packs:` (the bundle slugs that landed it), a `bootstrap.tools` entry its
 slugs, a `required_mcp_servers` line its `components:`, a skill entry its
-`component:`. No design tool is
-recorded: a repo's claim on one is its `.config/vwf.yaml`. A lockfile with no
+`component:`. A lockfile with no
 `required_mcp_servers` key declares no server; `/stackgen:stackgen-sync` fills
 it when it updates a component to a version whose `conventions.md` has a
 `## MCP servers` section. A `local_plugin` list of bare names, the old
@@ -407,10 +397,9 @@ Rules the lockfile enforces:
   never removed.
 - **The local plugin is removed by subtraction, not deletion.** Removal drops
   this repo's claim on the keys under `local_plugin.lsp_servers` (and, for
-  `remove:`, an older `local_plugin.mcp_servers`), and on the
-  `design-tool:<tool>` keys of the tools its projects named; a key leaves the
+  `remove:`, an older `local_plugin.mcp_servers`); a key leaves the
   generated plugin only when no repo claims it — another repo's
-  keys stay. Only when that leaves no server and no design tool at all is the
+  keys stay. Only when that leaves no server at all is the
   plugin uninstalled, the marketplace removed and the directory deleted:
 
   ```sh

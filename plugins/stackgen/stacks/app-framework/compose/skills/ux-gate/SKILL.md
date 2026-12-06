@@ -22,8 +22,12 @@ The repo's mise skill, .claude/skills/mise/, lists every task.
 
 ## Inputs
 
-The reviewer passes the slice, the changed screens, the path to
-`docs/blueprint/design-system.md`, and the flow's Screens contract. You render
+The reviewer passes the slice, the changed screens, the design system and
+the flow's Screens contract. The design system's token and component values
+are read from the Design System artifact — `project/tokens.json` and
+`project/README.md`, through the claude-artifacts read tools — when
+`design.design_system_id` is set in `.config/vwf.yaml`, and from
+`docs/blueprint/design-system.md` on the text-only path. You render
 and scan. **You do not judge** — conformance against the design system is the
 reviewer's call, and duplicating it here would produce two verdicts that can
 disagree.
@@ -121,9 +125,8 @@ findings:
     where: <platform and device; check, or golden and paths>
 ```
 
-vwf copies the `renders:` files out of the worktree after the run, so a person
-can review the built app; each `code` is the screen's code in the flow's
-Screens table.
+Each `code` under `renders:` is the screen's code in the flow's Screens
+table.
 
 **`n/a` is a legitimate answer and must be honest.** No Gradle wrapper, no
 `test:golden` task, no goldens, a suite that would not build — each is a

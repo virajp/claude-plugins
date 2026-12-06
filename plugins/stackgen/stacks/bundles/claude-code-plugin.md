@@ -15,7 +15,7 @@ by the host and registered against its extension points. It has no runtime of
 its own, builds no artifact, and is installed rather than deployed.
 
 The project's registry `platforms:` is `[ plugin ]` — screenless, so its flows
-are `index.md` alone and it never reaches the canvas, mockups or the scratchpad.
+are `index.md` alone and it never reaches the Claude Design canvas.
 What its flows *do* need is the plugin contract's five extra surfaces: host and
 extension point, invocation surface, what the host supplies, gates and halts,
 and artifacts written.

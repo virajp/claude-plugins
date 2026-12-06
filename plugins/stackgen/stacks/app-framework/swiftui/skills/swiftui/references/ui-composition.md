@@ -24,9 +24,12 @@ is on.
 
 ## Theming against the design system
 
-The product's `docs/blueprint/design-system.md` defines **semantic tokens** —
-colour roles, type roles, spacing steps, radii, motion — and screens reference
-those roles, never raw values.
+The product's design system defines **semantic tokens** — colour roles, type
+roles, spacing steps, radii, motion — and screens reference those roles, never
+raw values. Read their values from the Design System artifact —
+`project/tokens.json` and `project/README.md`, through the claude-artifacts
+read tools — when `design.design_system_id` is set in `.config/vwf.yaml`, and
+from `docs/blueprint/design-system.md` on the text-only path.
 
 - **Tokens become code once, in the core module.** Colours are named colour-set
   assets (each carrying its light, dark and increased-contrast variants), read

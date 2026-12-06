@@ -77,11 +77,11 @@
         "U3"
       ],
       "waits": "Its prose names Claude Design and mcp__claude-artifacts__ tools, which pass rule 10 only after U3 adds the D17 exemption.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-06T18:34:58.171Z",
+      "ended": "2026-12-06T19:42:38.388Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -113,11 +113,11 @@
         "U3"
       ],
       "waits": "It deletes plugins/stackgen/design-tools/, which the checker's rule 8 and the design-tools branches of rules 4, 11 and 13 still read until U3 removes them.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-06T18:34:58.208Z",
+      "ended": "2026-12-06T19:42:08.997Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U3",
@@ -432,8 +432,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-06T18:34:58.133Z",
       "ended": ""
     },
     {
@@ -851,6 +851,24 @@
       "units": [
         "U1",
         "U4"
+      ]
+    },
+    {
+      "id": "D34",
+      "decision": "Q1: Which id and name does vwf give the one pages entry it writes when it builds a new canvas?",
+      "ruling": "id screens, name <project> — <platform> — fixed and predictable",
+      "rejected": "leave pages empty and leave out page; the id the type writes, if it writes one",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D35",
+      "decision": "Q2: The platform tweak redraws one artboard at each OS size (ios 393x852, android 412x915). What w/h and $preview does the artboard boards entry take?",
+      "ruling": "the largest frame of the OS list — no OS frame is ever clipped",
+      "rejected": "the primary frame — the other OS frames can be clipped",
+      "units": [
+        "U1"
       ]
     }
   ],
