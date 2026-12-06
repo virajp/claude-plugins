@@ -1,0 +1,886 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "vwf designs in Claude Design, outside the chain",
+  "requires": [],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-06 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all",
+      "mise x -- mise run p:plugins:marketplace",
+      "mise x -- mise run p:plugins:inventory"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "mise x -- mise run test",
+      "mise x -- mise run p:site:check"
+    ],
+    "keeps": [
+      {
+        "id": "K2",
+        "check": "The design-system read of D13 and D14: create a private scratch artifact from the claude.ai Design System type with a dark and a light theme, then read its project/README.md and project/tokens.json through the claude-artifacts read tools.",
+        "pass": "tokens.json reads back and holds color values for both themes. The run names the scratch artifact in its final report and does not delete it."
+      }
+    ]
+  },
+  "after_landing": [],
+  "release_levels": [
+    {
+      "id": "vwf",
+      "level": "MAJOR",
+      "reason": "/vwf:screens, /vwf:design-system, /vwf:mockups and the three vwf:import-* skills are removed for /vwf:design; design leaves the chain; config_format goes 29 to 30."
+    },
+    {
+      "id": "stackgen",
+      "level": "MAJOR",
+      "reason": "The design tools, the design axis and the design entries of the stack menu payload are removed."
+    },
+    {
+      "id": "site",
+      "level": "PATCH",
+      "reason": "The manual reconciles with the change; no site behaviour changes."
+    },
+    {
+      "id": "repo",
+      "level": "NONE",
+      "reason": "scripts/ and .claude/ change only; nothing a user runs."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "Claude Design doctrine",
+      "wave": 2,
+      "file": "01-doctrine.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/assets/claude-design.md"
+      ],
+      "depends_on": [
+        "U3"
+      ],
+      "waits": "Its prose names Claude Design and mcp__claude-artifacts__ tools, which pass rule 10 only after U3 adds the D17 exemption.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "stackgen without design tools",
+      "wave": 2,
+      "file": "02-stackgen.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/stackgen/design-tools/",
+        "plugins/stackgen/skills/stackgen-stack-menu/SKILL.md",
+        "plugins/stackgen/skills/stackgen-stack-template/SKILL.md",
+        "plugins/stackgen/skills/stackgen-stack-template/references/local-plugin.md",
+        "plugins/stackgen/skills/stackgen-stack-template/references/materializer.md",
+        "plugins/stackgen/skills/stackgen-sync/SKILL.md",
+        "plugins/stackgen/assets/output-tree.md",
+        "plugins/stackgen/assets/taxonomy.md",
+        "plugins/stackgen/assets/pack-format.md",
+        "plugins/stackgen/assets/artifact-doctrine.md",
+        "plugins/stackgen/stacks/readme.md",
+        "plugins/stackgen/stacks/bundles/claude-code-plugin.md",
+        "plugins/stackgen/.claude-plugin/plugin.json",
+        "plugins/stackgen/stacks/app-framework/swiftui/skills/",
+        "plugins/stackgen/stacks/app-framework/compose/skills/",
+        "plugins/stackgen/stacks/app-framework/flutter/skills/",
+        "plugins/stackgen/tools/typescript/skills/ux-gate/SKILL.md"
+      ],
+      "depends_on": [
+        "U3"
+      ],
+      "waits": "It deletes plugins/stackgen/design-tools/, which the checker's rule 8 and the design-tools branches of rules 4, 11 and 13 still read until U3 removes them.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "Checker and inventory without design tools",
+      "wave": 1,
+      "file": "03-checker.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "scripts/src/check.ts",
+        "scripts/src/check.test.ts",
+        "scripts/src/inventory.ts",
+        "scripts/src/inventory.test.ts",
+        "scripts/src/marketplace.test.ts"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "/vwf:design for a flow",
+      "wave": 3,
+      "file": "04-design-flow.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/skills/design/SKILL.md",
+        "plugins/vwf/skills/design/references/flow.md",
+        "plugins/vwf/skills/design/references/sync.md",
+        "plugins/vwf/skills/screens/",
+        "plugins/vwf/skills/import-screens/"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "It cites the standard, the pins, the sync and the payloads that U1 writes into plugins/vwf/assets/claude-design.md.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "/vwf:design system and the readers of the design system",
+      "wave": 3,
+      "file": "05-design-system.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/skills/design/references/system.md",
+        "plugins/vwf/skills/design-system/",
+        "plugins/vwf/skills/import-design-system/",
+        "plugins/vwf/skills/design-system-authoring/",
+        "plugins/vwf/agents/design-system-reviewer.md",
+        "plugins/vwf/agents/execute-ux-reviewer.md",
+        "plugins/vwf/agents/execute-code-reviewer.md",
+        "plugins/vwf/agents/execute-coder.md",
+        "plugins/vwf/assets/format-check.md",
+        "plugins/vwf/assets/templates/design-system.md",
+        "plugins/vwf/assets/examples/blueprint/design-system.md",
+        "plugins/vwf/assets/examples/blueprint/design-system-text-only.md",
+        "plugins/vwf/assets/examples/blueprint/flows/web/100-home/webapp.md",
+        "plugins/vwf/assets/examples/blueprint/flows/web/110-place-order/webapp.md",
+        "plugins/vwf/assets/examples/blueprint/flows/web/120-cancel-refund/webapp.md"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "It cites the Design System rules, the pointer form and the frame table that U1 writes into plugins/vwf/assets/claude-design.md.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U6",
+      "title": "Remove mockups; blueprint out of the design",
+      "wave": 3,
+      "file": "06-mockups-blueprint.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/skills/blueprint/",
+        "plugins/vwf/agents/blueprint-reviewer.md",
+        "plugins/vwf/agents/blueprint-coherence-reviewer.md",
+        "plugins/vwf/agents/blueprint-surveyor.md"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "Its pointers to /vwf:design and the pointer form of design-system.md cite plugins/vwf/assets/claude-design.md, which U1 writes.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U7",
+      "title": "The live design gate of /vwf:plan; execute without kept renders",
+      "wave": 3,
+      "file": "07-plan-execute.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/skills/plan/SKILL.md",
+        "plugins/vwf/skills/plan/references/delta-checks.md",
+        "plugins/vwf/skills/execute/SKILL.md",
+        "plugins/vwf/skills/execute/references/acceptance-and-ux.md",
+        "plugins/vwf/skills/execute/references/final-report.md",
+        "plugins/vwf/skills/execute/references/rules.md",
+        "plugins/vwf/assets/execute-stages.md"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "The live gate it writes cites the canvas shape and the comparison that U1 writes into plugins/vwf/assets/claude-design.md.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U8",
+      "title": "Feedback, architecture and shared assets",
+      "wave": 3,
+      "file": "08-feedback-shared.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/skills/feedback/",
+        "plugins/vwf/skills/import-conversations/",
+        "plugins/vwf/skills/architecture/",
+        "plugins/vwf/skills/blueprint-authoring/",
+        "plugins/vwf/skills/docs-sync/SKILL.md",
+        "plugins/vwf/assets/stack-adapter.md",
+        "plugins/vwf/assets/stack-vocabulary.md",
+        "plugins/vwf/assets/standard-flows.md",
+        "plugins/vwf/assets/membership.md",
+        "plugins/vwf/assets/memory.md",
+        "plugins/vwf/assets/elicitation.md",
+        "plugins/vwf/assets/templates/project-claude.md",
+        "plugins/vwf/assets/templates/registry.yaml",
+        "plugins/vwf/assets/templates/flow-platform.md",
+        "plugins/vwf/assets/templates/flow.md",
+        "plugins/vwf/skills/product/SKILL.md"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "It cites the comment read and the canvas names that U1 writes into plugins/vwf/assets/claude-design.md.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U9",
+      "title": "Config format 30, setup and doctor",
+      "wave": 3,
+      "file": "09-config.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/assets/vwf-config.md",
+        "plugins/vwf/skills/setup/",
+        "plugins/vwf/skills/doctor/",
+        "scripts/src/doctor-checks.test.ts",
+        "plugins/vwf/.claude-plugin/plugin.json"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "The schema it writes must match the pin keys that U1 defines in plugins/vwf/assets/claude-design.md.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U10",
+      "title": "Review: the runnable code of U1 to U9",
+      "wave": 4,
+      "file": "10-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8",
+        "U9"
+      ],
+      "waits": "It reviews the delta of U1 to U9.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U11",
+      "title": "Docs",
+      "wave": 5,
+      "file": "11-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "readme.md",
+        "CLAUDE.md",
+        ".claude/docs/",
+        ".claude/skills/stackgen-plugin/",
+        ".claude/skills/plugin-authoring/",
+        ".claude/skills/vwf-plugin/",
+        ".claude/skills/skill-kit/references/archetype-adapter.md",
+        ".claude/skills/skill-kit/references/standard.md",
+        ".claude/agents/target-verifier.md",
+        "site/src/content/docs/",
+        "site/src/pages/index.astro",
+        "docs/memory/decisions/2026-12-06-claude-design-only.md",
+        "docs/memory/gaps/2026-12-03-claude-code-design-tool-followups-parked.md",
+        "docs/memory/gaps/2026-11-06-os-chrome-in-local-mockups-parked.md",
+        "docs/memory/gaps/2026-11-06-claude-code-design-tool-parked.md",
+        "docs/memory/gaps/2026-11-06-design-review-loop-parked.md",
+        "docs/memory/decisions/2026-11-06-claude-code-design-tool-pack.md",
+        "docs/memory/decisions/2026-11-06-design-review-loop-server.md",
+        "docs/memory/decisions/2026-11-30-design-session-without-taste-skill.md",
+        "docs/memory/decisions/2026-10-08-mockups-on-production-routes.md",
+        "docs/memory/decisions/2026-11-06-execute-renders-review-after-the-run.md",
+        "docs/memory/decisions/2026-10-10-os-device-frames.md",
+        "docs/memory/decisions/2026-10-09-web-canvas-layout.md"
+      ],
+      "depends_on": [
+        "U10"
+      ],
+      "waits": "The docs describe the final state, after the review.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U12",
+      "title": "Gates",
+      "wave": 6,
+      "file": "12-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        ".claude-plugin/marketplace.json",
+        "plugins/stackgen/stacks/inventory.md",
+        "plugins/vwf/assets/design-adapter.md",
+        "plugins/vwf/assets/templates/canvas-claude.md",
+        "plugins/vwf/assets/templates/screen-prompt.md",
+        "plugins/stackgen/stacks/stylesheet/tailwindcss/pack.yaml",
+        "plugins/stackgen/stacks/stylesheet/plain-css/pack.yaml",
+        "plugins/stackgen/stacks/stylesheet/stylex/pack.yaml",
+        "plugins/stackgen/stacks/app-framework/swiftui/pack.yaml",
+        "plugins/stackgen/stacks/app-framework/compose/pack.yaml",
+        "plugins/stackgen/stacks/app-framework/flutter/pack.yaml",
+        "plugins/stackgen/tools/typescript/tool.yaml",
+        "plugins/stackgen/stacks/bundles/tailwindcss.md",
+        "plugins/stackgen/stacks/bundles/plain-css.md",
+        "plugins/stackgen/stacks/bundles/stylex.md",
+        "plugins/stackgen/stacks/bundles/swift-swiftui.md",
+        "plugins/stackgen/stacks/bundles/kotlin-compose.md",
+        "plugins/stackgen/stacks/bundles/dart-flutter.md",
+        "plugins/vwf/skills/mockups/",
+        "plugins/vwf/agents/mockup-generator.md",
+        "scripts/src/mockups-serve.test.ts",
+        "scripts/src/mockups-links.test.ts",
+        "scripts/src/mockups-routes.test.ts",
+        "scripts/src/mockups-renders.test.ts"
+      ],
+      "depends_on": [
+        "U11"
+      ],
+      "waits": "It deletes files that units of wave 3 and the docs cite, and regenerates last.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W6",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": ".claude-plugin/marketplace.json",
+      "why": "generated from both plugin manifests; the unit gate regenerates it before every commit, and U12 checks it last",
+      "owner": "orchestrator"
+    },
+    {
+      "id": "S2",
+      "file": "plugins/stackgen/stacks/inventory.md",
+      "why": "generated by inventory.ts over the stacks tree; the unit gate regenerates it before every commit, and U12 checks it last",
+      "owner": "orchestrator"
+    },
+    {
+      "id": "S3",
+      "file": "readme.md, CLAUDE.md, .claude/, site/src/content/docs/",
+      "why": "every unit falsifies passages in them",
+      "owner": "U11"
+    },
+    {
+      "id": "S4",
+      "file": "plugins/vwf/assets/claude-design.md",
+      "why": "the doctrine every wave-3 unit cites; they read it and never edit it",
+      "owner": "U1"
+    },
+    {
+      "id": "S5",
+      "file": "plugins/vwf/skills/design/",
+      "why": "U4 owns SKILL.md, references/flow.md and references/sync.md; U5 owns references/system.md, whose name D5 fixes",
+      "owner": "U4"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Who owns a screen's content and who owns its look?",
+      "ruling": "The blueprint flows own WHAT each screen holds: the screens, their codes, the pinned components, the states and the links. Claude Design owns HOW each screen looks and behaves (UI/UX). vwf never decides a visual matter outside the design system and the design.",
+      "rejected": "vwf owns the look through a brief.",
+      "units": [
+        "U1",
+        "U4",
+        "U6",
+        "U8"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "The design adapter seam",
+      "ruling": "Remove the seam. Delete stackgen design-tools/ (claude-code, lovable, stitch, the three design-import-* role skills, design-session), the vwf:import-screens, vwf:import-design-system and vwf:import-conversations skills, assets/design-adapter.md, the design axis and the projects.<p>.design tool token. Checker rule 8 is retired and keeps its number, with a row in the retired-rules table.",
+      "rejected": "Keep the seam with Claude Design as its one tool.",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U8",
+        "U9"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "Mockups and kept renders",
+      "ruling": "Remove /vwf:mockups, agents/mockup-generator.md, blueprint §6a and references/screen-review.md, and the kept execute renders. The UX reviewer still renders and judges each screen during the run, but the run copies no render into docs/scratchpad/. The stages.renders key stays in the plan schema; where /vwf:execute used to copy renders (a plan with `covers`) it sets stages.renders `skipped` with the detail `no kept renders`, and a plan without `covers` keeps the `no covers` reason. The `renders:` field of the ux-gate skills stays (the reviewer reads it during the run); only the sentence that vwf copies the renders out of the worktree after the run goes. Parked: docs/memory/gaps/2026-12-06-execute-kept-renders-parked.md.",
+      "rejected": "Keep local mockups beside Claude Design.",
+      "units": [
+        "U2",
+        "U6",
+        "U7",
+        "U8"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "Design and the workflow chain",
+      "ruling": "Design leaves the chain. The chain is setup -> product -> architecture -> blueprint -> plan -> execute, with verify and feedback closing the loop. /vwf:design runs at any time after /vwf:architecture: before, during or after the blueprint. /vwf:blueprint no longer halts when a UI flow has no design system. /vwf:plan is the one design gate (D10).",
+      "rejected": "Keep /vwf:design-system in the chain before the blueprint.",
+      "units": [
+        "U6",
+        "U8",
+        "U9"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "The design skill's name and modes",
+      "ruling": "One skill, /vwf:design, at plugins/vwf/skills/design/. `/vwf:design system` handles the design system; `/vwf:design <flow>` handles one flow's screens on every platform the flow implements. /vwf:screens and /vwf:design-system are removed, with no alias. vwf:design-system-authoring stays a separate auto-applied skill. Its files: SKILL.md (U4) and references/flow.md, references/sync.md (U4), references/system.md (U5).",
+      "rejected": "Rename only, keeping /vwf:design-system; or separate build, conform, import and sync modes.",
+      "units": [
+        "U1",
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8",
+        "U9"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "The vwf standard for a design",
+      "ruling": "A design meets the vwf standard when: (1) there is one canvas (an artifact of the claude.ai Design type) per registry project per platform, titled `<project> — <platform>`, pinned at design.projects.<project>.<platform> as the artifact slug; (2) the canvas has one page; each flow is a folder project/<NNN>-<flow>/ holding one artboard per pinned screen code, project/<NNN>-<flow>/<CODE>.dc.html, titled `<CODE> — <screen name>`, laid out as one row of boards under a `title1` note `<NNN> <flow>`, rows in flow-number order; (3) project/index/index.dc.html links the first screen of every flow's happy path in flow-number order, and the last happy screen of a flow links to the next flow's first screen; (4) the screens of a flow are real links (href relative to the artboard), and a sad path that ends on another screen carries its state: the link's onClick stores it with sessionStorage.setItem('vwf.state', '<state>') and the target reads it in componentDidMount, removes the key, and keeps it in its own state, falling back to its `state` tweak; (5) every coded artboard declares the tweaks `theme` (dark|light, default dark), `state` (happy first and default, then every pinned sad and conditional state of that screen) and `platform`, whose values are the OS tokens of the platform: on mobile always ios|android and on auto always carplay|androidauto, both values even when the stack names one; on every other device platform the resolved OS tokens, and only when there are two or more; (6) every platform shows its frame on every coded artboard, always, with no frame toggle; site and webapp show the desktop browser frame at 1440x900 with the `width` tweak 1440|390 (default 1440); the chrome is markup inside the artboard, overriding the Design type's own rule against fake status bars for vwf canvases only; (7) the design system artifact is installed on the canvas; (8) every component and state the flow pins is present on its screen.",
+      "rejected": "A page per flow (a canvas holds at most 40 pages); the state in a #state= fragment (the runtime drops it); all artboards in one folder; frameless site and webapp; a frame toggle; ios|android on every platform.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "No design yet, or a design vwf does not know",
+      "ruling": "When no pin exists, the first run of /vwf:design <flow> or /vwf:design system asks one question: build a new one, or paste the URL of an existing artifact. A pasted artifact is pinned, then treated as an existing design (D8), which conforms it to D6. A new canvas is a full design of every coded screen that meets D6, built by Claude through the claude-artifacts tools, one file per send, canvas.json first, per the Design type's rules. A new design system is a Design System artifact with a dark and a light theme, generated from the vwf:design-system-authoring doctrine and docs/blueprint/product.md, the authoring interview filling what they leave open; when a full docs/blueprint/design-system.md exists, it is the input. Building a flow's screens with no design system pinned halts: run /vwf:design system first. A flow on several platforms asks the question once per platform, since each platform has its own canvas.",
+      "rejected": "A separate adopt command; a seeded empty canvas.",
+      "units": [
+        "U1",
+        "U4",
+        "U5"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "An existing design: the sync",
+      "ruling": "When the design exists, /vwf:design <flow> (and /vwf:design system for the design system) reads it and lists every item: each difference from the flow contract (codes, components, states, links), each gap in the vwf standard D6 (or, for the design system, in the design-system-authoring checklist), each open comment on the flow's boards (D12) and each orphan board the contract no longer names. The user decides each item: the design wins, the contract wins, or each wins in part. A design win becomes a contract change routed through /vwf:blueprint (this skill never edits a flow doc). A contract win or a standard gap becomes an edit to the artifact; vwf may rewrite anything in the artifact that the decision needs, with no limit on what it changes. vwf shows one preview of every artifact edit and every contract change and applies them after one consent. The two writes are independent: neither waits for the other or rolls the other back; when one fails or is declined, the next /vwf:design lists what still differs, and /vwf:plan's gate halts until the two match. vwf publishes the artifact edits with base_version set to the version it read; on a conflict it reads the artifact again and rebuilds the list. An orphan the user drops is removed with publish_files `remove`. A canvas flow folder that matches no flow is one item, and the user picks: a new flow (the design proposes its contract, D9), the rename of a named flow (vwf moves the folder and its boards and fixes every link), or an orphan to remove. A flow rename moves the flow's folder. vwf keeps no hash of the design. After a conflict, an answer the user gave stands for every item whose boards did not change; only the items on changed boards are asked again.",
+      "rejected": "Two one-way commands; a limited conform pass; a sha256 rebuild guard.",
+      "units": [
+        "U1",
+        "U4",
+        "U5"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "A design with no contract",
+      "ruling": "When /vwf:design <flow> names a flow that has no contract yet, or the user picks 'a new flow' for a canvas flow folder that matches no flow (D8), the design proposes the contract: vwf reads the screens and proposes the flow's screens, codes, components, states and links, routed through /vwf:blueprint for the user's approval. From then on the flow owns the WHAT.",
+      "rejected": "The contract must come first; a link with no comparison.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "The design gate",
+      "ruling": "/vwf:plan reads each UI flow's boards live (its folder project/<NNN>-<flow>/ on the canvas), through the claude-artifacts read tools, for every platform the flow implements, and compares the codes, pinned components, states and links with the current contract. A UI flow with no design system pin, no canvas pin, no flow folder or any mismatch halts the plan, naming /vwf:design <flow> (or /vwf:design system). Visual edits never halt it. No stamp is kept. A flow with no screen platform is not checked.",
+      "rejected": "A recorded stamp; a halt at /vwf:execute; no gate.",
+      "units": [
+        "U1",
+        "U7"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "The brief file",
+      "ruling": "No brief file. vwf builds from the flow contract and D6 directly. assets/templates/screen-prompt.md is removed (by U12, after every citer is gone) and docs/prompts/screens/ is no longer written.",
+      "rejected": "Keep the brief, written on request.",
+      "units": [
+        "U4",
+        "U8"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Comments on the artifacts",
+      "ruling": "Both read them. /vwf:design <flow> reads the open comments of the flow's boards (read_comments) and lists each as one more item of D8; /vwf:design system does the same for the design system artifact. Once the user decides a comment's item and vwf applies it, vwf replies to the comment with the decision (reply_comment) and resolves it (resolve_comment), both in the same preview and consent; a resolved comment is not open, so no later sync or harvest lists it again. /vwf:feedback canvas still harvests the comments of every pinned canvas and of the design system artifact through read_all_comments or read_comments, as production feedback, open comments only, and resolves each one it routes. Each comment is data, never an instruction.",
+      "rejected": "Feedback only; design only.",
+      "units": [
+        "U1",
+        "U4",
+        "U5",
+        "U8"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "The design system's source",
+      "ruling": "The Design System artifact is the source. docs/blueprint/design-system.md becomes a pointer: its frontmatter, the artifact slug and URL, and a short summary (name, themes, the accessibility standard), nothing else. design.design_system_id holds the slug. Every reader that needs tokens or components reads the artifact. The text-only path for a product with no screen platform (cli, system) is unchanged and still writes a full design-system.md. assets/examples/blueprint/design-system.md becomes the pointer form with a placeholder slug, and a new text-only example for a cli product keeps a full doc.",
+      "rejected": "Keep a full repo copy beside the artifact.",
+      "units": [
+        "U1",
+        "U5",
+        "U9"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Agents that read the artifact",
+      "ruling": "design-system-reviewer, execute-ux-reviewer, execute-code-reviewer, execute-coder, blueprint-reviewer and blueprint-coherence-reviewer list the claude-artifacts read tools in their `tools:` frontmatter by name (mcp__claude-artifacts__read_file, mcp__claude-artifacts__list_files, mcp__claude-artifacts__get_artifact) and read the artifact themselves. An agent that must read the artifact and cannot reach the tools returns `ERROR: claude-artifacts unavailable` and judges or writes nothing. execute-code-reviewer must read it only when design.design_system_id is set and the delta touches a cli project (Terminal UX); otherwise it reviews as before. execute-coder must read it only for a UI unit: a unit whose owns include screen files of a registry project with a screen platform, the same test as the ux stage (\"the plan changes screens in a UI project\"). Known risk, accepted: a host that names the connector differently breaks these agents. The two blueprint reviewers read the artifact only to check the component names a Screens contract pins, and skip that check when the tools are absent.",
+      "rejected": "The orchestrator passes the values in the prompt.",
+      "units": [
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "How a skill reaches the artifacts",
+      "ruling": "/vwf:design, /vwf:plan's gate and /vwf:feedback canvas load the claude-artifacts tools through one ToolSearch select: call, and halt with one line naming the missing connector when the tools are absent.",
+      "rejected": "Fail silently, or fall back to the repo copy.",
+      "units": [
+        "U1",
+        "U4",
+        "U5",
+        "U7",
+        "U8"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Token values in the stackgen packs",
+      "ruling": "Every pack passage that sends the coder or the ux-gate to docs/blueprint/design-system.md for token or component values reads them from the Design System artifact (project/tokens.json and project/README.md, through the claude-artifacts read tools) when design.design_system_id is set, and from docs/blueprint/design-system.md on the text-only path. The packs: app-framework/swiftui, app-framework/compose, app-framework/flutter, and the typescript tool's ux-gate. The stylesheet packs name no file, only the generic words \"design system\", which stay true: they are not edited and not bumped. U12 bumps each edited pack and tool one patch and its bundle pins.",
+      "rejected": "The orchestrator passes token values to the coder.",
+      "units": [
+        "U2",
+        "U12"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Checker rule 10 and the Claude host names",
+      "ruling": "Claude Design and claude-artifacts are part of the Claude host, like Claude Code, so they are allowed in vwf. Remove claude-design from the retired tokens, remove the ENUMERATION_PEERS claude-code, lovable and stitch with their prescription tests, and add one named exemption to the bare mcp__<server>__ prefix check for the server name claude-artifacts, with a comment naming this plan. check.ts has no name allowlist, only path exceptions (TOOL_NAME_EXCEPTIONS). Every other bare mcp__ name still fails, and the retired prefixes mcp__plugin_design-tools_ and mcp__plugin_vwf-tools_ still fail.",
+      "rejected": "Keep the names banned and route design through a seam.",
+      "units": [
+        "U3",
+        "U11"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "Config format 30",
+      "ruling": "config_format moves 29 -> 30. The /vwf:setup 29 -> 30 step is minimal: it removes projects.<p>.design and design.flows_rendered and stamps 30; it deletes and generates nothing. design.projects.<p>.<platform> holds a Claude Design canvas slug, design.design_system_id the Design System slug, design.viewports keeps only its sizes (D31). The 25 -> 26 step removes a claude-design pin without asking and no longer offers claude-code, lovable or stitch. blueprint_format stays 26.",
+      "rejected": "A full migration that deletes docs/design/ and generates the artifact; no format bump.",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "95octane",
+      "ruling": "95octane, the one repo on vwf, is migrated by a prompt the planner writes to its scratchpad for the user to run there. This plan carries no migration beyond D18.",
+      "rejected": "A migration that deletes and generates in /vwf:setup.",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "Backlog items",
+      "ruling": "B143 (route a token comment to the design system) and B144 (local mockups: OS device chrome) are closed by the planner at its hand-off (change-plan §8), before the run, with /vwf:backlog close, their reason naming this plan: B143's premise moves into /vwf:design's sync, B144's local mockups are removed. B32 and B37 are not in the backlog project.",
+      "rejected": "Leave them open.",
+      "units": [
+        "U11"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "The review unit",
+      "ruling": "This plan lands runnable code: scripts/src/check.ts, inventory.ts and their tests, doctor's scripts/lib/stack.mjs and its test, and deletes the shipped script design-tools/claude-code/skills/design-session/scripts/serve.mjs. U10 reviews U1 to U9 in its own wave. U12's later deletion of skills/mockups/ removes code and adds none; U12's gates prove nothing cites it, so no review covers it.",
+      "rejected": "No review unit.",
+      "units": [
+        "U10"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "Execution mode",
+      "ruling": "teams: the edit units of a wave run at once; the waves keep the order D23 needs.",
+      "rejected": "solo.",
+      "units": []
+    },
+    {
+      "id": "D23",
+      "decision": "Wave order",
+      "ruling": "U3 (the checker) runs alone in wave 1, so every later commit passes the pre-commit p:plugins:check. U1 and U2 run in wave 2. The skill units U4 to U9 run in wave 3, after the doctrine U1 they cite. The review, the docs and the gates take waves 4, 5 and 6.",
+      "rejected": "Fold the checker into U1.",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D24",
+      "decision": "Formatting and generators",
+      "ruling": "Each unit runs `mise x -- mise run code:format --fix <file>...` over the files it edited, never over the whole tree; the unit gate only examines the format. The unit gate also runs p:plugins:marketplace and p:plugins:inventory, so each commit carries fresh generated files. A deletion that a file of another unit cites through ${CLAUDE_PLUGIN_ROOT} moves to U12, after every citer is gone: assets/design-adapter.md, assets/templates/canvas-claude.md and assets/templates/screen-prompt.md.",
+      "rejected": "A whole-tree --fix; generators only at the end.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8",
+        "U9",
+        "U11",
+        "U12"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "Terminal UX",
+      "ruling": "In the Design System artifact: its README carries a Terminal UX section when the registry has a cli project. execute-code-reviewer reads Terminal UX from the artifact when design.design_system_id is set, else from docs/blueprint/design-system.md (the text-only path, unchanged).",
+      "rejected": "A repo file beside the pointer.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "What Claude Design means",
+      "ruling": "Claude Design means the claude.ai Design and Design System artifact types, reached through the claude-artifacts tools. It is not the standalone Claude Design app, which closes on 2026-12-14, and not its remote MCP server; the 2026-11-09 removal of the claude-design pack stands.",
+      "rejected": "The standalone app.",
+      "units": [
+        "U1",
+        "U11"
+      ]
+    },
+    {
+      "id": "D27",
+      "decision": "Facts verified while planning",
+      "ruling": "Verified 2026-12-06 in Chrome on a scratch Design canvas (https://claude.ai/artifact/QgdQSgFbDZnuysozmWX3J4, gone since; the results are recorded here in full): an artboard runs as about:srcdoc, so a link's #fragment never reaches the target (location.hash is empty, in the root folder and across folders); a link whose onClick stores a value with sessionStorage.setItem opens the target, which reads the value, in the root folder and across folders (100-a/A2 -> 200-b/C); a plain link with nothing stored shows the default. format.md: an href is relative to the artboard, a leading / is the canvas root; canvas.json pages are [{id,name}], at most 40; the scratch canvas.json carries boards entries with x, y, w, h, title, page and \"is_interactive\": true, a notes map (format.md: a note takes kind title1), and launch {\"view\":\"canvas\"}, which vwf leaves as written; file stems are unique on a canvas; keep the support.js head line exactly. read_file returned project/B.dc.html byte for byte as publish_files sent it, with its sha256; publish_files takes a `remove` list and requires base_version, rejecting a stale one with a conflict. The Design System type keeps project/tokens.json (color.themes and color.tokens with a value per theme) and project/README.md, and other agents read README.md first. The tool names list_types, describe_type, create_from_type, list_files, read_file, publish_files, get_artifact, read_comments, read_all_comments, reply_comment and resolve_comment exist. mise run code:precommit accepts --all.",
+      "rejected": "—",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D28",
+      "decision": "The design-system example",
+      "ruling": "assets/examples/blueprint/design-system.md becomes the pointer form; a new assets/examples/blueprint/design-system-text-only.md keeps a full doc for a cli product, and setup's citation of the conformant example names both.",
+      "rejected": "Pointer only; delete the example.",
+      "units": [
+        "U5",
+        "U9"
+      ]
+    },
+    {
+      "id": "D29",
+      "decision": "A pin that does not resolve",
+      "ruling": "When a design.projects or design.design_system_id pin does not resolve to a reachable Claude Design artifact (an old tool's id or path, a deleted artifact, one the user cannot open), /vwf:plan's gate and every agent of D14 but the two blueprint reviewers (D32) halt with one line naming the key, its value and the fix: run /vwf:design <flow> or /vwf:design system. /vwf:design itself names the bad pin, then asks the D7 question again and replaces the pin with the answer.",
+      "rejected": "Drop the pin silently.",
+      "units": [
+        "U1",
+        "U4",
+        "U5",
+        "U7"
+      ]
+    },
+    {
+      "id": "D30",
+      "decision": "Ownership fixes from the rulings review",
+      "ruling": "The mockups deletion (skills/mockups/, agents/mockup-generator.md, scripts/src/mockups-*.test.ts) moves to U12, after U7 removes the last citer of renders.mjs. The 29 -> 30 step also removes every screens/<project>/<NNN>-<flow>/<platform> entry from blueprint.remaining (left by a skipped §6a review), and the schema drops that entry kind. stackgen-sync, on its once-only conversion and on every run that finds them (a design-tool:<tool> claim or a role skill in vwf-tools, from any lock state), also removes the design-tool claims, the design-import-* role skills and design-session from a target repo's vwf-tools, saying so in one line.",
+      "rejected": "—",
+      "units": [
+        "U2",
+        "U6",
+        "U9",
+        "U12"
+      ]
+    },
+    {
+      "id": "D31",
+      "decision": "design.viewports keeps sizes only",
+      "ruling": "D6 decides each platform's OS list: mobile ios|android and auto carplay|androidauto always, other device platforms their resolved OS tokens, site and webapp the browser frame at 1440|390. design.viewports keeps only sizes: the scalar form resizes the primary frame of a device platform; the list form gives each listed OS frame its size. A list entry whose os is not in D6's list for that platform, or a list that leaves out an OS of D6's list, does not change the OS list: /vwf:doctor reports it as non-blocking, and the entry is ignored. The order of the list sets nothing: the primary frame, the one a scalar resizes, and the platform tweak's default are the first OS token of D6's list (ios, carplay, or the first resolved token). No config_format change. stackgen's pack-format.md says the same of a bundle's os: order: the platform tweak, and D6 sets the list.",
+      "rejected": "viewports replacing D6's OS list; removing design.viewports.",
+      "units": [
+        "U1",
+        "U5",
+        "U8",
+        "U9",
+        "U2"
+      ]
+    },
+    {
+      "id": "D32",
+      "decision": "A bad pin in a blueprint review: the user decides",
+      "ruling": "When design.design_system_id does not resolve (D29), blueprint-reviewer and blueprint-coherence-reviewer do not halt and do not decide: they skip the component-name check and return one line `PIN: design.design_system_id <value> does not resolve` beside their other result. /vwf:blueprint then asks the user one question: skip the component-name check for this sweep (the review goes on, and /vwf:plan's gate still halts later), or fix the pin now (run /vwf:design system, which asks the D7 question again, then re-run the review). The answer applies to this sweep only.",
+      "rejected": "The reviewer halts; the reviewer skips without asking.",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D33",
+      "decision": "A link to another flow's screen",
+      "ruling": "A screen that links to a screen another flow homes links to that flow's real board, ../<NNN>-<flow>/<CODE>.dc.html, across folders (D27: links and sessionStorage work across folders). When that board does not exist yet, vwf writes a stub board at that same path, in the other flow's folder and row, labeled `stub — <NNN> <flow>`, with no tweaks but theme and platform; the other flow's later build replaces the stub in place, so the stem stays unique and the link never changes. When the other flow is not on this canvas (it belongs to another project, or does not implement this platform), vwf still writes the stub on this canvas at ../<NNN>-<flow>/<CODE>.dc.html, labeled `stub — <NNN> <flow> (<project>/<platform>)`; that folder holds stubs only, is never built on this canvas, and needs no index link. A stub is never an orphan item and never a standard gap.",
+      "rejected": "Always a real link (blocks a build on another flow); always a stub inside the linking flow's folder.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
