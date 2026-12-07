@@ -325,10 +325,10 @@ platform, since each platform has its own canvas.
 
 - **A pasted artifact** is pinned, then treated as an existing design (The
   sync), which conforms it to the standard.
-- **A new canvas** is a full design of every coded screen that meets the
-  standard, built by Claude through the claude-artifacts tools per the Design
-  type's rules: `create_from_type` once, then one file per send,
-  `project/canvas.json` first. Its slug is pinned.
+- **A new canvas** holds this flow only; every other flow is added by its own
+  run, through the sync. It meets the standard, built by Claude through the
+  claude-artifacts tools per the Design type's rules: `create_from_type` once,
+  then one file per send, `project/canvas.json` first. Its slug is pinned.
 - **A new design system** is a Design System artifact with a `dark` and a
   `light` theme, generated from the `vwf:design-system-authoring` doctrine and
   `docs/blueprint/product.md`, the authoring interview filling what they leave
@@ -361,10 +361,14 @@ The user decides each item, one of three answers:
   one.
 - **Each wins in part** — both, each for its part.
 
+An open comment has a fourth answer, for a comment that asks for nothing:
+**decline** it — vwf replies and resolves it with no change.
+
 vwf may rewrite anything in the artifact that a decision needs, with no limit
-on what it changes. A comment's item, once decided and applied, gets a reply
-with the decision (`reply_comment`) and is resolved (`resolve_comment`); a
-resolved comment is not open, so no later sync or harvest lists it again.
+on what it changes. A comment's item, once decided and applied, or declined,
+gets a reply with the decision (`reply_comment`) and is resolved
+(`resolve_comment`); a resolved comment is not open, so no later sync or
+harvest lists it again.
 
 **One preview, one consent.** vwf shows one preview of every artifact edit,
 every comment reply and resolve, and every contract change, and applies them
