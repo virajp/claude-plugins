@@ -4,8 +4,8 @@ description: "How a command-line tool diverges from vwf's screen-shaped spine, w
 order: 4
 ---
 
-vwf's spine assumes screens in several places — the design system is a
-foundation, the blueprint mandates a canonical screen vocabulary, and the
+vwf's spine assumes screens in several places — the design lives in Claude
+Design, the blueprint mandates a canonical screen vocabulary, and the
 execute run ends with a UX conformance gate. A command-line tool meets none of
 those assumptions, and `cli` is the platform that says so: it is a platform but
 not a *screen* platform, and that one distinction is what every divergence below
@@ -36,9 +36,10 @@ claude plugin install vwf@virajp-plugins
 `stackgen` supplies both axes clockon pins — `typescript-effect-cli` on the
 project axis and `npm-package` on the deploy axis — language doctrine included.
 There is no backing bundle because clockon talks to no backing service; it
-writes to a per-user file on the machine it runs on. And no design tool is
-pinned, which is the first consequence of `cli` and is unpacked at
-[`/vwf:design-system`](#4-vwfdesign-system) below. Scopes and the post-install
+writes to a per-user file on the machine it runs on. And there is nothing to
+design in Claude Design, which is the first consequence of `cli` and is
+unpacked at [`/vwf:design system`](#4-vwfdesign-system) below. Scopes and the
+post-install
 `/vwf:doctor` run are unchanged:
 [the spine's install step](./single-repo.md#install-the-plugins).
 
@@ -83,31 +84,28 @@ not-applicable answer: local-only telemetry, since there is no server to
 instrument. Reference:
 [`/vwf:architecture`](../../plugins/vwf.md#vwfarchitecture).
 
-### 4. /vwf:design-system
+### 4. /vwf:design system
 
 The stage that diverges hardest, and it diverges in both directions.
 
-**It is not a foundation for clockon.** The mandate keys on a project declaring
-a screen platform, so with `[cli]` alone nothing downstream waits on
-`docs/blueprint/design-system.md` — the blueprint gate that stops the spine at
-its first flow with screens never fires here.
+**There is no design to build.** With `[cli]` alone there are no screens, no
+canvas and no Design System artifact, and `/vwf:plan`'s design gate checks only
+a flow with a screen platform, so nothing downstream waits on a design.
 
 **But `cli` still requires one section of it.** A terminal is a UI: output
 shape, color roles, progress behaviour, error format and exit codes are
 product-wide decisions with more than one reasonable answer, and once any
 project declares `cli` the design system's **Terminal UX** section is required.
-That section is unlike every other one in the doc — it is always elicited in
-conversation, never imported, because no canvas designs a terminal.
+On a product with no screen platform it is elicited in conversation, because no
+canvas designs a terminal.
 
-Which leaves the wrinkle to know before you hit it: `/vwf:design-system` is an
-import command, and on a registry with no screen platform it first asks whether
-a design system is needed at all. On proceeding it takes the **text-only path**:
-the adapter resolution is skipped entirely, since the adapter exists for screens
-and a cli-only registry declares none, and the command elicits the doc — the
-Terminal UX section included — directly in conversation. Running it on clockon
-never touches a design tool. See
+So `/vwf:design system`, on a registry with no screen platform, first asks
+whether to add a UI project or proceed text-only. On proceeding it takes the
+**text-only path**: it reads and writes no artifact and pins nothing, and
+elicits a full `docs/blueprint/design-system.md` — the Terminal UX section
+first — directly in conversation. See
 [the Terminal UX contract](#the-terminal-ux-contract). Reference:
-[`/vwf:design-system`](../../plugins/vwf.md#vwfdesign-system).
+[`/vwf:design`](../../plugins/vwf.md#vwfdesign).
 
 ### 5. /vwf:blueprint
 
@@ -124,8 +122,8 @@ the product band, because the numbering is a build order and clockon has one
 like anything else.
 
 **Absent: everything downstream of a screen.** No `<platform>.md` files, no
-Screens sections, no per-screen components, no mockups in the scratchpad tree,
-no canvas. clockon's flows are `index.md` alone — the same shape a backend
+Screens sections, no per-screen components, no canvas. clockon's flows are
+`index.md` alone — the same shape a backend
 service's flows take, arrived at from the other direction in
 [a headless service](./api-only-service.md#6-vwfblueprint).
 
@@ -238,12 +236,11 @@ section records the rule, never the package that implements it.
 
 Each is a genuine stop, and each is explained where it is enforced.
 
-- **Blueprint halts without `product.md`.** The screens half of that gate cannot
-  fire for clockon, since no flow has any.
+- **Blueprint halts without `product.md`.**
   [`/vwf:blueprint`](../../plugins/vwf.md#vwfblueprint)
-- **Design-system halts with no registry**, which is the halt to expect if you
-  reach for it before `/vwf:architecture` has declared clockon's platforms.
-  [`/vwf:design-system`](../../plugins/vwf.md#vwfdesign-system)
+- **Design halts with no registry**, which is the halt to expect if you reach
+  for it before `/vwf:architecture` has declared clockon's platforms.
+  [`/vwf:design`](../../plugins/vwf.md#vwfdesign)
 - **Plan halts unless the blueprint coverage stamp reads complete**, and on any
   blocking doctor finding. [`/vwf:plan`](../../plugins/vwf.md#vwfplan)
 - **Execute halts on a plan whose prerequisites have not landed.**

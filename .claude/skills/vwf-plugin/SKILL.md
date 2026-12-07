@@ -61,9 +61,13 @@ user installs it. The reasoning is [`dependencies.md`][de].
 ## Foundations & ordering
 
 The workflow is
-`setup → product → architecture → design-system → blueprint → plan → execute`,
-with `verify` (post-deploy) and `feedback` (production intake) closing the loop
-back into `product`/`architecture`/`blueprint`/`plan`. The ad-hoc planner
+`setup → product → architecture → blueprint → plan → execute`, with `verify`
+(post-deploy) and `feedback` (production intake) closing the loop
+back into `product`/`architecture`/`blueprint`/`plan`. Design is **outside**
+the chain since 2026-12-06: `/vwf:design` builds and syncs the design in Claude
+Design (`assets/claude-design.md`) any time after `architecture` — before,
+during or after the blueprint — and `/vwf:plan` is the one design gate, halting
+a UI flow whose design does not match its contract. The ad-hoc planner
 `change-plan` sits **beside** that workflow line and never joins it — it plans
 work with no blueprint slice behind it, reads neither the blueprint nor the
 registry, and names the commands its plan folder gates on. Both planners write
@@ -239,9 +243,10 @@ outcome contract, type `vwf-product`, gated by the `product-reviewer`) and
 `blueprint` — every **flow's** Purpose must `Serves:`-link a product goal anchor
 (entities trace to goals transitively via their `Used by:` flow links), which
 the `blueprint-reviewer` verifies and the minimalism check traces to.
-`design-system` is a second foundation, **required once the registry has a UI
-project** (some project declares a **screen platform**): `blueprint` halts on a
-flow with a Screens surface if `docs/blueprint/design-system.md` is missing.
+The design system is no foundation of the chain: `blueprint` no longer halts
+on a flow with a Screens surface and no design system. `/vwf:plan` halts a UI
+flow with no `design.design_system_id` pin, no canvas pin, no flow folder on the
+canvas, or any mismatch with its contract, naming `/vwf:design`.
 `environment.md` (the per-project env-var/secret catalog, type
 `vwf-environment`) is a third foundation, **required once the registry declares
 an external integration or a secrets-manager `config`** — `setup` bootstraps it
@@ -323,18 +328,15 @@ made a silent no-op. `setup` is **user and model** too: `/vwf:architecture`
 hands off to it in-session once its commit lands, and `/stackgen:stackgen-sync`
 invokes `/vwf:setup reshape` on drift. It was user-only from 2026-07-31, when
 nothing called it, until 2026-10-28 — both calls, added after that, were silent
-no-ops until the flag flipped. `mockups`, `recall` and `verify` stay user-only:
-nothing calls them, and the user owns their timing. `design-system` is the one
-exception to the rule: nothing calls it by name, but it is **user and model**,
-`disable-model-invocation: false` since 2026-08-17, and the user ruled on
-2026-10-31 to keep it so.
+no-ops until the flag flipped. `recall` and `verify` stay user-only:
+nothing calls them, and the user owns their timing. `design` is **user and
+model** though nothing calls it by name, as `design-system`, which it replaced
+on 2026-12-06, was.
 
 **Skill-invoked** is the fourth state and the newest: hidden from the `/` menu,
-still reachable by the skill that owns its seam. Seven skills are in it today —
+still reachable by the skill that owns its seam. Four skills are in it today —
 vwf's `init`, called by `/vwf:setup` (Step 0's offer, or `/vwf:setup reshape`);
-vwf's three import adapters `import-design-system`, `import-screens` and
-`import-conversations`, called by `/vwf:design-system`, `/vwf:screens import`
-and `/vwf:feedback canvas` respectively, each its skill's only caller; vwf's
+vwf's
 `plan-management`, called by `plan`, `change-plan` and `execute` at every write
 to the plan index or a folder's `status` or `run`, and by a session when the
 user asks in prose to archive a folder or list the queue — the typed archive
@@ -343,15 +345,14 @@ command it replaced was retired on 2026-09-18; and stackgen's
 adapter contract. Both keys are load-bearing together: `user-invocable: false`
 alone would be the model-only row minus its `paths:`, and
 `disable-model-invocation: true` would silently break the call. Checker rule 9
-asserts the pair on the two stack-adapter skills; rule 8 asserts only
-`disable-model-invocation: false` on stackgen's `design-import-*` role skills,
-which `vwf-tools` installs,
-so `init`, `plan-management` and the three `vwf:import-*` carry
+asserts the pair on the two stack-adapter skills, so `init` and
+`plan-management` carry
 `user-invocable: false` as their own choice, not a contract, and rule 4 plus
 `claude plugin validate` are all that check it.
 
-**The frontmatter does not tell this state apart from doctrine.** Ten vwf skills
-carry `user-invocable: false`: the five above, the four **path-scoped** doctrine
+**The frontmatter does not tell this state apart from doctrine.** Seven vwf
+skills
+carry `user-invocable: false`: the two above, the four **path-scoped** doctrine
 skills (`blueprint-authoring`, `design-system-authoring`,
 `documentation-standards`, `product-foundations`), and `rest-api-design`, which
 is doctrine with **no** `paths:` — no file pattern is narrow enough to mean "an
@@ -368,8 +369,8 @@ not correctness, and `prefixSkillNames` is gone.
 
 > The host rules behind this — the three states and the silent failure — are
 > `plugins/stackgen/assets/artifact-doctrine.md` §2. The per-skill rulings and
-> the two contracts the checker enforces (the design adapter's three import
-> skills, the stack adapter's menu + template pair) are
+> the contract the checker enforces (the stack adapter's menu + template
+> pair, rule 8's design-adapter contract retired on 2026-12-06) are
 > `.claude/skills/plugin-authoring/references/checks.md`.
 
 ## Hooks

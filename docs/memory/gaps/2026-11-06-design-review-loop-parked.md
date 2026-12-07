@@ -17,3 +17,7 @@ All four items were parked by the plan and are still open in the tree.
 
 Out of scope on purpose: hot reload, multi-user review and comment threading.
 A review round is one person and one pass.
+
+Superseded by plan
+[`2026-12-06-claude-design-only`](../decisions/2026-12-06-claude-design-only.md),
+which removes mockups and every design tool but Claude Design.

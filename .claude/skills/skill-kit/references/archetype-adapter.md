@@ -1,7 +1,6 @@
 # Adapter
 
-Examples: `design-import-screens`, `ux-gate`. Several skills share one name, one
-per provider.
+Example: `ux-gate`. Several skills share one name, one per provider.
 
 A user-only adapter gives its host nothing, so keep the model invocation on. The
 name equals the contract's fixed name, with no prefix.
@@ -9,8 +8,8 @@ name equals the contract's fixed name, with no prefix.
 ```yaml
 metadata:
   archetype: adapter
-  implements: stackgen/design-import-screens@1
-  provider: stitch
+  implements: stackgen/ux-gate@1
+  provider: typescript
 ```
 
 | Section       | Holds                                     |
@@ -24,6 +23,5 @@ metadata:
 `contractPath` in `assets/config.json` sets where a contract file lives. All
 providers of one contract use the same sections.
 
-The `design-import-*` and `ux-gate` contracts have no contract file yet. The
-plan that rewrites those packs must write the files, and AD602 stays open until
-then.
+The `ux-gate` contract has no contract file yet. The plan that rewrites those
+packs must write the file, and AD602 stays open until then.

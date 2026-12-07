@@ -39,3 +39,8 @@ User rulings on the gaps of the run (2026-10-10):
 Parked and still open: the Flutter and SwiftUI `ux-gate` payloads return no
 `renders:` list and keep no images until backlog item B94 (golden images)
 lands.
+
+> **Superseded by**
+> [`2026-12-06-claude-design-only`](./2026-12-06-claude-design-only.md) —
+> `/vwf:execute` keeps no render after the run; parked as
+> `2026-12-06-execute-kept-renders-parked`.

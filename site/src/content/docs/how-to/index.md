@@ -20,10 +20,10 @@ the situation that matches yours.
 The four below are **deltas** on that spine — they narrate only where their
 product's journey diverges, so read the spine first and keep it open alongside.
 
-- **[Design a product's screens in a design tool, then build them](./greenfield/ui-with-design-tool.md)**
+- **[Design a product's screens in Claude Design, then build them](./greenfield/ui-with-design-tool.md)**
   — your product is mostly interface and the visuals are decided on a canvas.
-  **Centwise**, a Flutter expense tracker for phones, with the design tool
-  authoring the design system and screens and vwf importing both as contract.
+  **Centwise**, a Flutter expense tracker for phones, designed with Claude in
+  Claude Design at any time and kept in sync with the contract by `/vwf:design`.
 - **[Build a headless service with no UI anywhere](./greenfield/api-only-service.md)**
   — every consumer of your product is somebody else's code. **Hookline**, a
   payments-webhook relay whose primary surface is an OpenAPI contract, frozen at
@@ -60,7 +60,7 @@ product's journey diverges, so read the spine first and keep it open alongside.
   rebuilds it.
 - **[Decide which stack your product pins](./operate/choosing-your-stack.md)** —
   vwf names no technology, so every concrete option comes from a `stackgen`
-  bundle. Which bundle answers each of the seven axes, decided **before**
+  bundle. Which bundle answers each of the six axes, decided **before**
   `/vwf:architecture`, with a reason for each pin.
 - **[Change something the blueprint does not describe](./operate/ad-hoc-change.md)**
   — the work that is not a flow: CI, tooling, a docs tree, a refactor that moves

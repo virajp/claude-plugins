@@ -1,63 +1,57 @@
 ---
-title: "Design a product's screens in a design tool, then build them"
-description: "Let a design tool author the design system and the screens, import both as contract, and build against the imported contract."
+title: "Design a product's screens in Claude Design, then build them"
+description: "Design the design system and the screens with Claude in Claude Design, at any time, keep them in sync with the contract, and build once the design matches."
 order: 2
 ---
 
 Your product is mostly interface, and the visuals are decided on a canvas rather
-than in a table. vwf supports that directly: the design tool authors the design
-system and the screens, vwf imports both as contract, and every stage after that
-reads the imported contract instead of the canvas.
+than in a table. vwf designs in **Claude Design** — the claude.ai Design and
+Design System artifact types — and keeps the design **outside the chain**: you
+design with Claude whenever you like, before, during or after the blueprint,
+and `/vwf:design` keeps the design and the contract in step. The blueprint flows
+own **what** each screen holds; Claude Design owns **how** it looks and behaves.
+`/vwf:plan` is the one place a design can stop the build.
 
 The worked example is **Centwise**, a Flutter expense tracker for phones. One
-repo, one project, one platform — `mobile` — with the terminal itself as the
-design tool, materialized by `stackgen`'s `claude-code` design tool: the canvas
-is a
-committed `docs/design/<project>/` directory, authored in session by
-`/design-session` and reviewed in a browser on loopback. At the end Centwise has
-an imported design system, flow contracts whose screens were designed on the
-canvas and folded back, and one slice built and merged with its screens checked
-against those contracts by Flutter's own golden and accessibility tests.
+repo, one project, one platform — `mobile`. At the end Centwise has a Design
+System artifact, one canvas for its phone app whose boards match its flow
+contracts, and one slice built and merged with its screens checked against
+those contracts by Flutter's own golden and accessibility tests.
 
 This is a **delta guide**. The spine it diverges from is
 [start a product from an empty repo](./single-repo.md), which walks setup
 through verification for a product with no canvas in the loop; read it first.
 Everything below narrates only where Centwise's journey differs. Mechanics —
-flags, halt wording, config keys, payload shapes — stay in the
-[vwf plugin manual](../../plugins/vwf.md) and the
-[stackgen manual](../../plugins/stackgen.md).
+flags, halt wording, config keys — stay in the
+[vwf plugin manual](../../plugins/vwf.md).
 
 ## The journey
 
 ### 1. Install the plugins
 
-Centwise's install is the spine's exactly — what differs is which bundles it
-pins afterwards.
+Centwise's install is the spine's exactly.
 
 ```sh
 claude plugin install vwf@virajp-plugins
 ```
 
 `stackgen` supplies the `dart-flutter` bundle — its Dart, Kotlin and Swift
-doctrine — plus the `ux-gate` that renders
-Flutter screens, which matters at the end of the run, and the `claude-code`
-design tool, without which `/vwf:design-system` has nothing to import from.
-Scopes and
-upgrades: [the installer CLI](../../installer/usage.md#installing-plugins); the
-rest of this step is the spine's
+doctrine — plus the `ux-gate` that renders Flutter screens, which matters at the
+end of the run. Scopes and upgrades:
+[the installer CLI](../../installer/usage.md#installing-plugins); the rest of
+this step is the spine's
 [Install the plugins](./single-repo.md#install-the-plugins).
 
-There is no canvas to connect. The `claude-code` canvas is files in the repo,
-so there is no account, no server and nothing to sign in to, and no plugin to
-add: `/design-session` authors with vwf's own design-system doctrine. Lovable
-and Stitch are design tools
-of
-their own and bring hosted canvases: a tool that reaches an MCP server names it
-in its conventions, and you install that server yourself.
+There is no design plugin and no MCP server to install. vwf reaches Claude
+Design through the claude-artifacts tools, which are part of the Claude host,
+like Claude Code itself. When they are not reachable, `/vwf:design`,
+`/vwf:plan`'s design gate and `/vwf:feedback canvas` stop with one line naming
+the missing connector. This is not the standalone Claude Design app, which
+closes on 2026-12-14.
 
-### 2. /vwf:setup and /vwf:product
+### 2. /vwf:setup, /vwf:product and /vwf:architecture
 
-No divergence. Centwise bootstraps the repo
+No divergence in setup or product: Centwise bootstraps the repo
 ([`/vwf:setup`](./single-repo.md#vwfsetup)) and writes its outcome contract
 ([`/vwf:product`](./single-repo.md#vwfproduct)) exactly as Relay does. The goals
 worth carrying forward are `#goal-capture-in-seconds` (an expense is recorded
@@ -65,73 +59,39 @@ without leaving the home screen) and `#goal-month-is-legible` (this month's
 spend is readable at a glance), and the slice priority opens with capturing an
 expense.
 
-### 3. /vwf:architecture
-
-```text
-/vwf:architecture
-```
-
-The spine's [`/vwf:architecture`](./single-repo.md#vwfarchitecture) describes
-the derive-and-correct shape. Two of Centwise's answers are the delta:
-
-- **Platforms** — `[mobile]` alone. That is a **device** platform, not a browser
-  one, and the choice reaches further than it looks: it decides which standard
-  flows the blueprint mandates, that screens land in `mobile.md` files, and
-  which toolchain checks the built screens in step 9.
-- **Design tool** — `claude-code`, asked once per project that declares a
-  screen platform and recorded against that project. Nothing is preselected
-  on the design axis, so Centwise picks it. It is a design tool's folder name
-  in stackgen, and the name *is* the config token, so pinning it and writing the
-  key
-  are one act. A product with two UI projects can answer it twice with two
-  different tools: [stackgen](../../plugins/stackgen.md).
-
-On the stack menu Centwise pins `dart-flutter` on the project axis — the
-stackgen bundle serving mobile, tablet, desktop and the car from one codebase,
-and deliberately not the web
+In [`/vwf:architecture`](./single-repo.md#vwfarchitecture) the delta is one
+answer: **platforms** `[mobile]` alone. That is a **device** platform, not a
+browser one, and it reaches further than it looks: it decides which standard
+flows the blueprint mandates, that screens land in `mobile.md` files, which
+frame the canvas draws, and which toolchain checks the built screens at the end
+of the run. On the stack menu Centwise pins `dart-flutter` on the project axis
 ([stack templates](../../plugins/vwf.md#stack-templates)). The **stylesheet**
-axis is the one round Centwise never sees: it is asked only of a project
-declaring a `site` or a `webapp` platform, and absent otherwise — Centwise
-declares `mobile` alone. The other axes work as in the spine's
-[stack pins, one axis at a time](./single-repo.md#stack-pins-one-axis-at-a-time),
-and the thirteen-foundation walk is unchanged from
-[the thirteen foundations](./single-repo.md#the-thirteen-foundations).
+axis is asked only of a project declaring `site` or `webapp`, so Centwise never
+sees it. There is no design round: design is not a stack axis.
 
-### 4. /vwf:design-system
+### 3. /vwf:design system — whenever you are ready
 
 ```text
-/vwf:design-system
+/vwf:design system
 ```
 
-This is where the canvas takes over authoring. Before running it, Centwise's
-designer runs `/design-session` for the project and settles the design system
-there — semantic colors, type and spacing scales, motion, component behaviors —
-then the logo, all written into `docs/design/centwise/`. **vwf authors none of
-that.** The command resolves the project's tool, delegates the read to the
-adapter, and distills what comes back into `docs/blueprint/design-system.md`.
+Design can start as soon as the registry exists. The first run asks one
+question: **build** a new design system, or **paste** the URL of a Design System
+artifact you already made with Claude. Centwise's designer has been exploring a
+look in their own Claude chats and pastes that artifact; vwf pins it and syncs
+it against the `design-system-authoring` checklist, listing each gap — here a
+missing light theme and no stated accessibility standard — for the designer to
+decide. Built new instead, the artifact is generated from that doctrine and
+`product.md`, with a dark and a light theme, and vwf asks only what they leave
+open.
 
-What that repo doc buys you is the reason the import exists: it is the offline
-contract. The completeness reviewer, the coder, and the UX gate at the end of an
-execute run all read it without a network call or a canvas login, and it is
-diffable in review like any other file.
+Then `docs/blueprint/design-system.md` becomes a **pointer** — the artifact's
+slug and URL and a short summary — and `design.design_system_id` pins it. Every
+reader that needs a token or a component reads the artifact itself, so there is
+no second copy to drift. Reference:
+[`/vwf:design`](../../plugins/vwf.md#vwfdesign).
 
-The import fills what the tool actually reported; anything it reported as
-unknown is **elicited, never inferred**. Centwise answers two such questions —
-WCAG 2.2 AA as the conformance target, and a short anti-pattern list its design
-system never wrote down. A `design-system-reviewer` subagent then gates the doc:
-a *decision* hole comes back as a question, but a *visual* gap is canvas rework
-— you fix it in the design session and import again. Because the `claude-code`
-canvas keeps the design system as a file of its own, Centwise's import is a read
-of an authoritative source rather than tokens reconstructed from generated code;
-tools without that storage return a snapshot instead, which is a difference
-worth knowing before you pick one.
-
-The run ends by pinning the design system's identifier — for `claude-code`, the
-canvas path `docs/design/centwise/design-system.md` — so the next import
-resolves without asking. Reference:
-[`/vwf:design-system`](../../plugins/vwf.md#vwfdesign-system).
-
-### 5. /vwf:blueprint, up to the screens
+### 4. /vwf:blueprint
 
 ```text
 /vwf:blueprint
@@ -140,241 +100,134 @@ resolves without asking. Reference:
 The sweep works as the spine describes
 ([`/vwf:blueprint`](./single-repo.md#vwfblueprint)), with one consequence of the
 device platform: Centwise's mandated standard flows include `010-splash`
-alongside `100-home`, which a browser-only product would not carry. Its own
-journeys follow the slice priority — `110-capture-expense`, then
-`120-month-summary`.
+alongside `100-home`. Its own journeys follow the slice priority —
+`110-capture-expense`, then `120-month-summary`. Each flow's Screens section
+pins the screens, their codes, components and states, and defers the look to
+the design. The pass renders nothing and never waits on a design.
 
-The divergence is at each flow's screens. A pass that touches screens normally
-renders them itself and asks for your remarks; here you take the
-**design-first** option instead, deferring that flow's screens to the canvas.
-Which of the two you want, and when, is
-[design first, or review the renders](#design-first-or-review-the-renders)
-below.
-
-### 6. /vwf:screens prompt
+### 5. /vwf:design capture-expense
 
 ```text
-/vwf:screens prompt capture-expense
+/vwf:design capture-expense
 ```
 
-This writes a design brief per platform — for Centwise, one `mobile.md` under
-`docs/prompts/screens/` — and **the file is the deliverable**. vwf does not run
-it against the canvas; you hand it to `/design-session screens capture-expense`
-yourself, or paste it into a hosted tool's chat. The brief is
-always the flow's full screen blueprint rather than a change note, so re-running
-it after the contract moves gives the canvas something to reconcile against
-rather than a diff to interpret.
+With no canvas pinned for Centwise's `mobile` platform, the run asks build or
+paste again. Built, the canvas is titled `centwise — mobile` and holds this
+flow's folder: one artboard per pinned screen code, linked into the happy path,
+each with its `theme`, `state` and `platform` (`ios` | `android`) tweaks and the
+phone frame always drawn. A link to a screen another flow homes gets a stub that
+flow's own run later replaces. The run ends with the canvas link and the play
+link of the flow's first screen.
 
-It also maintains a conventions file for the platform's canvas project,
-`CLAUDE--<platform>.md` beside the brief — the naming contract, the device
-frame, the standing tweaks — which a hosted tool takes as that canvas project's
-own CLAUDE.md. The naming contract the brief carries is the
-join key: break it on the canvas and the import has nothing to match on.
+Now the designer works with Claude on the canvas, as long as it takes. They
+decide things the contract left open — that the amount field takes focus on
+open, that the category picker is a sheet rather than a screen — and leave a
+comment or two on the boards.
 
-Nothing that steers the *visual* design is in the brief. Tokens, type and
-spacing come from the design system the tool already holds; what the brief pins
-is what each screen shows and how it behaves, because that is contract.
-Reference: [`/vwf:screens`](../../plugins/vwf.md#vwfscreens).
+### 6. /vwf:design capture-expense again — the sync
 
-### 7. Design on the canvas
+Run it again whenever the design or the contract has moved. The run reads the
+canvas and lists every item: each **difference** from the flow contract (codes,
+components, states, links), each **gap** in the vwf standard, each **open
+comment**, and each **orphan** board the contract no longer names. You decide
+each one: the **design wins**, the **contract wins**, or **each wins in part**;
+a comment that asks for nothing can be declined. One preview shows every canvas
+edit, every comment reply and every contract change, and one consent applies
+them. A design win is handed to
+[`/vwf:blueprint`](../../plugins/vwf.md#vwfblueprint)
+— `/vwf:design` never edits a flow doc itself, which keeps a design-driven
+change under the same reviewer gate as one you elicited in conversation.
 
-Centwise's designer runs `/design-session screens capture-expense`, which
-writes one page per pinned screen code under
-`docs/design/centwise/screens/110-capture-expense--mobile/`, plus the stitched
-index page. Then `/design-session review capture-expense` serves the canvas from
-the repo on `127.0.0.1`, prints the URL and waits: the designer clicks an
-element, leaves a comment and presses **Done**, and the session applies every
-open comment and lists what changed. In doing so the designer decides things the
-contract left open — that the amount field takes focus on open, that the
-category picker is a sheet rather than a screen. The comments are committed
-beside the screens, so the review is diffable like the rest of the canvas.
+For Centwise the sheet and the focus behaviour are design wins; a board the
+canvas added for a "recent merchants" list nobody had specified is removed as an
+orphan, because it is product scope and belongs in the blueprint conversation.
+What to do with each kind of item is
+[what to accept from a sync](#what-to-accept-from-a-sync) below.
 
-### 8. /vwf:screens import
+### 7. /vwf:plan and /vwf:execute
 
 ```text
-/vwf:screens import capture-expense
+/vwf:plan capture-expense
 ```
 
-The import finds the designed pages by the naming contract alone, reads them
-back as data and diffs them against the
-Screens contract at three levels: the screens themselves, the journey, and the
-stitched index page. Every difference becomes one question — accept, reject, or
-adapt — and every accepted one is handed to
-[`/vwf:blueprint`](../../plugins/vwf.md#vwfblueprint) to apply. `screens` never
-edits a flow doc itself, which is what keeps a design-driven change subject to
-the same reviewer gate as a change you elicited in conversation.
+Planning is the spine's ([`/vwf:plan`](./single-repo.md#vwfplan),
+[plan approval](./single-repo.md#plan-approval)) with one gate added:
+`/vwf:plan` reads the flow's boards **live** and compares the codes, components,
+states and links with the current contract. A missing pin, a missing flow folder
+or any mismatch halts the plan, naming `/vwf:design capture-expense`; a purely
+visual edit never does. Centwise's sync left the two in step, so the plan goes
+through.
 
-For Centwise the sheet-versus-screen difference is accepted and the focus
-behaviour is accepted; a frame the canvas added for a "recent merchants" list
-nobody had specified is rejected, because it is product scope and belongs in the
-blueprint conversation, not in a screen. What to do with each kind of difference
-is [what to accept from a canvas diff](#what-to-accept-from-a-canvas-diff)
-below. The import also offers to fold conventions the designer discovered back
-into the repo-side conventions file, `CLAUDE--mobile.md` — the one edit it makes
-on its own, and the only conventions file it reads.
+The execute run's shape is the spine's
+([`/vwf:execute`](./single-repo.md#vwfexecute)). The delta is the UX gate at the
+end of the run. vwf's UX reviewer delegates rendering and the accessibility scan
+to the repo's own `ux-gate` skill, then judges what comes back against the
+Design System artifact and the flow's Screens contract. For Centwise that gate
+came from the `dart-flutter` bundle: it runs the project's golden tests
+headlessly and Flutter's accessibility guideline assertions — contrast,
+tap-target size, labelled targets. A changed screen with no visual check is
+reported, not passed, and no render is kept after the run
+([the execute merge gate](./single-repo.md#the-execute-merge-gate)). Centwise's
+first slice takes one round of findings — a hardcoded colour where a token
+existed — and merges clean.
 
-### 9. /vwf:mockups, when you want them
-
-```text
-/vwf:mockups
-```
-
-Optional here, and worth understanding as the *other* render surface. Mockups
-are static HTML written into the repo's gitignored scratchpad tree, generated
-from the Screens contract and the design system — never pushed to the design
-tool, never committed, and never a gate for planning. Every flow's screens of a
-platform sit at their production routes and link to each other; once the links
-check clean, each platform is served at one `http://127.0.0.1:<port>/` URL with
-a comment overlay. It needs `node`. In a canvas-designed product they are mostly
-a batch tool: after Centwise changes a design-system token, re-rendering shows
-every screen under the new value without touching the canvas. They are
-realizations of the contract, so a remark about one routes back through
-blueprint or design-system and then you re-render. Reference:
-[`/vwf:mockups`](../../plugins/vwf.md#vwfmockups).
-
-### 10. /vwf:plan and /vwf:execute
-
-Planning is unchanged ([`/vwf:plan`](./single-repo.md#vwfplan),
-[plan approval](./single-repo.md#plan-approval)), and so is the shape of an
-execute run ([`/vwf:execute`](./single-repo.md#vwfexecute)), once the import has
-closed the deferred screens and the sweep re-stamps coverage complete.
-
-The delta is the UX gate at the end of the run. vwf's UX reviewer does not know
-how to render anything — deliberately — so it delegates rendering and the
-accessibility scan to the repo's own `ux-gate` skill, then judges what comes
-back against `design-system.md` and the flow's Screens contract. For Centwise
-that gate came from the `dart-flutter` bundle: it runs the project's golden
-tests headlessly and Flutter's own accessibility guideline assertions —
-contrast, tap-target size, labelled targets — rather than driving a browser. A
-browser-platform project gets the same two gates from whichever bundle
-materialized its stack, by a different mechanism; the rule that survives every
-stack is that a changed screen with no visual check is reported, not passed.
-
-Two consequences in the final report
-([the execute merge gate](./single-repo.md#the-execute-merge-gate)): a changed
-screen with no golden test is a finding, and a run that could not render at all
-reaches you as an explicit unrendered result rather than a quietly code-only
-review. Centwise's first slice takes one round of findings — a hardcoded colour
-where a token existed — and merges clean.
-
-When the gate names the images it rendered, execute keeps them in the main
-checkout's `docs/scratchpad/<project>/renders/<platform>/` at the same routes as
-the mockups, and the final report names `/vwf:mockups renders`. That serves the
-built app beside the mockups: on `mobile`, `watch` and `auto` one page per
-route, mockup on the left and render on the right; on the browser and
-large-screen platforms two servers on two ports, each page linking the same
-route on the other in a new window. Comments go to `/vwf:feedback` as UX issues,
-one at a time. No shipped gate names its images yet, Flutter's included, so for
-now nothing is kept. Reference:
-[`/vwf:mockups`](../../plugins/vwf.md#vwfmockups).
-
-### 11. /vwf:verify, then the canvas conversation
+### 8. /vwf:verify, then the canvas comments
 
 Verification is the spine's ([`/vwf:verify`](./single-repo.md#vwfverify)). What
-this scenario adds afterwards is the adapter's third import: review remarks left
-on the canvas are harvestable back into the same routes that handle production
-feedback, rather than through any tool-specific call. See
+this scenario adds is `/vwf:feedback canvas`: it harvests the open comments on
+every pinned canvas and on the Design System artifact, routes each like any
+production feedback, and resolves each one it routes. See
 [`/vwf:feedback`](../../plugins/vwf.md#vwffeedback).
 
 ## Decision points
 
-### Which design tool
+### When to run /vwf:design
 
-The choice is recorded per registry project, so a product with a marketing site
-and a phone app can answer it twice. The tokens the adapter supports today are
-`claude-code`, `lovable` and `stitch` — the first is the terminal itself, with a
-committed `docs/design/<project>/` directory as its canvas; the menu
-preselects none; the other two are hosted canvases, each reaching an MCP server
-you install yourself when its design tool asks — and they differ in two ways
-that matter
-downstream.
+At any time after `/vwf:architecture`, and as often as you like. Design before
+the blueprint and a flow's first `/vwf:design` on a flow with no contract has
+the design propose one, through `/vwf:blueprint`; design after it and the canvas
+is built from the contract. The only hard line is `/vwf:plan`: a UI flow is not
+planned until its design matches its contract on every platform it implements.
 
-The first is whether the tool **stores** a design system or the adapter has to
-reconstruct one from what the tool generated. A stored system is authoritative
-until someone changes it; a reconstructed one is a snapshot of one generation
-and can drift the next time a screen is regenerated — vwf records which you got,
-because the freshness guarantee is different. The second is whether designs can
-carry the pinned screen codes back. Those codes are the join key for the import
-diff; a tool whose output cannot recover them still imports, but reports the
-screens without codes rather than guessing, and you match them by hand.
+### Build or paste
 
-Support for a tool is a design tool inside `stackgen`'s `design-tools/`, not a
-vwf change
-and not a new plugin — so "my tool isn't listed" is a small contribution, not a
-fork. Three ship today: `claude-code`, `lovable` and `stitch`. What each reads
-and how each authenticates:
-[stackgen](../../plugins/stackgen.md).
+Paste when you already have a design you like — vwf pins it and brings it to
+the vwf standard through the sync, rewriting whatever the standard needs. Build
+when you do not: vwf builds a full design of every coded screen of the flow, to
+the standard, as a starting point for the work with Claude.
 
-### Design first, or review the renders
+### What to accept from a sync
 
-Every flow with screens offers both, per flow — this is not a product-wide
-setting. Reviewing vwf's renders keeps the whole conversation in one place and
-one pass; going design-first costs a round trip through the canvas and buys
-visual and interaction nuance the contract's tables were never going to capture.
+Three kinds of item arrive, and only one of them is really a decision.
 
-The honest test is whether the flow's value is in its interaction. Centwise
-takes `110-capture-expense` to the canvas, because the entire product goal is
-that capture feels instant, and reviews the renders for `010-splash`, where
-there is nothing to decide and a round trip would buy nothing. Deferring a flow
-to the canvas is recorded as an open item, so whole-product coverage stays
-honest until the import lands — it does not silently pass.
+An item where **the design decided something the contract left open** —
+Centwise's category sheet, the focus behaviour — is what the design work is for:
+let the design win, and the blueprint pass records it as contract. A **standard
+gap** — a missing state tweak, a link that should be real — is canvas rework:
+the contract stands and vwf fixes the canvas. And a board that is **new product
+scope** — a screen serving a journey nobody blueprinted — is neither: pixels
+carry no steps and no acceptance criteria, so a genuinely new journey goes
+through a full blueprint pass before it means anything.
 
-### When to re-import
-
-**Drift is one-way.** The canvas is the source and the repo doc is its
-distillation, for both the design system and the screens, so a hand-edit to
-`design-system.md` is drift rather than an update — you change the design system
-in the tool and import again.
-
-Re-import the design system when the tool's version of it changed, not on a
-schedule. The reason to be deliberate is the reconcile: an import that renamed
-or removed a token reports every blueprint doc still pointing at the old name,
-and each of those is real work. Re-import screens when a flow has been designed
-or redesigned; because a brief is always the flow's full blueprint rather than a
-delta, re-briefing a flow whose contract moved is cheap and is the intended way
-to keep the canvas honest.
-
-The one thing not to do is treat re-import as a sync loop you run on every
-change. Each run asks you a question per difference, and questions you answer
-without a reason to are how a contract acquires decisions nobody made.
-
-### What to accept from a canvas diff
-
-Three kinds of difference arrive, and only one of them is really a decision.
-
-A difference where **the design decided something the contract left open** —
-Centwise's category sheet, the focus behaviour — is what the round trip is for:
-accept it, and the blueprint pass records it as contract. A difference where the
-**canvas broke the naming or stitching rules** is canvas rework, not a contract
-change; the contract stands and the fix is on the canvas. And a difference that
-is **new product scope** — a screen serving a journey nobody blueprinted — is
-neither: pixels carry no steps and no acceptance criteria, so a genuinely new
-journey becomes a draft that a full blueprint pass has to complete before it
-means anything.
-
-Reject freely. A rejected difference costs one round of canvas rework; an
-accepted one that nobody thought about becomes contract, then a plan unit, then
-code.
+Let the contract win freely. A contract win costs one canvas edit; a design win
+that nobody thought about becomes contract, then a plan unit, then code.
 
 ## When things halt
 
 The spine's [halts](./single-repo.md#when-things-halt) all still apply. These
-are the ones this scenario adds, each explained where it is enforced.
+are the ones this scenario adds.
 
-- **Design-system import halts on exactly three conditions**, each with its own
-  message because they need different fixes: the project has no design tool
-  configured; the `vwf-tools` plugin has no `design-import-design-system` role
-  skill, or no reference for the configured tool, so
-  `/vwf:import-design-system` stops and names `/vwf:setup` as the fix; or the
-  adapter returns nothing usable.
-  There is no offline authoring mode.
-  [`/vwf:design-system`](../../plugins/vwf.md#vwfdesign-system),
-  [stackgen](../../plugins/stackgen.md)
-- **`/vwf:screens` halts without a design system**, in either mode — screens
-  reference it. [`/vwf:screens`](../../plugins/vwf.md#vwfscreens)
-- **`prompt` halts on a flow that has no folder yet.** A brand-new journey is
-  blueprinted first, even as a draft, so the brief has steps to describe.
-  [`/vwf:screens`](../../plugins/vwf.md#vwfscreens)
-- **`/vwf:mockups` halts without a blueprint or a design system**, having
-  nothing to render or nothing to style it from.
-  [`/vwf:mockups`](../../plugins/vwf.md#vwfmockups)
+- **No claude-artifacts tools.** `/vwf:design`, the plan's design gate and
+  `/vwf:feedback canvas` stop with one line naming the missing connector.
+- **A flow's screens with no design system.** `/vwf:design <flow>` stops until
+  `/vwf:design system` has pinned one.
+  [`/vwf:design`](../../plugins/vwf.md#vwfdesign)
+- **A flow with neither a contract nor a folder on any canvas.** There is
+  nothing to build from: blueprint it, or design it on the canvas first.
+- **A pin that does not resolve** — an old tool's id, a deleted artifact, one
+  you
+  cannot open. `/vwf:design` names it and asks build or paste again; the plan's
+  design gate halts and names `/vwf:design`.
+- **The design does not match the contract.** `/vwf:plan` halts a UI flow with
+  no pin, no flow folder or any mismatch, naming `/vwf:design <flow>`.
+  [`/vwf:plan`](../../plugins/vwf.md#vwfplan)

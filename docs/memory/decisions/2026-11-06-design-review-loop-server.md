@@ -34,3 +34,8 @@ Problems met in the run:
   because `/tmp` is a symlink on macOS.
 - `closeAllConnections` can drop the `204` reply to `/done`. The reviewer
   flagged it, so keep the reply order in mind when you change the shutdown.
+
+> **Superseded by**
+> [`2026-12-06-claude-design-only`](./2026-12-06-claude-design-only.md) — the
+> `design-session` review loop and its `serve.mjs` server are removed with the
+> `claude-code` design tool.

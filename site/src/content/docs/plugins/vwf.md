@@ -55,7 +55,7 @@ them at install time, and the table below gives the command for each.
 | Tool            | Required?    | Why                                                   | Install                                                                  |
 | --------------- | ------------ | ----------------------------------------------------- | ------------------------------------------------------------------------ |
 | mise            | **required** | task runner + resolves the toolchain                  | `brew install mise`                                                      |
-| node            | **required** | runs vwf's own scripts, the mockup scripts among them | `node` in your global mise config, then `mise install`                   |
+| node            | **required** | runs vwf's own scripts                                | `node` in your global mise config, then `mise install`                   |
 | Claude Code CLI | **required** | hosts the commands                                    | `claude-code` in your global mise config, then `mise install`            |
 | gh              | recommended  | reads and writes the backlog project (`/vwf:backlog`) | `brew install gh`, then `gh auth login` and `gh auth refresh -s project` |
 
@@ -97,7 +97,7 @@ dependency until it dissolved into `stackgen`; if your machine still has it,
 enabled, shadowing the stackgen packs its skills moved into.
 
 `stackgen` is a dependency because vwf's stack menu is the union of what the
-installed stack plugins declare, and the seven axes carry no *other (describe)*
+installed stack plugins declare, and the six axes carry no *other (describe)*
 option — so with no stack plugin present, `/vwf:architecture` asks a question
 you cannot answer. Having it installed costs nothing if you are not ready to
 choose a stack: stackgen acts only when an axis is pinned.
@@ -118,26 +118,15 @@ on a project's `cicd` axis implements it. Since the `cicd` plugin dissolved,
 that system arrives as a [`stackgen`](./stackgen.md) `ci-system` bundle, which
 installs with vwf as its dependency.
 
-**A design tool is not among them.** vwf is decoupled from any particular one,
-and since Wave D it names none at all. It delegates screen, design-system and
-review-conversation imports to three of its own fixed skills, which in turn
-call three role skills of the local `vwf-tools` plugin —
-`vwf-tools:design-import-screens`, `vwf-tools:design-import-design-system` and
-`vwf-tools:design-import-conversations` — with the project's name first. Each
-role skill follows the `references/<tool>.md` that `/vwf:setup` installed there
-for the project's `design:` pin, resolved **per project**, so a product can
-design its website with one tool and its app with another; the repo's own
-`.claude/` is not read, and a missing role skill or reference stops with
-`/vwf:setup` as the fix. vwf's own
-three — `import-design-system`, `import-screens`, `import-conversations` — are
-**skill-invoked**: hidden from the `/` menu, reached only from
-`/vwf:design-system`, `/vwf:screens import` and `/vwf:feedback canvas`. They
-answer in a payload shape no user reads, so there is nothing to type.
-
-Adding a tool is a design-tool folder and a menu entry in the stack plugin,
-never a vwf
-change. Export needs no adapter at all, since `/vwf:screens prompt` just writes
-design briefs as files.
+**A design tool is not among them.** vwf designs in **Claude Design** alone —
+the claude.ai Design and Design System artifact types, reached through the
+claude-artifacts tools, which are part of the Claude host like Claude Code. No
+plugin and no MCP server you install stands between vwf and the design; when
+the claude-artifacts tools are not reachable, [`/vwf:design`](#vwfdesign),
+`/vwf:plan`'s design gate and `/vwf:feedback canvas` stop with one line naming
+the missing connector. It is not the standalone Claude Design app, which closes
+on 2026-12-14. Lovable, Stitch, the terminal design tool, the import adapters
+and local mockups were removed in `config_format` 30.
 
 ## Caveats
 
@@ -209,7 +198,7 @@ adopting it.
 **Fit**
 
 - **High-touch where it matters, hands-off where the plan already decided.** The
-  authoring phases (product, architecture, design-system, blueprint, plan) ask
+  authoring phases (product, architecture, blueprint, design, plan) ask
   one question at a time and gate on your approval — plan for interactive
   sessions. `/vwf:execute` then runs the approved plan folder in a fresh
   session: code per unit, code review and security review at the review rows the
@@ -295,14 +284,12 @@ flowchart TD
     S["/vwf:setup — once per repo<br/>(re-run to reconcile the format; prints the chain below, runs none of it)"]:::user
     S --> P["/vwf:product — every product change<br/>(define it first, then add / update / retire features & goals)"]:::user
     P e1@-. "system shape changed" .-> A["/vwf:architecture"]:::user
-    P e2@-. "visual language changed (UI)" .-> DS["/vwf:design-system"]:::user
+    A e2@-. "any time after architecture" .-> DS["/vwf:design system | &lt;flow&gt;<br/>(Claude Design · outside the chain · build or sync)"]:::user
     P --> B["/vwf:blueprint — after any foundation change<br/>(sweeps back to whole-product coverage, re-stamps it)"]:::user
     A --> B
     A e11@-. "invokes setup to materialize the pins it recorded" .-> S
-    DS --> B
-    B e8@-. "screens reviewed in-pass; batch re-render" .-> M["/vwf:mockups — batch tool<br/>(connected HTML mockups, one local URL per platform)"]:::user
-    B e9@-. "design-first screens" .-> SC["/vwf:screens<br/>(prompt → canvas → import)"]:::user
-    SC e10@-. "accepted deltas → blueprint pass" .-> B
+    DS e10@-. "a design win → contract change" .-> B
+    DS e9@-. "the design gate reads the canvas live" .-> C
     B -->|"offers the top-priority slice"| C["/vwf:plan &lt;slice&gt; — per build cycle<br/>(diff + chained dependency plans)"]:::user
     C -->|"approve — the folder is pushed; once nothing is left to plan, launch in a fresh context"| D["/vwf:execute &lt;folder&gt; | next | all<br/>(asks only what the plan missed · lands per the plan's consent)"]:::chained
     D -->|"merged; the folder archived when no gap is open"| V["deploy (you) → /vwf:verify<br/>(a clean production pass freezes released API contracts)"]:::user
@@ -321,13 +308,12 @@ flowchart TD
     e11@{ animate: true }
     e9@{ animate: true }
     e10@{ animate: true }
-    e8@{ animate: true }
     classDef user fill:#0969da,stroke:#0550ae,color:#ffffff
     classDef chained fill:#6e7781,stroke:#57606a,color:#ffffff,stroke-dasharray:4 3
 ```
 
-(`setup` **prints** the chain `product` → `architecture` → `design-system` →
-`blueprint` and offers to start the first one; it runs none of them, because
+(`setup` **prints** the chain `product` → `architecture` → `blueprint` and
+offers to start the first one; it runs none of them, because
 each resolves its own mode and reports what it did. The one arrow back into
 `setup` is `architecture`'s own: having recorded the stack pins and materialized
 nothing, it invokes setup in-session so
@@ -337,13 +323,16 @@ invoked by the other commands for every git action, `/vwf:docs-sync` closes
 every run that changes reality (and is yours to run after ad-hoc work), the six
 execute subagents and the reviewer subagents run inside their commands, and
 `handoff`/`recall` are session utilities you reach for only when a session runs
-long.)
+long. `/vwf:design` sits outside the chain: you run it any time after
+`architecture`, and `/vwf:plan` halts a UI flow whose design does not match its
+contract.)
 
 `/vwf:setup` runs once per repo (re-run to reconcile the format), and hands you
 the chain rather than walking it. From there on, **`/vwf:product` is the front
 door for every product change** — adding, updating, or retiring features and
-goals — with `architecture` following when the system's shape changes and
-`design-system` when the visual language does. Any foundation change ends in a
+goals — with `architecture` following when the system's shape changes;
+the look is designed in Claude Design with `/vwf:design`, outside the chain. Any
+foundation change ends in a
 `/vwf:blueprint` sweep, which loops flow by flow (deriving the entities,
 schemas, and API operations each flow stands on) until the **whole product** is
 covered again — including a whole-product coherence review — and re-stamps that
@@ -384,7 +373,8 @@ docs/
 │   ├── product.md               # problem, users, measurable goals, slice priority
 │   ├── registry.yaml            # machine-readable Project Registry (what every command parses)
 │   ├── architecture.md          # system shape, in prose + a diagram (its human view)
-│   ├── design-system.md         # product-wide UX/visual contract (if UI)
+│   ├── design-system.md         # a pointer to the Design System artifact (if UI),
+│   │                            #   or the full contract on the text-only path
 │   ├── conventions.md           # cross-cutting decisions (auth, errors, …)
 │   ├── environment.md           # per-project env-var/secret catalog (names, never values)
 │   ├── flows/                   # the PRIMARY unit — grouped by project, numbered
@@ -420,19 +410,6 @@ docs/
 │   └── archived/                # retired folders, whole
 │                                # (the backlog is not here — it is a project on
 │                                #   the repo's forge, /vwf:backlog's alone)
-├── prompts/                     # canvas design briefs (committed intent)
-│   └── <type>/                  # prompt type (e.g. screens)
-│       └── <project>/           # registry project
-│           ├── CLAUDE--<platform>.md # the platform canvas project's conventions
-│           │                         # CLAUDE.md source (one per pinned design
-│           │                         # project; canvas-owned section preserved
-│           │                         # on regeneration)
-│           └── <NNN>-<flow>/    # the flow the briefs commission
-│               └── <platform>.md # ONE brief per platform (mobile.md, tablet.md,
-│                                 # desktop.md, site.md, webapp.md, auto.md,
-│                                 # watch.md, tv.md, spatial.md) — mirrors the
-│                                 # flow folder's platform files; always the
-│                                 # flow's full blueprint, regenerated in place
 └── runbooks/                    # operational runbooks (incident-response foundation)
     └── postmortems.md           # postmortem stubs /vwf:feedback incident appends
 ```
@@ -565,7 +542,7 @@ postponement rather than a dead end: vwf names the three ways forward (install
 the plugin that has one, write it, or **defer the axis** as `unresolved`) rather
 than coming back quietly short.
 
-A stack is composed from **seven independent axes** — you answer each one, and
+A stack is composed from **six independent axes** — you answer each one, and
 they never merge because they never overlap. `project` and `repo` take a single
 template; `backing` and `deploy` take a **list**, one entry per capability and
 one per delivery mechanism (the deploy axis became a list in `config_format`
@@ -580,7 +557,6 @@ two lists as `services` and `deploy`, renamed from `backing_template` and
 | **backing**    | per project | a list — one entry per capability the project talks to (datastore, identity, telemetry, …)                     |
 | **deploy**     | per project | a list — one entry per delivery mechanism the project ships through                                            |
 | **repo**       | per repo    | one template describing the checkout — its package manager and workspace layout                                |
-| **design**     | per project | one design tool — the slug *is* the config value                                                               |
 | **cicd**       | per project | one CI system — the slug *is* the config value                                                                 |
 | **stylesheet** | per project | one stylesheet approach — the slug *is* the config value; asked only of a project declaring `site` or `webapp` |
 
@@ -588,15 +564,14 @@ two lists as `services` and `deploy`, renamed from `backing_template` and
 the menu is the union of what your **installed** stack plugins declare, so it
 changes with what you install, and `/vwf:architecture` is what enumerates it for
 your repo. Today [stackgen](./stackgen.md) is the only stack plugin, and it
-carries all seven axes — the general-purpose set, the managed backing and deploy
+carries all six axes — the general-purpose set, the managed backing and deploy
 services of each cloud it packs, and a generator for whatever no pack covers.
 
 Since `config_format` **13** every technology and tool axis but `repo` is pinned
 **per project**, so
 a product can host its site on Cloudflare, its API on GCP and its worker
-somewhere else again — and design its app in one tool while its website is
-designed in another. On the `design`, `cicd` and `stylesheet` axes — the three
-**tool axes** — the slug **is** the config value, so the menu pick and the
+somewhere else again. On the `cicd` and `stylesheet` axes — the two **tool
+axes** — the slug **is** the config value, so the menu pick and the
 config key are one value rather than two that can disagree. Only `repo` stays
 per repo; it describes the checkout, not a project.
 
@@ -612,16 +587,20 @@ an entry the round does not offer highlights nothing there. Where none does, the
 round preselects the previous project's answer on that axis, and nothing before
 that. The flag is menu state only — it reaches no config key, and a pin made by
 accepting it is indistinguishable from one made by picking the same entry. Today
-two entries are flagged: stackgen's terminal design tool on the `design` axis,
-and its static Astro bundle on the `project` axis for `site` projects alone —
+one entry is flagged: stackgen's static Astro bundle on the `project` axis for
+`site` projects alone —
 highlighted above the other three Astro bundles and the plain `html` one.
 
 **The `stylesheet` axis is conditional.** Added in `config_format` **19**, it is
 asked only of a project whose registry entry declares a `site` or a `webapp`
-platform, and it is asked **after** that project's design round: the design
-system's semantic tokens are the contract and the stylesheet is how they are
-realized, so the order is the dependency rather than a preference. A project
+platform: the design system's semantic tokens are the contract and the
+stylesheet is how they are realized. A project
 declaring neither platform is never asked and records no key at all.
+
+**The `design` axis is retired.** It held a project's design tool until
+`config_format` **30**, whose step of [`/vwf:setup`](#vwfsetup) removes
+`projects.<name>.design`: vwf designs in Claude Design alone, through
+[`/vwf:design`](#vwfdesign).
 
 **The `addon` axis is retired.** Added in `config_format` **25** for optional
 Claude plugins, it retired in `config_format` **29**: no stack plugin offers an
@@ -633,7 +612,7 @@ and uninstalls the plugins it declared.
 may read `unresolved` — deferred, not decided — which is the line
 between
 *defining* a product and *building* one. `/vwf:product`, `/vwf:architecture`,
-`/vwf:blueprint`, `/vwf:design-system` and every other doc surface run to
+`/vwf:blueprint`, `/vwf:design` and every other doc surface run to
 completion with no stack chosen at all; `/vwf:doctor` reports the deferral as a
 **degradation** every run and its stack-dependent checks report
 `not checked — no stack resolved`; and `/vwf:plan` and `/vwf:execute` **halt**,
@@ -654,7 +633,7 @@ role meant. **Your pin must cover every platform your project declares**, which
 stack plugin's answer — [stackgen](./stackgen.md) states the set it ships.
 
 **Templates ship in a stack plugin, never in vwf.** vwf has no `stacks/` tree at
-all: it owns the seven axes, the platform vocabulary a template declares
+all: it owns the six axes, the platform vocabulary a template declares
 against, and the two adapter skill names it reaches a plugin through. So a
 product gets whichever menu its installed plugins add up to, and one that
 installs nothing sees an empty one.
@@ -732,8 +711,7 @@ every framework and dependency present in the project's manifest, the repo's
 package manager and tooling — each package-manager tool's lockfile at the repo
 root — the harness capabilities' tasks, health paths. Each tool a pinned
 bundle's `tools:` names must be selected and, for a language or package-manager
-tool, linked to the project; a design tool must have its reference in
-`vwf-tools`; a
+tool, linked to the project; a
 lockfile row of a retired pack kind and a materialized entry with no `tools:`
 key are flagged too — each of these a **degradation** remedied by
 `/vwf:setup`. Doctor also runs bootstrap's `code:lsp:check` once, from the base
@@ -879,35 +857,33 @@ record.
 
 ## Commands
 
-| Command                                                       | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/vwf:init`                                                   | Internal — shape the base repo **and every member repo** (config layout, task library, gates, hygiene files, a licence on a public repo, the forge's default branch and branch protection), each in the mode its tree decides — `blank`, `source`, `shaped` or `old layout`; the shape comes from bootstrap, through `bootstrap migrate`; reached only through `/vwf:setup`                                                                                                                                                                                                                                                                                                                                                                      |
-| `/vwf:setup [reshape]`                                        | Onboard/migrate a repo into vwf's format; `reshape` runs the repo-shape pass alone, across every member (re-runnable)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `/vwf:product [note]`                                         | The Phase −1 outcome contract — problem, users, goals, slice priority; an optional feedback note seeds the update questions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `/vwf:architecture`                                           | Bootstrap or update the system shape + Project Registry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `/vwf:design-system`                                          | Import the product's design system from its design tool into the contract (mandatory once UI exists)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `/vwf:blueprint [flow]`                                       | Sweep the full-product blueprint flow by flow to complete, coherent coverage                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `/vwf:mockups [flow]`                                         | Batch re-render of screen mockups on the production routes, served at one local URL per platform (blueprint passes render in-pass); `renders` serves execute's renders of the built app beside them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `/vwf:screens <mode>`                                         | Two-way screen sync — `prompt <flow>` briefs the canvas, `import` folds designs back via blueprint                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `/vwf:plan [slice]`                                           | Write a reviewable cycle-plan folder — a diff of blueprint vs code, deps chained as plans; interviews, records consent, commits and pushes it at hand-off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `/vwf:execute <folder>`                                       | Run an approved plan folder of either kind in a fresh context, asking only what the plan missed — TDD per `code` unit, code + security review at each `review` row, waves and review per `edit` unit, E2E + UX when the plan covers a slice, then land per the plan's consent; `next` picks the queue's runnable plan; `all` runs every runnable plan, each in its own runner, until one stops                                                                                                                                                                                                                                                                                                                                                   |
-| `/vwf:plan-management`                                        | Internal — the one writer of the plan queue: the index rows, every folder's status, the archive move, all through its `plan.mjs` script; called by the planners and `execute`, or when you ask to archive or list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `/vwf:doctor [project ... \| baseline] [prefer: report only]` | Check the repo against `.config/vwf.yaml` — LSPs (from `bootstrap lsp --json`), toolchains, bundle tools, design-tool references, manifests, harness, dependency audit, the `docs/memory/` store, leftovers of retired tools, the vwf plugin at any scope (blocking when installed at none) and the base's `virajp-plugins` tool (drift when missing), the repo shape of every member, stamps. A full run's Bootstrap drift check is `bootstrap check --json` and `bootstrap sync --json --dry-run`; a missing bootstrap contract (4.1.0 or newer) is blocking; `baseline` runs the local repo-shape predicates alone, so it does not report config drift; a trailing `prefer: report only` reports the findings, offers no fix and asks nothing |
-| `/vwf:verify [env]`                                           | Post-deploy: health-check + re-run acceptance criteria against the environment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `/vwf:feedback [input]`                                       | Route production feedback to the doc/command that fixes it (`canvas` harvests each project's design review chat)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `/vwf:backlog [verb]`                                         | The prioritised list of work that cannot be picked up now — a GitHub Project named for the base repo, and this is its only writer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `/vwf:change-plan [what]`                                     | Plan an ad-hoc change — work with no blueprint slice behind it — into the same folder shape, for `/vwf:execute` to run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `/vwf:handoff [name] [prefer: …]`                             | Capture the session so work resumes in a fresh one — no name writes the reserved `next`; a trailing `prefer: the one thread is <text>` names the thread, so the skill does not ask for it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `/vwf:recall [name]`                                          | Resume from a handoff in a fresh session — no name resumes `next` and runs its continuation; prints shape-drift lines, from file reads only, when a repo has fallen behind                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `/vwf:readme`                                                 | Scan a repo and write or update its README against eight required sections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `/vwf:docs-sync [range]`                                      | Reconcile the repo's human docs with a change that landed — README, CLAUDE.md, guides, app changelog                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `/vwf:git-workflow`                                           | Internal — worktree isolation, commits, merges                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Command                                                       | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/vwf:init`                                                   | Internal — shape the base repo **and every member repo** (config layout, task library, gates, hygiene files, a licence on a public repo, the forge's default branch and branch protection), each in the mode its tree decides — `blank`, `source`, `shaped` or `old layout`; the shape comes from bootstrap, through `bootstrap migrate`; reached only through `/vwf:setup`                                                                                                                                                                                                                                                                                                                                              |
+| `/vwf:setup [reshape]`                                        | Onboard/migrate a repo into vwf's format; `reshape` runs the repo-shape pass alone, across every member (re-runnable)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `/vwf:product [note]`                                         | The Phase −1 outcome contract — problem, users, goals, slice priority; an optional feedback note seeds the update questions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `/vwf:architecture`                                           | Bootstrap or update the system shape + Project Registry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `/vwf:design <system \| flow>`                                | Build or sync the design in Claude Design, outside the chain — `system` the Design System artifact, `<flow>` one flow's screens; item by item, one preview, one consent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `/vwf:blueprint [flow]`                                       | Sweep the full-product blueprint flow by flow to complete, coherent coverage                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `/vwf:plan [slice]`                                           | Write a reviewable cycle-plan folder — a diff of blueprint vs code, deps chained as plans; interviews, records consent, commits and pushes it at hand-off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `/vwf:execute <folder>`                                       | Run an approved plan folder of either kind in a fresh context, asking only what the plan missed — TDD per `code` unit, code + security review at each `review` row, waves and review per `edit` unit, E2E + UX when the plan covers a slice, then land per the plan's consent; `next` picks the queue's runnable plan; `all` runs every runnable plan, each in its own runner, until one stops                                                                                                                                                                                                                                                                                                                           |
+| `/vwf:plan-management`                                        | Internal — the one writer of the plan queue: the index rows, every folder's status, the archive move, all through its `plan.mjs` script; called by the planners and `execute`, or when you ask to archive or list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `/vwf:doctor [project ... \| baseline] [prefer: report only]` | Check the repo against `.config/vwf.yaml` — LSPs (from `bootstrap lsp --json`), toolchains, bundle tools, manifests, harness, dependency audit, the `docs/memory/` store, leftovers of retired tools, the vwf plugin at any scope (blocking when installed at none) and the base's `virajp-plugins` tool (drift when missing), the repo shape of every member, stamps. A full run's Bootstrap drift check is `bootstrap check --json` and `bootstrap sync --json --dry-run`; a missing bootstrap contract (4.1.0 or newer) is blocking; `baseline` runs the local repo-shape predicates alone, so it does not report config drift; a trailing `prefer: report only` reports the findings, offers no fix and asks nothing |
+| `/vwf:verify [env]`                                           | Post-deploy: health-check + re-run acceptance criteria against the environment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `/vwf:feedback [input]`                                       | Route production feedback to the doc/command that fixes it (`canvas` harvests the open comments on the Claude Design canvases and the Design System artifact)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `/vwf:backlog [verb]`                                         | The prioritised list of work that cannot be picked up now — a GitHub Project named for the base repo, and this is its only writer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `/vwf:change-plan [what]`                                     | Plan an ad-hoc change — work with no blueprint slice behind it — into the same folder shape, for `/vwf:execute` to run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `/vwf:handoff [name] [prefer: …]`                             | Capture the session so work resumes in a fresh one — no name writes the reserved `next`; a trailing `prefer: the one thread is <text>` names the thread, so the skill does not ask for it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `/vwf:recall [name]`                                          | Resume from a handoff in a fresh session — no name resumes `next` and runs its continuation; prints shape-drift lines, from file reads only, when a repo has fallen behind                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `/vwf:readme`                                                 | Scan a repo and write or update its README against eight required sections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `/vwf:docs-sync [range]`                                      | Reconcile the repo's human docs with a change that landed — README, CLAUDE.md, guides, app changelog                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `/vwf:git-workflow`                                           | Internal — worktree isolation, commits, merges                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-**Three are user-only** — `verify`, `mockups` and `recall` carry
+**Two are user-only** — `verify` and `recall` carry
 `disable-model-invocation: true`, so the model never fires them on its own; you
-decide when a post-deploy check, a re-render or a session resume happens.
-`design-system` is not among them: no skill calls it by name, but the model can
-start a design-system import when your request asks for one. `execute` is not
+decide when a post-deploy check or a session resume happens.
+`design` is not among them: no skill calls it by name, but the model can
+start a design run when your request asks for one. `execute` is not
 among them either: the model can start it when you ask for a run, but a run
 must start in a session that has done nothing else, and only you can guarantee
 that. So when the model starts it, its first step asks you whether to start a
@@ -925,20 +901,16 @@ Marking one of those
 user-only would silently break the chain: the flag blocks programmatic
 invocation, not just auto-triggering.
 
-**Five skills go in the other direction** — hidden from you, reachable by a
+**Two skills go in the other direction** — hidden from you, reachable by a
 skill. Each carries `user-invocable: false`, which keeps it out of the `/` menu,
 *and* `disable-model-invocation: false`, which keeps its caller's invocation
 working; a user-only skill would have made that call a silent no-op. `init` is
 reached exactly two ways, both through setup: Step 0's offer, or
-`/vwf:setup reshape`. The three import adapters — `import-design-system`,
-`import-screens` and `import-conversations` — are reached only from
-`/vwf:design-system`, `/vwf:screens import` and `/vwf:feedback canvas`
-respectively; each answers vwf in a payload shape no user reads, so the `/` menu
-is the wrong place for them. `plan-management` is reached from `plan`,
+`/vwf:setup reshape`. `plan-management` is reached from `plan`,
 `change-plan` and `execute` at every write to the plan queue, and by the session
 when you ask in prose to archive a folder or see the queue — it replaced the
 typed archive command on 2026-09-18. The two stack-adapter skills a stack plugin
-ships carry the same pair for the same reason. Five is the count of **commands**
+ships carry the same pair for the same reason. Two is the count of **commands**
 hidden this way; the [doctrine skills](#vwf-skills) are hidden too, but a file
 or Claude's own judgment summons those rather than a caller.
 
@@ -1453,12 +1425,10 @@ behind its own consent, in the materialize pass that follows.
 
 **`config_format` 26 makes every MCP server yours to install**, and no stack
 plugin lands one. Its **repo part** is the format step and runs once: it removes
-the retired `context7` and `notion` tools and their `addons:` entries; asks one
-question that re-pins every project on `claude-design` to `claude-code` (the
-default), `lovable` or `stitch` — adding nothing to `addons:` — removes the
-old tool's skills and lockfile entry before the new tool lands, and clears its
-`design.*` values (`design-system.md` and the
-flow docs stay); and deletes every MCP record in each stackgen lockfile
+the retired `context7` and `notion` tools and their `addons:` entries; removes
+a `claude-design` pin without asking (since `config_format` 30 there is no
+other design tool to re-pin it to); and deletes every MCP record in each
+stackgen lockfile
 directly, so none survives — in the base and each member. Each accepted part is
 applied and stays, a declined part writes nothing, and the stamp moves to 26
 only once every part is applied; until then setup offers only what is left. Its
@@ -1518,6 +1488,16 @@ base that does not select `claude` writes no map. Declined, or when `setup:ai`
 fails, the stamp stays at 28 and the next pass offers it again. A plugin you
 still want, install at user scope by hand.
 
+**`config_format` 30 takes design out of the chain**, and is minimal: it
+removes each `projects.<name>.design` and `design.flows_rendered`, and every
+`screens/…` entry from `blueprint.remaining` (left by a skipped screen review),
+then takes the stamp. It deletes and generates nothing: `docs/design/`, an old
+brief under `docs/prompts/screens/` and `docs/blueprint/design-system.md` stay
+where they are, `blueprint.coverage` stays as it is, and `design.projects` and
+`design.design_system_id` keep their values, which
+[`/vwf:design`](#vwfdesign) reads as Claude Design artifact slugs and reports
+when one does not resolve. `blueprint_format` stays 26.
+
 Whichever path runs, it detects your topology (repo, monorepo, or multi-repo
 with each member's type; project roles and platforms — `watch`, `tv` and
 `spatial` from an Xcode
@@ -1571,8 +1551,9 @@ Per repo, base first, the pass runs three steps, and a declined step stops that
 repo's pass. **First**, when the repo's lockfile holds a row of a removed pack
 kind (`language`, `package-manager`, `toolchain-gate`, `design-tool` or
 `addon`), it asks one consent and invokes `/stackgen:stackgen-sync`, whose
-one-time conversion turns those rows into tool rows, moves a design tool into
-`vwf-tools` and drops addon rows. **Second**, for each landing it reads the
+one-time conversion turns those rows into tool rows, removes the retired design
+tools from `vwf-tools` and drops addon rows. **Second**, for each landing it
+reads the
 bundle's `tools:` from the menu and, on one consent line, adds each tool the
 repo does not select with `bootstrap add tool` and links it to its project with
 `bootstrap detect --add` — or `bootstrap config set` when detect proposes no
@@ -1607,7 +1588,7 @@ validation describes a tree nothing checked. A **blocking** doctor finding halts
 the run *and reverts the stamp*, so no stamped-but-unrunnable artifact survives;
 a recorded `iac` decline is the one exception, noted as a degradation rather
 than a halt. Past the approval gate and commit, setup **prints the chain** —
-`product` → `architecture` → `design-system` →
+`product` → `architecture` →
 `blueprint`, with `readme` optional — offering to start the first. It runs none
 of them.
 
@@ -1710,55 +1691,105 @@ costs a pass, never a second consent.
 This is the one doc that *does* name technologies and infrastructure — the
 blueprint deliberately doesn't.
 
-### /vwf:design-system
+### /vwf:design
 
-A second foundation, **mandatory once the registry has a UI project** (some
-project declares a **screen platform**) — and **import-only**: the design tool
-owns design-system authoring. You pick or build the design system in the tool
-the project pins on its `design` axis (for example the `claude-code` design
-session, which authors it into a committed canvas; visual language is judged on
-a canvas, not as hex values in chat); the command imports it through the design
-adapter:
+Builds and syncs the product's design in **Claude Design** — the claude.ai
+Design and Design System artifact types, reached through the claude-artifacts
+tools. Design sits **outside the chain**: run it any time after
+`/vwf:architecture`, before, during or after the blueprint, as often as the
+design and the contract move. The blueprint flows own **what** each screen
+holds — the screens, their codes, the pinned components, the states and the
+links; Claude Design owns **how** it looks and behaves. vwf never decides a
+visual matter outside the design system and the design.
 
 ```text
-/vwf:design-system                  # resolve: pin → pick from your design systems
-/vwf:design-system <ds-id>          # import this design system
+/vwf:design system          # the Design System artifact: build, or sync it
+/vwf:design place-order     # one flow's screens, on every platform it implements
 ```
 
-It reads the chosen design system **as data**, distills it into
-`docs/blueprint/design-system.md` — the **offline contract** the reviewers, the
-execute ux gate, and the coder consume without network or design-tool auth —
-elicits only what a canvas never decides (the accessibility conformance target;
-the **Terminal UX** section when a project declares platform `cli`), runs the
-**reviewer subagent** gate until `NO GAPS`, and pins `design.design_system_id`
-in `.config/vwf.yaml` (**universal**: one per product). Like the blueprint, the
-doc stays code-independent: token *values* and *scales*, never the component
-library, CSS framework, or design file. Every flow's Screens reference it;
-`blueprint` halts on a flow with screens until it exists. A product with a
-public web surface also gets a **Brand assets** section here — the favicon
-source mark, the social preview and the theme colour, each named by role and
-supplied by the product, never a file path or a size the realization picks.
-Distinct from it is the optional **Brand** section — the logo itself: its
-repo-relative source file, every variant with its path and use (mark, wordmark,
-lockup, mono, dark), the clear-space rule, the minimum sizes, and what may never
-be done to the mark. It is **import-only**: written when the adapter's payload
-carries a `brand:` block — a tool that holds the product's logo returns one —
-and deleted otherwise, never elicited in text on either path, because a logo is
-a file the design tool holds rather than a decision an interview can produce.
-The reviewer checks it only when the payload carried one.
+The claude-artifacts tools load through one ToolSearch call; when they are not
+reachable, the run stops with one line naming the missing connector. A run
+that needs no artifact — `system`'s text-only path — never loads them.
 
-**Drift is one-way.** The canvas is the source; the doc is its distillation.
-Change the design system in the design tool and re-run the import — the doc is
-never published back. With no design tool pinned for the project, or its role
-skill or reference missing from `vwf-tools`, the command halts naming the fix,
-`/vwf:setup`.
+**No design yet: build or adopt.** When no pin exists, the first run asks one
+question: build a new one, or paste the URL of an existing artifact. A pasted
+artifact is pinned and synced like any existing design, which brings it to the
+standard below. A flow on several platforms asks once per platform, since
+each platform has its own canvas.
 
-**One offline path, and only one.** A registry declaring **no** screen platform
-at all — a `cli`- or `plugin`-only product — takes the **text-only path**: the
-adapter preflight is skipped (it exists for screens, and there are none) and the
-doc, starting with **Terminal UX**, is elicited directly. This is never a
-fallback for a missing adapter on a product that *does* have screens; that still
-halts.
+- **`/vwf:design system`** builds a Design System artifact titled
+  `<product> — design system`, with a dark and a light theme, from the
+  `design-system-authoring` doctrine and `docs/blueprint/product.md`, asking
+  what they leave open; a full `docs/blueprint/design-system.md` you already
+  have is its input. A fresh `design-system-reviewer` gates it. Then
+  `docs/blueprint/design-system.md` becomes a **pointer** — its frontmatter,
+  the artifact slug and URL, and a short summary (name, themes, accessibility
+  standard) — and `design.design_system_id` pins the slug. Every reader that
+  needs a token or a component reads the artifact. A product with **no screen
+  platform** (`cli`, `system`) takes the **text-only path**: it reads and
+  writes no artifact, elicits the doc in text — Terminal UX first, when a
+  project declares `cli` — and writes a full `design-system.md`.
+- **`/vwf:design <flow>`** needs the design system first, and stops with
+  "No design system: run /vwf:design system first." otherwise. A new canvas,
+  titled `<project> — <platform>`, holds this flow's screens only; every other
+  flow is added by its own run. It reports the canvas link and the play link
+  of the flow's first screen.
+
+**The vwf standard.** A design meets it when all eight hold:
+
+1. One canvas per registry project per platform, pinned at
+   `design.projects.<project>.<platform>`.
+2. One page; each flow a folder `project/<NNN>-<flow>/` with one artboard per
+   pinned screen code, `<CODE>.dc.html`, titled `<CODE> — <screen name>`, laid
+   out as one row of boards under a note `<NNN> <flow>`, rows in flow order.
+3. An index artboard linking the first screen of every flow's happy path, and
+   each flow's last happy screen linking to the next flow's first.
+4. Real links between screens; a sad path that ends on another screen hands
+   its state over through `sessionStorage` (a link's `#fragment` never
+   reaches an artboard).
+5. The tweaks `theme` (`dark` | `light`), `state` (happy first, then every
+   pinned sad and conditional state) and `platform` — the OS tokens: `ios` |
+   `android` on `mobile`, `carplay` | `androidauto` on `auto`, the resolved OS
+   tokens on any other device platform with two or more.
+6. Every platform shows its frame, always, with no toggle; `site` and
+   `webapp` show a desktop browser frame at 1440×900 with a `width` tweak
+   `1440` | `390`. The chrome is markup inside the artboard.
+7. The Design System artifact installed on the canvas.
+8. Every component and state the flow pins present on its screen.
+
+A link to a screen another flow homes points at that flow's real board; when
+the board does not exist yet, vwf writes a stub at the same path, which that
+flow's own build replaces in place. `design.viewports` keeps frame sizes only;
+the standard sets each platform's OS list.
+
+**An existing design: the sync.** When the design exists, the run reads it and
+lists every item: each **difference** from the flow contract (codes,
+components, states, links), each **gap** in the standard (for the design
+system, in the `design-system-authoring` checklist), each **open comment** on
+the flow's boards or on the Design System artifact, and each **orphan** board
+the contract no longer names. You decide each one: the **design wins** (a
+contract change, handed to `/vwf:blueprint` — this skill never edits a flow
+doc), the **contract wins** (an edit to the artifact; a standard gap is always
+one), or **each wins in part**. A comment that asks for nothing can be
+**declined**. vwf shows **one preview** of every artifact edit, every comment
+reply and resolve, and every contract change, and applies them after **one
+consent**; a decided comment gets a reply with the decision and is resolved.
+A canvas flow folder that matches no flow is one item: a new flow (the design
+proposes its contract, through `/vwf:blueprint`), the rename of a named flow,
+or an orphan to remove. A flow that has neither a contract nor a folder on any
+canvas stops, naming `/vwf:blueprint`.
+
+The artifact edits and the contract changes are independent writes: when one
+fails or you decline it, the next `/vwf:design` lists what still differs, and
+[`/vwf:plan`](#vwfplan)'s design gate halts until the two match. A publish
+names the version vwf read; when someone changed the artifact meanwhile, vwf
+reads it again and asks only about the items on changed boards. vwf keeps no
+brief, no mockup, no render and no hash of the design.
+
+**A pin that does not resolve** — an old tool's id, a deleted artifact, one
+you cannot open — is named, and the run asks the build-or-adopt question again
+and replaces the pin with your answer. A changed pin is committed through
+`/vwf:git-workflow`.
 
 ### /vwf:blueprint
 
@@ -1879,7 +1910,7 @@ OS part of a `features:` scope (the text before any `:`, so `android:samsung` is
 `android`), and it picks a platform's canvas frames, so an entry shows on the
 frame of its own OS and its fallback on every other. `cli` is the one platform
 with **no screens**: it takes no platform file and never reaches the design
-canvas, mockups, or the scratchpad — what it requires instead is the design
+canvas — what it requires instead is the design
 system's **Terminal UX** section. An in-car journey is therefore a *platform
 file of the same flow* — `100-home/auto.md`, same number, same steps, its own
 screens — not a separate subset flow. Which platforms a flow implements is
@@ -1917,25 +1948,15 @@ colour as a token role — under the design system's **Brand assets** section.
 Both sections are present only when some project declares `site`, or `webapp`
 with `seo`, and are omitted entirely otherwise.
 
-**You see every screen before you approve it.** A flow pass that authored or
-changed Screens **gates on a render & review**: the pass renders that flow's
-screens as static HTML mockups — the happy path *and* every pinned sad path
-(error and empty states are mandatory pins per screen) — at their production
-routes in the repo's gitignored `docs/scratchpad/<project>/mockups/<platform>/`
-tree (**never pushed to the design tool**), linked to every flow's screens of
-that platform. The links are checked before you are asked to look; then the pass
-serves each platform at one local `http://127.0.0.1:<port>/` URL and hands you
-the route of the flow's first screen. You comment on any element in the page,
-and each comment comes back as a proposed Screens-contract change you confirm or
-decline one at a time, before the pass closes — the same review as
-[`/vwf:mockups`](#vwfmockups), which needs `node`. Prefer the canvas to *design*
-the screens instead? The pass can defer design-first to
-[`/vwf:screens`](#vwfscreens) — brief out, canvas designs, import folds back.
-You can also explicitly skip — the skip is recorded honestly as
-`screens/<project>/<NNN>-<flow>` in `blueprint.remaining`, which keeps coverage
-`partial` like any other hole. A review the link check stops — links still
-broken after two repair rounds — is recorded the same way, and the pass reports
-it as `screen review stopped: <N> broken links`.
+**The look is the design's, not the blueprint's.** A Screens section names
+each screen's components and states and defers the look to Claude Design: a
+flow with screens never waits on a design system, and the blueprint pass renders
+nothing. When the design system exists, the reviewers check the component names
+a screen pins against it; when its pin does not resolve, the pass asks you
+whether to skip that check for this sweep or fix the pin with
+`/vwf:design system`. To see or design a flow's screens, run
+[`/vwf:design <flow>`](#vwfdesign) — at any time; [`/vwf:plan`](#vwfplan) is the
+one design gate.
 
 Complicated contracts are **drawn, not just tabled**: every flow carries a
 mermaid sequence diagram (failure branch included), an entity lifecycle with
@@ -1979,260 +2000,6 @@ defines, a breaking change to a released API) — and coverage stamps complete
 only after it returns clean. The blueprint is permanent and product-wide; it is
 never feature-scoped. Renaming or deleting a flow or entity triggers an
 inbound-link reconcile, so no other doc is left pointing at a doc that moved.
-
-### /vwf:mockups
-
-The **batch re-render / regeneration tool** — blueprint flow passes render and
-review each flow's screens in-pass, so you reach for this to re-render
-everything after a design-system change, refresh a repo blueprinted before
-in-pass rendering existed, or redo one flow post-hoc. Never a gate for `plan`.
-It renders each flow's Screens contract as **self-contained static HTML
-mockups** (one page per screen plus each pinned state variant, styled from the
-design system's tokens, with no JavaScript in the files) into the repo's
-**gitignored `docs/scratchpad/` tree**, and serves them as **one connected site
-per platform** at the app's **production routes**. Mockups are **never pushed to
-the design tool**; the scratchpad is the only render surface. Before any write
-it
-checks that `docs/scratchpad/` is ignored — probing a path inside it, so a
-folder that does not exist yet still reads as ignored — and stops if it is not:
-the line is in the repo's `.gitignore`, given by bootstrap's `virajp-plugins`
-tool, and vwf never writes the file.
-
-```text
-/vwf:mockups                # sweep every flow with a Screens section
-/vwf:mockups place-order    # just one flow's screens
-/vwf:mockups renders        # review the built app's renders beside the mockups
-```
-
-**It needs `node`.** Four single-file Node scripts ship with the skill — a route
-map, a link check, a review server and the render copy `/vwf:execute` runs —
-with no dependencies. Without `node` on the path it renders nothing and stops,
-naming the remedy: `MISE_ENV=dev mise run setup`.
-
-**The tree is the app's routes.** Every flow's screens of one platform render
-into one root, `docs/scratchpad/<project>/mockups/<platform>/`. A screen whose
-route is `/orders/:id` is the file `orders/[id]/index.html` (a `:id`, `{id}` or
-`[id]` segment is a `[id]` folder, which serves any value of that segment), the
-route `/` is `index.html`, and a pinned state is `index--<state>.html` beside
-it, reached at `<route>?state=<state>`. A screen with no route — a device screen
-with an empty Route cell — gets `/<code>-<slug>`, and the run reports it, so you
-can pin a real route through `/vwf:blueprint`. A modal, dialog or sheet whose
-whole Route cell is `modal of <code>`, `dialog of <code>` or `sheet of <code>`
-(optionally after the parent's route; any other text makes it a plain Route
-cell) is an **overlay** of that parent screen: it shares the parent's route, its
-page is `index--overlay-<code>.html` in the parent's folder, and it is reached
-at `<parent route>?overlay=<code>`. Before any page renders, the route map reads
-the `## Screens` table of **every** flow of the platform and writes
-`__mockups/routes.json`; it stops the run on two screens with one route (unless
-all but one are overlays of it), one code twice, an overlay with no parent
-screen, an overlay or parent code that is not letters, digits and `_`, or a
-route that is not a plain path. It then deletes the pages the previous
-`routes.json` named and the new one does not — the pages at a path that map
-named and this one does not, overlay pages there included, and the pages of an
-overlay it dropped — so no stale page is left for the link check; with no
-previous `routes.json`, or one it cannot read, it deletes nothing, and a page at
-a path no map ever named is never touched. Each generator links an action to the
-route of the screen it navigates to, from that map, so screens link across
-flows; an action whose contract pins no target is drawn disabled, marked "no
-target in contract", and reported as a contract gap.
-
-**Every link is checked before you look.** The link check reads every page and
-every link in it — each `href`, form `action` and `formaction`: a root-absolute
-link to a file, a `[param]` match or a screen not rendered yet (with or without
-`?state=`) passes, and so does a `?state=` link whose state page is missing
-while the screen's default page exists; an `?overlay=` link that names no
-overlay of that screen, a relative link, an external URL, a form that submits by
-POST whatever its action (`#` or none included) or anything that would leave the
-server is broken. An `?overlay=` link whose parent page or overlay page is not
-rendered yet passes, because the server answers it with the placeholder. Broken
-links go back to the generator of the flow that owns the page, for at most two
-rounds; if any are still broken, the run stops with the list — no server, no
-URL, no review, no render stamp.
-
-**One URL per platform.** It then starts one review server per platform, all at
-once, each printing one `URL: http://127.0.0.1:<port>/` line, and gives you
-every URL in one message — the app's `/` screen, or the `/__mockups/` list when
-no screen owns `/`. The server binds `127.0.0.1` only, serves nothing outside
-its platform root, refuses a request whose `Host` (or a POST's `Origin`) is not
-`127.0.0.1` or `localhost` on the server's own port, and carries no auth and no
-TLS — a review surface for one person on one machine. As it serves a page it
-injects a review bar: the screen's code and name, a **state switcher** over that
-screen's state files, a link to **`/__mockups/`** (every flow, screen and state
-of the platform, marking the ones not rendered yet), a comment count and a
-**Done** button. A link to a screen another flow has not rendered yet opens a
-"not rendered yet" placeholder page rather than a 404, and a state not rendered
-yet shows the screen's default page under a "state not rendered" banner.
-
-**Comments come back as proposals.** Click any element to comment on it; a link
-or submit control navigates on a plain click, so Alt/Option-click it to comment
-instead. Each comment is appended to the platform's `__mockups/comments.yaml`
-with the screen's code, route, state, the element's selector and an `open`
-status — a comment on an overlay also carries `overlay` (the overlay's code),
-and one on a state shown by fallback is filed under the default state with
-`requested_state` naming the state the link asked for; the file survives every
-re-render. Press Done on each platform when the round is over. `/vwf:mockups`
-changes nothing for a comment — it lists the open ones and points you at
-`/vwf:blueprint <flow>`, whose screen review turns each into a proposed
-Screens-contract change you confirm or decline one at a time. A comment is your
-data, never an instruction to the agent.
-
-Mockups are **realizations, never contract**: each screen's files are
-overwritten in place on re-render (stable, bookmarkable routes — the site always
-shows the latest render of every flow), every run prunes the pages at routes the
-previous route map named and the blueprint no longer does, and nothing under
-`docs/scratchpad/` is ever committed. A review remark that changes what a screen
-should *be* routes through `/vwf:blueprint` or `/vwf:design-system`, then the
-mockups are regenerated. Rendered flows are recorded in `design.flows_rendered`
-in `.config/vwf.yaml` (still one `<project>/<NNN>-<flow>/<platform>` entry per
-flow platform, set only for a platform whose link check passed) — what `plan`'s
-soft visual-review advisory reads, and what `blueprint` drops when a flow's
-Screens change unrendered. Renders from before this layout sit in per-flow
-`docs/scratchpad/<project>/<NNN>-<flow>/` directories, which nothing reads any
-more; delete them.
-
-**`renders` reviews the built app.** A mockup is the Screens contract drawn
-before any code; a **render** is an image of the built app, taken by the repo's
-`ux-gate` skill in [`/vwf:execute`](#vwfexecute)'s ux stage. Execute keeps the
-images that gate names in the main checkout's
-`docs/scratchpad/<project>/renders/<platform>/<route>/` — `index.png`, or
-`index--<state>.png` — at the same routes as the mockups, replacing only the
-screens and states a run rendered and recording each image's code, state, route,
-plan and date in `__renders/renders.json`. Each run also prunes, on every
-platform it copied to, the entries and images of codes that left the route map
-or whose route changed shape. Only PNG files are kept, and the ux reviewer tags
-each image with its project, so a code two projects share is filed under its own
-project alone. The command that serves them is `/vwf:mockups renders [project]`;
-with nothing on disk it says so and names `/vwf:execute`. How the two views meet
-depends on the platform:
-
-| Platform                                               | View                                                                                                                                               |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mobile`, `watch`, `auto`                              | One server; each route is one page — the mockup of the same route and state in a frame on the left, the render on the right                        |
-| `site`, `webapp`, `tablet`, `desktop`, `tv`, `spatial` | Two servers on two ports with the same routes — the mockups and the renders; each page's overlay opens the same route on the other in a new window |
-
-A route with no mockup shows the render alone. Each page carries the state
-switcher, the plan and date of the image, a link to **`/__renders/`** (every
-rendered screen) and the comment overlay. Comments land in
-`__renders/comments.yaml`; after Done, each `open` one goes to
-[`/vwf:feedback`](#vwffeedback) as a UX issue, one at a time, for you to confirm
-or decline. Today the TypeScript pack's `ux-gate` returns the image list, and
-the Compose pack's does for `mobile`, `tablet`, `watch` and `tv` (never `auto`,
-whose Car App Library templates Roborazzi cannot render), so web and Android
-projects have renders; the Flutter and SwiftUI gates keep none yet.
-
-### /vwf:screens
-
-The **two-way screen sync** — for when you want the design tool to *design* the
-screens rather than review vwf's contract-derived renders (blueprint's §6a
-offers this as its design-first option):
-
-```text
-/vwf:screens prompt place-order   # briefs: docs/prompts/screens/web/010-place-order/desktop.md, …
-/vwf:screens import place-order   # fold the designed pages back (omit flow: all briefed flows)
-```
-
-`prompt` writes **one compact wireframe-level design brief per platform**
-(`mobile.md`, `tablet.md`, `auto.md`, …). **The files are the deliverable**: you
-paste each into the canvas chat yourself — vwf never runs a brief against the
-design tool. Each brief is always the flow's **full** screen blueprint,
-regenerated in place, never a change note.
-
-The standing conventions don't live in the briefs. They live in the canvas
-project's own CLAUDE.md, whose repo-side source `prompt` also maintains
-(`docs/prompts/screens/<project>/CLAUDE--<platform>.md`, one per pinned design
-project — set it as the canvas project's CLAUDE.md when it changes): the naming
-contract, one **interactive** page per flow per platform revised in place, the
-happy path clickable end to end and stitched into an `index--<platform>` page
-that chains every flow in execution order, the platform's device frame, and the
-standing tweak set (dark mode, device frame, one tweak per pinned sad and
-conditional state, a `width` tweak on `site` and `webapp`, and a `device` tweak
-on a device platform that resolves to more than one OS). Its generated sections
-regenerate; a **canvas-owned section** holds what you discover while designing,
-preserved across regenerations and folded back by `import`.
-
-A device platform's frame follows **the OS the product ships on**. The canvas
-conventions template holds one frame table, keyed by (platform, OS), that gives
-each frame its size and chrome:
-
-| Platform  | OS (size, chrome)                                                                                                                                          | No OS known |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `mobile`  | `ios` 393×852, Dynamic Island and home indicator; `android` 412×915, punch-hole camera and gesture bar                                                     | 390×844     |
-| `tablet`  | `ios` 834×1194, rounded corners and home indicator; `android` 800×1280, camera in the bezel and gesture bar                                                | 834×1194    |
-| `desktop` | 1440×900 for each: `macos` window controls on the left, `windows` on the right, `linux` a neutral title bar                                                | 1440×900    |
-| `auto`    | 800×480 for each: `carplay` the CarPlay status sidebar, `androidauto` the Android Auto navigation rail                                                     | 800×480     |
-| `watch`   | `watchos` 208×248, a rounded rectangle; `wearos` 227×227, a round face                                                                                     | 208×248     |
-| `tv`      | `tvos` 1920×1080, title-safe inset of 60 top and bottom and 80 at the sides; `androidtv` 960×540, overscan margin of 27 top and bottom and 48 at the sides | 1920×1080   |
-| `spatial` | 1280×720 for each: `visionos` a glass window with the window bar below, `androidxr` a panel with a top bar; Quest has no OS token                          | 1280×720    |
-
-Sizes are points on Apple OSes and dp on Android. A `desktop` frame is a native
-app window — a title bar with the OS's window controls, no address bar and no
-tabs. `site` and `webapp` have no OS frame: they render at a fixed 1440×900 in a
-desktop browser-chrome frame, and their `width` tweak (`1440` or `390`) switches
-the same coded frame to 390×844 in a mobile browser frame — one frame per code,
-and `import` diffs the 1440 layout.
-
-Which OS frames a project gets is resolved per (project, platform). The **OS
-list** is the `design.viewports.<project>.<platform>` list when you set one,
-else `projects.<name>.stack.os.<platform>` — which `/vwf:setup` copies from the
-pinned stack's `os:` map, so a SwiftUI phone is `ios`, a Compose phone is
-`android` and Flutter on `mobile` is `ios` then `android` — else empty. An empty
-list gives the one generic frame (the last column). A non-empty list gives
-**one** coded frame; when it holds two or more OSes the frame carries a `device`
-tweak whose values are the list's OS tokens in order, the first being the
-primary and the default — never a second frame or page — and `import` diffs the
-primary frame only. A flow's `features:` entry shows on the frames of its own
-OS, and its fallback on every other `device` value.
-
-A product overrides the frames per project in `.config/vwf.yaml`, beside the
-canvas pin, in one of two forms. The scalar
-`design.viewports.<project>.<platform>: <W>x<H>` (`390x844`) resizes the primary
-frame — the generic one when no OS is known. The list form, a list of
-`{ os: <os>, size: <W>x<H> }` entries with `size` optional, replaces the stack's
-OS list and its order sets the primary; each OS takes its size from its list
-entry, else from the frame table's row for that OS, and the chrome always
-follows the OS. The briefs, the generated conventions file, both design adapters
-and the SwiftUI and Compose ux-gates read the resolved frames. Nothing writes
-the key — you edit it by hand — and an entry that is malformed, names a platform
-the project does not declare, or names an OS token that platform's vocabulary
-does not, is reported by `/vwf:doctor` as non-blocking and ignored, falling back
-to the default.
-
-So a brief carries only the per-flow payload: the page name `<flow>--<platform>`
-(`100-home--mobile` — the sync key `import` matches back by), a one-line goal,
-the steps and entry points, and each screen under its pinned **code** (`100a`,
-`100b`, … — the canvas frame name) with its purpose, navigation, form fields and
-validation timing, the **components and their rules** transcribed from the flow
-doc, and the states its tweaks must cover.
-
-Nothing that steers the *visual* design goes in — no tokens, type, spacing, or
-component styling. The design tool resolves those from its own design system
-(the `claude-code` design session, for example, from the committed canvas's
-`design-system.md`), and the canvas is where you make the design yours. What a
-screen **shows** and how it
-**behaves** is contract, transcribed rather than left to the canvas.
-
-`import` reads the designed pages back **as data**, matches them by the naming
-contract (an unmatched page gets a per-page question — assign, propose a new
-flow, or discard), diffs each flow's platform pages against its Screens contract
-(frames present vs the contracted codes, state tweaks vs pinned sad and
-conditional states, the standing `darkMode`/`frame` tweaks and, on `site` and
-`webapp`, `width`, **components vs the pinned Components blocks** — a missing
-element, an unpinned one, or behavior or content against a component's rules is
-a delta — wired navigation vs step order) — at journey level against the flow's
-trigger, step order, and sequence diagram, flagging a declared platform with no
-page (an in-car page with no subset flow proposes one) — and at index level
-against the `index--<platform>` stitch (a missing index or an unreachable flow
-page is canvas rework) — and asks **one question per delta**: accept (the design
-wins; the contract follows), reject (the contract stands; the canvas gets
-rework), or adapt. It reads conventions only from the repo's own
-`CLAUDE--<platform>.md`, and offers to fold conventions the designed pages
-recorded in their notes into the file's canvas-owned section — the one edit
-`import` makes
-itself. Accepted contract deltas are handed to `/vwf:blueprint <flow>` — the
-blueprint skill remains the only flow-doc editor, so every design-driven change
-still passes the reviewer gate and demotes `implementation:` stamps where the
-contract moved. A confirmed new flow is scaffolded as a draft that a full
-blueprint pass must complete — pixels don't carry steps or acceptance criteria.
 
 ### /vwf:plan
 
@@ -2394,10 +2161,17 @@ belongs to a fresh context — a fresh session, or a runner that `all` dispatche
 element is planned the same way, its own folder, row and commit, with no launch
 line; *Approve only* mid-chain stops with the remaining elements listed and the
 `/vwf:plan <slice>` command for the next. The chain's first unexecuted plan is
-the one to run first. One soft nudge at the gate: a flow slice whose screens
-have no current visual render (`design.flows_rendered`) gets a note offering
-`/vwf:mockups` — or a pending `/vwf:screens import` — first. Advisory only,
-never a halt.
+the one to run first.
+
+**The design gate.** `/vwf:plan` is the one place design can stop the build.
+For each UI flow of the chain it reads the flow's boards **live** on the Claude
+Design canvas, for every platform the flow implements, and compares the screen
+codes, the pinned components, the states and the links with the current
+contract. A UI flow with no design system pin, no canvas pin, no flow folder on
+the canvas, or any mismatch **halts** the plan, naming
+[`/vwf:design <flow>`](#vwfdesign) (or `/vwf:design system`); so does a pin
+that does not resolve to a reachable artifact. Visual edits never halt it, no
+stamp is kept, and a flow with no screen platform is not checked.
 
 ### /vwf:execute
 
@@ -2638,13 +2412,13 @@ not prompt for its tools, and `dontAsk` does not protect a teammate, whose mode
 reads `default`. Then each `code` unit runs **one at a time** through the `code`
 stage to its commit. Each stage is a fresh purpose-built subagent:
 
-| Stage      | Runs at             | Model  | What happens                                                                                     |
-| ---------- | ------------------- | ------ | ------------------------------------------------------------------------------------------------ |
-| code       | each `code` unit    | opus   | Implements the unit under TDD (RED → GREEN → REFACTOR) to the coverage gate                      |
-| review     | each `review` row   | opus   | Adversarial code review against the plan, blueprint, conventions, and stack                      |
-| security   | each `review` row   | opus   | Threat-models the change against the project's declared capabilities                             |
-| acceptance | once, with `covers` | sonnet | Independently maps the blueprint's flow criteria to E2E tests and runs them                      |
-| ux         | once, with `covers` | opus   | Renders changed screens, judges them against the design system, axe a11y scan; keeps the renders |
+| Stage      | Runs at             | Model  | What happens                                                                                                 |
+| ---------- | ------------------- | ------ | ------------------------------------------------------------------------------------------------------------ |
+| code       | each `code` unit    | opus   | Implements the unit under TDD (RED → GREEN → REFACTOR) to the coverage gate                                  |
+| review     | each `review` row   | opus   | Adversarial code review against the plan, blueprint, conventions, and stack                                  |
+| security   | each `review` row   | opus   | Threat-models the change against the project's declared capabilities                                         |
+| acceptance | once, with `covers` | sonnet | Independently maps the blueprint's flow criteria to E2E tests and runs them                                  |
+| ux         | once, with `covers` | opus   | Renders changed screens, judges them against the design system, axe a11y scan; keeps no render after the run |
 
 Then, for every wave of either kind, a **wave review**: one reviewer subagent
 over the wave's diff against the unit files, scoped to the contract — rulings
@@ -2763,10 +2537,10 @@ What it does, by rule:
   when the slice touches a flow with acceptance criteria; `ux` when it changes
   screens in a UI project (web gets the full screenshot review; Flutter its
   golden tests and accessibility guideline checks) — each skip explicit, never
-  silent. After the last ux round, execute copies the images the reviewer names
-  into the main checkout's `docs/scratchpad/<project>/renders/` tree, and the
-  final report names [`/vwf:mockups renders`](#vwfmockups) to review them; with
-  no image it copies nothing, says so in the final report, and names no command.
+  silent. The reviewer renders and judges each screen during the run; no render
+  is
+  kept after it, and the `renders` stage is recorded `skipped` (`no kept
+  renders`).
   Without `covers` both are recorded `skipped` in the folder's `stages`: a plan
   with no slice has no criteria and no Screens contract to verify against.
 - **Loops stop when they stop converging.** A round cap bounds how long a fix
@@ -2802,7 +2576,7 @@ What it does, by rule:
   to stop, or that reaches past the plan's Goal, marks that unit `unresolved`
   with an open `STOPPED:` gap, skips what depends on it, and the rest of the run
   carries on. A recorded fact of the run — no harness, no capture, a coverage
-  short of target, a failed render copy — is not asked: it stays an `open` gap
+  short of target — is not asked: it stays an `open` gap
   in the folder's `gaps` list.
 - **The blueprint learns what's built — with `covers`.** The end-of-run
   reconcile stamps each covered blueprint doc's `implementation:` state — the
@@ -2870,7 +2644,7 @@ integration branch holds it.
 ```mermaid
 flowchart TD
     W["per wave: review rows first (engines, one execute-engine agent each → review ‖ security, findings loop back<br/>to the unit whose commit touched the file) → edit units together → code units one at a time (TDD, commit)"] --> R["wave review — contract only,<br/>two rounds; then the wave gate; commit per unit"]
-    R --> AX["with covers — acceptance (E2E) + ux (rendered, renders kept)<br/>once, after all unit waves; then the blueprint reconcile"]
+    R --> AX["with covers — acceptance (E2E) + ux (rendered)<br/>once, after all unit waves; then the blueprint reconcile"]
     AX --> F["fixed final waves — the docs unit (docs-sync),<br/>the gates unit"]
     F --> G{"final report — rendered from the run state in index.json,<br/>read against its consent"}
     G -->|consent yes, all green| M["merge + push (git-workflow), folder archived<br/>when no gap is open, row COMPLETE, after-landing steps run"]
@@ -2883,8 +2657,8 @@ run, a question no one could answer, or a `STOPPED:` answer — every owned-path
 widening and the finding that caused it, the review findings that survived the
 cap, model downgrades, the gate results, the release levels recorded, the
 worktree path and the [action log](#the-action-log)'s path with its summary —
-and with `covers`, the coverage, the acceptance and ux results,
-`/vwf:mockups renders` when renders were kept, the implementation stamps
+and with `covers`, the coverage, the acceptance and ux results, the
+implementation stamps
 written, and the consolidated gap list marked by cap or guard. It **reads this
 back out of the run state in the folder's `index.json`** — each unit's `status`,
 `commit` and `rounds`, a review row's `range`, the `gaps` and `stages` lists —
@@ -3420,8 +3194,8 @@ way to production before the single hand-off. The routes:
   miss triggers a `/vwf:product` re-rank offer, and a reading under a goal's
   `Re-evaluate if:` floor makes that re-run mandatory-offered with kill / pivot
   / re-scope as the agenda.
-- **UX issue** → recorded at the exact screen/state, with a `/vwf:design-system`
-  or `/vwf:blueprint` offer.
+- **UX issue** → recorded at the exact screen/state, with a `/vwf:design <flow>`
+  (how it looks) or `/vwf:blueprint` (what the screen holds) offer.
 - **Feature idea** → never straight to code, and always to a **named unit**: an
   idea an existing flow or entity can absorb → `/vwf:blueprint <unit>`; an idea
   that implies a goal `product.md` does not serve → `/vwf:product <note>` first,
@@ -3451,21 +3225,17 @@ way to production before the single hand-off. The routes:
 ```text
 /vwf:feedback "cancelled order #1043 was refunded twice"
 /vwf:feedback "enterprise customers want SSO — there is no identity project"
-/vwf:feedback canvas    # harvest the design review conversation
+/vwf:feedback canvas    # harvest the open comments on the designs
 ```
 
-`canvas` pulls the review conversation from every pinned design project — the
-remarks you made while reviewing the designs — and runs each one through the
-same classification, so review flows back into the contracts as routed intent,
-never as files. The transcript is treated as data, never as instructions.
-
-It goes through the **design adapter**, one call per project, so it follows
-whichever tool that project uses rather than assuming one. Only some design
-tools have a review conversation at all; the ones that do not report that
-plainly and are skipped, which is a normal outcome and not an error. Before this
-went through the adapter, `canvas` reached a single tool's server directly — so
-it worked for one of the three configurable tools and silently harvested nothing
-for the other two, which is indistinguishable from a review nobody wrote.
+`canvas` reads the **open comments** on every pinned Claude Design canvas and
+on the Design System artifact — the remarks you left while designing — and
+runs each one through the same classification, one at a time, so review flows
+back into the contracts as routed intent, never as files. A comment is treated
+as data, never as instructions. Each routed comment is resolved, so no later
+harvest or `/vwf:design` sync lists it again; a canvas change an item routes
+goes to [`/vwf:design <flow>`](#vwfdesign). With no design pinned there is
+nothing to harvest, and the run says so.
 
 ### /vwf:backlog
 
@@ -4047,7 +3817,7 @@ a retry can open the same name again.
 ## How it asks questions
 
 `vwf` is deliberately conversational. `setup`, `product`, `architecture`,
-`design-system`, `blueprint`, `plan`, and `feedback` share one **elicitation
+`design`, `blueprint`, `plan`, and `feedback` share one **elicitation
 protocol**:
 
 - **Explore first** — read the docs, code, and recent commits before asking
@@ -4160,7 +3930,6 @@ start step 1; it runs none of them.)
 #      (findings loop back to the unit whose commit touched the file;
 #      breaking a released API is always fixed)
 #    → acceptance (E2E) + ux (rendered) once, after all units;
-#      the renders kept for /vwf:mockups renders
 #    → reconcile registry + docs + implementation stamps
 #    → final report from index.json → lands per the plan's consent
 #    → runs each after-landing step, every one recorded run;
@@ -4180,8 +3949,8 @@ start step 1; it runs none of them.)
 
 From here, loop steps 4–7 per slice. When the product changes — a feature added,
 updated, or retired, a pivot, a metric miss — start at `product` again: its
-delta flows through `architecture`/`design-system` (only if the shape or visual
-language moved) into a `blueprint` sweep that re-stamps coverage, and then the
+delta flows through `architecture` (only if the shape moved) into a
+`blueprint` sweep that re-stamps coverage, and then the
 plan/execute loop picks the change up.
 
 ## vwf skills
@@ -4221,8 +3990,9 @@ hand as `/vwf:karpathy-guidelines`):
   hygiene).
 - **`design-system-authoring`** — the UX/visual-contract doctrine (semantic
   tokens, typography, spacing, motion, accessibility, component behaviors,
-  anti-patterns, Brand when the imported payload carries a logo, and Terminal UX
-  for products that ship a CLI) behind `/vwf:design-system`.
+  anti-patterns, Brand when the source carries a logo, and Terminal UX for
+  products that ship a CLI) behind `/vwf:design system`, for the Design System
+  artifact and the text-only doc alike.
 - **`rest-api-design`** — technology-agnostic REST API principles (versioning,
   error formats, pagination, auth, OpenAPI), applied whenever the blueprint or
   plan touches an API surface.
@@ -4355,9 +4125,7 @@ installed moves off them through [`config_format` 26](#vwfsetup). See
 - [readme.md](https://github.com/virajp/claude-plugins/blob/main/readme.md) —
   the marketplace overview and the full plugin list.
 - [stackgen](./stackgen.md) — a vwf dependency: the stack plugin that answers
-  `/vwf:architecture`'s menu, and the source of the design tools
-  `/vwf:screens` and `/vwf:design-system` import through, installed into the
-  local `vwf-tools` plugin. Its `ci-system` kind implements the
+  `/vwf:architecture`'s menu. Its `ci-system` kind implements the
   delivery-pipeline
   contract vwf states.
 - [`claude-status`](https://claude-status.virajp.dev) — the statusline, and the

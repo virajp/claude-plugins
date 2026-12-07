@@ -21,3 +21,7 @@ is needed. The two other points below stay open in
   rasterize from the logo the way this repo's `p:site:icons` does.
 - A product that wants a different design doctrine in the terminal needs a
   sibling pack. It is not a variant of `claude-code`.
+
+Superseded by plan
+[`2026-12-06-claude-design-only`](../decisions/2026-12-06-claude-design-only.md),
+which removes mockups and every design tool but Claude Design.

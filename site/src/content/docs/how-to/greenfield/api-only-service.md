@@ -33,9 +33,9 @@ Identical to the spine's
 claude plugin install vwf@virajp-plugins
 ```
 
-What is shorter is the **pin** list, not the install. No design tool is pinned,
-and that is the first consequence of having no screens: the design adapter
-exists to answer imports from a canvas, and Hookline never reaches one.
+What is shorter is the **pin** list, not the install. There is nothing to
+design in Claude Design, and that is the first consequence of having no
+screens: Hookline never reaches a canvas.
 Everything else is unchanged — `stackgen` supplies the project- and backing-axis
 bundles, language doctrine included. Scopes and upgrades:
 [the installer CLI](../../installer/usage.md#installing-plugins).
@@ -70,9 +70,9 @@ consequential one, and Hookline answers `[service]` alone.
 That single answer is what the rest of this guide is about. A screen platform is
 never assumed, so declining to add one is not a skipped step — it is the
 registry saying this product has no visual surface, and every UI-conditional
-part of vwf keys off it: the design-system foundation, the mandatory standard
-flows, the per-platform flow files, the mockup renders, and `execute`'s UX
-stage.
+part of vwf keys off it: the Claude Design canvas and `/vwf:plan`'s design
+gate, the mandatory standard flows, the per-platform flow files, and
+`execute`'s UX stage.
 
 Stack pins run one axis at a time as usual — `typescript-effect-hono` on the
 project axis (the template that declares `service`), `postgres` on the backing
@@ -87,14 +87,14 @@ since retrying delivery *is* the product.
 Output as usual: `registry.yaml`, `architecture.md`, and the stack block. See
 [`/vwf:architecture`](../../plugins/vwf.md#vwfarchitecture).
 
-### 5. /vwf:design-system — skipped
+### 5. /vwf:design — skipped
 
-There is nothing to run: the design system becomes a foundation only once some
-registry project declares a screen platform, and the blueprint's design-system
-halt fires only on a flow with a Screens section — Hookline's flows never have
-one. Running it anyway is not an error, and the terminal-product guide narrates
-what happens when you do, since it faces the same empty registry:
-[`/vwf:design-system` on a screenless registry](./cli-product.md#4-vwfdesign-system).
+There is nothing to run: Hookline has no screens to design, and `/vwf:plan`'s
+design gate checks only a flow with a screen platform — Hookline's flows never
+have one. Running `/vwf:design system` anyway is not an error, and the
+terminal-product guide narrates what happens when you do, since it faces the
+same empty registry:
+[`/vwf:design system` on a screenless registry](./cli-product.md#4-vwfdesign-system).
 Whether Hookline should have a UI surface at all is
 [No screens is a registry answer](#no-screens-is-a-registry-answer) below.
 
@@ -197,8 +197,8 @@ at this product directly — not an admin page, not a status dashboard, not a
 signup form.
 
 Getting it wrong in either direction costs. Declaring a screen platform you do
-not have makes the design system a foundation you must satisfy before the first
-flow with UI can be blueprinted, and brings the standard-flow mandates with it.
+not have brings screens you must design in Claude Design before `/vwf:plan`
+will plan a flow with UI, and brings the standard-flow mandates with it.
 Omitting one you do need means adding it later through
 [`/vwf:architecture`](../../plugins/vwf.md#vwfarchitecture) and re-sweeping the
 affected flows to grow Screens sections they never had.
@@ -261,8 +261,7 @@ avoided. The snapshot rules: [`/vwf:verify`](../../plugins/vwf.md#vwfverify).
 ## When things halt
 
 - **Blueprint halts without `product.md`.**
-  [`/vwf:blueprint`](../../plugins/vwf.md#vwfblueprint) — the design-system halt
-  beside it cannot fire here, since no flow has a Screens section.
+  [`/vwf:blueprint`](../../plugins/vwf.md#vwfblueprint)
 
 Every other halt on this path is the spine's and behaves identically:
 [When things halt](./single-repo.md#when-things-halt).

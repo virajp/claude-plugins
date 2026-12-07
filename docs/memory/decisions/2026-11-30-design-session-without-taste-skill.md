@@ -67,3 +67,7 @@ tool-owns-authoring line stays: vwf imports and never authors.
   contract and every design tool adapter).
 - **D10** — keep the standing decision and follow taste-skill's moved
   sub-skills.
+
+> **Superseded by**
+> [`2026-12-06-claude-design-only`](./2026-12-06-claude-design-only.md) —
+> `design-session` is removed with the `claude-code` design tool.

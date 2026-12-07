@@ -374,11 +374,11 @@
         "U10"
       ],
       "waits": "The docs describe the final state, after the review.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T04:04:18.115Z",
+      "ended": "2026-12-07T04:19:53.507Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U12",
@@ -451,8 +451,8 @@
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-07T04:04:18.079Z",
       "ended": ""
     },
     {
@@ -965,6 +965,13 @@
       "stage": "",
       "text": "U7 reported plugins/vwf/skills/execute/references/questions.md:29 ('a failed render copy') as DOCS FALSIFIED in a file no unit owns · U11 owns widened to that file under the plan Goal",
       "state": "closed"
+    },
+    {
+      "id": "G4",
+      "unit": "U11",
+      "stage": "",
+      "text": "U11 reported a .config/linter.yaml comment that still names the design tools; the file is this repo's own config, edited by hand by the user, and no unit owns it · left for the user",
+      "state": "open"
     }
   ],
   "overrides": [],

@@ -188,11 +188,11 @@ deferred until you do.
 Stallfront can now run a vwf command from any of its four checkouts and have it
 resolve the same product.
 
-### 6. /vwf:design-system
+### 6. /vwf:design
 
-Unchanged — `web` declares a screen platform, so the design system is a
-foundation rather than an option:
-[`/vwf:design-system`](./single-repo.md#vwfdesign-system).
+Unchanged — `web` declares a screen platform, so it has screens to design in
+Claude Design, outside the chain and whenever you are ready:
+[`/vwf:design`](./single-repo.md#vwfdesign).
 
 ### 7. /vwf:blueprint
 

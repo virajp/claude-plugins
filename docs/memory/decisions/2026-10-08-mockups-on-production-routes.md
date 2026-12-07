@@ -46,3 +46,8 @@ Numbered as in the plan's decisions table.
 The route map (D8), link targets (D9), the placeholder for an unrendered target
 (D10), comments returned as proposals (D15) and the old tree left for the user
 to delete (D18) are recorded in the plan's table.
+
+> **Superseded by**
+> [`2026-12-06-claude-design-only`](./2026-12-06-claude-design-only.md) —
+> `/vwf:mockups`, the mockup tree and blueprint §6a are removed; the design
+> lives in Claude Design.
