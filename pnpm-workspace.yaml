@@ -43,3 +43,6 @@ overrides:
 
   # GHSA-68fv-2mgg-jv7q — via postcss, css-tree and magicast; first fixed version.
   "source-map-js": "1.2.2"
+
+  # GHSA-37g9-w4hg-h9qr — via wrangler → miniflare (site); first fixed version.
+  "ws@8": "8.23.0"
