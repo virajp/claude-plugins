@@ -51,7 +51,7 @@
         "source": "git-subdir",
         "url": "https://github.com/virajp/claude-plugins.git",
         "path": "plugins/vwf",
-        "ref": "vwf-v25.0.0"
+        "ref": "vwf-v26.0.0"
       },
       "strict": true,
       "tags": [
@@ -73,7 +73,7 @@
         "git-workflow",
         "claude-design"
       ],
-      "version": "25.0.0"
+      "version": "26.0.0"
     }
   ]
 }
