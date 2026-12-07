@@ -81,11 +81,11 @@ Four sources define it, and none of them is a history:
    `.claude/stackgen/lock.yaml` names the component — the base and each member,
    setup calling the stack adapter inside each member as it materializes
    members — plain `remove:` for each retired tool and its `addons:` entry;
-   the row's one re-pin question, asked before the plan is shown, for every
-   project pinned to `claude-design`, re-pinned to claude-code, lovable or
-   stitch, then plain `remove: claude-design`, the picked tool's materialize
-   and the cleared `design.*` values — the re-pin adds nothing to `addons:`,
-   since the `28 → 29` step retires the key; and one row that deletes every
+   for every project pinned to `claude-design`, the pin removed with no
+   question and no design tool offered, then plain `remove: claude-design`
+   and the cleared `design.*` values — nothing is re-pinned and nothing is
+   added to `addons:`, since the `28 → 29` step retires the key; and one row
+   that deletes every
    MCP record left in each lockfile directly, whichever slug recorded it or
    none, so no MCP record survives the migration. Each is a numbered row of
    the dry-run plan; setup passes the consent to each `remove:` call it makes.
@@ -297,6 +297,29 @@ Four sources define it, and none of them is a history:
    removes and each name left for the user: a declined row writes nothing,
    the stamp stays at 28, and the next migrate pass offers it again. A user
    who still wants a removed plugin installs it at user scope by hand.
+
+   **`config_format` 29 → 30** takes design out of the config's tool pins, as
+   the [format lineage](format-lineage.md) row for 30 states: vwf designs in
+   Claude Design alone. It runs once the stamp reads 29, including when this
+   pass just moved it there, and edits the base's `.config/vwf.yaml` alone.
+   The step is minimal. **The step, in the base:**
+   1. Remove `projects.<name>.design` from every project that has it.
+   2. Remove `design.flows_rendered`.
+   3. Remove every `screens/<project>/<NNN>-<flow>/<platform>` entry from
+      `blueprint.remaining`. `blueprint.coverage` stays as it is, even when
+      the list ends empty; the next `/vwf:blueprint` sweep stamps it again.
+   4. Take the stamp 30 with the spine's stamp write.
+
+   It deletes no file and generates nothing: `docs/design/`, a brief under
+   `docs/prompts/screens/` and `docs/blueprint/design-system.md` stay where
+   they are, and `design.projects` and `design.design_system_id` keep their
+   values, which `/vwf:design` reads as Claude Design artifact slugs and
+   reports when one does not resolve. `blueprint_format` does not move. When
+   the config holds none of the three, the step only takes the stamp, with no
+   consent row; otherwise it is **one consent row** of the plan, per
+   [migration and consent](migration-and-consent.md), naming each key and
+   entry it removes: a declined row writes nothing, the stamp stays at 29, and
+   the next migrate pass offers it again.
 2. **Resolve every unrecognised spelling through
    [format lineage](format-lineage.md)** before recording it as a gap. A tree
    written against an older format is usually *correct for that format* and

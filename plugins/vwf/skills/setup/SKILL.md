@@ -17,8 +17,8 @@ disable-model-invocation: false
 
 Bring any repo — new, existing, or written against an older vwf format — into
 the shape the rest of the workflow reads. `setup` is the Phase-0 bootstrapper of
-`setup → product → architecture → design-system → blueprint → plan → execute`,
-and the only vwf command that onboards. It is also where a **pinned** stack is
+`setup → product → architecture → blueprint → plan → execute`, and the only
+vwf command that onboards. It is also where a **pinned** stack is
 materialized: `/vwf:architecture` decides the slug, setup lands it, and **the
 materialize pass runs in every mode** — which is why `/vwf:architecture` comes
 back here when it is done.
@@ -163,10 +163,15 @@ check](#the-second-shape-check) under the pass.
 Read `.config/vwf.yaml`, then compare its `blueprint_format` and `config_format`
 against the shipped integers (`${CLAUDE_PLUGIN_ROOT}/assets/blueprint-format`, and the
 current `config_format` named in `${CLAUDE_PLUGIN_ROOT}/assets/vwf-config.md`).
-The current stamp is `config_format: 29`. The latest config step, `28 → 29`,
-retires the addon axis: in the base repo it removes each `addons:` name's key
-from the `claude` tool's `plugins.project` map, runs `mise run setup:ai` to
-uninstall it, and deletes `addons:` — the
+The current stamp is `config_format: 30`. The latest config step, `29 → 30`,
+is minimal: in the base it removes every `projects.<name>.design` pin,
+`design.flows_rendered` and each `screens/…` entry of `blueprint.remaining`,
+and stamps 30, deleting no file and generating nothing — vwf designs in Claude
+Design alone; the [format lineage](references/format-lineage.md) row for 30
+and [migrate pipeline](references/migrate-pipeline.md) step 1 run it. The step
+before it, `28 → 29`, retires the addon axis: in the base repo it removes each
+`addons:` name's key from the `claude` tool's `plugins.project` map, runs
+`mise run setup:ai` to uninstall it, and deletes `addons:` — the
 [format lineage](references/format-lineage.md) row for 29 and
 [migrate pipeline](references/migrate-pipeline.md) step 1 run it. The step
 before it, `27 → 28`, renames `backing_template` and `deploy_template` to
@@ -187,8 +192,9 @@ only where the two disagree, and deletes each member's
 [migrate pipeline](references/migrate-pipeline.md) step 1 runs it. The step
 before it, `25 → 26`, makes every MCP server the user's to install: its repo
 part removes the retired tools from `addons:` and each lockfile, deletes every
-MCP record left in each lockfile, re-pins every project on `claude-design` to
-claude-code, lovable or stitch in one question, adding nothing to `addons:`,
+MCP record left in each lockfile, removes every project's `claude-design`
+pin with no question and no tool offered in its place, adding nothing to
+`addons:`,
 and moves the stamp only once every part is applied; its machine part runs on
 every run, beside the claims reconcile in the materialize pass. The
 [format lineage](references/format-lineage.md) row for 26 names both. The step
@@ -363,9 +369,10 @@ point, since a stamp written before validation describes a tree nothing checked:
    the recommendations, and wait for approval. On approval commit via
    `/vwf:git-workflow` with an `ops:` or `docs:` message.
 5. **Chain forward.** Print the ordered chain and stop:
-   `/vwf:product` → `/vwf:architecture` →
-   `/vwf:design-system` (once a project declares a screen
-   platform) → `/vwf:blueprint`, with
+   `/vwf:product` → `/vwf:architecture` → `/vwf:blueprint`, with
+   `/vwf:design system` and `/vwf:design <flow>` optional at any point after
+   `/vwf:architecture` (once a project declares a screen platform) — before,
+   during or after the blueprint, never a step of the chain — and
    `/vwf:readme` optional at any point. Offer to start
    `/vwf:product` now. **setup runs none of them** — each
    resolves its own mode and reports what it did, which a gate here can only

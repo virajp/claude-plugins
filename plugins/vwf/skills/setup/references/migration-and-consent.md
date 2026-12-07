@@ -37,16 +37,14 @@ recorded under `enforcement:` and is offered again on the next migrate pass,
 because the stamp stays at 24. What the materialize pass that follows does to
 the lockfile is stackgen's, under stackgen's own consent.
 
-**`config_format` 25 → 26 takes one question and one consent per part.** The
-question is the [format lineage](format-lineage.md) row for 26's re-pin: one
-MCQ naming every project pinned to `claude-design`, offering claude-code (the
-default), lovable and stitch, with no addon offered, asked before the plan is
-shown; its answer applies to every project
-it names. Each repo-part row of the plan is consented on its own, and setup
-passes that consent to each `remove:` call it makes, so the stack adapter asks
-no second time. A declined row is not recorded under `enforcement:`: it writes
-nothing, the stamp stays at 25, and the next migrate pass offers only the rows
-that remain. The machine part is one more consent, asked on every
+**`config_format` 25 → 26 takes no question and one consent per part.** A
+project pinned to `claude-design` loses the pin with no question, and no
+design tool is offered in its place, as the [format lineage](format-lineage.md)
+row for 26 states. Each repo-part row of the plan is consented on its own, and
+setup passes that consent to each `remove:` call it makes, so the stack adapter
+asks no second time. A declined row is not recorded under `enforcement:`: it
+writes nothing, the stamp stays at 25, and the next migrate pass offers only the
+rows that remain. The machine part is one more consent, asked on every
 `/vwf:setup` run while this machine's stack plugin manifest holds an MCP server
 key: it lists every key and the other repos that claim one, and a decline
 writes nothing and is offered again on the next run.
@@ -79,6 +77,15 @@ the user to remove by hand, as the [migrate pipeline](migrate-pipeline.md)'s
 the step only takes the stamp. A declined row is not recorded under
 `enforcement:`: it writes nothing, the stamp stays at 28, and the next migrate
 pass offers it again.
+
+**`config_format` 29 → 30 takes one consent row, in the base, and no
+question.** The row names each `projects.<name>.design` key,
+`design.flows_rendered` and each `screens/…` entry of `blueprint.remaining`
+the step removes, as the [migrate pipeline](migrate-pipeline.md)'s `29 → 30`
+entry runs them; it deletes no file and generates nothing. A config that holds
+none of them shows no row: the step only takes the stamp. A declined row is
+not recorded under `enforcement:`: it writes nothing, the stamp stays at 29,
+and the next migrate pass offers it again.
 
 **Idempotent re-run:** this governs the migrate pipeline's doc reconciliation,
 not structural change. Detect what already conforms and reconcile only what

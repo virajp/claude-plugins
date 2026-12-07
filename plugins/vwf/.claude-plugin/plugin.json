@@ -15,7 +15,6 @@
     "skills",
     "workflow",
     "blueprint",
-    "mockups",
     "plan",
     "execute",
     "plan-management",
@@ -28,7 +27,7 @@
     "onboarding",
     "tdd",
     "git-workflow",
-    "vwf-design-adapter"
+    "claude-design"
   ],
   "name": "vwf",
   "repository": "https://github.com/virajp/claude-plugins",

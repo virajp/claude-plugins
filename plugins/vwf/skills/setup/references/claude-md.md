@@ -7,7 +7,9 @@ file. If a vwf section already exists, update it in place.
 The section states, briefly:
 
 - The workflow and order:
-  `setup → product → architecture → design-system → blueprint → plan → execute`.
+  `setup → product → architecture → blueprint → plan → execute`, with the
+  design (`/vwf:design`, in Claude Design) outside the chain, at any time after
+  `architecture`.
 - The doc tree under `docs/blueprint/` and what each doc is.
 - The foundations: product and architecture (both always), design-system (once a
   UI exists), and environment (once an external integration or secret exists).

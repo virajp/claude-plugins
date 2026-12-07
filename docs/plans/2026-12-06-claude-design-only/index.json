@@ -81,7 +81,7 @@
       "started": "2026-12-06T18:34:58.171Z",
       "ended": "2026-12-06T19:42:38.388Z",
       "commit": "2575124a",
-      "rounds": 1
+      "rounds": 3
     },
     {
       "id": "U2",
@@ -159,11 +159,11 @@
         "U1"
       ],
       "waits": "It cites the standard, the pins, the sync and the payloads that U1 writes into plugins/vwf/assets/claude-design.md.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-06T19:48:06.880Z",
+      "ended": "2026-12-07T03:50:15.389Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -193,11 +193,11 @@
         "U1"
       ],
       "waits": "It cites the Design System rules, the pointer form and the frame table that U1 writes into plugins/vwf/assets/claude-design.md.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-06T19:48:06.948Z",
+      "ended": "2026-12-07T03:50:15.501Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U6",
@@ -216,11 +216,11 @@
         "U1"
       ],
       "waits": "Its pointers to /vwf:design and the pointer form of design-system.md cite plugins/vwf/assets/claude-design.md, which U1 writes.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-06T19:48:07.017Z",
+      "ended": "2026-12-07T03:50:15.610Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U7",
@@ -242,11 +242,11 @@
         "U1"
       ],
       "waits": "The live gate it writes cites the canvas shape and the comparison that U1 writes into plugins/vwf/assets/claude-design.md.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-06T19:48:07.087Z",
+      "ended": "2026-12-07T03:50:15.721Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U8",
@@ -277,11 +277,11 @@
         "U1"
       ],
       "waits": "It cites the comment read and the canvas names that U1 writes into plugins/vwf/assets/claude-design.md.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-06T19:48:07.155Z",
+      "ended": "2026-12-07T03:50:15.831Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U9",
@@ -301,11 +301,11 @@
         "U1"
       ],
       "waits": "The schema it writes must match the pin keys that U1 defines in plugins/vwf/assets/claude-design.md.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-06T19:48:07.224Z",
+      "ended": "2026-12-07T03:50:15.934Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U10",
@@ -438,8 +438,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-06T19:48:06.845Z",
       "ended": ""
     },
     {
@@ -870,6 +870,51 @@
       "units": [
         "U1"
       ]
+    },
+    {
+      "id": "D36",
+      "decision": "Q3: Does a new canvas built by /vwf:design <flow> hold only that flow screens, or every flow of the project platform?",
+      "ruling": "this flow only (written), others stubbed and added by their own run — small builds",
+      "rejected": "every flow — one run fills the canvas",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D37",
+      "decision": "Q4: Can the user decline an open comment (reply and resolve, no change)?",
+      "ruling": "yes, a fourth answer — comments that ask nothing get closed",
+      "rejected": "no, three answers only (written)",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D38",
+      "decision": "Q5: A flow with no contract and no folder on any canvas: does /vwf:design <flow> halt?",
+      "ruling": "halt, naming /vwf:blueprint or the canvas",
+      "rejected": "build from nothing",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D39",
+      "decision": "Q6: What title does /vwf:design system give the Design System artifact it creates?",
+      "ruling": "<product> — design system — matches the canvas naming style",
+      "rejected": "the product name, as written now",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D40",
+      "decision": "Q7: When 29 to 30 removes the last screens/ entry from blueprint.remaining, does blueprint.coverage move from partial to complete?",
+      "ruling": "leave coverage as it is — the next /vwf:blueprint sweep restamps it",
+      "rejected": "set complete when remaining becomes empty",
+      "units": [
+        "U9"
+      ]
     }
   ],
   "stages": {
@@ -898,7 +943,22 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U1",
+      "stage": "",
+      "text": "Wave 2 commit order: the U1 commit failed the marketplace hook, because the pre-commit stash hid the U2 manifest change but not the generated marketplace.json · settled: U2 (3e5b4b27) committed first with marketplace.json, then U1 (2575124a)",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U1",
+      "stage": "",
+      "text": "R3 asked who fixes claude-design.md, which contradicted D36 and D37 · settled by the loop rule: the file is in the U1 Owns, so U1 was re-dispatched (U1-2) and fixed it",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/claude-design-only",

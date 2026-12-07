@@ -13,8 +13,9 @@ product that is realization rather than description: each project's **stack**.
 That lives here precisely so no blueprint-authoring or reviewing surface can
 reach it, which is what makes a vendor name in a blueprint doc structurally
 impossible rather than merely discouraged. Since **format 11** the stack is
-**structured** — a template selection plus the seven axes `/vwf:doctor` checks
-the repo against — and is written for **every** project, always. Since
+**structured** — a template selection plus the seven axes `/vwf:doctor`
+checked the repo against at format 11 (six since format 30, the design axis
+gone) — and is written for **every** project, always. Since
 **format 13** every technology choice is **per project**: the backing and deploy
 axes, the design tool and the CI tool all live under `projects.<name>`, because
 a product may legitimately host its site on one cloud and its API on another,
@@ -59,11 +60,14 @@ task exists — so the stack lost its language and package-manager keys, the
 backing and deploy keys became `services` and `deploy`, `repo.stack` kept only
 its pin, and the workspace harness block went. **Format 29** retired the
 `addon` axis and the `addons:` list, uninstalling the plugins it had declared.
+**Format 30** moved design to Claude Design alone: `projects.<name>.design`
+and `design.flows_rendered` went, and the `design:` pins hold Claude Design
+artifact slugs.
 
-## Schema (config_format 29)
+## Schema (config_format 30)
 
 ```yaml
-config_format: 29 # this file's own schema version — setup migrates it
+config_format: 30 # this file's own schema version — setup migrates it
 blueprint_format: 26 # the docs/blueprint format stamp
 
 # NO `product:`, `topology:`, `topology_reason:`, `linkage:`, `members:`, `environments:` or `production_env:` key since FORMAT 27 — each lives in bootstrap's repo.toml (The repo facts, below). A leftover key is format drift, see `26 → 27` below
@@ -72,7 +76,7 @@ blueprint_format: 26 # the docs/blueprint format stamp
 
 blueprint: # coverage stamp — written by /vwf:blueprint after every sweep
   coverage: complete # complete | partial — /vwf:plan halts unless complete
-  remaining: [] # unresolved holes when partial: flows/<project>/<NNN>-<flow>, entities/<entity>, apis/<project>, screens/<project>/<NNN>-<flow>/<platform> (skipped visual review), density/<unit> (over its line budget — cleared by the sweep's condenser pass, or when the condenser reports every remaining line load-bearing), coherence; a flow not yet authored (unserved goal, missing standard flow) is named without its number — flows/<project>/<slug> — and takes its NNN when authored
+  remaining: [] # unresolved holes when partial: flows/<project>/<NNN>-<flow>, entities/<entity>, apis/<project>, density/<unit> (over its line budget — cleared by the sweep's condenser pass, or when the condenser reports every remaining line load-bearing), coherence; a flow not yet authored (unserved goal, missing standard flow) is named without its number — flows/<project>/<slug> — and takes its NNN when authored
 
 ui: true # a SCREEN platform exists on some project → design-system required
 integrations: true # external integration/secret exists → environment.md required
@@ -100,14 +104,14 @@ projects: # per-project REALIZATION + nuances — no role/path/folder keys, ever
       # NO language or package-manager key since FORMAT 28: a project's languages and package manager are the bootstrap tools of category `languages` and `package-managers` linked to it (The projects in bootstrap, below). Drives doctor's LSP + toolchain checks, by tool name
       frameworks: [] # open, lowercase-kebab; 0..n. What the code is written against
       dependencies: [] # open, lowercase-kebab; the few that characterize the stack
-      os: # OPTIONAL — which OPERATING SYSTEM the pinned template targets on each platform, copied by /vwf:setup from the template payload's `os:` field, filtered to the platforms this project declares in the registry. Each value is a token from the OS vocabulary in assets/standard-flows.md for that platform, the first being the primary. An absent key, or an absent platform in it, reads as NO OS KNOWN — the platform's generic canvas frame, as before the key existed. Additive, so it carries no config_format bump. Read by the design.viewports resolution below, through which the canvas picks each platform's OS frames
+      os: # OPTIONAL — which OPERATING SYSTEM the pinned template targets on each platform, copied by /vwf:setup from the template payload's `os:` field, filtered to the platforms this project declares in the registry. Each value is a token from the OS vocabulary in assets/standard-flows.md for that platform, the first being the primary. An absent key, or an absent platform in it, reads as NO OS KNOWN — the platform's generic canvas frame, as before the key existed. Additive, so it carries no config_format bump. Read by the OS-list resolution of assets/claude-design.md's frame table, through which the canvas picks the OS frames of tablet, desktop, watch, tv and spatial; mobile and auto always take both of their OSes
         <platform>: [ <os> ]
       note: <one
         line> # optional — why this stack, when the reason is not obvious from the template name
     # NO `platforms:` key — a project's implemented surfaces are a system-shape fact and live in docs/blueprint/registry.yaml, the single source (format 19). Config carries realization: the stack and the design pins
-    design: <tool-token> # the DESIGN TOOL for this project's surfaces. Per project since format 13 (was one product-wide `design.tool`): a product may design its website in one tool and its app in another. Since Wave D it is a pin on the DESIGN AXIS and the value is that menu entry's SLUG — one value, not a token plus a separate pin, so nothing can drift. vwf never constructs a skill name from it: the pin installs the tool's part of the three role skills into the machine plugin vwf-tools, which vwf calls with the project name (assets/design-adapter.md). Required for a project declaring any SCREEN platform, absent for every other project
+    # NO `design:` key since FORMAT 30 — vwf designs in Claude Design alone, so there is no design tool to pin (assets/claude-design.md). A leftover key is format drift, see `29 → 30` below
     cicd: <tool> # the CI SYSTEM that builds and releases this project. Per project since format 13, so a product whose projects ship through different pipelines can say so. Since Wave D it is a pin on the CICD AXIS, the value being that menu entry's slug — which is what finally made a CI template reachable at all, the menu having been the only door and no CI entry having existed. vwf owns the delivery-pipeline CONTRACT (assets/delivery-pipeline.md) and never the mechanism. In a monorepo every project repeats the same value — accepted, since the key's scope follows the other three rather than inventing a fourth scoping rule
-    stylesheet: <slug> # the STYLESHEET approach for this project's web surfaces, and how the design system's semantic tokens are realized in it. Per project, like every other technology key since format 13. A pin on the STYLESHEET AXIS (`config_format` 19 — NOT the blueprint format 19 the neighbouring comments cite), the value being that menu entry's SLUG — one value, written once, nothing to drift against. Required for a project declaring a `site` or `webapp` platform, absent for every other project, the same shape `design`'s screen-platform condition takes. `unresolved` when deferred (see The three axis states) — the stylesheet round offers *defer this axis*, and the key is written so the postponed decision is visible rather than missing. vwf names NO approach here or anywhere: the menu is the installed stack plugin's, and what the pin materializes is doctrine — a conventions doc and a skill — never a landed config file
+    stylesheet: <slug> # the STYLESHEET approach for this project's web surfaces, and how the design system's semantic tokens are realized in it. Per project, like every other technology key since format 13. A pin on the STYLESHEET AXIS (`config_format` 19 — NOT the blueprint format 19 the neighbouring comments cite), the value being that menu entry's SLUG — one value, written once, nothing to drift against. Required for a project declaring a `site` or `webapp` platform, absent for every other project. `unresolved` when deferred (see The three axis states) — the stylesheet round offers *defer this axis*, and the key is written so the postponed decision is visible rather than missing. vwf names NO approach here or anywhere: the menu is the installed stack plugin's, and what the pin materializes is doctrine — a conventions doc and a skill — never a landed config file
     coverage_target: <int> # per-project override of pipeline.coverage_target
     harness:
       health: </path or
@@ -126,16 +130,15 @@ pipeline: # bounded knobs — see the hard floor below
   models: {} # per-stage tier override, e.g. review: sonnet — ALWAYS reported at the gate as configured-vs-default
   execute_caps: {} # tighten-only: context/five_hour/seven_day below the shipped 65/90/80
 
-design: # CANVAS STATE only — ids and flow names, never content. The design TOOL is not here: it is per project, at projects.<name>.design (format 13)
-  design_system_id: <uuid> # UNIVERSAL — one per product: the design system /vwf:design-system imports from, as the design tool identifies it (its own canvas project); every mockup push binds it
-  projects: # one canvas design-system project per registry UI project PER PLATFORM — each platform canvas carries its own conventions CLAUDE.md (device frame, layout), so two platforms NEVER share a project; the same platform of two registry projects may share a uuid, as the product needs
+design: # the Claude Design PINS only — artifact slugs and frame sizes, never content (assets/claude-design.md, The pins). Since FORMAT 30 there is no design tool to pin and no `flows_rendered` list
+  design_system_id: <slug> # UNIVERSAL — one per product: the slug of the claude.ai Design System artifact, the design system's source; written by /vwf:design system
+  projects: # one Claude Design canvas per registry UI project PER PLATFORM, titled `<project> — <platform>`, so two platforms NEVER share a canvas; written by /vwf:design <flow>
     <registry-project>:
-      <platform>: <uuid> # mobile | tablet | desktop | auto | watch | tv | spatial | site | webapp — the one vocabulary (assets/standard-flows.md), minus `cli`: a terminal surface has no canvas project
-  viewports: # OPTIONAL, hand-edited — a per-product override of a DEVICE screen platform's canvas frames, beside the canvas pin it sizes. Additive: an absent block, project or platform reads as the frames projects.<name>.stack.os picks, at the sizes the frame table gives — the sizes live in ONE place, assets/templates/canvas-claude.md's Layout block — so it carries no config_format bump. Two forms per platform, below; the resolution is the Reading rules' `design.viewports` entry
+      <platform>: <slug> # the canvas's claude.ai Design artifact slug. mobile | tablet | desktop | auto | watch | tv | spatial | site | webapp — the one vocabulary (assets/standard-flows.md), minus `cli`: a terminal surface has no canvas
+  viewports: # OPTIONAL, hand-edited — frame SIZES only for a DEVICE screen platform's canvas frames; the OS list is the vwf standard's, never this key's (assets/claude-design.md, The frame table, which holds the default sizes). Additive: an absent block, project or platform reads as the table's sizes, so it carries no config_format bump. Two forms per platform, below; the resolution is the Reading rules' `design.viewports` entry
     <registry-project>:
-      <platform>: <W>x<H> # the SCALAR form, e.g. `watch: 205x251` — two positive integers in POINTS, width first. Resizes the PRIMARY frame only: the first OS of the resolved list, or the generic frame when no OS is known. Valid only for a device platform (mobile | tablet | desktop | auto | watch | tv | spatial) that this project declares in the registry — never `site`, `webapp` or `cli`. Read by /vwf:screens (the brief's frame and the generated Layout block of each CLAUDE--<platform>.md) and by the pinned design adapter when it lays out or pushes a page
-      # <platform>: [ { os: <os>, size: <W>x<H> } ] — the LIST form: REPLACES the OS list projects.<name>.stack.os gives this platform, its order setting the primary (the first entry) and the `device` tweak's values. `os` is a token the OS vocabulary (assets/standard-flows.md) names for this platform; `size` is optional and falls back to that OS frame's default size. The chrome always follows the OS — there is no chrome field
-  flows_rendered: [] # flow PLATFORMS whose Screens have a current user-reviewed visual — entries are <project>/<NNN>-<flow>/<platform> (format 15: platform granularity, so a flow rendered for mobile but not auto is visibly partial); recorded by blueprint's §6a local render, by mockups (docs/scratchpad renders), and by screens import (canvas pages current), dropped by blueprint when a flow's Screens change unrendered; read by plan's soft visual-review advisory. Mockup renders live in the gitignored docs/scratchpad/<project>/mockups/<platform>/<route>/index.html tree (one served site per platform), NEVER on the canvas; the stamp entry stays one per flow platform
+      <platform>: <W>x<H> # the SCALAR form, e.g. `watch: 205x251` — two positive integers in POINTS, width first. Resizes the PRIMARY frame only: the first OS token of the platform's OS list, or the generic frame when that list is empty. Valid only for a device platform (mobile | tablet | desktop | auto | watch | tv | spatial) that this project declares in the registry — never `site`, `webapp` or `cli`. Read by /vwf:design when it lays out a canvas
+      # <platform>: [ { os: <os>, size: <W>x<H> } ] — the LIST form: gives each listed OS frame its size; an OS it leaves out keeps the table's size. It never changes the OS list, and its order sets nothing. `size` is optional and falls back to that OS frame's table size. The chrome always follows the OS — there is no chrome field
 
 docs_sync:
   include: [] # extra human docs in the docs-sync scope (README/CLAUDE.md are always in)
@@ -278,7 +281,7 @@ completion with every axis deferred; building it does not.
 
 | Surface                                        | On an `unresolved` axis                                                        |
 | ---------------------------------------------- | ------------------------------------------------------------------------------ |
-| `product`, `architecture`, `blueprint`, `design-system`, and every doc surface | unaffected — none of them reads a stack                       |
+| `product`, `architecture`, `blueprint`, `design`, and every doc surface | unaffected — none of them reads a stack                       |
 | `doctor`                                       | a **degradation**, reported every run; the checks that depend on that axis report `not checked — no stack resolved`, never a blocking finding |
 | `setup`                                        | writes `unresolved` on an **absent** axis, materializes every **pinned** one in its target repo, records what it could not provision and names the unlock; never halts on a deferred axis |
 | `plan`, `execute`                              | **halt**, naming the axis and the project and pointing at `/vwf:architecture`   |
@@ -300,12 +303,12 @@ at answering the question, never at installing something.
 | `repo.projects`, tool links (repo.toml) | `setup` (the `27 → 28` migration; `bootstrap detect --add` on consent), `architecture` (a new project whose folder exists), the plan unit that creates a project's folder — through `bootstrap config set` | `plan`, `execute`, `doctor`, the verifiers — the folder through `bootstrap config get`, the languages, package manager and ports through `bootstrap describe` |
 | `stacks`             | `setup` (confirmed with the user)                                                                                                        | `setup`'s topology-detection and workspace-structure references, `architecture`, `doctor` (the preflight), each adapter's menu skill |
 | `blueprint`          | `blueprint` (after every sweep)                                                                                                           | `plan` (the coverage gate)                                                                                      |
-| `projects.*`         | `setup` / `architecture` (`stack`, `design`, `cicd` — all elicited; `repo` — the member a project is placed in); `execute` reconcile       | `plan`, `execute`, `doctor`, the verifiers, the design adapter (`design`) and the pinned CI system (`cicd`) — **never** `blueprint` or the reviewers, which must not see a stack |
+| `projects.*`         | `setup` / `architecture` (`stack`, `cicd` — all elicited; `repo` — the member a project is placed in); `execute` reconcile       | `plan`, `execute`, `doctor`, the verifiers and the pinned CI system (`cicd`) — **never** `blueprint` or the reviewers, which must not see a stack |
 | `repo`               | `setup` / `architecture` (elicited)                                                                                                       | `doctor`, `plan`, `execute`                                                                                     |
 | `enforcement`        | `setup` / `architecture` (consented); `init` (`kept_files` only, consented in its single plan)                                            | `setup`, `architecture`, `blueprint`, the reviewers; `init` and `doctor` (`kept_files`)                         |
 | `pipeline`           | the user (hand-edited)                                                                                                                    | `execute`, and the external caps hook that delivers its resource-cap pause                                       |
 | `repo.deploy`, `repo.release_env` (repo.toml) | `setup` / `verify` (confirmed) — through `bootstrap config set`                                                                   | `verify` (the targets, and the release environment) — through `bootstrap config get`                            |
-| `design`             | `design-system` (`design_system_id`); `screens` (`projects.*.*` pins — confirmed); `blueprint` / `mockups` / `screens` (`flows_rendered`); the user (`viewports` — hand-edited) | `design-system`, `blueprint`, `mockups`, `screens`, `feedback`, `plan` (advisory) — the tool itself is `projects.<name>.design` |
+| `design`             | `design` (`design_system_id` by `/vwf:design system`, the `projects.*.*` pins by `/vwf:design <flow>` — confirmed); the user (`viewports` — hand-edited) | `design`, `feedback`, `plan` (the design gate) |
 | `docs_sync`          | the user (hand-edited)                                                                                                                    | the /vwf:docs-sync skill                                                                        |
 | `after_landing`      | the user (hand-edited)                                                                                                                    | `execute` (runs each command after a green landing); `change-plan` and `plan`, which never propose a listed command as a plan step |
 
@@ -345,26 +348,26 @@ earlier than 65/90/80), never loosen.
   file is `26` drift and is never read as a value.
 - **`projects.<name>.repo`** names a key of `repo.members`; a project without
   it lives in the base repo.
-- **`design.viewports.<project>.<platform>`** overrides one device screen
-  platform's canvas frames for one project, in one of two forms. The **scalar**
-  `<W>x<H>` (points, two positive integers) resizes the primary frame. The
-  **list** `[ { os: <os>, size: <W>x<H> } ]` replaces the OS list the stack
-  gives, its order setting the primary; `size` is optional. Either form is
+- **`design.viewports.<project>.<platform>`** sets the **sizes** of one device
+  screen platform's canvas frames for one project, in one of two forms, and
+  never its OS list. The **OS list** is the vwf standard's, resolved per
+  `(project, platform)` by The frame table of
+  `${CLAUDE_PLUGIN_ROOT}/assets/claude-design.md`: `mobile` is always `ios`,
+  `android` and `auto` always `carplay`, `androidauto`; every other device
+  platform takes `projects.<name>.stack.os.<platform>`, else empty, which
+  gives the one generic frame. The **primary** frame is the first OS token of
+  that list. The **scalar** `<W>x<H>` (points, two positive integers) resizes
+  the primary frame. The **list** `[ { os: <os>, size: <W>x<H> } ]` gives each
+  listed OS frame its size; an OS it leaves out keeps the frame table's size,
+  `size` is optional, and the order of the list sets nothing. Either form is
   valid only for a device platform (`mobile`, `tablet`, `desktop`, `auto`,
-  `watch`, `tv`, `spatial`) the project declares; a value on any other
-  platform, a scalar that does not parse, a list entry whose `os` is not a
-  token `assets/standard-flows.md`'s OS vocabulary names for that platform, or
-  whose `size` does not parse, is reported by `/vwf:doctor` as non-blocking and
-  ignored — the entry alone, the rest of the list still read. Every reader
-  resolves the frames the same way, for `(project, platform)`: the **OS list**
-  is the `design.viewports` list when one is set, else
-  `projects.<name>.stack.os.<platform>`, else empty. An empty list gives the
-  one generic frame at its default size, or at the scalar override. A
-  non-empty list gives **one** frame with a `device` tweak; each OS takes its
-  size from its list entry, else from the frame table in the canvas
-  conventions template's Layout block. A scalar override resizes the primary
-  OS frame only. Both keys are **additive** — absent means the generic frame,
-  as before — so neither needed a `config_format` bump.
+  `watch`, `tv`, `spatial`) the project declares. A value on any other
+  platform, a scalar that does not parse, a list entry whose `size` does not
+  parse, a list entry whose `os` is not in that platform's OS list, or a list
+  that leaves out an OS of that list, is reported by `/vwf:doctor` as
+  non-blocking; the bad entry alone is ignored, the rest of the list still
+  read, and the OS list never changes. Both keys are **additive** — absent
+  means the frame table's sizes — so neither needed a `config_format` bump.
 - **`after_landing`** is a list of shell commands the user edits by hand;
   absent or empty means none. `/vwf:execute` runs them after each green
   landing, after the plan's own After landing rows, as `run` steps — each
@@ -988,6 +991,30 @@ earlier than 65/90/80), never loosen.
   **untouched** and stays **26**: nothing under `docs/blueprint/` changes, the
   twelfth config bump to ship without a paired blueprint bump, after `14`,
   `16`, `18`, `20`, `21`, `22`, `23`, `24`, `25`, `26` and `27`.
+
+- **`29 → 30` migration** (performed by `/vwf:setup`, its migrate pipeline):
+  **vwf designs in Claude Design alone.** The step is minimal: it removes
+  `projects.<name>.design` from every project, removes `design.flows_rendered`,
+  removes every `screens/<project>/<NNN>-<flow>/<platform>` entry from
+  `blueprint.remaining` — `blueprint.coverage` stays as it is, even when the
+  list ends empty, and the next `/vwf:blueprint` sweep stamps it again — and
+  stamps 30. It deletes no file and generates
+  nothing: a `design.projects` or `design.design_system_id` value is kept as it
+  is, and `/vwf:design` reports a pin that does not resolve to a Claude Design
+  artifact (`${CLAUDE_PLUGIN_ROOT}/assets/claude-design.md`). The step asks
+  no question and is one consent row, in the base; a config holding none of
+  the three takes the stamp with no row, and a declined row writes nothing,
+  the stamp staying 29. The cases are the setup skill's `format-lineage` row
+  for 30.
+
+  A config still reading **29** is drift: `/vwf:doctor`'s stamp check reports
+  29 against 30 until the next `/vwf:setup` applies the step, and no reader
+  takes `projects.<name>.design` or `design.flows_rendered` as a value.
+
+  **Neither 13 nor 17 is in play on this bump.** `blueprint_format` is
+  **untouched** and stays **26**: nothing under `docs/blueprint/` changes, the
+  thirteenth config bump to ship without a paired blueprint bump, after `14`,
+  `16`, `18`, `20`, `21`, `22`, `23`, `24`, `25`, `26`, `27` and `29`.
 
 - **`10 → 11` migration** (performed by `/vwf:setup`): stacks stop being
   *enforced with an escape hatch* and become a **menu**, and the flat
