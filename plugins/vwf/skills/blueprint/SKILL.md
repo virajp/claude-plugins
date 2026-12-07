@@ -47,7 +47,7 @@ judgment calls that shape it: where a new flow slots in the execution order,
 which approach to propose, what a gap means. **Everything read-heavy or
 mechanical is delegated** to fresh stateless subagents: the coverage survey
 (§1), the flow and entity writing (§4), the per-doc completeness reviews (§5),
-the screen render (§6a), and the coherence review (§8).
+and the coherence review (§8).
 
 That split is deliberate. Anything you load stays in your context and is
 re-processed on every later turn of the sweep, so a scan you run yourself taxes
@@ -100,7 +100,6 @@ reach the API surface.
 | [flow-placement](references/flow-placement.md)       | placing/naming a new flow or entity; the surveyor returned synonyms (§1)    |
 | [density-pass](references/density-pass.md)           | the worklist entry is `density/<unit>` (§2)                                |
 | [platforms](references/platforms.md)                 | the flow touches a screen platform, or a project's `doc_unit` is non-obvious (§2) |
-| [screen-review](references/screen-review.md)         | the pass authored or changed a `## Screens` section (§6a)                  |
 | [rename-and-delete](references/rename-and-delete.md) | the pass renames or removes a flow or entity (§7)                          |
 | [coherence-review](references/coherence-review.md)   | the worklist is empty and the coherence review is next (§8)                |
 
@@ -158,9 +157,6 @@ Whole-product coverage holds when, all at once:
   `apis/<project>.openapi.yaml`;
 - every registry project's surfaces are represented per its `doc_unit`
   (`N/A — <reason>` counts as represented);
-- every flow with a Screens section has passed its **visual review** (§6a) — a
-  recorded skip, deferral or link-check stop
-  (`screens/<project>/<NNN>-<flow>/<platform>` in `remaining:`) is an open hole;
 - every project declaring a screen platform carries its **mandatory standard flows** per
   `${CLAUDE_PLUGIN_ROOT}/assets/standard-flows.md` (conditional slugs resolved
   from the registry's auth capabilities; waivers in `enforcement.rules`
@@ -228,11 +224,14 @@ rules, the in-car (`auto`), `watch`, `tv` and `spatial` specifics, and the
 `doc_unit` mapping — when the flow touches a screen platform, or when a
 project's `doc_unit` is not the obvious one.
 
-**Design-system gate.** If the flow has a **Screens** section (some registry
-project declares a screen platform),
-`docs/blueprint/design-system.md` must exist. **Halt if it does not:** "This
-flow has UI but no design system. Run `/vwf:design-system` first." Screens
-reference the design system; they never re-decide visual language.
+**Screens and the design.** A **Screens** section names each screen's
+components and states and defers the look to the design: the blueprint owns
+what a screen holds, Claude Design owns how it looks
+(`${CLAUDE_PLUGIN_ROOT}/assets/claude-design.md`). A flow with screens never
+waits on a design system. When the design system exists, the reviewers check
+the component names a screen pins against it; when it does not, that check is
+skipped. To see a flow's screens, run `/vwf:design <flow>` — at any time;
+`/vwf:plan` is the one design gate.
 
 **Metadata gate (format 25).** Every Screens row on a `site` platform file also
 carries a **Metadata block** — `title`, `description`, `index`, `image`. A
@@ -445,6 +444,16 @@ lands on the worklist).
 came back with gaps go into the next round — a doc that returned `NO GAPS` is
 done. **`NO GAPS`** → set `status: reviewed`, exit.
 
+**An unresolved design-system pin.** A reviewer that returns
+`PIN: design.design_system_id <value> does not resolve` skipped its
+component-name check; it did not halt. Ask the user one question, the skip
+first: skip the component-name check for this sweep (the review goes on, and
+`/vwf:plan`'s gate still halts later), or fix the pin now — run
+`/vwf:design system`, which asks to build or adopt again, then re-run the
+review. The answer holds for this sweep only: after a skip, a later `PIN:`
+line in the sweep is not asked again. The coherence review (§8) returns the
+same line and takes the same question.
+
 **Convergence guard:** before another round, compare to the prior round. Pause
 and ask the user if the gap count did not strictly decrease, or a resolved gap
 resurfaced. No fixed round cap.
@@ -470,44 +479,10 @@ moved, so the code is no longer known to match; the next `/vwf:plan` for that
 slice picks up the delta. (State-stamp edits are the only frontmatter the sweep
 changes outside `status:`.)
 
-**Drop the render stamp.** If this pass changed a flow's `## Screens` section
-and `.config/vwf.yaml` lists that flow's platform under `design.flows_rendered`,
-remove those entries — the scratchpad render no longer shows the contract.
-Normally §6a's re-render re-lists it within this same pass; when §6a was
-explicitly skipped, the drop stands and a later `/vwf:mockups <flow>` re-renders
-it. (Like the build stamp: a state-only edit, riding the same commit.)
-
 **Persist.** Per `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`, write this pass's
 durable decisions and their rationale as `docs/memory/decisions/` files, and
 any drift flagged as `docs/memory/problems/` files, one record per file — skip
 what the docs already capture verbatim.
-
-### 6a. Render & review the screens (gates the pass — flows with Screens)
-
-When this pass authored or materially changed a flow's `## Screens` section
-(projects declaring a screen platform — `cli` and every other screenless
-platform has none), the pass approval (§7) **gates on a visual review** of those
-screens. Screens are contracts with happy *and* sad paths; the user must see
-them before approving the flow.
-
-The review is a **connected mockup site for each platform**, served at a local
-`http://127.0.0.1:<port>/` URL: every flow's screens at their production routes,
-linked to each other. A link check passes before the user is asked to look —
-broken links that survive two repair rounds stop the review with no URL and no
-stamp, reported as `screen review stopped: <N> broken links` — and each screen
-takes comments, which come back as proposed
-Screens-contract changes the user confirms one at a time. The procedure — the
-route map, the `mockup-generator` dispatch per platform file, the link check,
-the servers and the `design.flows_rendered` stamp, the comments and how review
-remarks route, the design-first alternative, and the explicit skip — is in
-[screen render & review](references/screen-review.md). Read it now. Whichever
-path the user takes, a deferred or declined review — or one the link check
-stopped — records
-`screens/<project>/<NNN>-<flow>/<platform>` in `blueprint.remaining`, and
-coverage stays `partial` while any `screens/` entry remains — exactly like any
-other hole. Mockups are **never pushed to the design tool**.
-
-Flows without a Screens section skip this step silently.
 
 ### 7. Reconcile inbound links (rename / delete) & continue the sweep
 
@@ -518,9 +493,8 @@ to grep and how each case resolves; a pass that only adds or edits in place
 skips it.
 
 **Approval & continuation.** Summarize what was written/changed (flow, entities
-touched, schema/API deltas, conventions, registry, catalogs, link fixups) plus
-the §6a visual-review outcome (canvas-reviewed / locally reviewed /
-skipped-as-gap) and wait for explicit approval. After approval, re-derive the
+touched, schema/API deltas, conventions, registry, catalogs, link fixups) and
+wait for explicit approval. After approval, re-derive the
 coverage worklist (§1) — this pass may have closed holes or opened new ones. If
 units remain, proceed to the next (back to §2) — one flow per pass, each behind
 its own approval. The user may stop early; note what remains in the approval
@@ -531,10 +505,12 @@ worklist to end sooner — coverage is checked, not negotiated.
 
 When the worklist is otherwise empty, dispatch the
 **`blueprint-coherence-reviewer`** subagent (stateless, fresh) over the bundle,
-naming its **scope**. It returns `NO GAPS` or a numbered gap list. The dispatch
-payload (paths, never contents) and the shape to pick — one `full` reviewer for
-a small bundle, or sharded `flow-walk` + `bundle` reviewers for a large one —
-are in [the coherence review](references/coherence-review.md). Read it now.
+naming its **scope**. It returns `NO GAPS` or a numbered gap list, and a
+`PIN:` line when the design-system pin does not resolve (asked as in §5). The
+dispatch payload (paths, never contents) and the shape to pick — one `full`
+reviewer for a small bundle, or sharded `flow-walk` + `bundle` reviewers for a
+large one — are in [the coherence review](references/coherence-review.md).
+Read it now.
 
 The `bundle` shard is **mandatory** whichever shape you pick: it carries the
 released-contract diff. A **breaking change to a released API contract without a
@@ -555,12 +531,12 @@ Record the sweep's result in `.config/vwf.yaml` (per the vwf-config asset):
 ```yaml
 blueprint:
   coverage: complete # or partial
-  remaining: [] # when partial: flows/<project>/<NNN>-<flow>, entities/<entity>, apis/<project>, screens/<project>/<NNN>-<flow>/<platform>, density/<unit>, coherence
+  remaining: [] # when partial: flows/<project>/<NNN>-<flow>, entities/<entity>, apis/<project>, density/<unit>, coherence
 ```
 
 Stamp after **every** run — a targeted update that opened a hole (or skipped the
-coherence re-run, or skipped a §6a visual review) downgrades a `complete` stamp
-to `partial`. This stamp is what `/vwf:plan` gates on.
+coherence re-run) downgrades a `complete` stamp to `partial`. This stamp is
+what `/vwf:plan` gates on.
 
 A `density/<unit>` entry clears when the unit is within budget **or** the
 condenser returned `HELD:` for it (every remaining line load-bearing). Report
