@@ -417,11 +417,11 @@
         "U11"
       ],
       "waits": "It deletes files that units of wave 3 and the docs cite, and regenerates last.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T04:24:20.767Z",
+      "ended": "2026-12-07T04:25:38.259Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -457,8 +457,8 @@
     },
     {
       "id": "W6",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-07T04:24:20.731Z",
       "ended": ""
     }
   ],

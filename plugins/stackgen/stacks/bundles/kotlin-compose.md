@@ -7,7 +7,7 @@ tools:
 - android
 packs:
 - framework/android@2.0.1
-- app-framework/compose@1.0.1
+- app-framework/compose@1.0.2
 platforms:
 - mobile
 - tablet
