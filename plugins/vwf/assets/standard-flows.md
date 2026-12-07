@@ -3,7 +3,7 @@
 The canonical flow **slugs**, their **designated numbers**, the **platform
 vocabulary**, and the **screen-naming rule**. Shared by `/vwf:blueprint`
 (elicitation and the sweep's coverage gate via the `blueprint-surveyor`),
-`/vwf:screens` and `/vwf:mockups` (platform resolution), `/vwf:architecture`
+`/vwf:design` (platform resolution), `/vwf:architecture`
 (the registry's `platforms:` values), and the blueprint-authoring
 **flow-contract** reference. Keep this the single source of truth; the surfaces
 read it rather than carrying their own copy. Its sibling
@@ -21,8 +21,8 @@ Three rules ride on it:
   `sign-in`; `home` is **always `100`**. A flow whose journey matches a standard
   slug under another name, or a standard slug at another number, is **drift**:
   the sweep proposes the fix (consent-gated, through the rename reconcile that
-  moves inbound links, catalog rows, prompt folders, and canvas page names
-  together). Deviating deliberately takes a waiver
+  moves inbound links, catalog rows, and the canvas flow folders together,
+  through `/vwf:design <flow>`). Deviating deliberately takes a waiver
   (`standard-flows/<project>/<slug>/number` for a number).
 - **A platform file exists only where the product implements that platform** —
   the *flow* is mandatory, the platform coverage is elicited.
@@ -120,7 +120,7 @@ screen platform, and its `cli` surface simply contributes no platform file.
 **`plugin` works the same way, and is the one `system` platform the surveyor
 still covers.** A plugin project's flows are its **extension points** — one flow
 per skill, command or hook, named for what it does, `index.md` alone, never
-reaching the canvas, mockups or the scratchpad, and with no standard-flow
+reaching the canvas, and with no standard-flow
 mandates. Screenless does not mean uncovered: the bar it is held to is
 `${CLAUDE_PLUGIN_ROOT}/skills/blueprint-authoring/references/plugin-contract.md`.
 
@@ -153,8 +153,8 @@ that reads it without an authorization entry of its own.
 Every platform token vwf knows lives in the registry's closed per-role lists
 (`${CLAUDE_PLUGIN_ROOT}/assets/templates/registry.yaml`). Of them, exactly **nine are
 screen platforms**, used everywhere a screen surface is — flow platform files,
-the `docs/prompts/screens/` briefs, canvas page suffixes, `design.projects`
-pins, and the `docs/scratchpad/` render tree:
+the Claude Design canvases (one per project per platform) and the
+`design.projects` pins:
 
 | Platform  | What it is                                               | Kind    |
 | --------- | -------------------------------------------------------- | ------- |
@@ -171,14 +171,14 @@ pins, and the `docs/scratchpad/` render tree:
 Format 22 split the old single `web` token into `site` and `webapp` and made
 both platforms rather than roles. They are two surfaces, not two implementations
 of one: a marketing site and the product's application have different screens,
-different navigation and often different design projects, and a product with
+different navigation and separate canvases, and a product with
 both used to have no way to say so.
 
 **`cli` is a platform but not a screen platform** — a shipped command-line or
 TUI tool, not a repo's internal dev scripts. It appears in the registry and in
 `.config/vwf.yaml` and nowhere else: a terminal surface has **no
 screens**, so `cli` never admits a `cli.md` platform file and never reaches
-`/vwf:screens`, `/vwf:mockups`, the canvas, or the scratchpad. A flow of a
+`/vwf:design` or a canvas. A flow of a
 cli-only project is `index.md` alone, like a service flow. What `cli` does
 require is the design system's **Terminal UX** section.
 
@@ -221,10 +221,12 @@ so a Quest target gets the generic spatial frame. This one list serves two
 readers. A `features:` entry's `scope` has an OS part — the text before any
 `:` — that is one of these tokens for the file's platform; a vendor label
 (`android:samsung`) stays a label after the `:`, never a token of its own. And
-`projects.<name>.stack.os` in `.config/vwf.yaml`, with the list form of
-`design.viewports`, names these tokens to pick a platform's canvas frames —
-the (platform, OS) frame table itself lives in the canvas conventions
-template's Layout block, and no list here names a technology.
+`projects.<name>.stack.os` in `.config/vwf.yaml` names these tokens for a
+platform's canvas frames, the vwf standard setting which ones a canvas shows;
+`design.viewports` sets frame sizes only. The (platform, OS) frame table
+itself lives in The frame table of
+`${CLAUDE_PLUGIN_ROOT}/assets/claude-design.md`, and no list here names a
+technology.
 
 A project's implemented platforms are declared in the registry
 (`projects[].platforms`) and **only** there — since format 19 the key is gone
@@ -267,6 +269,6 @@ When a flow's slug is not standard but its journey plausibly is, treat these as
 
 A synonym match is a proposal, not a verdict — `dashboard` may be a genuinely
 different journey from `home`; the user decides. A confirmed rename routes
-through the blueprint sweep's rename reconcile (inbound links, catalogs, prompt
-folders, and canvas page names all move together); a declined one is recorded as
+through the blueprint sweep's rename reconcile (inbound links, catalogs and the
+canvas flow folders all move together); a declined one is recorded as
 a waiver (`enforcement.rules`) so it is never re-asked.

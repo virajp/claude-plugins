@@ -66,14 +66,15 @@ written for a tool land because the project links that tool (or the bundle
 names it), never because anyone picked them from a menu: there is no menu
 entry for them, and vwf names none.
 
-## The seven axes
+## The six axes
 
-A stack is **composed from seven independent templates** — `project | backing |
-deploy | repo | design | cicd | stylesheet` — not one monolith. Each axis
+A stack is **composed from six independent templates** — `project | backing |
+deploy | repo | cicd | stylesheet` — not one monolith. Each axis
 answers a different question, and a project's `.config/vwf.yaml` answers each one
 (the first three in its `stack` block — `template`, `services` and `deploy` —
-the `repo` axis as `repo.stack.template`, and the three tool axes as `design`,
-`cicd` and `stylesheet` pins):
+the `repo` axis as `repo.stack.template`, and the two tool axes as `cicd` and
+`stylesheet` pins; design is no axis, it is Claude Design, reached through
+`/vwf:design`):
 
 | Axis           | Scope       | Cardinality           | Owns                                                    |
 | -------------- | ----------- | --------------------- | ------------------------------------------------------- |
@@ -81,7 +82,6 @@ the `repo` axis as `repo.stack.template`, and the three tool axes as `design`,
 | **backing**    | per project | a list (one per capability) | Datastore, identity, queue, storage, the local stack    |
 | **deploy**     | per project | a list (one per delivery mechanism, since `config_format` 16) | Build artifact, release pipeline, hosting, environments |
 | **repo**       | per repo    | one                   | Task runner, lint/format, workspace                     |
-| **design**     | per project | one                   | The design tool and its adapter, for screen platforms   |
 | **cicd**       | per project | one                   | The CI system that builds and releases the project      |
 | **stylesheet** | per project | one                   | The stylesheet approach and how the design-system tokens are realized, for `site` and `webapp` platforms |
 
@@ -90,7 +90,7 @@ The templates themselves live in the **stack plugins**, never in vwf
 axis but `repo` is pinned **per project** — a product may run its site on one
 cloud and its API on another.
 
-**An axis may also be unanswered.** Since `config_format` 16 any of the seven
+**An axis may also be unanswered.** Since `config_format` 16 any of the six
 may read `unresolved` — deferred rather than decided
 (`${CLAUDE_PLUGIN_ROOT}/assets/vwf-config.md`, "The three axis states"). The
 axes stay independent under deferral too: one may be pinned while the other

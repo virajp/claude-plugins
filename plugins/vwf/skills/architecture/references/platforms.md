@@ -59,7 +59,7 @@ Everything that used to key on `role` now keys on these:
 
 | Platform(s) | Obliges |
 | --- | --- |
-| `site` `webapp` `desktop` `mobile` `tablet` `auto` `watch` `tv` `spatial` | **screen platforms** — design system mandatory, standard flows mandated, one `<platform>.md` per flow, `/vwf:screens` briefs, canvas pins, mockups; all but `site` and `webapp` are **device** platforms — store-shipped, splash mandatory, goldens required |
+| `site` `webapp` `desktop` `mobile` `tablet` `auto` `watch` `tv` `spatial` | **screen platforms** — design system mandatory, standard flows mandated, one `<platform>.md` per flow, a `/vwf:design` canvas per platform; all but `site` and `webapp` are **device** platforms — store-shipped, splash mandatory, goldens required |
 | `service` | `apis/<project>.openapi.yaml` and a health endpoint |
 | `iac` | registered, exempt from blueprint coverage, **always its own repo** |
 | `plugin` | **covered** — flows are the extension points, one per skill/command/hook, `index.md` alone, no standard-flow mandates |
@@ -69,7 +69,7 @@ Everything that used to key on `role` now keys on these:
 **`site` vs `webapp`.** `site` is a browser-delivered **content** surface — a
 marketing, docs or landing site. `webapp` is the browser-delivered
 **application**. A product with both declares both; they are separate surfaces
-with separate screens and often separate design projects, which the
+with separate screens and separate canvases, which the
 retired `web` token could not express (format 22 split it).
 
 ## Terminal surfaces
@@ -77,8 +77,9 @@ retired `web` token could not express (format 22 split it).
 While walking the projects, ask (once) whether any exposes a **CLI/TUI** — a
 shipped command-line tool, not internal dev scripts. For each that does, offer
 `cli` among its platforms. A terminal surface has no screens, so `cli`
-never admits a `cli.md` platform file and never triggers Screens, mockups, or
-the canvas; what it does require is the design system's **Terminal UX** section.
+never admits a `cli.md` platform file and never triggers Screens or
+`/vwf:design`'s canvas; what it does require is the design system's
+**Terminal UX** section.
 A CLI-only tool is `platforms: [ cli ]` — and is exempt from the standard-flows
 mandates, since `splash` and `home` are screen journeys it does not have. A
 project mixing `cli` with a screen platform is **not** exempt: the screen
@@ -93,7 +94,7 @@ have. Ask which it is rather than defaulting; an installer is the clear
 `system` case, a `git`-like tool the clear `frontend` one.
 
 **Nothing downstream keys on that choice.** Every gate reads the platform
-token, not the role: Terminal UX, the screens/mockups exemption, the fact that
+token, not the role: Terminal UX, the screens/canvas exemption, the fact that
 a `cli` platform pins a deploy template for its package registry — which one is
 the stack plugin's answer — and blueprint coverage, which excepts `cli`
 alongside `plugin` precisely so the role cannot silently change it. Picking the

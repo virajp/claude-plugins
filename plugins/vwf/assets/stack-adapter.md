@@ -5,14 +5,11 @@ templates, names no language, framework, datastore, cloud, or test runner, and
 cannot: every concrete technology lives in a **stack plugin**, and vwf exchanges
 **normalized payloads** with whichever ones the product configured.
 
-This is the same shape as the design-adapter contract
-(`${CLAUDE_PLUGIN_ROOT}/assets/design-adapter.md`), applied to the stack.
-
 ## What vwf keeps, and what it delegates
 
 | vwf owns (abstract)                                                 | A stack plugin owns (concrete)                              |
 | ------------------------------------------------------------------- | ----------------------------------------------------------- |
-| The **seven axes** (`project` / `backing` / `deploy` / `design` / `cicd` / `stylesheet` per project, `repo` per repo) | Which templates exist on each axis |
+| The **six axes** (`project` / `backing` / `deploy` / `cicd` / `stylesheet` per project, `repo` per repo) | Which templates exist on each axis |
 | The **template frontmatter contract** (`stack-vocabulary.md`)       | The templates themselves                                    |
 | The **platform** vocabulary a project template declares             | Which platforms it offers a template for                    |
 | Harness **capability names** (`dev`, `e2e_local`, `screenshots`, …) | What *satisfies* each one — the tool, the task, the command |
@@ -84,7 +81,7 @@ projects:
       deploy: unresolved
 ```
 
-**A pin names a bundle** on every axis but `design`: a bundle the
+**A pin names a bundle** on every axis: a bundle the
 plugin ships, or a **repo bundle** the menu's `compose` verb wrote into the
 repo's `.claude/stackgen/bundles/` ([Composing a bundle](#composing-a-bundle)).
 vwf cannot tell the two apart and need not: both are menu entries, and both
@@ -130,7 +127,7 @@ name from the configured value — nothing is looked up or guessed.
 **The catalog handover.** Every `-stack-template` invocation passes the
 principles-catalog asset paths
 (`${CLAUDE_PLUGIN_ROOT}/assets/principles/index.md` and its entries) alongside
-the slug — the design-adapter payload style: vwf hands its own asset paths
+the slug, in payload style: vwf hands its own asset paths
 into the invocation, and no plugin ever reaches into vwf's files. A curated
 plugin ignores them; a **generating** adapter (the materialized-template
 variant below) requires them, and halts by contract when they are missing
@@ -189,21 +186,20 @@ missing plugin is a **halt** with the install command, never an empty menu.
 ## The menu payload
 
 Returned by `-stack-menu`. One entry per option the plugin offers — each
-**shipped bundle**, each **repo bundle** in the repo's
-`.claude/stackgen/bundles/` and each **design tool** — plus the one open
-entry, **compose a bundle**:
+**shipped bundle** and each **repo bundle** in the repo's
+`.claude/stackgen/bundles/` — plus the one open entry, **compose a bundle**:
 
 ```yaml
 plugin: <name>
 templates:
-  - slug: <kebab> # unique within the plugin — a bundle's filename, a design tool's token
-    axis: project | backing | deploy | repo | design | cicd | stylesheet
-    kind: <bundle kind> # BUNDLES ONLY
+  - slug: <kebab> # unique within the plugin — a bundle's filename
+    axis: project | backing | deploy | repo | cicd | stylesheet
+    kind: <bundle kind>
     platforms: [ <platform> ] # PROJECT AXIS ONLY — which registry platforms this bundle serves
-    tools: [ <bootstrap tool name> ] # BUNDLES ONLY — the bootstrap tools the bundle needs, no version; [] when none
+    tools: [ <bootstrap tool name> ] # the bootstrap tools the bundle needs, no version; [] when none
     name: <display name> # what the menu shows
     summary: <one line> # why you would pick it
-    default: true # OPTIONAL — at most one entry per axis per platform; vwf preselects the one it offers. Never on a repo bundle or a design tool
+    default: true # OPTIONAL — at most one entry per axis per platform; vwf preselects the one it offers. Never on a repo bundle
 compose: # the OPEN ENTRY, present on every answer
   verb: compose
   axes: [ <axis> ] # the axes a composed bundle may sit on
@@ -215,8 +211,7 @@ A **bundle** is what a user picks on the technology axes: it names the
 bootstrap tools it needs under `tools:` and the knowledge packs it composes
 under `packs:`. The menu entry carries its `tools:` so `/vwf:setup` can add and
 link them before it materializes the bundle; its `packs:` stay the plugin's
-business. A **design tool** is one `design`-axis entry whose slug is the tool
-token.
+business.
 
 vwf renders the union of every configured plugin's menu, grouped by axis and
 (for the project axis) filtered to the **platforms** being decided. It never
@@ -282,50 +277,40 @@ single-role pin had nothing to check.
 **A template's own directory is not the source.** A template's platforms come
 from its payload, not from any directory.
 
-### The three tool axes — `design`, `cicd` and `stylesheet`
+### The two tool axes — `cicd` and `stylesheet`
 
-The first two were added after a stranded pack made the gap visible: a
+`cicd` was added after a stranded pack made the gap visible: a
 CI-system template existed that **no menu could offer**, because CI is chosen by
 a per-project config key rather than by a stack pin, and the menu is the only
 door a template can come through. A template nothing can offer is not an error —
-it is invisible, which is why it shipped unnoticed. `stylesheet` joined them at
+it is invisible, which is why it shipped unnoticed. `stylesheet` joined it at
 `config_format` 19, on the same reasoning: how a web surface's styles are
 written is a per-project choice, not a property of the framework template, and
 a menu is the only way to offer it.
 
-These three axes close that door, and make seven axes in all. They differ
+These two axes close that door, and make six axes in all. They differ
 from the `project`, `backing`, `deploy` and `repo` axes in one respect worth
 stating, because it is what keeps them cheap:
 
-**The slug *is* the config value.** `projects.<name>.design`,
-`projects.<name>.cicd` and `projects.<name>.stylesheet` already hold a tool
-token — `claude-code`, `github-actions` — and a menu entry on these axes takes
-that same token as its slug. So there is exactly one value, written once, and no
-second spelling to drift against. `/vwf:doctor` reports a pin resolving to no
-menu entry the same way it reports any other unresolvable pin.
+**The slug *is* the config value.** `projects.<name>.cicd` and
+`projects.<name>.stylesheet` already hold a tool token — `github-actions` —
+and a menu entry on these axes takes that same token as its slug. So there is
+exactly one value, written once, and no second spelling to drift against.
+`/vwf:doctor` reports a pin resolving to no menu entry the same way it reports
+any other unresolvable pin.
 
-None of the three takes `platforms:`. `design` is required for a project
-declaring any **screen** platform and absent otherwise (the same condition the
-config key already states); `cicd` is required for a project the pipeline
+Neither takes `platforms:`. `cicd` is required for a project the pipeline
 builds.
 
-`stylesheet` takes no `platforms:` either. It is required for a project
-declaring a `site` or `webapp` platform and absent otherwise, and its value is
-the menu entry's slug. Unlike `design`, its menu also offers *defer this axis*,
-recorded as `unresolved` — the stylesheet is a choice a product may reasonably
-postpone past the design system, and the deferral is written down rather than
-left as a missing key. What the pinned entry materializes is **doctrine only** —
+`stylesheet` is required for a project declaring a `site` or `webapp`
+platform and absent otherwise, and its value is the menu entry's slug. Its
+menu also offers *defer this axis*, recorded as `unresolved` — the stylesheet
+is a choice a product may reasonably postpone past the design system, and the
+deferral is written down rather than left as a missing key. What the pinned
+entry materializes is **doctrine only** —
 a `conventions.md` and a skill, the way a `project`-axis framework component
 does — with no adapter skills of its own; the integration edits a framework
 needs are made from that doctrine, not landed by the pin.
-
-**`design` is where the design adapter's per-tool knowledge now comes from.**
-vwf still names no tool: the adapter contract
-(`${CLAUDE_PLUGIN_ROOT}/assets/design-adapter.md`) defines the payloads and the
-three role skills, and the pinned design tool installs its part of each into
-the machine's local plugin `vwf-tools`, as
-`skills/<role>/references/<tool>.md`. A design tool is no bundle: its entry
-names no `tools:` and no `packs:`.
 
 **A slug leaves a lockfile through one call of its own**,
 `/<plugin>:<plugin>-stack-template remove: <slug>`, the form `/vwf:setup`'s
@@ -351,8 +336,8 @@ and `/vwf:setup` offers it again on the next run.
 `/<plugin>:<plugin>-stack-template reconcile-claims:`, once per run in the base
 repo on each plugin named in `stacks:`, whether or not a slug was dropped. It
 takes no slug and returns no payload, one line, **removed**, **declined** or
-**unchanged**. A pin dropped on another machine — a design tool re-pinned, a
-bundle whose server left — reaches this one by a pull, so no `remove:` call is
+**unchanged**. A pin dropped on another machine — a bundle whose server
+left — reaches this one by a pull, so no `remove:` call is
 made for it, while this machine still holds this repo's claim on its
 `vwf-tools` keys; the plugin drops each claim its lockfile no longer records,
 on one consent of its own. A plugin holding no such claim returns **unchanged**
@@ -378,16 +363,16 @@ Returned by `-stack-template <slug>` once the user picks. Carries what
 
 ```yaml
 slug: <kebab>
-axis: project | backing | deploy | repo | design | cicd | stylesheet
-kind: <bundle kind> # omitted on the design axis
-tools: [ <bootstrap tool name> ] # the bundle's tools: — omitted on the design axis
-packs: [ <type>/<slug>@<version | generated> ] # the bundle's packs: — omitted on the design axis
+axis: project | backing | deploy | repo | cicd | stylesheet
+kind: <bundle kind>
+tools: [ <bootstrap tool name> ] # the bundle's tools:
+packs: [ <type>/<slug>@<version | generated> ] # the bundle's packs:
 platforms: [ <platform> ] # project axis only
 languages: [ <token> ] # the bundle's tools whose catalog category is languages
 frameworks: [] # open, lowercase-kebab
 dependencies: [] # open, lowercase-kebab
-os: # optional, project axis only — which OS the template targets on each platform; vwf maps (platform, OS) to a canvas frame; absent means no OS known
-  <platform>: [ <os> ] # tokens from standard-flows.md's OS vocabulary, primary first
+os: # optional, project axis only — which OS the template targets on each platform; absent means no OS known
+  <platform>: [ <os> ] # standard-flows.md's OS tokens; the order sets nothing — the vwf standard (claude-design.md) sets a canvas's OS list
 capabilities: [] # backing axis — capability-vocabulary.md tokens
 artifact: <token> # deploy axis
 conventions: <prose> # layout, testing, placement — read by plan/execute
@@ -538,17 +523,14 @@ findings: [ { severity, screen, what, where } ]
 renders: [ { code, platform, state, file } ] # optional; one per image
 ```
 
-**`renders:` is optional, and it is how a render outlives the run.** vwf keeps
-the images it names after the run, in the main checkout's
-`docs/scratchpad/<project>/renders/<platform>/`, for a person to review with
-`/vwf:mockups renders`. Each item is one image: `code` is the screen's code in
-the flow's Screens table, `platform` the screen platform it was rendered for,
-`state` is `default` or one of the screen's pinned states, and `file` is the
-image's path, which must be inside the worktree; a relative `file` is relative
-to the worktree root, not to the project's directory. The image must be a PNG
-— an item naming any other format is skipped, and its image is not kept. A
-gate that returns no list is valid and works as before — its run simply keeps
-no images.
+**`renders:` is optional, and it lets the UX reviewer read the renders during
+the run.** vwf keeps no copy of them after the run. Each item is one image:
+`code` is the screen's code in the flow's Screens table, `platform` the screen
+platform it was rendered for, `state` is `default` or one of the screen's
+pinned states, and `file` is the image's path, which must be inside the
+worktree; a relative `file` is relative to the worktree root, not to the
+project's directory. The image must be a PNG — an item naming any other format
+is skipped. A gate that returns no list is valid and works as before.
 
 vwf's rule is unchanged and stays vwf's: `rendered: n/a` on any UI slice is a
 gap that reaches the final human gate, never a silent downgrade to a code-only

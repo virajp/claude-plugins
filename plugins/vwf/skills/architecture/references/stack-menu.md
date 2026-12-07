@@ -1,13 +1,15 @@
 # The Stack Menu & the Per-Project Config Keys
 
 Read this at step 3b, once the registry rows are settled and the stack,
-`design`, `cicd` and `stylesheet` keys are the next thing to elicit.
+`cicd` and `stylesheet` keys are the next thing to elicit.
 
 ## The stack is a menu — elicited, and it lives in config, not the registry
 
 A stack is composed from **independent axes** — six of them since **format 19**,
-the format that introduced axes at all, and **seven since `config_format` 19**,
-which added `stylesheet`. The two nineteens are **different version lines**, not
+the format that introduced axes at all, **seven since `config_format` 19**,
+which added `stylesheet`, and **six again since `config_format` 30**, which
+dropped the design pin: design is Claude Design, reached through `/vwf:design`,
+and no axis pins it. The two nineteens are **different version lines**, not
 one number: the first is the blueprint-side format this file has always cited,
 the second is `.config/vwf.yaml`'s own stamp. The enum lives in
 `${CLAUDE_PLUGIN_ROOT}/assets/stack-adapter.md`. Each axis is its own menu:
@@ -18,7 +20,6 @@ the second is `.config/vwf.yaml`'s own stamp. The enum lives in
 | **backing**    | per project | backing-axis bundles    | `projects.<name>.stack.services` |
 | **deploy**     | per project | deploy-axis bundles     | `projects.<name>.stack.deploy`   |
 | **repo**       | per repo    | repo-axis bundles       | `repo.stack.template`            |
-| **design**     | per project | design tools            | `projects.<name>.design`         |
 | **cicd**       | per project | cicd-axis bundles       | `projects.<name>.cicd`           |
 | **stylesheet** | per project | stylesheet-axis bundles | `projects.<name>.stylesheet`     |
 
@@ -47,15 +48,11 @@ the product — it is a question about `api`, or about `website`:
   plugin's answer**, and **vwf names no slug on this axis or any other**.
 - **repo** — once per repo, filtered to templates whose `topologies` include
   this repo's.
-- **design** — once per project, for **UI projects only** (a project declaring
-  a screen platform), over the menu's design tools. The slug is the tool's
-  folder name, the token `projects.<name>.design` holds. A project with no
-  screen platform is not asked.
 - **cicd** — once per project, for a project the pipeline builds. Ask once and
   offer the same answer for the rest; in a monorepo they will all match.
 - **stylesheet** — once per project, for a project declaring a `site` or a
-  `webapp` platform, and **after** that project's design round. A project
-  declaring neither is not asked and records no key.
+  `webapp` platform. A project declaring neither is not asked and records no
+  key.
 
 **What is preselected, in order.** On every round, the highlighted option is:
 the menu entry carrying **`default: true`** among the entries the round offers
@@ -150,14 +147,13 @@ to empty.
 axes that read `unresolved`; the ones already pinned are settled, and are not
 re-litigated.
 
-## The three tool axes record into their own keys
+## The two tool axes record into their own keys
 
-`design`, `cicd` and `stylesheet` are ordinary axes at the menu — closed to what
+`cicd` and `stylesheet` are ordinary axes at the menu — closed to what
 the installed plugins ship, no *other (describe)* option — but they record into
-`projects.<name>.design`, `projects.<name>.cicd` and
-`projects.<name>.stylesheet` rather than into the
+`projects.<name>.cicd` and `projects.<name>.stylesheet` rather than into the
 `stack` block, because they are chosen independently of a project's stack: two
-projects on the same stack routinely use different design tools, and two sites
+projects on the same stack routinely use different pipelines, and two sites
 on the same framework routinely write their styles differently.
 
 **The slug is the value.** A menu entry on these axes takes as its slug the very
@@ -172,10 +168,9 @@ closed either way — a flagged entry is one of the adapter's entries, not a new
 door.
 
 **Never name a tool here.** The options come from the menu; this file lists
-none, and vwf learns nothing about what any of them mean. `design` is read by
-the design adapter, whose contract is
-`${CLAUDE_PLUGIN_ROOT}/assets/design-adapter.md`; `cicd` is read by whatever
-implements the delivery-pipeline contract vwf states and never implements.
+none, and vwf learns nothing about what any of them mean. `cicd` is read by
+whatever implements the delivery-pipeline contract vwf states and never
+implements.
 
 The axes are orthogonal by construction — a project template never names a
 vendor, a backing template never names a framework — so there is nothing to
@@ -193,12 +188,12 @@ what any of them mean beyond the slug it records.
 
 **The design system is not consulted here.** The semantic tokens, the type
 scale, the spacing ramp and the motion rules are the **contract**, and they live
-in `docs/blueprint/design-system.md` whatever the answer to this round is. The
+in the design system whatever the answer to this round is. The
 stylesheet is the **realization** of that contract — how those tokens become
 something a stylesheet can apply — which is why the pick belongs to config
 rather than to the blueprint, and why it changes nothing a screen has already
-been designed against. Run this round after the design round for that reason:
-what is being chosen is how an already-settled contract gets written down.
+been designed against: what is being chosen is how a settled contract gets
+written down.
 
 **Record the slug, or `unresolved` when deferred.** A deferred stylesheet axis
 costs the doc surfaces nothing and stops `/vwf:plan` and `/vwf:execute` on that

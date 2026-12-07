@@ -44,8 +44,8 @@ Flow contract: [<Flow name>](./index.md)
 | ---- | ------ | ----- | ------------------- | ---------------------------- | ------- | --------------- |
 
 <!-- Code = <NNN><letter> where NNN is the flow's number (100a, 100b, … in step
-     order) — the per-screen sync key: canvas frames are named by it and
-     /vwf:screens import matches on it.
+     order) — the per-screen sync key: the canvas boards are named by it
+     (<NNN>-<flow>/<CODE>.dc.html) and /vwf:design matches on it.
 
      CODES ARE SHARED ACROSS PLATFORM FILES: 100a is the same screen concept
      everywhere it appears. A platform that does not have a screen simply omits
@@ -77,13 +77,15 @@ Flow contract: [<Flow name>](./index.md)
 
      Error and empty are MANDATORY pins per screen (or an explicit
      "n/a — <why>") — sad paths are contract; so are the CONDITIONAL product
-     states the screen genuinely has (empty data, an entity-state variant). The
-     blueprint pass renders every pinned state for visual review.
+     states the screen genuinely has (empty data, an entity-state variant).
+     Every pinned state is a value of the board's `state` tweak on the
+     canvas.
 
      Visual language (tokens, type, spacing, motion, component behavior) comes
-     from docs/blueprint/design-system.md — reference it; record only
-     deviations. An optional screen-navigation mermaid flowchart is allowed
-     only when this platform has 3+ screens with branching navigation. -->
+     from the design system (docs/blueprint/design-system.md points to it) —
+     reference it; record only deviations. An optional screen-navigation
+     mermaid flowchart is allowed only when this platform has 3+ screens with
+     branching navigation. -->
 
 ### `<code>` — `<Screen>` components
 

@@ -27,7 +27,9 @@ solution ("we need push notifications"), elicit the outcome behind it.
 | Template | `${CLAUDE_PLUGIN_ROOT}/assets/templates/product.md` |
 
 There is exactly one product doc per workspace. It is the **first** foundation:
-`setup → product → architecture → design-system → blueprint → plan → execute`.
+`setup → product → architecture → blueprint → plan → execute`, with `verify`
+and `feedback` closing the loop; `/vwf:design` runs at any time after
+`architecture`, outside the chain.
 
 ---
 
