@@ -14,11 +14,12 @@ resource-cap handoff. The record is the account that survived all three intact. 
   - each late re-run's rounds beside the main loop's, per [review-unit.md](review-unit.md)
 - every `decisions` entry the run appended from an answer, with its question id, the question and the
   answer, per [questions.md](questions.md)
-- every `open` entry of `gaps`: each unanswered question (`QUESTION Q<n>: `) and each stop answer
-  (`STOPPED: `), with the resume command that asks it again; and each recorded fact of the run — no
-  harness, no capture, a coverage short of target, a failed render copy — listed as a fact, with no
-  resume command, per [the run rules](rules.md). Include every Owns the orchestrator widened at run
-  time, a `closed` entry, with the finding that caused it
+- every `open` entry of `gaps`: each unanswered question (`QUESTION Q<n>: `)
+  and each stop answer (`STOPPED: `), with the resume command that asks it
+  again; and each recorded fact of the run — no harness, no capture, a
+  coverage short of target — listed as a fact, with no resume command, per
+  [the run rules](rules.md). Include every Owns the orchestrator widened at
+  run time, a `closed` entry, with the finding that caused it
 - the review findings that survived the cap, marked `contested`, and the answer each was given
 - **model downgrades**, named on the nodes that ran under them
 - the unit gate, wave gate, plan gate and orchestrator gate results
@@ -45,8 +46,6 @@ With `covers`, also:
 - **coverage** against the configured target
 - the **acceptance** (per-criterion pass or fail) and **ux** (findings + a11y) results, each from its
   `stages` entry, or its `skipped` entry's `why`
-- **the renders kept**, from `stages.renders`: the count per platform and the line "review them with
-  `/vwf:mockups renders`". When it reads `skipped`, its reason and no review command
 - **the implementation stamps written**: each `covers` doc and the state it was set to, with why anything
   is short of `complete`
 - **the consolidated gap list**: the `open` entries of the folder's `gaps`, plus one line counting the

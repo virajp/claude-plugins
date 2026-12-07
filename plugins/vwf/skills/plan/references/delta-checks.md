@@ -91,17 +91,3 @@ report it and halt, pointing at `/vwf:architecture` to resolve the deferral
 (accept, adapt, or a conscious re-deferral is not available for a
 production-bound slice). This mirrors `/vwf:verify production`'s same check
 against the deployed environment.
-
-## Visual-review advisory (only for a flow with platform files — soft, never a halt)
-
-When the element is a flow that has platform files and any of them is **not**
-listed under `design.flows_rendered` in `.config/vwf.yaml` as
-`<project>/<NNN>-<flow>/<platform>` (or the block is absent — a legacy
-`flows_pushed` key, or an entry without a platform leaf, read as drift), note it
-for the §6 gate naming the unrendered platforms: those screens have no current
-visual render — recommend the user run `/vwf:mockups <flow>` (a connected site
-on the production routes, reviewed at the local URL it prints), or
-`/vwf:screens import <flow>` when a
-`docs/prompts/screens/<project>/<NNN>-<flow>/` brief has a design session
-pending, before approving. Advisory only: planning and approval proceed
-regardless (neither is ever a gate here).

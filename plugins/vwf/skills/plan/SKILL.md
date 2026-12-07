@@ -10,7 +10,8 @@ description: Produce reviewable cycle plans as diffs for one slice of the
   unimplemented dependency as its own plan folder first, in order; routes any
   blueprint gap it uncovers back through /vwf:blueprint before writing — so no
   cycle builds on a gap. Requires the blueprint coverage stamp to read complete,
-  and halts on any /vwf:doctor blocking finding across the chain's projects.
+  halts on any /vwf:doctor blocking finding across the chain's projects, and
+  halts a UI flow whose Claude Design boards do not match its contract.
 argument-hint: "[Bnn] [flow/<name> | entity/<name> | <name>]"
 model: opus
 
@@ -63,7 +64,7 @@ it. When a planning decision is genuinely open, elicit it following the
 
 | Reference                                    | When to read                                                                                                                    |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [§3 conditional checks](references/delta-checks.md) | While working §3 — stamp-heal (empty delta), the released-contract check (a touched `apis/released/` snapshot), the harness preflight (always), the deferred-core-token check (a production-bound slice), and the visual-review advisory (a flow with platform files) |
+| [§3 conditional checks](references/delta-checks.md) | While working §3 — stamp-heal (empty delta), the released-contract check (a touched `apis/released/` snapshot), the harness preflight (always), and the deferred-core-token check (a production-bound slice) |
 | [Writing the plan folder](references/plan-doc.md)   | At §7, once the shape is approved — the folder's `index.json` keys, the chain position in Slice, the acceptance-criteria transcription, and the one-unit-per-step rule |
 
 ---
@@ -170,6 +171,30 @@ fires there, before any adapter is called: see *Resolving the conventions* in
 **distinguishably from a failed fetch** — one is a question nobody answered and
 points at `/vwf:architecture`, the other is a plugin that broke.
 
+**Design gate.** After the stack gate, for every chain element that is a flow
+with a screen platform, compare its design with its contract live, per
+`${CLAUDE_PLUGIN_ROOT}/assets/claude-design.md`. An entity element, and a flow
+with no screen platform, is not checked.
+
+1. Load the claude-artifacts tools through one ToolSearch `select:` call, per
+   *The surface* in that asset. Absent, halt with its one line naming the
+   missing connector.
+2. Read the pins `design.design_system_id` and
+   `design.projects.<project>.<platform>`, for every screen platform the flow
+   implements. A missing design system pin halts, naming
+   `/vwf:design system`; a missing canvas pin halts, naming
+   `/vwf:design <flow>`.
+3. Resolve each pin with `get_artifact`. A pin that does not resolve halts
+   with the one line of *A pin that does not resolve*: the key, its value and
+   the fix.
+4. Run *The comparison* of that asset against the current contract, per
+   platform. A missing flow folder, or any mismatch, halts.
+
+A halt prints one line per mismatch, the flow and platform first, and then the
+command that fixes it: `/vwf:design <flow>`, or `/vwf:design system` for the
+design system pin. A visual difference never halts. No stamp is kept: every
+plan reads the canvas again.
+
 Three things about its placement and scope, each deliberate:
 
 - **Here, not in §1.** The scope is the *chain's* projects, not the requested
@@ -265,11 +290,11 @@ named explicitly in that unit and in the `dependencies` list of the folder's
 is where the user consents to new dependencies, and execute never installs
 one the plan doesn't name.
 
-**Then run the five checks** in
+**Then run the four checks** in
 [§3 conditional checks](references/delta-checks.md) — stamp-heal, the
-released-contract check, the harness preflight, the deferred-core-token check,
-and the visual-review advisory. The harness preflight fires on every element;
-the other four only when their condition holds. The harness preflight's
+released-contract check, the harness preflight and the deferred-core-token
+check. The harness preflight fires on every element; the other three only when
+their condition holds. The harness preflight's
 injected bootstrap step is an injected **unit**, ordered before the units whose
 verification depends on it.
 
@@ -384,8 +409,8 @@ gate, the after-landing steps, the gates the orchestrator keeps, and the
 derived priority with its arithmetic; the consent, `merge` and
 `end_all_run`; the release levels, each with
 its reason; the
-acceptance criteria the units cover; the blind spots and the visual-review
-advisory, when any; the parked list. Then wait for explicit approval. Offer:
+acceptance criteria the units cover; the blind spots, when any; the parked
+list. Then wait for explicit approval. Offer:
 
 - **Approve & plan next** (mid-chain) — write the folder (§7), hand it off
   (§8), then proceed to the next chain element (§3).

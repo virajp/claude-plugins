@@ -145,7 +145,6 @@ Read each `sometimes` file where it applies, and never upfront.
 | `~/Library/Caches/vwf/<repo>/<folder basename>.jsonl`, the action log                                                 | append only                  | this skill and its hooks      |
 | The release levels in `.config/bootstrap/releases.toml`, through `bootstrap config` only                              | raised on a merged landing   | this skill; the release step clears |
 | `docs/memory/decisions/`, `docs/memory/problems/`, `docs/memory/gaps/`                                                | read; decisions written      | the memory rule               |
-| `docs/scratchpad/<project>/renders/` in the main checkout                                                             | written by `renders.mjs`     | this skill                    |
 | `.config/vwf.yaml`                                                                                                    | read                         | the repo                      |
 | Registry: `docs/blueprint/registry.yaml` — *cycle plans only*                                                         | read; updated at Reconcile   | the blueprint                 |
 | Flow (slice): `docs/blueprint/flows/<project>/<NNN>-<flow>/index.md` — *cycle plans only*                             | read                         | the blueprint                 |
