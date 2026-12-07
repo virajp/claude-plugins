@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-06T18:24Z in .worktrees/claude-design-only"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-07 — 032217bd..65b21d24 (12 unit commits, 7 plan-state commits)"
   },
   "consent": {
     "merge": true,
@@ -971,6 +971,13 @@
       "unit": "U11",
       "stage": "",
       "text": "U11 reported a .config/linter.yaml comment that still names the design tools; the file is this repo's own config, edited by hand by the user, and no unit owns it · left for the user",
+      "state": "open"
+    },
+    {
+      "id": "G5",
+      "unit": "",
+      "stage": "",
+      "text": "K2 passed: scratch artifact vwf K2 scratch — design system (deba0f75-0012-44cd-8bed-a66b36311150) read back README.md and tokens.json with 4 dark and 4 light colors. But create_from_type made an empty system, so the check run wrote the three files itself before the read · the read path is proven; that the type fills a new system with themes is not",
       "state": "open"
     }
   ],
