@@ -1,5 +1,4 @@
 format = 3
 installer = "PATCH"
 site = "PATCH"
-stackgen = "MAJOR"
 vwf = "MAJOR"
