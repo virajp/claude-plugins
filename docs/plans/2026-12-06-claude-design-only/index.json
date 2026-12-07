@@ -420,7 +420,7 @@
       "status": "green",
       "started": "2026-12-07T04:24:20.767Z",
       "ended": "2026-12-07T04:25:38.259Z",
-      "commit": "",
+      "commit": "65b21d24",
       "rounds": 1
     }
   ],
@@ -457,9 +457,9 @@
     },
     {
       "id": "W6",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-07T04:24:20.731Z",
-      "ended": ""
+      "ended": "2026-12-07T04:27:06.389Z"
     }
   ],
   "shared_files": [
