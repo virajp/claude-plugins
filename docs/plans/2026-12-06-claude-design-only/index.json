@@ -970,15 +970,15 @@
       "id": "G4",
       "unit": "U11",
       "stage": "",
-      "text": "U11 reported a .config/linter.yaml comment that still names the design tools; the file is this repo's own config, edited by hand by the user, and no unit owns it · left for the user",
-      "state": "open"
+      "text": "U11 reported a .config/linter.yaml comment that still names the design tools; the file is this repo's own config, edited by hand by the user, and no unit owns it · settled 2026-12-07: the user asked for the fix, and the comment at :9-10 now names ux-gate screenshots and run renders",
+      "state": "closed"
     },
     {
       "id": "G5",
       "unit": "",
       "stage": "",
-      "text": "K2 passed: scratch artifact vwf K2 scratch — design system (deba0f75-0012-44cd-8bed-a66b36311150) read back README.md and tokens.json with 4 dark and 4 light colors. But create_from_type made an empty system, so the check run wrote the three files itself before the read · the read path is proven; that the type fills a new system with themes is not",
-      "state": "open"
+      "text": "K2 passed: scratch artifact vwf K2 scratch — design system (deba0f75-0012-44cd-8bed-a66b36311150) read back README.md and tokens.json with 4 dark and 4 light colors. But create_from_type made an empty system, so the check run wrote the three files itself before the read · the read path is proven; that the type fills a new system with themes is not · accepted by the user 2026-12-07",
+      "state": "closed"
     }
   ],
   "overrides": [],
