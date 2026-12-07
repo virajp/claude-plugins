@@ -8,10 +8,13 @@
       "title": "vwf designs in Claude Design, outside the chain",
       "target_repo": null,
       "priority": 10,
-      "status": "RUNNING",
+      "status": "COMPLETE",
       "started": "2026-12-06T18:21:19.152Z",
-      "ended": "",
-      "gaps": null,
+      "ended": "2026-12-07T04:30:58.651Z",
+      "gaps": {
+        "open": 2,
+        "moved_to": []
+      },
       "requires": [],
       "backlog": [],
       "backlog_pieces": []
