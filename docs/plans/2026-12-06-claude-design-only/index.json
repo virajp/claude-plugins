@@ -327,11 +327,11 @@
         "U9"
       ],
       "waits": "It reviews the delta of U1 to U9.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T04:01:23.025Z",
+      "ended": "2026-12-07T04:02:57.661Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
         "from": "",
         "to": ""
@@ -444,9 +444,9 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-07T04:01:22.989Z",
+      "ended": "2026-12-07T04:03:10.226Z"
     },
     {
       "id": "W5",
