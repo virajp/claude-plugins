@@ -333,8 +333,8 @@
       "commit": "",
       "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "43cc9992",
+        "to": "6d6e2994"
       }
     },
     {
@@ -367,7 +367,8 @@
         "docs/memory/decisions/2026-10-08-mockups-on-production-routes.md",
         "docs/memory/decisions/2026-11-06-execute-renders-review-after-the-run.md",
         "docs/memory/decisions/2026-10-10-os-device-frames.md",
-        "docs/memory/decisions/2026-10-09-web-canvas-layout.md"
+        "docs/memory/decisions/2026-10-09-web-canvas-layout.md",
+        "plugins/vwf/skills/execute/references/questions.md"
       ],
       "depends_on": [
         "U10"
@@ -919,28 +920,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T04:03:45.109Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T04:03:44.897Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T04:03:45.003Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers and no code unit: no stamps and nothing to persist; no Reconcile commit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T04:03:45.245Z"
     }
   },
   "gaps": [
@@ -956,6 +957,13 @@
       "unit": "U1",
       "stage": "",
       "text": "R3 asked who fixes claude-design.md, which contradicted D36 and D37 · settled by the loop rule: the file is in the U1 Owns, so U1 was re-dispatched (U1-2) and fixed it",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U11",
+      "stage": "",
+      "text": "U7 reported plugins/vwf/skills/execute/references/questions.md:29 ('a failed render copy') as DOCS FALSIFIED in a file no unit owns · U11 owns widened to that file under the plan Goal",
       "state": "closed"
     }
   ],
