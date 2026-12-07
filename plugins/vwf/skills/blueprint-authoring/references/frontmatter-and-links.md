@@ -70,7 +70,8 @@ implemented platform** (`type: vwf-flow-platform`) carrying that platform's
 screens. A non-UI flow is `index.md` alone. Every entity is a **folder**
 (`docs/blueprint/entities/<entity>/`) holding exactly `index.md`
 (`type: vwf-entity`) + `schema.yaml`. The reviewer treats a folder as one
-concept.
+concept. A UI flow's rename moves its canvas flow folder
+(`project/<NNN>-<flow>/`) too, through `/vwf:design <flow>`.
 
 ## The `platform:` key (which platform a flow file renders)
 
@@ -120,9 +121,8 @@ Rules the reviewer enforces:
   screen takes the next letter free across the whole flow.
 
 The platform vocabulary is now **the same everywhere** — flow files, the
-`docs/prompts/screens/` briefs, canvas page suffixes, `design.projects` pins,
-and the `docs/scratchpad/` render tree — which is what the split `device:` vs
-*platform* vocabularies before format 15 made impossible.
+Claude Design canvases and the `design.projects` pins — which is what the
+split `device:` vs *platform* vocabularies before format 15 made impossible.
 
 ## YAML artifacts are typed by path
 

@@ -17,7 +17,6 @@ import {
 } from "vitest";
 import {
   BUNDLES_DIR,
-  DESIGN_TOOLS_DIR,
   INVENTORY_PATH,
   readInventory,
   renderInventory,
@@ -87,22 +86,17 @@ describe("the generated stackgen inventory", () => {
       }],
       bundles: [],
       tools: [],
-      designTools: [],
     });
     expect(rendered).toContain("| a \\| b |");
     expect(rendered).toContain("| line one line two |");
   });
 });
 
-describe("tool entries and design tools", () => {
-  it("lists every tools/<slug>/tool.yaml and every design tool folder", () => {
+describe("tool entries", () => {
+  it("lists every tools/<slug>/tool.yaml", () => {
     const tools = readdirSync(join(repoRoot, TOOLS_DIR)).length;
-    const design = readdirSync(join(repoRoot, DESIGN_TOOLS_DIR))
-      .filter((d) => d !== "skills")
-      .length;
     expect(inventory.tools.length).toBe(tools);
-    expect(inventory.designTools.length).toBe(design);
-    expect(generated).toContain(`${tools} tool entries, ${design} design tools.**`);
+    expect(generated).toContain(`${tools} tool entries.**`);
   });
 
   it("renders an entry naming no tool as one for every repo", () => {
@@ -114,11 +108,9 @@ describe("tool entries and design tools", () => {
         { slug: "bash", version: "1.0.0", tools: [] },
         { slug: "pnpm", version: "1.0.0", tools: ["pnpm"] },
       ],
-      designTools: [{ slug: "acme", name: "Acme", version: "1.0.0" }],
     });
     expect(rendered).toContain("| `bash` | 1.0.0 | every repo |");
     expect(rendered).toContain("| `pnpm` | 1.0.0 | `pnpm` |");
-    expect(rendered).toContain("| `acme` | Acme | 1.0.0 |");
   });
 });
 

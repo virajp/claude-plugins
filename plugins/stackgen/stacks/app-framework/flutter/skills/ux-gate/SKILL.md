@@ -18,8 +18,12 @@ scanned. It does not know how. This skill is the how, for a Flutter project.
 
 ## Inputs
 
-The reviewer passes the slice, the changed screens, the path to
-`docs/blueprint/design-system.md`, and the flow's Screens contract. You run the
+The reviewer passes the slice, the changed screens, the design system and
+the flow's Screens contract. The design system's token and component values
+are read from the Design System artifact — `project/tokens.json` and
+`project/README.md`, through the claude-artifacts read tools — when
+`design.design_system_id` is set in `.config/vwf.yaml`, and from
+`docs/blueprint/design-system.md` on the text-only path. You run the
 checks. **You do not judge** — conformance against the design system is the
 reviewer's call, and duplicating it here would produce two verdicts that can
 disagree.

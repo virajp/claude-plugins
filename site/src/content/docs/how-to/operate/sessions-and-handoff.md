@@ -36,7 +36,7 @@ single "resume where I left off" snapshot, described under
 
 It opens by restating in one line what the handoff covers, so you can correct
 the scope before it captures the wrong thing. Relay's session had two threads
-going — the blueprint sweep and a design-system re-import — and answers that
+going — the blueprint sweep and a design-system sync — and answers that
 this handoff is the sweep. One handoff is one coherent thread; the other one
 gets its own, in step 3.
 
@@ -87,15 +87,15 @@ from that file alone. The rest of vwf's memory sits beside it under
 you want to keep while you work on something else needs a name:
 
 ```text
-/vwf:handoff design-system-import
+/vwf:handoff design-system-sync
 ```
 
-Relay's other thread was a design-system re-import blocked on the design tool,
-so it gets parked under its own name and stops competing with the sweep for the
-reserved slot. Later, in whatever session picks it up:
+Relay's other thread was a `/vwf:design system` sync blocked on an open
+comment, so it gets parked under its own name and stops competing with the
+sweep for the reserved slot. Later, in whatever session picks it up:
 
 ```text
-/vwf:recall design-system-import
+/vwf:recall design-system-sync
 ```
 
 A named recall rebuilds context the same way, then **shows the next prompt and
@@ -103,7 +103,7 @@ asks** before running it — the gate `next` deliberately skips. That is the rig
 default for a strand you are returning to weeks later, in a repo that has moved
 underneath it.
 
-A named handoff is a file too, `docs/memory/handoff/design-system-import.md`, in
+A named handoff is a file too, `docs/memory/handoff/design-system-sync.md`, in
 the same folder as `next.md`. A second `/vwf:handoff` of the same name replaces
 it, as each new `next` replaces the last.
 

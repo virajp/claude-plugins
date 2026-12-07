@@ -100,7 +100,7 @@ screen takes the next letter free across the whole flow. **A standard flow's
 primary screen takes the flow's slug** — the `home` flow's main screen is named
 `home`, never "Dashboard". Pin per screen — its **Code** (`<NNN><letter>`: the
 flow's number plus `a`, `b`, `c`, … in step order — the per-screen sync key
-canvas frames are named by and `/vwf:screens import` matches on; stable once
+the canvas boards are named by and `/vwf:design` matches on; stable once
 assigned, an inserted screen takes the next free letter, never a re-letter),
 route, the operations it reads (`operationId`), its states
 (loading/error/empty), actions, and form validation — plus, one **Components
@@ -148,8 +148,7 @@ any other text is a plain Route cell, so `/confirm (shown as a modal)` is a
 route, not a marker. The overlay's code and its parent's are letters, digits
 and `_` only — the code names the overlay's page. It keeps its own code, row,
 states and Components block. Two screens on one route are a contract error
-unless all but one of them carry this marker. The mockup review serves an
-overlay at `<parent route>?overlay=<code>`.
+unless all but one of them carry this marker.
 
 Visual and interaction *language* — tokens, typography, spacing, motion,
 component behavior — comes from `docs/blueprint/design-system.md`; reference it

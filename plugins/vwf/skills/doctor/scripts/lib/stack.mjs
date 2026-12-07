@@ -6,11 +6,11 @@
 // repo.projects.<name> for (D26), a project no bootstrap tool of category
 // languages links (D18, D27), a bundle tool not selected or not linked to its
 // project, a materialized entry with no tools: key, an LSP server of
-// `bootstrap lsp --json` missing from vwf-tools, a design tool with no
-// reference in vwf-tools, and a lockfile row of a retired pack kind (R5b D8). A
-// project's folder and its tools are read through bootstrap in the repo that
-// holds it (D9, D11). A capability a project's platforms imply and its repo
-// lacks is a degraded harness row too (D37, lib/harness.mjs).
+// `bootstrap lsp --json` missing from vwf-tools, and a lockfile row of a
+// retired pack kind (R5b D8). A project's folder and its tools are read
+// through bootstrap in the repo that holds it (D9, D11). A capability a
+// project's platforms imply and its repo lacks is a degraded harness row too
+// (D37, lib/harness.mjs).
 
 import {
   existsSync,
@@ -45,11 +45,9 @@ import {
 const STACK_AXES = ["template", "services", "deploy"];
 /** The platforms that need no language tool (D27). */
 const TOOLLESS = ["iac", "cicd", "misc"];
-const PROJECT_AXES = ["design", "cicd", "stylesheet"];
+const PROJECT_AXES = ["cicd", "stylesheet"];
 /** The bootstrap tool categories whose tools link a project (D29). */
 const LINKED = ["languages", "package-managers"];
-/** The design-import role skills a design tool has a reference for (D8). */
-const DESIGN_ROLES = ["design-import-screens", "design-import-design-system", "design-import-conversations"];
 /** The pack kinds R5a retired; a lockfile row of one awaits conversion (D6). */
 const RETIRED_KINDS = ["language", "package-manager", "toolchain-gate", "design-tool", "addon"];
 
@@ -258,32 +256,6 @@ function toolLinkRows(name, template, frontmatter, data, dir) {
   return rows;
 }
 
-/**
- * D8: a project's design tool has its reference for each design-import role
- * in the vwf-tools plugin; one row naming the roles that lack it.
- */
-function designRows(name, entry) {
-  const tool = entry.design;
-  if (!isPinned(tool) || typeof tool !== "string") {
-    return [];
-  }
-  const missing = DESIGN_ROLES.filter(
-    (role) => !existsSync(join(vwfTools(), "skills", role, "references", `${tool}.md`)),
-  );
-  return missing.length === 0
-    ? []
-    : [
-      row(
-        "design-tool",
-        "degraded",
-        name,
-        tool,
-        `the vwf-tools plugin has no ${tool} reference for ${missing.join(", ")}`,
-        "/vwf:setup",
-      ),
-    ];
-}
-
 /** A bootstrap read, its failure a ChecksError (a refusal). */
 function bootstrapRead(read) {
   try {
@@ -401,7 +373,6 @@ export function projectRows({ base, config, members, registry, scope }) {
       );
     }
     rows.push(...harnessRows(name, platforms, target.dir, describeOf(target.dir), () => tasksOf(target.dir)));
-    rows.push(...designRows(name, entry));
     if (isCustom(template)) {
       rows.push(
         row(

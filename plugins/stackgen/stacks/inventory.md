@@ -4,11 +4,10 @@
 
 What this tree ships, rendered from the tree itself: every `<type>/<slug>/pack.yaml`
 under `stacks/`, every `bundles/<slug>.md` frontmatter, the kind headings in
-`../assets/kinds.md`, every `../tools/<slug>/tool.yaml` and every
-`../design-tools/<tool>/tool.yaml`. The narrative is [`readme.md`](readme.md); the
-shape of a pack is `../assets/pack-format.md`.
+`../assets/kinds.md` and every `../tools/<slug>/tool.yaml`. The narrative is
+[`readme.md`](readme.md); the shape of a pack is `../assets/pack-format.md`.
 
-**51 packs, 62 bundles, 9 kinds, 18 tool entries, 3 design tools.**
+**51 packs, 62 bundles, 9 kinds, 18 tool entries.**
 
 ## Kinds
 
@@ -28,9 +27,9 @@ shape of a pack is `../assets/pack-format.md`.
 
 | Component | Name | Kind | Axis | Category | Capability | Version | Summary |
 | --------- | ---- | ---- | ---- | -------- | ---------- | ------- | ------- |
-| `app-framework/compose` | Jetpack Compose | `app-framework` | project | native-ui |  | 1.0.1 | The native Android app stack — Jetpack Compose with Material 3 on Kotlin, a ViewModel with StateFlow per screen, Hilt, Navigation Compose and Room — one codebase across phone, tablet, Wear OS and Android TV, with Android Auto through the Car App Library, its goldens rendered by Roborazzi. |
-| `app-framework/flutter` | Flutter | `app-framework` | project | cross-platform-ui |  | 2.0.1 | The cross-platform app SDK that owns the manifest, the build and the project layout — one codebase across mobile, tablet, desktop and in-car through the native edge. |
-| `app-framework/swiftui` | SwiftUI | `app-framework` | project | native-ui |  | 2.0.1 | The native Apple app stack — SwiftUI on Swift, the project a committed Xcode project, Xcode owning the build — one codebase across iPhone, iPad, Mac, CarPlay, Watch, TV and Vision. |
+| `app-framework/compose` | Jetpack Compose | `app-framework` | project | native-ui |  | 1.0.2 | The native Android app stack — Jetpack Compose with Material 3 on Kotlin, a ViewModel with StateFlow per screen, Hilt, Navigation Compose and Room — one codebase across phone, tablet, Wear OS and Android TV, with Android Auto through the Car App Library, its goldens rendered by Roborazzi. |
+| `app-framework/flutter` | Flutter | `app-framework` | project | cross-platform-ui |  | 2.0.2 | The cross-platform app SDK that owns the manifest, the build and the project layout — one codebase across mobile, tablet, desktop and in-car through the native edge. |
+| `app-framework/swiftui` | SwiftUI | `app-framework` | project | native-ui |  | 2.0.2 | The native Apple app stack — SwiftUI on Swift, the project a committed Xcode project, Xcode owning the build — one codebase across iPhone, iPad, Mac, CarPlay, Watch, TV and Vision. |
 | `capability-provider/audit-store-d1` | Audit store · Cloudflare D1 | `capability-provider` | backing | audit | audit-store | 1.0.0 | An isolated, append-only audit dataset in a D1 database of its own — written through one seam and read only by the console Worker that holds the binding. |
 | `capability-provider/audit-store-postgres` | Audit store · PostgreSQL | `capability-provider` | backing | audit | audit-store | 1.0.0 | An isolated, append-only audit schema inside the product's own PostgreSQL — insert-only to the application's role, readable by the console's reader role under policy, and removable only by the retention purge. |
 | `capability-provider/fnox` | fnox | `capability-provider` | backing | secrets-manager |  | 4.0.1 | The development-only secrets manager — values live in the OS keychain or behind a reference into your own cloud store, and nothing secret is ever in the repo. |
@@ -116,7 +115,7 @@ shape of a pack is `../assets/pack-format.md`.
 | `cloudflare-workflows` | Cloudflare Workflows | `cloud-provider` | backing |  | `cloud-provider/cloudflare@0.1.2`, `cloud-service/workflows@1.0.0` |
 | `cloudflare-zero-trust` | Cloudflare Zero Trust Access | `cloud-provider` | deploy |  | `cloud-provider/cloudflare@0.1.2`, `cloud-service/zero-trust-access@1.0.0` |
 | `container-generic` | OCI image · any container host | `deploy-target` | deploy |  | `deploy-target/container-image@1.0.0` |
-| `dart-flutter` | Dart · Flutter | `app-framework` | project | `flutter` | `app-framework/flutter@2.0.1` |
+| `dart-flutter` | Dart · Flutter | `app-framework` | project | `flutter` | `app-framework/flutter@2.0.2` |
 | `fnox` | fnox | `capability-provider` | backing |  | `capability-provider/fnox@4.0.1` |
 | `gcp-cloud-run` | Google Cloud · Cloud Run · Artifact Registry | `cloud-provider` | deploy |  | `cloud-provider/gcp@1.0.0`, `cloud-service/cloud-run@1.0.1` |
 | `gcp-cloud-sql` | Google Cloud · Cloud SQL | `cloud-provider` | backing |  | `cloud-provider/gcp@1.0.0`, `cloud-service/cloud-sql@1.0.0`, `cloud-service/firebase-auth@1.0.0`, `cloud-service/firebase-storage@1.0.0` |
@@ -124,7 +123,7 @@ shape of a pack is `../assets/pack-format.md`.
 | `gcp-gke` | Google Cloud · GKE Autopilot · Artifact Registry | `cloud-provider` | deploy |  | `cloud-provider/gcp@1.0.0`, `cloud-service/gke@1.0.1` |
 | `github-actions` | GitHub Actions | `ci-system` | cicd |  | `ci-system/github-actions@1.0.1` |
 | `html` | HTML | `language-bundle` | project | `node`, `pnpm` | `framework/html@1.0.1` |
-| `kotlin-compose` | Kotlin · Compose | `app-framework` | project | `kotlin`, `android` | `framework/android@2.0.1`, `app-framework/compose@1.0.1` |
+| `kotlin-compose` | Kotlin · Compose | `app-framework` | project | `kotlin`, `android` | `framework/android@2.0.1`, `app-framework/compose@1.0.2` |
 | `kotlin-library` | Kotlin · library | `language-bundle` | project | `kotlin` |  |
 | `npm-package` | Package registry · npm | `deploy-target` | deploy |  | `deploy-target/npm-registry@generated` |
 | `oidc` | OIDC issuer | `capability-provider` | backing |  | `capability-provider/oidc@1.0.0` |
@@ -135,7 +134,7 @@ shape of a pack is `../assets/pack-format.md`.
 | `postgres` | PostgreSQL | `database` | backing |  | `datastore/postgres@1.0.0` |
 | `stylex` | StyleX | `stylesheet` | stylesheet |  | `stylesheet/stylex@1.0.0` |
 | `swift-package` | Swift · package | `language-bundle` | project | `swift` |  |
-| `swift-swiftui` | Swift · SwiftUI | `app-framework` | project | `swift` | `app-framework/swiftui@2.0.1` |
+| `swift-swiftui` | Swift · SwiftUI | `app-framework` | project | `swift` | `app-framework/swiftui@2.0.2` |
 | `tailwindcss` | Tailwind CSS | `stylesheet` | stylesheet |  | `stylesheet/tailwindcss@1.0.0` |
 | `temporal` | Temporal | `capability-provider` | backing |  | `capability-provider/temporal@1.0.0` |
 | `typescript-cloudflare-agents` | TypeScript · Cloudflare Agents · Effect | `language-bundle` | project | `node`, `pnpm` | `framework/effect@1.0.1`, `framework/cloudflare-agents@1.0.0` |
@@ -167,13 +166,5 @@ shape of a pack is `../assets/pack-format.md`.
 | `swiftlint` | 1.0.1 | `swift` |
 | `swiftpm` | 1.0.1 | `swift` |
 | `tsconfig` | 1.0.0 | `node`, `bun` |
-| `typescript` | 1.0.2 | `node`, `bun` |
+| `typescript` | 1.0.3 | `node`, `bun` |
 | `uv` | 1.0.0 | `python` |
-
-## Design tools
-
-| Tool | Name | Version |
-| ---- | ---- | ------- |
-| `claude-code` | Claude Code | 1.1.0 |
-| `lovable` | Lovable | 1.0.0 |
-| `stitch` | Google Stitch | 1.0.0 |

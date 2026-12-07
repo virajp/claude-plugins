@@ -18,3 +18,7 @@ findable as open gaps.
 Out of scope for the retire plan, which removed `taste-skill` only. Each point
 belongs to a later stackgen plan: the first to the frontend packs, the second
 to a new design tool beside `claude-code`.
+
+Superseded by plan
+[`2026-12-06-claude-design-only`](../decisions/2026-12-06-claude-design-only.md),
+which removes mockups and every design tool but Claude Design.

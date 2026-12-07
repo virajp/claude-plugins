@@ -44,7 +44,7 @@ they describe every project.
 | -------------------------------------- | ------------------------------------------------------------------------- |
 | [derive from product](references/derive-from-product.md) | the registry is absent and `docs/blueprint/product.md` exists (Step 2) |
 | [platforms](references/platforms.md)   | the project being walked is a UI one, or the CLI/TUI question comes up (3b) |
-| [stack-menu](references/stack-menu.md) | eliciting any stack axis, or the `design` / `cicd` keys (3b) |
+| [stack-menu](references/stack-menu.md) | eliciting any stack axis, or the `cicd` key (3b) |
 
 ---
 
@@ -243,23 +243,23 @@ CLI/TUI question are in
 step, for every project.
 
 **The stack is a menu — elicited, and it lives in config, not the registry.** It
-is composed from **seven independent axes** (project / backing / deploy /
-design / cicd / stylesheet per project, repo per repo), each elicited as its
-own round; the `design`, `cicd` and `stylesheet` pins are the
-per-project keys of the same name, since on those three axes the slug *is* the
+is composed from **six independent axes** (project / backing / deploy /
+cicd / stylesheet per project, repo per repo), each elicited as its
+own round; the `cicd` and `stylesheet` pins are the
+per-project keys of the same name, since on those two axes the slug *is* the
 config value. The stylesheet round runs **only for a project whose registry
-entry declares a `site` or a `webapp` platform**, and it runs **after** the
-design round — the tokens are the contract and the stylesheet is how they are
-realized, so the order is not arbitrary. The menus, what each axis records, and
-the recording rules are in [the stack menu](references/stack-menu.md) — read it
-before eliciting any of them. Each technology round offers the menu's
+entry declares a `site` or a `webapp` platform**. The menus, what each axis
+records, and the recording rules are in
+[the stack menu](references/stack-menu.md) — read it before eliciting any of
+them. Each technology round offers the menu's
 **bundles** — the adapter's shipped ones and the repo's own — for its axis and
 the project's platforms, plus one more entry, **compose a bundle**, which asks
 for a slug (`<project>-<axis>` proposed, the user confirming), the kind (an
 MCQ over the menu's `compose.kinds`), the bootstrap tools, the knowledge packs
 and the items no pack covers, and records the slug the adapter's `compose:`
 verb returns; a bundle is never mandatory, and a project with no pick keeps
-`unresolved`. The design round offers the menu's design tools. Two rules hold
+`unresolved`. Design is no axis: it is Claude Design, reached through
+`/vwf:design`, and no round pins it. Two rules hold
 whatever the answers are: vwf ships **no default and no recommended template** —
 the one preselection it honours is an entry the adapter's menu payload flags
 `default: true`, among the entries offered on that round, which is highlighted,
@@ -380,7 +380,7 @@ not pass either file back through this session.
 **Write the stack yourself**, not through the writer: set the structured
 `projects.<name>.stack` block in `.config/vwf.yaml` for **every** project — all
 three axes, `template`, `services` and `deploy` — plus the
-per-project `design` (screen-platform projects) and `cicd` keys, and the
+per-project `cicd` key, and the
 repo-level `repo.stack`. The writer never touches config, and
 never sees a stack — that separation is what keeps the blueprint vendor-free.
 
@@ -547,3 +547,7 @@ however many repos the pins spread across.
 
 Skip the handoff in the sub-step case above — the parent pipeline owns what
 runs next, exactly as it owns the commit.
+
+**Next step:** `/vwf:blueprint`. `/vwf:design` is optional and runs at any time
+from here on — before, during or after the blueprint; design is not a step of
+the chain.

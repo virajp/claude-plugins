@@ -20,8 +20,9 @@ Flow contract: [Place order](./index.md)
 | 110b | Order history | /orders   | `getOrder`          | loading · error · empty (first order) | Open detail | —                               |
 
 <!-- Home flow for the Checkout and Order history screens; the Order detail
-     screen is homed by the cancel-refund flow. Visual language comes from
-     ../../../design-system.md; record only deviations here. -->
+     screen is homed by the cancel-refund flow. Visual language comes from the
+     Design System artifact that ../../../design-system.md points to; record
+     only deviations here. -->
 
 ### 110a — Checkout components
 

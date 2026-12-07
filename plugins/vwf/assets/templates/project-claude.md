@@ -8,26 +8,23 @@ live under `docs/blueprint/` (the desired state) and `docs/plans/` (one folder
 per plan — the diffs to apply, and the ad-hoc changes).
 
 **Order:** `/vwf:setup` → `/vwf:product` → `/vwf:architecture` →
-`/vwf:design-system` (once a UI exists) → `/vwf:blueprint` (a full-product sweep
-— `plan` halts until its coverage stamp reads complete) → `/vwf:plan <slice>` →
+`/vwf:blueprint` (a full-product sweep — `plan` halts until its coverage stamp
+reads complete) → `/vwf:plan <slice>` →
 `/vwf:execute <folder>` (or `next`, or `all` for every runnable plan, each in
 its own runner) — a landed plan is archived by the run, and a folder left live
 is archived by asking — then, after you deploy, `/vwf:verify <env>`
 and `/vwf:feedback` route what production says back into
 product/blueprint/plan.
 
-Blueprint flow passes render each flow's screens (happy & sad paths) into the
-gitignored `docs/scratchpad/` tree — one connected site per platform, on the
-production routes — reviewed at the local URL the pass prints before it is
-approved — mockups are realizations for review, never part of the
-contract, and are never pushed to the design tool. Design-first instead:
-`/vwf:screens prompt <flow>` writes a brief you paste into the canvas chat (one
-interactive page per platform, named `<flow>--<platform>`),
-`/vwf:screens
-import` folds the designs back through blueprint passes.
-`/vwf:mockups [flow]` batch re-renders (e.g. after a design-system change);
-`/vwf:feedback canvas` harvests the canvas review conversation back into the
-contracts (as routed intent, never as files).
+**Design is in Claude Design, outside the chain.** Once a UI exists,
+`/vwf:design system` builds or syncs the design system and `/vwf:design <flow>`
+a flow's screens — one canvas per project per platform, each flow a folder of
+boards named by its screen codes — at any time after `/vwf:architecture`:
+before, during or after the blueprint. The flows own what each screen holds,
+the design owns how it looks; each sync lists every difference and you decide
+which side wins. `/vwf:plan` halts a UI flow whose design does not match its
+contract. `/vwf:feedback canvas` harvests the open canvas comments back into
+the contracts (as routed intent, never as files).
 
 **The blueprint is a code-independent contract.** It records only decisions that
 have more than one reasonable answer *and* are true regardless of how the code
@@ -40,7 +37,8 @@ choices are `plan`'s job — not the blueprint's.
   `Serves:` one; entities trace through flows), slice priority.
 - `docs/blueprint/architecture.md` — system shape + machine-readable Project
   Registry.
-- `docs/blueprint/design-system.md` — product-wide UX/visual contract (if UI).
+- `docs/blueprint/design-system.md` — a pointer to the Design System artifact
+  in Claude Design (if UI); the full UX contract for a product with no screens.
 - `docs/blueprint/conventions.md` — cross-cutting decisions (auth, errors, ids,
   config…).
 - `docs/blueprint/environment.md` — per-project inventory of env vars + secrets,

@@ -21,7 +21,8 @@ Flow contract: [Home](./index.md)
 <!-- The standard `home` flow's primary screen takes the flow's slug: it is
      named `home`, never "Dashboard" or "Landing". Home flow for this screen;
      Checkout and Order history are homed by the place-order flow. Visual
-     language comes from ../../../design-system.md. -->
+     language comes from the Design System artifact that
+     ../../../design-system.md points to. -->
 
 ### 100a — home components
 

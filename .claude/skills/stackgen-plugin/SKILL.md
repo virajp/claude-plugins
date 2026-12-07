@@ -16,7 +16,7 @@ paths:
 `stackgen` is the **principles-driven stack materializer** and the only stack
 plugin left — vwf's one dependency. It implements vwf's stack-adapter contract:
 `skills/stackgen-stack-menu` returns the stack options as a vwf menu payload —
-the shipped bundles, the repo's own bundles and the design tools —
+the shipped bundles and the repo's own bundles —
 and, as `compose:`, writes a **repo bundle** at
 `.claude/stackgen/bundles/<slug>.md` for a combination no shipped bundle
 covers; `skills/stackgen-stack-template` returns one stack as a template
@@ -25,7 +25,8 @@ payload, and both are called by vwf rather than by users — the menu by
 materialize pass lands a first pin), `/vwf:plan` and `/vwf:execute` (pure
 conventions reads). `/vwf:architecture` decides a pin and materializes nothing.
 `skills/stackgen-sync` is the explicit, lockfile-diffed re-sync, which also
-converts, once, a lockfile written before tool knowledge and design tools —
+converts, once, a lockfile written before tool knowledge — removing the
+retired design tools from `vwf-tools` wherever it finds them —
 `disable-model-invocation: false`, so `/vwf:setup`'s materialize pass invokes it
 on consent to convert old lock rows, and the user runs it as
 `/stackgen:stackgen-sync` too.
@@ -56,14 +57,13 @@ restate a count or a rule that an asset below already owns.
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `assets/taxonomy.md`          | the closed component **types** and **categories**; capability tokens stay vwf's                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `assets/kinds.md`             | the **kind vocabulary** — each kind a closed topic bar, one artifact per topic                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `assets/pack-format.md`       | the shape of a pack (`<type>/<slug>/pack.yaml` + prose + optional skills/agents/`config/`), of a tool-knowledge entry, of a design tool, and of a bundle's `tools:` and `packs:`                                                                                                                                                                                                                                                                                                                              |
+| `assets/pack-format.md`       | the shape of a pack (`<type>/<slug>/pack.yaml` + prose + optional skills/agents/`config/`), of a tool-knowledge entry, and of a bundle's `tools:` and `packs:`                                                                                                                                                                                                                                                                                                                                                |
 | `assets/output-tree.md`       | where a materialization lands, the lockfile, the two targets outside `.claude/`                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `assets/ids.md`               | one **slug rule**, two independent tokens: a project's **id** (`p:<id>/` and the commit scopes) and a repo's **name** (`REPO_NAME`, the checkout folder); flags name member **repos**                                                                                                                                                                                                                                                                                                                         |
 | `assets/artifact-doctrine.md` | the **host rules** deciding whether a generated skill, agent or hook is valid at all                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `assets/contracts/`           | the provider-neutral doctrine per capability or kind that instance packs cite and stay thin; the newest is `contracts/web-head.md`, what **any** web framework pack — shipped or generated — realizes for a project declaring `site`, or `webapp` with `seo`: the head set, the icon sizes, the manifest, robots and sitemap, and the icon task; and before that `contracts/audit.md`, the `audit` category's, realizing vwf's `audit-store` and deliberately beside `observability.md` rather than inside it |
 | `tools/<slug>/`               | **tool knowledge** — one entry per bootstrap tool or tools (`tool.yaml` names them), landed where a project links or a bundle names one; never listed in a bundle                                                                                                                                                                                                                                                                                                                                             |
-| `design-tools/`               | the **design tools** — three generic role skills under `skills/` and one folder per tool, installed into `vwf-tools`, never into a repo                                                                                                                                                                                                                                                                                                                                                                       |
-| `stacks/inventory.md`         | **generated** — every pack, bundle, tool entry, design tool and kind with counts; `mise run p:plugins:inventory`                                                                                                                                                                                                                                                                                                                                                                                              |
+| `stacks/inventory.md`         | **generated** — every pack, bundle, tool entry and kind with counts; `mise run p:plugins:inventory`                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `stacks/readme.md`            | the narrative — which wave landed what, and why                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `agents/`                     | `stackgen-skill-reviewer`, the generator's gate                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
@@ -171,31 +171,10 @@ first under `native-ui`, since 2026-09-23) and `kotlin-compose` (the
 `app-framework/compose` pack, the second under `native-ui`, since 2026-10-09) —
 so an app platform's round preselects nothing.
 
-**The `design` axis lists the design tools**, the folders of `design-tools/`,
-none flagged `default: true`: `claude-code`, `lovable` and `stitch`
-(`claude-design` was removed on 2026-11-09). Each is a `tool.yaml`, a
-`conventions.md`, one `references/<role>.md` per role and, optionally, a
-skill only it has; the three generic role skills under `design-tools/skills/`
-— `design-import-screens`, `design-import-design-system`,
-`design-import-conversations` — read the named project's `design` value and
-follow that tool's reference. Materializing installs the role skills once and
-a named tool's references and skills into `vwf-tools`, claimed per repo as
-`design-tool:<tool>`; nothing of a design tool lands in a repo, and
-`p:plugins:check` rule 8 holds the tree. `claude-code` is the terminal itself
-as a design tool, and the first with a **file canvas**: a committed
-`docs/design/<project>/` the role skills read as files through its references,
-plus a user-invocable `design-session` skill only it has, which writes
-it — the design system and the logo, and since pack `0.2.0` a flow's screens
-(`screens <flow>`, from the brief `/vwf:screens prompt` wrote, into
-`screens/<flow>--<platform>/`) and a review round (`review <flow>`, which serves
-the canvas from the repo, waits for **Done**, then applies every open comment).
-The server is the skill's own `scripts/serve.mjs`, a single-file Node program
-with no dependencies: it binds `127.0.0.1` on an ephemeral port, serves only the
-canvas, carries no auth and no TLS, and appends each comment to a **committed**
-`comments/<flow>--<platform>.yaml`. It needs no third-party plugin:
-`design-session` authors the design system, the logo and the screens itself,
-with vwf's `vwf:design-system-authoring` doctrine, in vwf's design-system
-template sections; the import still reads a canvas in the old seven headings.
+**stackgen ships no design tool** (2026-12-06): `design-tools/` and the
+`design` axis are gone, and vwf designs in Claude Design alone. `stackgen-sync`
+removes a retired `design-tool:<tool>` claim, the `design-import-*` role skills
+and `design-session` from a target repo's `vwf-tools`, saying so in one line.
 
 **The `addon` axis retired at `config_format` 29**; `assets/addons.yaml` is
 gone, and the old `pack/addon` lock rows are still dropped by `stackgen-sync`.
@@ -203,7 +182,7 @@ The stack-template's `remove: <slug>` takes any slug a lockfile records, the
 form setup's format steps use to retire a component — a pin dropped from an axis
 setup deletes itself, its bootstrap tools left selected;
 `remove: key <name>` deletes one server key from `vwf-tools`.
-"The three tool axes" are `design`, `cicd` and `stylesheet`.
+"The two tool axes" are `cicd` and `stylesheet`.
 
 A project-axis bundle may also carry an **`os:` map**, `<platform>: [ <os> ]`,
 since 2026-10-10: its keys a subset of the bundle's `platforms:`, the first OS
@@ -226,8 +205,7 @@ owning**, removed only by subtraction of the keys the lockfile recorded:
   `~/.claude/plugins/local/vwf-tools/`, which exists because `lspServers` is a
   manifest-only feature no project file can express — the one way to provide a
   language server is to *be* a plugin — and which holds the LSP servers, taken
-  unchanged from `data.servers` of `bootstrap lsp --json`, and the design
-  tools the repo's projects name.
+  unchanged from `data.servers` of `bootstrap lsp --json`.
   **stackgen installs no MCP server**: the user owns every MCP install, and a
   pack that needs one names it in a `## MCP servers` section of its
   `conventions.md` (an `(optional)` marker for one it can work without), which
@@ -236,8 +214,8 @@ owning**, removed only by subtraction of the keys the lockfile recorded:
   The project-scoped `mcp_servers:` key and the `.mcp.json` write path are
   retired too; a machine with the older `stackgen-lsp` plugin is offered one
   migration. A
-  `claims.json` beside the manifest maps each key — a server, or a
-  `design-tool:<tool>` — to the repos claiming it, so a removal drops a key
+  `claims.json` beside the manifest maps each key — a server — to the
+  repos claiming it, so a removal drops a key
   only when no repo claims it. User scope is safe for a language server
   because every `lspServers` entry bootstrap gives carries an
   `extensionToLanguage` map;
@@ -296,8 +274,8 @@ recommends `/vwf:setup`.
 
 - **A landed file cites nothing by plugin path.** Everything under `skills/`,
   `agents/`, `rules/`, `hooks/` and `config/`, plus a pack's `conventions.md`
-  and a bundle's body — and the same tiers of a `tools/` entry, and every file
-  under `design-tools/` but a `tool.yaml` — is copied verbatim where **no plugin
+  and a bundle's body — and the same tiers of a `tools/` entry — is copied
+  verbatim where **no plugin
   root resolves**, so `p:plugins:check` rule 13 refuses four forms in them: the
   literal `${CLAUDE_PLUGIN_ROOT}`, a bare `assets/…` path, a `../` climb leaving
   the tree the file lands in (only a file under `skills/` has one — it may still
@@ -396,8 +374,8 @@ Any change to stackgen's behaviour must reconcile `readme.md`, `CLAUDE.md` and
 `site/src/content/docs/plugins/stackgen.md` in the **same commit** — the repo's
 hard rule. Delegate the sweep to `/vwf:docs-sync`. A behaviour change also bumps
 `version` in `plugin.json` (plain `X.Y.Z`) and regenerates the marketplace with
-`mise run p:plugins:marketplace`. A new pack, bundle, tool entry, design tool
-or kind regenerates `stacks/inventory.md` with `mise run p:plugins:inventory` —
+`mise run p:plugins:marketplace`. A new pack, bundle, tool entry or kind
+regenerates `stacks/inventory.md` with `mise run p:plugins:inventory` —
 never type a count into prose; `--check` in pre-commit and CI fails a stale
 inventory, and the generator throws on a `kind` that `assets/kinds.md` does not
 define, on a bundle missing its `tools:` or `packs:` list or still carrying

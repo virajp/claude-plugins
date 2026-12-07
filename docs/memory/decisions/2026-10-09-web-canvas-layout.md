@@ -51,3 +51,8 @@ the same desktop description and had no `site` or `webapp` entry.
 - The import payload shape and stackgen's `design-import-screens` skill. Its
   `canvas-push.md` still maps `web` to `desktop`; a follow-up plan should map it
   to `site`/`webapp`.
+
+> **Superseded by**
+> [`2026-12-06-claude-design-only`](./2026-12-06-claude-design-only.md) — the
+> `frame`-toggle part only (items 1 and 4): every platform shows its frame on
+> every coded artboard, always, with no frame toggle. The rest stands.

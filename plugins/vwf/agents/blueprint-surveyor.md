@@ -60,10 +60,8 @@ condition; a unit may fail more than one (report the most blocking).
    is a hole, reported as a missing flow against the project. `cli` is excepted
    because it is a `frontend` **and** a `system` platform, and a tool's coverage
    must not turn on which role its project carries.
-6. **Unreviewed screens** — a flow platform listed under `blueprint.remaining`
-   as `screens/<project>/<NNN>-<flow>/<platform>`.
-7. **Stale coherence** — `coherence` present in the passed `remaining` list. 7a.
-   **Over-budget doc (density)** — a flow `index.md` over **120** lines (a
+6. **Stale coherence** — `coherence` present in the passed `remaining` list.
+   6a. **Over-budget doc (density)** — a flow `index.md` over **120** lines (a
    **plugin** project's flow over **160**: it owes five sections a service flow
    does not), a
    `<platform>.md` over **100**, or an entity `index.md` over **120**, per
@@ -73,7 +71,7 @@ condition; a unit may fail more than one (report the most blocking).
    would defeat the point of delegating the survey. Report as `density/<unit>`
    with the count, e.g.
    `density/flows/app/110-subscribe — 355 lines (budget 120)`.
-8. **Missing mandatory standard flow** — per
+7. **Missing mandatory standard flow** — per
    `${CLAUDE_PLUGIN_ROOT}/assets/standard-flows.md`: for each project declaring a
    **screen platform**, every
    slug the vocabulary marks mandatory for its platform kind (device vs
@@ -90,17 +88,17 @@ condition; a unit may fail more than one (report the most blocking).
    (`flows/<project>/<NNN>-<slug>`). While checking, also note **synonym
    candidates**: an existing flow whose slug matches the asset's synonym table
    for a missing standard slug.
-9. **Misnumbered flow** — a standard slug not at its designated number, or a
+8. **Misnumbered flow** — a standard slug not at its designated number, or a
    product flow outside the `110`–`890` band (waivers honored). Report the flow
    with the number it should take.
-10. **Structural drift** — a flow folder with no `index.md`, a `device:` key on
-    an `index.md`, a `<platform>.md` with no Platforms row (or the reverse), or
-    a platform outside the screen vocabulary (`mobile` / `tablet` / `desktop` /
-    `site` / `webapp` / `auto` / `watch` / `tv` / `spatial` / `cli`), or a
-    `cli.md` / `plugin.md` file (neither a terminal surface nor an extension
-    point has screens, so neither takes a platform file). These are format-15
-    holes; name the file.
-11. **Missing standard entity** — per
+9. **Structural drift** — a flow folder with no `index.md`, a `device:` key on
+   an `index.md`, a `<platform>.md` with no Platforms row (or the reverse), or
+   a platform outside the screen vocabulary (`mobile` / `tablet` / `desktop` /
+   `site` / `webapp` / `auto` / `watch` / `tv` / `spatial` / `cli`), or a
+   `cli.md` / `plugin.md` file (neither a terminal surface nor an extension
+   point has screens, so neither takes a platform file). These are format-15
+   holes; name the file.
+10. **Missing standard entity** — per
     `${CLAUDE_PLUGIN_ROOT}/assets/standard-entities.md`: for each project
     declaring the capability an entry names as its trigger, that entry's entity
     has no folder under `entities/`. Today the file holds one entry —
@@ -141,7 +139,7 @@ Otherwise:
 ```text
 COVERAGE: partial
 WORKLIST:
-1. <flows/<project>/<NNN>-<flow> | entities/<entity> | apis/<project> | screens/<project>/<NNN>-<flow>/<platform> | density/<unit> | coherence> — <which condition fails, one clause>
+1. <flows/<project>/<NNN>-<flow> | entities/<entity> | apis/<project> | density/<unit> | coherence> — <which condition fails, one clause>
 2. ...
 UNSERVED GOALS:
 - <#goal-slug> (or "none")

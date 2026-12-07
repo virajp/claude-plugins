@@ -26,8 +26,8 @@ A closed gap is not asked. The run settled it with no ruling owed, and it stays 
 - a finding a later round or the closing pass resolved;
 - a citation corrected.
 
-A recorded fact of the run — no harness, no capture, a coverage short of target, a failed render copy —
-is no question either. It stays an `open` gap in its usual text form, and is not asked.
+A recorded fact of the run — no harness, no capture, a coverage short of target — is
+no question either. It stays an `open` gap in its usual text form, and is not asked.
 
 Three stops are questions too:
 

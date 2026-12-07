@@ -20,7 +20,8 @@ Flow contract: [Order cancellation & refund](./index.md)
 
 <!-- Home flow for the Order detail screen. Cancel is destructive: it uses the
      design-system `danger` role behind a confirmation overlay. Visual language
-     comes from ../../../design-system.md; record only deviations here. -->
+     comes from the Design System artifact that ../../../design-system.md
+     points to; record only deviations here. -->
 
 ### 120a — Order detail components
 

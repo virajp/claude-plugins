@@ -143,8 +143,8 @@ one: a stack's own gates are bootstrap's.
   a plugin quietly serving yesterday's tree.
 - **`p:plugins:inventory`** — generates `plugins/stackgen/stacks/inventory.md`
   from the stacks tree: every `<type>/<slug>/pack.yaml`, every bundle
-  frontmatter, the kind headings in `assets/kinds.md`, every
-  `tools/<slug>/tool.yaml` and every `design-tools/<tool>/tool.yaml`. It exists
+  frontmatter, the kind headings in `assets/kinds.md` and every
+  `tools/<slug>/tool.yaml`. It exists
   because the pack, bundle and kind counts were typed into four prose files and
   drifted; the tree is the only inventory true by construction. It throws on a
   `kind` no heading defines, since the vocabulary is closed — on a bundle
@@ -157,8 +157,8 @@ one: a stack's own gates are bootstrap's.
   design and are skipped. **`--check`** is the same byte compare the marketplace
   task makes, run by pre-commit and `plugins.yml`, and `inventory.test.ts` pins
   it in vitest too.
-- **`p:plugins:check`** — validates the authored tree. Sixteen rules, rule 15
-  retired and the rest keeping
+- **`p:plugins:check`** — validates the authored tree. Fifteen rules, rules 8
+  and 15 retired and the rest keeping
   their numbers: manifest
   name↔dir **plus the two things the version itself must be** — plain semver,
   and free of a 13 or 17 component, those two integers never being issued on any
@@ -190,7 +190,7 @@ one: a stack's own gates are bootstrap's.
   `tool.yaml`, since nothing reads any of them); **strict-YAML frontmatter**
   (every skill and agent a plugin ships, every
   `stacks/*/*/skills/*/SKILL.md` and `stacks/*/*/agents/*.md` a pack ships, and
-  every skill of a `tools/` entry and of `design-tools/` — the larger half, and
+  every skill of a `tools/` entry — the larger half, and
   the half that actually lands in a user's repo or in `vwf-tools`; a pack's
   `rules/*.md` is out, frontmatter being optional there); relative links under
   `assets/examples/**`; **root-relative reference resolution** (every such
@@ -200,9 +200,6 @@ one: a stack's own gates are bootstrap's.
   resolution** in both directions (every role-shaped `` `token` `` in a plugin's
   own prose names a real agent, and every declared agent is referenced at least
   once — the two directions cover each other on a rename); the vwf
-  design-adapter contract (all **three** role skills present under
-  `design-tools/skills/` and model-invocable, and each `design-tools/<tool>/`
-  carrying `tool.yaml`, `conventions.md` and one reference per role); the vwf
   **stack-adapter** contract (both
   `<plugin>-stack-menu` and `<plugin>-stack-template` present, each carrying an
   explicit `disable-model-invocation: false` **and** a `user-invocable: false` —
@@ -215,8 +212,8 @@ one: a stack's own gates are bootstrap's.
   list of spellings the corpus stopped meaning, flagged per line and exempt on a
   line that marks itself as history); and **a landed pack file citing nothing by
   plugin path** (in `skills/`, `agents/`, `rules/`, `hooks/`, `config/`, a
-  pack's or tool entry's `conventions.md`, a bundle's body and every file under
-  `design-tools/` but a `tool.yaml` — all copied verbatim where no plugin
+  pack's or tool entry's `conventions.md`, a bundle's body — all copied verbatim
+  where no plugin
   root resolves — the literal `${CLAUDE_PLUGIN_ROOT}`, a bare `assets/…` path,
   a `../` climb leaving the tree the file lands in, and a path into a sibling
   pack are each refused; a bare `<type>/<slug>` ref is the identifier vocabulary
@@ -244,14 +241,15 @@ one: a stack's own gates are bootstrap's.
   Two of those are worth the extra sentence. The technology-free guard bans vwf
   naming a concrete technology **only where the mention prescribes**, which is
   subtler than it sounds — and it refuses any `mcp__` server prefix in vwf
-  prose, since vwf reaches no MCP server. Beside it the checker refuses an
+  prose but `mcp__claude-artifacts__`, the Claude host's own server for Claude
+  Design, since vwf installs no MCP server. Beside it the checker refuses an
   `mcpServers` key in any plugin manifest and a retired `user_mcp_servers:` key
   in any pack, because a plugin installs no MCP server — the user does. And the
   plugin-root rule caught a defect that had shipped in all four render trees for
   months: `${CLAUDE_PLUGIN_ROOT}` names only its *own* plugin, so `typescript`
   pointing at vwf's `delivery-pipeline.md` resolved to nothing at runtime. Both
   are in `.claude/skills/plugin-authoring/references/checks.md`, along with the
-  eight rules that retired.
+  nine rules that retired.
 - **`p:plugins:npm-normalize-test`** — table-tests the `npm-normalize.sh` hook
   through the system sed (the BSD-sed portability guarantee), for **both**
   package managers: each table runs in a temp dir seeded with the lockfile that

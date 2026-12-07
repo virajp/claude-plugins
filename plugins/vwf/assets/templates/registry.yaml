@@ -1,7 +1,7 @@
 # Project Registry — docs/blueprint/registry.yaml
 #
 # The machine-readable description of the system. `blueprint`, `plan`,
-# `execute`, `verify`, `screens`, and `mockups` parse THIS file; none of them
+# `execute`, `verify` and `design` parse THIS file; none of them
 # reads architecture.md, which is the prose view of the same facts.
 #
 # Typed by path (no frontmatter), like schema.yaml and the OpenAPI contracts.
@@ -67,7 +67,7 @@ projects:
 #     standard flows (assets/standard-flows.md), and gives each of this
 #     project's flow folders one <platform>.md carrying that platform's
 #     Screens. Every OTHER platform is screenless: its flows are index.md
-#     alone, and it never reaches the canvas, mockups, or the scratchpad.
+#     alone, and it never reaches a Claude Design canvas.
 #
 #   service
 #     Requires apis/<project>.openapi.yaml and a health endpoint. A project

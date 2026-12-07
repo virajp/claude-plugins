@@ -165,3 +165,8 @@ pack keeps the rule alone.
 - A checker rule for `os:` or the list form (D10).
 - Generated stacks — a generated bundle may emit `os:`; when it does not, the
   generic frame applies. No generator edit.
+
+> **Superseded by**
+> [`2026-12-06-claude-design-only`](./2026-12-06-claude-design-only.md) — the
+> vwf standard sets each platform's OS list, and the `device` tweak is now
+> `platform`; `design.viewports` keeps sizes only.

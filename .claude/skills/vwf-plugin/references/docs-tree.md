@@ -7,7 +7,8 @@ Docs the commands maintain live under `docs/blueprint/` (the outcome contract
 `product.md` — problem/users/goals/slice-priority + the `/vwf:feedback`-owned
 Metric readings appendix + the optional Tiers & entitlements matrix — the
 machine-readable registry `registry.yaml` beside its prose view
-`architecture.md`, `conventions.md`, the product-wide `design-system.md`, the
+`architecture.md`, `conventions.md`, the product-wide `design-system.md` (a
+pointer to the Design System artifact, or a full doc on the text-only path), the
 per-project env-var/secret catalog `environment.md`; **one flow folder per flow,
 grouped by primary registry project and numbered in execution order** —
 `flows/<project>/<NNN>-<flow>/index.md` at one uniform depth for UI and non-UI
@@ -21,8 +22,8 @@ its per-screen Components block, and — on `site`/`webapp` alone, since
 code: `title`, `description`, `index` and `image`, with a `webapp` whose project
 does not declare `seo` pinning `title` alone); a non-UI flow is `index.md`
 alone, as is a `cli` project's — the seventh platform is a terminal surface with
-no screens, so it takes no platform file and never reaches the canvas, mockups
-or the scratchpad, and a cli-only project is exempt from the standard-flows
+no screens, so it takes no platform file and never reaches the canvas, and a
+cli-only project is exempt from the standard-flows
 mandates. Numbers are **designated** — `100` is always `home`, `010` splash /
 `020` signin / `030` recover-account / `040` onboarding, `110`–`890` product
 flows, `910`–`950` the account and audit screens — on one number line per
@@ -77,21 +78,11 @@ with the ids their plan's `backlog` and `backlog_pieces` lists in `index.json`
 carry — the ids it finishes and the ids it lands a piece of), `docs/runbooks/`
 (per-project operational runbooks plus `postmortems.md`, seeded by the
 incident-response foundation and appended to by `/vwf:feedback incident`), and
-`docs/prompts/` (`<type>/<project>/<NNN>-<flow>/<platform>.md` — canvas design
-briefs grouped by prompt type → registry project → flow, one brief per platform
-regenerated in place (the filename carries the platform, mirroring the flows
-tree exactly), plus the per-design-project canvas conventions files
-`screens/<project>/CLAUDE--<platform>.md`; written by `/vwf:screens prompt`;
-committed intent artifacts, not blueprint docs), and `docs/scratchpad/`
-(**gitignored, never committed** — the mockup render tree,
-`<project>/mockups/<platform>/<route>/index[--<state>].html` plus the reserved
-`__mockups/` (`routes.json`, `comments.yaml`), written by `/vwf:mockups` and
-blueprint §6a, overwritten in place per screen and served at one local URL per
-platform; and the render tree execute keeps,
-`<project>/renders/<platform>/<route>/index[--<state>].png` plus `__renders/`
-(`renders.json`, `comments.yaml`), served by `/vwf:mockups renders`; the
+`docs/scratchpad/` (**gitignored, never committed** — working files, such as
+what the UX gate renders during a run, which vwf keeps nowhere after it; the
 `.gitignore` line comes from bootstrap's `virajp-plugins` tool, and vwf never
-writes the file). Superseded
+writes the file). vwf writes no `docs/prompts/` brief and no mockup since
+2026-12-06: the design lives in Claude Design. Superseded
 commands/agents/templates are archived under `archived/vwf-<date>/`
 (`vwf-2026-06-19/` from the prior model; `vwf-2026-07-04/` holds the retired
 `autopilot` command, whose behavior merged into `execute`; `vwf-2026-07-07/` the
@@ -138,9 +129,10 @@ window: any stamp reconciles to the shipped one. **Do not restate the per-format
 history here** — what each past format changed is git's job; a second narrative
 copy is precisely the drift the density doctrine warns about, and it was 105
 lines of this file before format 16. The *current* shape is what this section
-describes throughout; the paired `config_format` (currently **29**, the bump
-that retired the `addon` axis and the `addons:` list, uninstalling the plugins
-it declared, after **28**, the bump that slimmed each project's stack —
+describes throughout; the paired `config_format` (currently **30**, the bump
+that removed `projects.<name>.design` and `design.flows_rendered`, after **29**,
+the bump that retired the `addon` axis and the `addons:` list, uninstalling the
+plugins it declared, after **28**, the bump that slimmed each project's stack —
 `services` and `deploy` in place of
 `backing_template` and `deploy_template`, no `languages` or
 `package_manager`, no workspace `harness:` block — and moved each project's

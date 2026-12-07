@@ -66,9 +66,15 @@ move, never as a question. Jotter's `.config/vwf.yaml` still carries the
 `memory:` block an older format wrote, and its root a `mempalace.yaml`: the
 `config_format` 24 step offers each for removal as one numbered row.
 
-Ten lineage rows are about recent formats rather than about old spellings,
-and they behave differently from each other. `config_format` **29**, the
-current one, retires the addon axis, in the base repo only: for each
+Eleven lineage rows are about recent formats rather than about old spellings,
+and they behave differently from each other. `config_format` **30**, the
+current one, takes design out of the chain: it removes each
+`projects.<name>.design` and `design.flows_rendered`, and every `screens/…`
+entry from `blueprint.remaining`, deletes and generates nothing, and leaves
+`blueprint.coverage` as it is; `design.projects` and `design.design_system_id`
+keep their values, which [`/vwf:design`](../../plugins/vwf.md#vwfdesign) reads
+as Claude Design artifact slugs and reports when one does not resolve.
+`config_format` **29** retires the addon axis, in the base repo only: for each
 `addons:` name it removes the plugin's key from the `claude` tool's
 `tools.claude.plugins.project` (`taste-skill` is `taste-skill@taste-skill`; any
 other name is reported for you to remove by hand), runs `mise run setup:ai`,
@@ -100,9 +106,8 @@ per repo; declined, the stamp stays at 26 and the next pass offers it again.
 `config_format` **26** makes every MCP server yours to install. Its repo part
 runs once: it
 removes the retired `context7` and `notion` tools and their `addons:` entries,
-asks one question that re-pins every project on `claude-design` to `claude-code`
-(the default), `lovable` or `stitch` — adding nothing to `addons:` — and clears
-that tool's `design.*` values, and deletes every MCP record in each
+removes a `claude-design` pin without asking, and deletes every MCP record in
+each
 stackgen lockfile directly, so none survives. Each accepted part stays; the
 stamp stays at 25 until every part is applied, and the next pass offers only
 what is left. Its machine part runs on every `/vwf:setup`: when this machine's
@@ -117,7 +122,7 @@ the next pass offers it again. `config_format` **23** retires the top-level
 read live, and the dependency-bot key goes with the bot config it chose. Its
 step is applied by `/vwf:setup reshape`, and until then a repo still stamped 22
 stays as it is: its `answers:` block is ignored wherever it would have been
-read, and `/vwf:doctor` reports 22 against 29. A repo carrying
+read, and `/vwf:doctor` reports 22 against 30. A repo carrying
 `.config/stackgen.yaml`, `.config/mise/conf.d/tools.toml`,
 `.config/mise/conf.d/env.toml` or a root `.config/mise.dev.toml` that
 bootstrap's shaped test refuses is **shaped on the old layout**: setup and

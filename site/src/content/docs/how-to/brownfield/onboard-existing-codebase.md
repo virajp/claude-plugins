@@ -39,8 +39,8 @@ to it; a project no language tool links is reported by doctor and setup as a
 degraded row, with its fix, and the onboard carries on.
 Bookable is TypeScript throughout, so stackgen's TypeScript bundles cover both
 apps and the shared package, its `postgres` bundle answers the API's
-backing axis, and its design tool answers the import that `apps/web` will
-make mandatory.
+backing axis. The design of `apps/web` needs no plugin: vwf designs in Claude
+Design, through the claude-artifacts tools the Claude host provides.
 
 Restart Claude Code, then `cd` into the Bookable repo — on a clean working tree,
 since setup will ask what to do with a dirty one before it isolates a worktree.
@@ -213,25 +213,25 @@ Output: `docs/blueprint/registry.yaml`, `docs/blueprint/architecture.md`, and
 the stack block in `.config/vwf.yaml`. This is the one doc that names
 technologies — see [`/vwf:architecture`](../../plugins/vwf.md#vwfarchitecture).
 
-### 5. /vwf:design-system
+### 5. /vwf:design
 
 ```text
-/vwf:design-system
+/vwf:design system
 ```
 
-`apps/web` declares `webapp`, so this is a foundation rather than an option. The
-command is import-only — the design tool configured for the project authors the
-visual language and vwf distills what it returns into the offline contract that
-the reviewers and the execute UX gate read.
+`apps/web` declares `webapp`, so it has screens to design — in Claude Design,
+outside the chain, whenever you are ready. `/vwf:design system` builds a Design
+System artifact, or adopts one you paste, and `docs/blueprint/design-system.md`
+becomes a pointer to it, which the reviewers and the execute UX gate read.
 
 The brownfield friction is real and worth naming: Bookable's visual language
 currently lives in its stylesheets, and this command will not read it from
 there. Someone has to represent the product's existing tokens and component
-behaviours in the design tool, then import. Doing that badly is worse than doing
-it late — the imported contract is what the UX gate judges every future screen
-against. The stage otherwise runs exactly as it does on an empty repo:
-[`/vwf:design-system` in the spine](../greenfield/single-repo.md#vwfdesign-system),
-mechanics at [`/vwf:design-system`](../../plugins/vwf.md#vwfdesign-system).
+behaviours in the Design System artifact, working with Claude. Doing that badly
+is worse than doing it late — the artifact is what the UX gate judges every
+future screen against. The stage otherwise runs exactly as it does on an empty
+repo: [`/vwf:design` in the spine](../greenfield/single-repo.md#vwfdesign),
+mechanics at [`/vwf:design`](../../plugins/vwf.md#vwfdesign).
 
 ### 6. /vwf:blueprint — describe what is true, not what is coded
 
@@ -407,14 +407,13 @@ where it is enforced.
   free-text pin.** The axis can be deferred as `unresolved` instead — recorded
   as not yet decided, with `/vwf:doctor` naming it every run until it is.
   [Stack templates](../../plugins/vwf.md#stack-templates)
-- **Design-system halts with no registry**, and again if the project's design
-  tool has no adapter answering it.
-  [`/vwf:design-system`](../../plugins/vwf.md#vwfdesign-system)
-- **Blueprint halts without `product.md`**, and again on the first flow with
-  screens if the design system does not exist yet.
+- **Design halts with no registry**, and again when the claude-artifacts tools
+  are not reachable. [`/vwf:design`](../../plugins/vwf.md#vwfdesign)
+- **Blueprint halts without `product.md`**.
   [`/vwf:blueprint`](../../plugins/vwf.md#vwfblueprint)
-- **Plan halts unless the blueprint coverage stamp reads complete**, and on any
-  blocking doctor finding across the chain's projects.
+- **Plan halts unless the blueprint coverage stamp reads complete**, on any
+  blocking doctor finding across the chain's projects, and on a UI flow whose
+  Claude Design boards do not match its contract.
   [`/vwf:plan`](../../plugins/vwf.md#vwfplan)
 - **Execute halts on a plan whose prerequisite plans have not landed** — the
   chained entity plan before the flow that stands on it.

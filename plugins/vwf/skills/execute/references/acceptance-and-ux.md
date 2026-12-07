@@ -36,38 +36,11 @@ A resumed run reads `stages` to know whether they already passed, and runs a sta
 `green` or `skipped` no more. The report states each skip from its `detail`, not from
 recollection.
 
-## Keep the renders
+## The renders stage
 
-After the ux stage's last round, before the landing:
-
-1. Take the `RENDER: <project> <code> <platform> <state> <file>` lines that round's reviewer
-   returned.
-2. Set `stages.renders` `running`.
-3. Run the script once per project the stage reviewed. Pipe each run, on stdin, only the lines
-   whose first field is that project:
-
-   ```sh
-   node ${CLAUDE_PLUGIN_ROOT}/skills/mockups/scripts/renders.mjs --worktree <worktree> --main <main checkout> --project <project> --plan <folder>
-   ```
-
-The script copies each image into the main checkout's
-`docs/scratchpad/<project>/renders/<platform>/<route>/`, as `index.png` or `index--<state>.png`. It
-overwrites only the screens and states it was given. It records them in that platform's
-`__renders/renders.json`. There it prunes each entry, and its image, whose code left the platform's
-route map or whose route changed.
-
-A line it cannot copy — another project, an unknown code, a missing or non-PNG file, a failed copy — is
-one `SKIPPED:` stdout line. The rest are copied, and stdout ends with one `COPIED: <n>` line.
-
-Set `stages.renders`: `state` `green`, `detail` the `COPIED:` count and each `SKIPPED:` line. Log the
-same as its `row` event.
-
-With no `RENDER:` line, or `RENDERED: n/a`, run no copy: `stages.renders` reads `skipped` with that
-reason.
-
-The copy writes only into the main checkout's gitignored `docs/scratchpad/`. It is not a git edit, and it
-never blocks the landing. A non-zero exit of the script is a gap, recorded with its stderr, and the run
-continues.
+A run keeps no render. The ux reviewer still renders and judges each screen during the stage, and
+the run copies none of it out of the worktree. After the stages, set `stages.renders` `skipped`
+with the detail `no kept renders`, and log the same as its `row` event.
 
 ## The stage policy
 
@@ -105,5 +78,3 @@ Every write below is one call in the worktree to
 - **A gap** from either stage is one `gaps` entry: `{id, unit, stage, text, state: "open"}`, the next `G<n>`.
   Its `stage` is `acceptance` or `ux`. Its `unit` is the unit that owns the flow or screen, or `""` when none
   does.
-- **The renders of the last round are kept whatever the ux verdict**, copied per *Keep the renders* above. So a
-  person can see, with `/vwf:mockups renders`, what a residual finding looks like.

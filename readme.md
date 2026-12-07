@@ -243,7 +243,10 @@ pass to `claude plugin install`.
 `/vwf:` commands covering the whole arc: shape a bare repo — or a whole
 multi-repo product in one run — into the standard layout, onboard it, pin the
 outcome contract, model the system, sweep a whole-product blueprint to complete
-coverage, plan one slice as a reviewable diff, execute it and land it per the
+coverage, design the screens and the design system in Claude Design with
+`/vwf:design` at any point after the model — the design synced with the
+contract item by item, and `/vwf:plan` halting a UI flow whose design does not
+match — plan one slice as a reviewable diff, execute it and land it per the
 consent the plan recorded, verify the deploy, and route what production teaches
 you back to the document that fixes it. It carries [cross-session
 memory](https://claude-plugins.virajp.dev/plugins/vwf/#memory) as plain files
@@ -315,7 +318,7 @@ your editor already draws: a product commits which tools it picked, and each
 person's machine gets the servers when they run `/vwf:setup`. The servers are
 bootstrap's — stackgen takes them as `bootstrap lsp --json` prints them, each
 with an extension map, so one never starts in a repo with no matching files —
-and the same local plugin holds the design tools your projects name. **MCP
+**MCP
 servers are yours**: stackgen installs none.
 A pack that needs one names it, what it is for and its official install page in
 a `## MCP servers` section of its `conventions.md`; when a skill needs it and it
@@ -349,19 +352,14 @@ written to the `claude` tool's values with `bootstrap config set`, and
 repo builds with — is found by bootstrap's task, or set by the repo in
 `.config/mise/conf.d/zz-repo/`. Language manifests and CI workflow files stay
 outside that fence: they declare what the project *is*, and no pack decides
-either. The packs, bundles, tool knowledge, design tools and kinds that ship are
+either. The packs, bundles, tool knowledge and kinds that ship are
 inventoried in [`stacks/inventory.md`](plugins/stackgen/stacks/inventory.md),
 generated from the tree itself. The newest kind is `stylesheet`, the one that
-answers vwf's seventh axis — how a web
+answers vwf's stylesheet axis — how a web
 frontend's styles are authored, with `tailwindcss`, `stylex` and `plain-css`
 filling it and the design system's tokens staying the contract each of them
-realizes. The newest **design tool** is the terminal itself — `claude-code`,
-installed with the other design tools into the local plugin: the design
-system, the logo and a flow's screens are authored in session, with vwf's own
-design-system doctrine and no third-party plugin, into a
-committed `docs/design/<project>/` that vwf imports like any hosted canvas, and
-reviewed in a browser served from the repo on loopback — you click, comment,
-press Done, and the session applies the comments. stackgen is now the only stack
+realizes. stackgen ships no design tool: vwf designs in Claude Design alone,
+through `/vwf:design`. stackgen is now the only stack
 plugin: its packs are the covered path, its generator the uncovered tail. A
 `vwf` dependency, because vwf's stack menu is the union of what the installed
 stack plugins offer — with none present it comes back empty, and the axes carry

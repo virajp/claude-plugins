@@ -97,11 +97,11 @@ Read the repo's `.claude/stackgen/lock.yaml`. A row
 and design tools, and those kinds are gone. When the lockfile holds any such
 row, setup offers, before anything else in that repo, one consent naming each
 row, and on a yes invokes `/stackgen:stackgen-sync` in that repo, whose
-one-time conversion turns tool-pack rows into tool rows, moves a design tool
-into `vwf-tools` and removes addon rows. The conversion takes no consent line
-of its own, so this one is its gate; anything else the sync offers is on the
-sync's own consent lines, and setup adds none. A lockfile with no such row
-asks nothing, and a decline stops that repo's pass.
+one-time conversion turns tool-pack rows into tool rows, removes design-tool
+rows and every design tool from `vwf-tools`, and removes addon rows. The
+conversion takes no consent line of its own, so this one is its gate; anything
+else the sync offers is on the sync's own consent lines, and setup adds none. A
+lockfile with no such row asks nothing, and a decline stops that repo's pass.
 
 ## Build the landing list
 
@@ -182,7 +182,8 @@ own.** The adapter lands one set and takes one commit per slug — that rule is
 the adapter's and this pass does not change it. Setup does not batch two slugs
 into one gate, and does not present a plan of its own in front of the
 adapter's. The adapter materializes the bundle's packs, its tool knowledge,
-the LSP servers and the design tool, on that same consent gate.
+and the LSP servers, on that same consent gate. No design tool is installed
+in `vwf-tools`: vwf designs in Claude Design alone.
 
 ## Record the payload's OS map
 
@@ -199,8 +200,10 @@ the stack block's other keys record what the template is:
   generic canvas frame — and an empty map after the filter is not written
   either;
 - **an existing `stack.os` is replaced** with what the payload says, since it
-  is the template's fact, not a choice anyone made — a person who wants other
-  frames sets the list form of `design.viewports` instead, which outranks it.
+  is the template's fact, not a choice anyone made. `design.viewports` sets
+  frame sizes only and never outranks it: the OS list is the vwf standard's
+  (`${CLAUDE_PLUGIN_ROOT}/assets/claude-design.md`, The frame table), which
+  reads this key for every device platform but `mobile` and `auto`.
 
 It runs for each entry this pass lands, from the payload the landing returns,
 and on **every** run for a project-axis pin already materialized whose

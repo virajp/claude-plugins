@@ -9,10 +9,9 @@ extract, a template that does not cover its project's platforms, the vwf
 plugin installed at no scope). A project no bootstrap language tool links, a
 registry project with no `repo.projects.<name>` entry in bootstrap, a bundle
 tool not selected or not linked, a materialized entry with no `tools:` key and
-an LSP server missing from `vwf-tools` (§3), and a design tool with no
-reference in `vwf-tools` and a lockfile row of a retired pack kind (§5), and
-an `lsp-check` row of `code:lsp:check` (§3) are each a **degraded** row, never
-blocking.
+an LSP server missing from `vwf-tools` (§3), a lockfile row of a retired pack
+kind (§5), and an `lsp-check` row of `code:lsp:check` (§3) are each a
+**degraded** row, never blocking.
 
 **These checks are one script.** The findings `/vwf:execute` stops on —
 pinned not materialized (§3), a `custom` pin, template platform coverage, the
@@ -203,24 +202,26 @@ the truth and the config is what needs updating.
 
 ## 5. Repo tooling
 
-**The seven stack axes.** Since format 19 a stack is composed from independent
-axes — `project`, `backing`, `deploy`, `repo`, `design`, `cicd`, and since
+**The six stack axes.** Since format 19 a stack is composed from independent
+axes — `project`, `backing`, `deploy`, `repo`, `cicd`, and since
 `config_format` 19 `stylesheet` (`assets/stack-adapter.md` holds the enum) —
 and every one but `repo` is **per project** (the three technology axes since
 format 13). Check each pin resolves to a template an installed stack plugin
 actually offers: `projects.<name>.stack.template` (project axis), each entry of
 `projects.<name>.stack.services`, `projects.<name>.stack.deploy`,
-`repo.stack.template`, the `projects.<name>.design` and `projects.<name>.cicd`
-pins, whose slug is the config value itself, and `projects.<name>.stylesheet`,
+`repo.stack.template`, the `projects.<name>.cicd` pin, whose slug is the
+config value itself, and `projects.<name>.stylesheet`,
 whose slug is likewise the config value and which is **required only for a
 project declaring a `site` or a `webapp` platform** — on any other project the
 key's absence is correct and is not a finding. A pin naming a template that
 isn't there is **drift** — usually a template renamed under the user's feet, or
 a stack plugin that was never installed. A pin naming a tool the stack plugin
 removed is the same **drift**, never blocking, remedy `/vwf:setup`, whose
-format step re-pins or removes it: a `design:` pin to
-claude-design — re-pin to claude-code, lovable or stitch with `/vwf:setup`. An
-axis reading
+format step re-pins or removes it. There is no design axis since
+`config_format` 30: a config still holding a `projects.<name>.design` key is
+`29` drift, reported by the format check as `config_format` 29 against 30,
+remedy `/vwf:setup`, whose `29 → 30` step removes it — never a design-tool
+row. An axis reading
 `unresolved` is not a pin: report the degradation above and resolve nothing. A
 **`custom` pin is
 `13` drift and blocking** (`checks.mjs` row `custom-pin`): the value was
@@ -241,11 +242,9 @@ a `template` and a `deploy`. On the two list axes *answered* means a
 list of slugs **or** `[]` — an absent key and an empty list mean different
 things (nobody decided, versus decided: none). A bare `unresolved` on any axis
 is **not** answered, and is the degradation above rather than this finding: the
-key is present and names the gap out loud, which is the whole difference. A
-project declaring a **screen platform** additionally needs `design`,
-without which the design adapter halts at import time; every project needs
-`cicd`, without which no CI system is pinned and the pipeline generator has
-to ask on every run. Report each as
+key is present and names the gap out loud, which is the whole difference.
+Every project needs `cicd`, without which no CI system is pinned and the
+pipeline generator has to ask on every run. Report each as
 drift naming the project and the axis, and nudge `/vwf:architecture` — never
 guess a value, and never copy one project's answer onto another, which is
 exactly the product-wide assumption format 13 removed. A config still carrying a
@@ -270,21 +269,11 @@ The `vwf-tools` manifest has three more rows, each **drift**, remedied by
   `/vwf:setup` is what offers it again (stackgen migrates it). The row says what
   the wait costs: until then the repo's LSP servers land nowhere.
 
-**A design tool is in `vwf-tools`** (`checks.mjs` row `design-tool`). A
-project's `design` pin names a design tool, and the vwf design wrappers call
-the `vwf-tools` role skills with the project's name; each role follows that
-tool's reference in its own folder. For each project in scope whose `design`
-is a slug, `~/.claude/plugins/local/vwf-tools/skills/<role>/references/<tool>.md`
-must exist for each of the three roles — `design-import-screens`,
-`design-import-design-system` and `design-import-conversations`. A tool
-missing any is one **degraded** row naming the project, the tool and the roles
-that lack it, remedy `/vwf:setup`, whose materialize pass installs it. A
-`design` reading `unresolved` is not checked.
-
 **A lockfile row of a retired pack kind** (`checks.mjs` row `old-pack-row`).
 The `language`, `package-manager`, `toolchain-gate`, `design-tool` and `addon`
-packs are retired: their knowledge is a tool entry or a design tool now, and
-an `addon` row is an old lock row of the retired addon axis. In each repo
+packs are retired: their knowledge is a tool entry now, a `design-tool` row
+is a retired design tool (vwf designs in Claude Design alone), and an `addon`
+row is an old lock row of the retired addon axis. In each repo
 that holds a project in scope, and in the base always, an `entries:` row of
 `.claude/stackgen/lock.yaml` whose `source:` is `pack/<kind>/<slug>@<version>`
 for one of those kinds is a row awaiting conversion: one **degraded** row per
@@ -381,11 +370,17 @@ scalar `<W>x<H>` with two positive integers or the **list** form,
 `[ { os: <os>, size: <W>x<H> } ]`. For a list, check each entry: that `os` is a
 token named for that platform by the OS vocabulary in
 `${CLAUDE_PLUGIN_ROOT}/assets/standard-flows.md`, and that `size`, when
-present, is `<W>x<H>` with two positive integers. Each miss is a **finding**
-naming the key, or the list entry, and saying it is ignored — never blocking: a
-stale override costs one canvas drawn at the default size, and the screens
-skill skips any entry it cannot use, reading the rest of the list. An absent
-`design.viewports` block is correct, not drift.
+present, is `<W>x<H>` with two positive integers. The key sets sizes only,
+never the OS list, which is the vwf standard's
+(`${CLAUDE_PLUGIN_ROOT}/assets/claude-design.md`, The frame table): `mobile`
+always `ios`, `android`; `auto` always `carplay`, `androidauto`; every other
+device platform `projects.<name>.stack.os.<platform>`. A list entry whose `os`
+is not in that OS list, and a list that leaves out an OS of that list, are
+findings too. Each miss is a **finding** naming the key, or the list entry, or
+the OS left out, and saying the entry is ignored and the OS list unchanged —
+never blocking: a stale override costs one frame drawn at the table's size,
+and `/vwf:design` skips any entry it cannot use, reading the rest of the list.
+An absent `design.viewports` block is correct, not drift.
 
 **A recorded OS map must name something real.** `/vwf:setup` copies a
 project-axis template's `os:` map into `projects.<name>.stack.os` (the key is

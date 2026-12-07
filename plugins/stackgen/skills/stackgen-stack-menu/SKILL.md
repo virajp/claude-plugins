@@ -1,9 +1,9 @@
 ---
 name: stackgen-stack-menu
 description: Return the stack options the stackgen plugin offers — its shipped
-  bundles, the repo's own bundles and the design tools, plus the one open
-  entry, compose-a-bundle — as a vwf menu payload; and, as `compose:`, write
-  a repo bundle. Invoked by /vwf:architecture and
+  bundles and the repo's own bundles, plus the one open entry,
+  compose-a-bundle — as a vwf menu payload; and, as `compose:`, write a repo
+  bundle. Invoked by /vwf:architecture and
   /vwf:setup when `stackgen` is listed in the config's `stacks:` — not a
   general-purpose skill.
 argument-hint: "[compose:]"
@@ -63,14 +63,7 @@ Called with `compose:`, it writes one repo bundle instead
    platforms, not this skill's. Two overlapping on a platform is the
    checker's to refuse, not this skill's to resolve. A repo bundle never
    carries the key.
-2. **The design tools.** List the folders of
-   `${CLAUDE_PLUGIN_ROOT}/design-tools/` that hold a `tool.yaml` — the
-   `skills/` folder beside them is the three generic role skills, not a
-   tool. **Each is one `design`-axis entry**: the folder name is the slug,
-   and the token `projects.<name>.design` holds; `name` and `summary` come
-   from its `tool.yaml`. No design entry carries `default: true` or a
-   `kind`.
-3. Return the payload below. The `compose` block is present on **every**
+2. Return the payload below. The `compose` block is present on **every**
    answer — it is the open entry, and it is what makes an empty bundle list
    read as a decision rather than a fault.
 
@@ -86,11 +79,11 @@ note: Bundles listed here are curated and their packs copied verbatim. Any
   by review and your consent) directly into the repo's committed .claude/
   tree.
 templates:
-  - slug: <bundle filename without .md, or design-tool folder name>
-    axis: <bundle frontmatter axis, or design>
-    kind: <bundle frontmatter kind> # assets/kinds.md — bundles only
+  - slug: <bundle filename without .md>
+    axis: <bundle frontmatter axis>
+    kind: <bundle frontmatter kind> # assets/kinds.md
     platforms: [ <platform> ] # project axis only
-    tools: [ <bootstrap tool name> ] # bundles only — the bundle's tools:, [] when none
+    tools: [ <bootstrap tool name> ] # the bundle's tools:, [] when none
     name: <display name>
     summary: <one line>
     default: true # only when the bundle frontmatter carries it — omitted otherwise
@@ -119,8 +112,8 @@ It is a `kinds.md` kind regardless, and may be added here once the
 condition above stops holding.
 
 **If no bundle exists** — `stacks/bundles/` and the repo's bundles both
-empty — **return the bundle entries as none**, with the design tools, the
-same `note` and the `compose` block — the open entry is what
+empty — **return the bundle entries as none**, with the same `note` and
+the `compose` block — the open entry is what
 makes an empty list read as a decision rather than a fault.
 
 **The `stylesheet` axis answers like every other axis, and filters on
@@ -132,9 +125,6 @@ and **that condition is vwf's, not this skill's**: filtering here would mean
 reading the registry, which the rules below forbid, and for exactly this
 reason — a menu that varied by project would be a second place for the
 platform condition to live, and two places for one rule is how they disagree.
-
-**The `compose` block's `axes` leave `design` out on purpose**: a design
-tool is one this plugin ships, not a technology to research.
 
 **A bundle whose packs are partly `@generated` is listed normally**, with
 no warning and no asterisk. Mixing copied and generated components is the

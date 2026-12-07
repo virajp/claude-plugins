@@ -45,7 +45,7 @@ metadata:
   archetype: workflow
   subtype: cloud-service
   depends-on: [ plan-management, git-workflow ]
-  implements: stackgen/design-import-screens@1
+  implements: stackgen/ux-gate@1
   deprecated: true
 ```
 

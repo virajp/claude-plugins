@@ -1,0 +1,16 @@
+# Security review — branch delta 43cc9992..HEAD
+
+No high-confidence vulnerabilities found.
+
+## Scope reviewed
+
+The executable files this branch touches:
+
+- plugins/stackgen/design-tools/claude-code/skills/design-session/scripts/serve.mjs: deleted outright (464 lines). This removes a local HTTP server, so the attack surface goes down.
+- plugins/vwf/skills/doctor/scripts/lib/stack.mjs: the `design` axis was dropped, leaving `PROJECT_AXES = ["cicd", "stylesheet"]`. No new input handling, exec or file paths.
+- scripts/src/check.ts: repo-only checker logic. It removes the design-tool rules, walks `plugins/*/tools` with `relative()`/`isLandedPath`, and adds an exception set for the `mcp__claude-artifacts__` prefix plus a fixed `ENUMERATION_WINDOW`. These are static string checks over the repo's own authored tree: no shell or eval, and no untrusted input.
+- scripts/src/inventory.ts: the generator stops counting design tools and only changes markdown output strings.
+- scripts/src/*.test.ts: test files, which the exclusions leave out.
+- tool.yaml files, plugin.json, marketplace.json, registry.yaml and the plan index.json: data and manifest changes with no executable effect.
+
+The branch changes nothing under .github/workflows/ or .config/mise/tasks/. The review found no secrets, no command or path injection, and no unsafe deserialization. The remaining changes are markdown documentation, which the review rules exclude.

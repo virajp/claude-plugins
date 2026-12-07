@@ -24,3 +24,7 @@ Related points the plan closed, so a reader does not search for them:
   public API: Galaxy Edge SDK support ended 2023-12-05, the S Pen Remote SDK
   needs a Note-series device, DeX detection uses hidden APIs, and OnePlus has
   no public SDK.
+
+Superseded by plan
+[`2026-12-06-claude-design-only`](../decisions/2026-12-06-claude-design-only.md),
+which removes mockups and every design tool but Claude Design.

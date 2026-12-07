@@ -6,9 +6,11 @@ flow that owns the journey a screen belongs to (see the
 flow, its **home** journey; another flow that touches the screen links the home
 flow's row rather than redefining it. The product-wide visual and interaction
 *language* — tokens, typography, spacing, motion, accessibility standard, global
-component behaviors — lives in the **design system**
-(`docs/blueprint/design-system.md`, authored by `/vwf:design-system`). Reference
-it; never re-decide visual language per screen.
+component behaviors — lives in the **design system** (the Design System
+artifact `docs/blueprint/design-system.md` points to, authored by
+`/vwf:design system`). Reference it; never re-decide visual language per
+screen. The contract pins **what** a screen holds — its components and its
+states; **how** it looks and behaves is the design's, in Claude Design.
 
 Pin per screen / surface (each has more than one reasonable answer):
 
@@ -20,11 +22,11 @@ Pin per screen / surface (each has more than one reasonable answer):
 - **State UX** — loading, empty (first-run vs no-results), error (placement +
   how the user recovers), success, partial/pending. **Error and empty are
   mandatory pins for every screen** (or an explicit `n/a — <why>`): the sad
-  paths are contract, not optional variants — they are what the blueprint flow
-  pass renders for visual review and `/vwf:mockups` draws. Pin equally the
+  paths are contract, not optional variants. Pin equally the
   **conditional product states** the screen genuinely has — not sad paths but
   states of the product (empty data, an entity lifecycle-state variant): on the
-  canvas each pinned sad and conditional state becomes a tweak on its screen.
+  canvas each pinned sad and conditional state is a value of its board's
+  `state` tweak.
   Use the design system's global state patterns; record only deviations.
 - **Form UX** — field order, validation timing (on-blur vs on-submit), inline
   error placement, required indicators, autosave vs explicit save.
@@ -34,7 +36,8 @@ Pin per screen / surface (each has more than one reasonable answer):
   validates), what activating it does (the operation called or the coded screen
   reached), and its content where the wording is a product decision. Recorded as
   the screen's **Components block** (format 12) under the Screens table, headed
-  by the row's code; `/vwf:screens prompt` transcribes it into the design brief.
+  by the row's code; `/vwf:design` builds the board from it and checks it is
+  present on the canvas.
   Kinds and behavior only — the component library and styling stay realization.
 - **Feedback & realtime** — toast/banner/progress choice; whether data updates
   live or on refresh (the UX expectation, not the transport).

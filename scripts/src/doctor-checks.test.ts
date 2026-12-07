@@ -705,42 +705,13 @@ describe("single repo", () => {
     });
   });
 
-  describe("design tools (D8)", () => {
-    const reference = (role: string) => {
-      const dir = join(root, ".claude", "plugins", "local", "vwf-tools", "skills", role, "references");
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, "lumen-draw.md"), "invented\n");
-    };
-
-    beforeEach(() => {
+  describe("design (config_format 30)", () => {
+    it("a leftover projects.<p>.design key yields no design row", () => {
       edit(config(), "    cicd: lumen-ci\n", "    cicd: lumen-ci\n    design: lumen-draw\n");
-    });
-
-    it("a design tool with no vwf-tools reference is degraded, naming the roles", () => {
-      reference("design-import-screens");
       const r = checks(base);
       expect(r.status).toBe(0);
-      expect(find(r.json, "design-tool")).toEqual([
-        expect.objectContaining({
-          severity: "degraded",
-          project: "orbit-api",
-          subject: "lumen-draw",
-          remedy: "/vwf:setup",
-        }),
-      ]);
-      expect(find(r.json, "design-tool")[0].message).toContain(
-        "design-import-design-system, design-import-conversations",
-      );
-    });
-
-    it("all three references is no finding", () => {
-      ["design-import-screens", "design-import-design-system", "design-import-conversations"].forEach(reference);
-      expect(checks(base).json.findings).toEqual([]);
-    });
-
-    it("an unresolved design pin is not checked", () => {
-      edit(config(), "design: lumen-draw", "design: unresolved");
-      expect(find(checks(base).json, "design-tool")).toEqual([]);
+      expect(find(r.json, "design-tool")).toEqual([]);
+      expect(r.json.findings).toEqual([]);
     });
   });
 

@@ -104,7 +104,7 @@ These rules hold on every run. `execute-stages.md` below means
   - Everything that still wants a person is `open`. A run writes three kinds: an unanswered
     question, its `text` starting `QUESTION Q<n>: `, and a stop answer, its `text` starting
     `STOPPED: `, per [questions.md](questions.md); and a recorded fact of the run — no harness,
-    no capture, a coverage short of target, a failed render copy — which stays an `open` gap in
+    no capture, a coverage short of target — which stays an `open` gap in
     its usual text form and is not asked.
   - Only the `open` entries are the gap list: the count, the archive rule and the
     reconciliation read them alone.
@@ -196,8 +196,7 @@ The plan is approved and every ruling it could carry is in the folder. The run d
 - ask before the claim or the landing row;
 - ask about a missing LSP server;
 - ask about a point the folder or the rules settle — the run asks only where the plan is silent,
-  per [questions.md](questions.md);
-- ask before it copies the ux renders into the main checkout's scratchpad.
+  per [questions.md](questions.md).
 
 A unit's open point is asked, and the run continues meanwhile: the unit ends its turn with its
 `QUESTION` lines, the orchestrator asks the user one question at a time, records the answer in the

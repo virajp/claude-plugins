@@ -34,10 +34,10 @@ claude plugin install vwf@virajp-plugins
 One name is the whole list: `stackgen` is a vwf dependency and arrives with it
 at the same scope. `stackgen` is what supplies every bundle Relay will pin — the
 project-axis template with its TypeScript language doctrine, Postgres on the
-backing axis, and the design tool that answers the design imports. vwf
-ships no stack templates of its own, so without `stackgen` the stack menus come
-back empty and, with no design tool materialized, `/vwf:design-system` cannot
-run at all. Scopes and upgrades:
+backing axis. vwf ships no stack templates of its own, so without `stackgen`
+the stack menus come back empty. The design needs no plugin at all: vwf designs
+in Claude Design, through the claude-artifacts tools the Claude host provides.
+Scopes and upgrades:
 [the installer CLI](../../installer/usage.md#installing-plugins).
 
 **Then run `/vwf:doctor`.** Nothing is checked at install time, so doctor is
@@ -174,8 +174,8 @@ Relay's round of corrections:
 - **Topology** — proposed `repo`, accepted. One codebase, one release cadence.
 - **Projects** — one, named `relay`.
 - **Platforms** — `[service, webapp]`. A screen platform is never assumed, so
-  `webapp` is confirmed explicitly; confirming it is what makes the design
-  system mandatory.
+  `webapp` is confirmed explicitly; confirming it is what gives Relay screens
+  to design.
 - **Capabilities** — task ownership implies accounts, so the auth capability
   goes on the registry entry. That decision reappears in the blueprint as a
   mandate.
@@ -186,7 +186,7 @@ project axis (it is the template that serves `service` and `webapp` from one
 codebase), `postgres` on the backing axis and `container-generic` on the deploy
 axis, both from `stackgen`. The repo axis is answered once for the checkout
 rather than per project. Because `relay` declares `webapp`, one more round
-follows its design round — the **stylesheet** axis, where Relay pins
+follows — the **stylesheet** axis, where Relay pins
 `tailwindcss`; a project declaring neither `site` nor `webapp` is never asked.
 What each axis means and why they never merge:
 [stack templates](../../plugins/vwf.md#stack-templates).
@@ -201,26 +201,28 @@ Output: `docs/blueprint/registry.yaml` (authoritative) and
 plus the stack block in `.config/vwf.yaml`. This is the one doc that names
 technologies — see [`/vwf:architecture`](../../plugins/vwf.md#vwfarchitecture).
 
-### /vwf:design-system
+### /vwf:design
 
 ```text
-/vwf:design-system
+/vwf:design system
 ```
 
-Relay declared `webapp`, so the design system is a foundation, not an option:
-the blueprint will halt on the first flow with screens until it exists. The
-command is **import-only** — the design tool configured for the project authors
-the visual language, and vwf distills what it returns into
-`docs/blueprint/design-system.md` as the offline contract the reviewers, the
-coder and the execute UX gate read without a network. It elicits only what a
-canvas never decides, such as the accessibility conformance target; Relay
-answers WCAG 2.2 AA.
+Relay declared `webapp`, so it has screens to design — but design is **outside
+the chain**: nothing in the blueprint waits on it, and you run it whenever you
+are ready, before, during or after the blueprint. The first run asks one
+question: build a new Design System artifact in Claude Design, or paste the URL
+of one you already made with Claude. Relay's team builds one; vwf generates it
+from the `design-system-authoring` doctrine and `product.md`, asks only what
+they leave open — such as the accessibility conformance target, where Relay
+answers WCAG 2.2 AA — and writes `docs/blueprint/design-system.md` as a pointer
+to the artifact, which the reviewers, the coder and the execute UX gate read.
 
-Relay's team picks a stock design system in their tool, imports it, and moves
-on. If you want to design Relay's screens on a canvas rather than review vwf's
-contract-derived renders, that whole loop — briefs out, design, import back — is
-its own guide: [design a UI with a design tool](./ui-with-design-tool.md).
-Reference: [`/vwf:design-system`](../../plugins/vwf.md#vwfdesign-system).
+A flow's screens are designed the same way, with `/vwf:design <flow>`, which
+builds the flow's boards on a canvas or syncs them with the contract item by
+item. `/vwf:plan` halts a UI flow whose design does not match its contract.
+That whole loop is its own guide:
+[design a UI in Claude Design](./ui-with-design-tool.md). Reference:
+[`/vwf:design`](../../plugins/vwf.md#vwfdesign).
 
 ### /vwf:blueprint
 
@@ -249,11 +251,9 @@ Each flow then derives what it stands on: the `task`, `team` and `user` entities
 with their `schema.yaml` data models, the operations in
 `apis/relay.openapi.yaml`, the catalog rows, the ER diagram.
 
-Two gates run per doc — a completeness reviewer and, where screens changed, a
-render-and-review pass that writes static HTML mockups at their production
-routes in the gitignored `docs/scratchpad/` tree, checks every link, and serves
-each platform at one local URL where you click through the connected screens and
-leave comments that come back as proposed changes. Relay's reviewer bounced
+A completeness reviewer gates each doc; a flow's screens are pinned as
+contract — codes, components, states — and their look is left to the design.
+Relay's reviewer bounced
 `120-team-board` once for a filter whose empty state nobody had pinned.
 
 When the worklist empties, the coherence reviewer walks every flow end to end
@@ -484,13 +484,13 @@ is enforced.
 
 - **Setup halts on a blocking `/vwf:doctor` finding.**
   [`/vwf:setup`](../../plugins/vwf.md#vwfsetup)
-- **Blueprint halts without `product.md`**, and again on the first flow with
-  screens if the design system does not exist yet.
+- **Blueprint halts without `product.md`**.
   [`/vwf:blueprint`](../../plugins/vwf.md#vwfblueprint)
-- **Design-system halts with no registry**, since it has nothing to check a UI
-  project against. [`/vwf:design-system`](../../plugins/vwf.md#vwfdesign-system)
-- **Plan halts unless the blueprint coverage stamp reads complete**, and on any
-  blocking doctor finding across the chain's projects.
+- **Design halts with no registry**, since it has nothing to design against.
+  [`/vwf:design`](../../plugins/vwf.md#vwfdesign)
+- **Plan halts unless the blueprint coverage stamp reads complete**, on any
+  blocking doctor finding across the chain's projects, and on a UI flow whose
+  Claude Design boards do not match its contract.
   [`/vwf:plan`](../../plugins/vwf.md#vwfplan)
 - **Execute halts on a plan whose prerequisites have not landed.**
   [`/vwf:execute`](../../plugins/vwf.md#vwfexecute)

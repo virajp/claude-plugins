@@ -2,8 +2,7 @@
 
 The tier-3 target — how stackgen actually writes and registers
 `~/.claude/plugins/local/vwf-tools/`, the one local plugin that holds every
-LSP server this machine's repos materialized and the design tools their
-projects name — nothing else. The
+LSP server this machine's repos materialized — nothing else. The
 **contract** (why it exists, the consent tier, the lockfile key) is
 `${CLAUDE_PLUGIN_ROOT}/assets/output-tree.md`; the host rules a declaration
 must satisfy are `${CLAUDE_PLUGIN_ROOT}/assets/artifact-doctrine.md` §5.
@@ -19,12 +18,11 @@ lockfile block and nothing else — say that at the gate, every time.
 
 ## What lands here
 
-Two things, and both are the machine's, never the repo's:
+One thing, and it is the machine's, never the repo's:
 
-| Source                                   | Lands in                           | Consent |
-| ---------------------------------------- | ---------------------------------- | ------- |
-| `data.servers` of `bootstrap lsp --json` | the manifest's `lspServers`        | tier 3  |
-| a design tool a project's `design` names | `skills/` beside `.claude-plugin/` | tier 3  |
+| Source                                   | Lands in                    | Consent |
+| ---------------------------------------- | --------------------------- | ------- |
+| `data.servers` of `bootstrap lsp --json` | the manifest's `lspServers` | tier 3  |
 
 **An LSP server is bootstrap's.** Run `mise x -- bootstrap lsp --json` in
 the repo; each key of `data.servers` is one server, already in Claude's
@@ -39,13 +37,6 @@ never written** — not a warning, not a default filled in. The map is the
 only thing that keeps a user-scoped declaration from starting a server in
 every repo on the machine. Halt the server and name it.
 
-**A design tool is stackgen's own files**, copied from
-`${CLAUDE_PLUGIN_ROOT}/design-tools/`: the three role skills once, as
-`skills/<role>/`; the tool's `references/<role>.md` as
-`skills/<role>/references/<tool>.md`; and the tool's own skills as
-`skills/<skill>/`. One machine runs one stackgen, so a tool's files are
-always written as this stackgen ships them.
-
 **No MCP server lands here.** The `user_mcp_servers:` key is retired, as the
 project-scoped `mcp_servers:` key that wrote a repo's `.mcp.json` was before
 it: the user owns every MCP install, and a pack that needs a server names it
@@ -57,8 +48,8 @@ left in this manifest is someone's, merged around and never rewritten, until
 
 ## The two files
 
-Both under `~/.claude/plugins/local/vwf-tools/.claude-plugin/`, with the
-design tools' `skills/` beside that folder. The path and both names are
+Both under `~/.claude/plugins/local/vwf-tools/.claude-plugin/`. The path
+and both names are
 **fixed** — never assembled from the stack pin, per
 `artifact-doctrine.md` §3.
 
@@ -69,7 +60,7 @@ design tools' `skills/` beside that folder. The path and both names are
   "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
   "name": "vwf-tools",
   "version": "0.1.0",
-  "description": "The one local plugin that holds every LSP server this machine's repos materialized and the design tools their projects name. Generated — edit the pins, not this file.",
+  "description": "The one local plugin that holds every LSP server this machine's repos materialized. Generated — edit the pins, not this file.",
   "lspServers": {}
 }
 ```
@@ -95,8 +86,7 @@ directory holding `.claude-plugin/`, not `.claude-plugin/` itself. And
 the version unset, it resolves by accident and the plugin lists as
 `0.0.0`. Keep it equal to the manifest's.
 
-**Bump both versions on every manifest change**, patch-wise — a design
-tool's files added or removed count as one. A plugin
+**Bump both versions on every manifest change**, patch-wise. A plugin
 already registered is served from what Claude read at registration time,
 so a second repo's servers land in the file and never reach a session
 until the marketplace is re-read. That is the failure mode this whole
@@ -113,23 +103,17 @@ and ask, on the same terms as the registration pair below.
 ## The claims file
 
 `~/.claude/plugins/local/vwf-tools/.claude-plugin/claims.json` maps each
-`lspServers` key, and each design tool as the key `design-tool:<tool>`, to
-the absolute paths of the repos that claim it, so one repo's removal never
-takes a server or a design tool another repo still uses. It sits inside the
+`lspServers` key to the absolute paths of the repos that claim it, so one
+repo's removal never takes a server another repo still uses. It sits inside the
 manifest folder because `vwf-tools` is the only place stackgen writes
 outside a repo.
 
 ```json
 {
   "typescript-lsp": ["/abs/path/to/repo-a", "/abs/path/to/repo-b"],
-  "kotlin-lsp": ["/abs/path/to/repo-a"],
-  "design-tool:claude-code": ["/abs/path/to/repo-a"]
+  "kotlin-lsp": ["/abs/path/to/repo-a"]
 }
 ```
-
-A repo claims a design tool while a `projects.<name>.design` value of its
-`.config/vwf.yaml` names it. The three role skills stay while any
-`design-tool:` key is claimed.
 
 - **It is written beside the manifest, in the same consented step.** A
   materialization adds this repo's path to every key this repo contributes,
@@ -148,8 +132,7 @@ A repo claims a design tool while a `projects.<name>.design` value of its
 
 Read the existing `plugin.json` if there is one; treat every key in it as
 someone's. For each `lspServers` key this repo contributes, classify it, and
-report the classification at the gate (a design tool is not classified: it
-is new or already present, and written as this stackgen ships it):
+report the classification at the gate:
 
 | State                   | Condition                                                     | Action                      |
 | ----------------------- | ------------------------------------------------------------- | --------------------------- |
@@ -181,13 +164,12 @@ each other**. Declining either leaves everything else landed.
 **1 — the manifest write.** Show the exact `lspServers` keys, each with its
 state from the table above and its full declaration as it would be written:
 `command`, `args`, the `env` keys and their values. A key and a state alone
-are not consent to a process. Show each design tool with every file it adds.
-The tier-3 consent covers LSP servers and design tools only.
+are not consent to a process. The tier-3 consent covers LSP servers only.
 Say plainly that this writes outside the repo, onto this machine, at user
 scope, that collaborators get none of it, and that a server landing in
 `vwf-tools` starts in every repo on this machine whose files match its
 extension map, not only the one that picked it. The claims file is written
-in this step. Declined → the servers and design tools are simply absent; the
+in this step. Declined → the servers are simply absent; the
 plan says so and no `local_plugin` block is written.
 
 **2 — the registration.** Print the two commands and ask. **Never run
@@ -208,13 +190,12 @@ the state could not be read.
 Declined → a valid plugin directory nobody has installed. Reprint both
 commands for later and record `registered: false`. That is a complete,
 resumable state, not a partial landing. The next materialization that
-lands an LSP server or a design tool offers the registration again.
+lands an LSP server offers the registration again.
 
 ## The lockfile block
 
 Written only when the manifest write was consented — **absent means this
-repo contributed no server**; its design-tool claims are read from its
-`.config/vwf.yaml`, never from the lockfile.
+repo contributed no server**.
 The full shape is in `${CLAUDE_PLUGIN_ROOT}/assets/output-tree.md`; two
 fields decide whether it is right:
 
@@ -237,26 +218,22 @@ reports nothing — and `/vwf:setup`'s step 26 deletes it.
 
 ## Removal — by subtraction
 
-No `local_plugin` block and no `design-tool:` claim of this repo → nothing to
-do. Otherwise:
+No `local_plugin` block → nothing to do. Otherwise:
 
 1. **Subtract.** For each key this repo gives up — an `lspServers` key this
    repo's `local_plugin.lsp_servers` names that `bootstrap lsp --json` no
-   longer lists, every such key when the whole repo leaves, a
-   `design-tool:<tool>` key whose tool no project of this repo names any
-   more, and, for [`remove:`](materializer.md#removing-a-component) alone,
-   its `local_plugin.mcp_servers` — drop this repo's path from the key's list
-   in the claims file. A server leaves `plugin.json`, and a design tool's
-   files leave `skills/`, only when no repo claims the key any more; the
-   three role skills leave with the last `design-tool:` key. A key the
-   claims file does not list is kept. Every other key stays, whoever put it
-   there.
+   longer lists, every such key when the whole repo leaves, and, for
+   [`remove:`](materializer.md#removing-a-component) alone, its
+   `local_plugin.mcp_servers` — drop this repo's path from the key's list
+   in the claims file. A server leaves `plugin.json` only when no repo
+   claims the key any more. A key the claims file does not list is kept.
+   Every other key stays, whoever put it there.
 2. **Stop unless the plugin is now empty.** A manifest still holding any
-   server, or a `skills/` folder still holding a design tool, is another
-   repo's working wiring. Rewrite it, drop the keys given up from the
-   `local_plugin` block — the block itself once it lists none — and finish.
-3. **Only when no server and no design tool remain**, print these and ask,
-   on the same terms as the registration pair:
+   server is another repo's working wiring. Rewrite it, drop the keys given
+   up from the `local_plugin` block — the block itself once it lists none —
+   and finish.
+3. **Only when no server remains**, print these and ask, on the same terms
+   as the registration pair:
 
    ```sh
    claude plugin uninstall vwf-tools@vwf-tools --scope user
@@ -279,9 +256,8 @@ case. Only that key is subtracted, by the steps above, and only this repo's
 claim on it. A key whose owners are unknown stays and is reported.
 
 **A key dropped on another machine** — this repo's path is in the claims file
-and, after a pull, its lockfile no longer names the key, or its
-`.config/vwf.yaml` no longer names the design tool. The steps above run for
-that key, behind the normal tier-3 gate, from the `reconcile-claims:` call
+and, after a pull, its lockfile no longer names the key. The steps above run
+for that key, behind the normal tier-3 gate, from the `reconcile-claims:` call
 [the materializer](materializer.md#reconciling-this-repos-claims) describes,
 which `/vwf:setup` makes once per run; there is no lockfile block to change.
 

@@ -12,7 +12,7 @@ materializer copies it into a repo's `.claude/` tree.
 
 **Every pack in the tree is authored here**, and no curated plugin stands
 behind any pack: the tree is each pack's only home. This file is the contract
-every pack, tool-knowledge entry and design tool is folded into, so an author
+every pack and tool-knowledge entry is folded into, so an author
 targets a shape the materializer already reads.
 
 ## Layout
@@ -187,26 +187,6 @@ An entry carries no `config/` tree, no `platforms:` and no toolchain fact:
 the tools' pins, tasks, test parts and servers are bootstrap's. Its landed
 files are lockfile entries of the component `tool/<slug>`.
 
-## Design tools — `design-tools/`
-
-The design adapters install into the local plugin `vwf-tools`, never into a
-repo. `design-tools/skills/` holds the three generic role skills at their
-fixed names — `design-import-screens`, `design-import-design-system`,
-`design-import-conversations` — each of which reads the named project's
-`design` value and follows that tool's reference in its own folder. Each
-tool is a folder:
-
-```text
-design-tools/<tool>/
-├── tool.yaml                 # name, summary, version
-├── conventions.md            # the tool's conventions — the design pin's payload body
-├── references/<role>.md      # one per role — lands as skills/<role>/references/<tool>.md
-└── skills/<skill>/…          # optional: a skill only this tool has
-```
-
-The folder name is the design token `projects.<name>.design` holds, and the
-menu's `design`-axis slug.
-
 ## Bundle files — the recorded composition
 
 A bundle is **one file**, `stacks/bundles/<slug>.md` — or, for a repo
@@ -269,7 +249,8 @@ one platform sees exactly one.
 It is optional and belongs to the project axis alone: a map from a platform
 in the bundle's `platforms:` list to the OS tokens it targets there, in the
 order the design canvas shows them — the first token is the primary frame
-and the `device` tweak's default. Every key must be a platform the
+and the `platform` tweak's default, and vwf's design standard sets the OS
+list a canvas shows. Every key must be a platform the
 `platforms:` list names. The tokens are vwf's OS vocabulary, one set per
 platform: `mobile` `ios` `android`; `tablet` `ios` `android`;
 `desktop` `macos` `windows` `linux`; `auto` `carplay` `androidauto`;
@@ -306,8 +287,7 @@ a language tool, with its package manager and gates as tools and its
 component; a Deploy-Bundle one `deploy-target` component alone; a CI-Bundle
 one `ci-system`, and a Stylesheet-Bundle one `stylesheet` component — the
 two **tool axes** a bundle serves, whose bundle slug is the token the
-project config already holds. The third tool axis, `design`, is served by
-the design tools, not by a bundle. No bundle directory exists anywhere: the
+project config already holds. No bundle directory exists anywhere: the
 materializer folds the resolved composition into **one**
 `.claude/stackgen/templates/<slug>.md` — the vwf payload as frontmatter,
 including the `tools:` and the `packs:` refs (`<type>/<slug>@<version>`, or

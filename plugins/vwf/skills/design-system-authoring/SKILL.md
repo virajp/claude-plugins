@@ -21,8 +21,10 @@ metadata:
 # Design System
 
 The product-wide **UX and visual language, as a contract**. It is mandatory once
-the product has a UI surface: a frontend or app project in the registry. Read
-the reference that matches the layer you are defining.
+the product has a UI surface: a frontend or app project in the registry. It
+applies to the Design System artifact's content (its `project/tokens.json` and
+`project/README.md`) as well as to `docs/blueprint/design-system.md`. Read the
+reference that matches the layer you are defining.
 
 ## Routing
 
@@ -35,9 +37,9 @@ the reference that matches the layer you are defining.
 | Defining duration and easing tokens, reduced motion    | [Motion](references/motion.md)                                           | sometimes |
 | Stating the committed accessibility standard           | [Accessibility](references/accessibility.md)                             | sometimes |
 | Defining component behaviors and anti-patterns         | [Components & anti-patterns](references/components-and-anti-patterns.md) | sometimes |
-| Writing the logo section, when a payload has `brand:`  | [Brand](references/brand.md)                                             | sometimes |
+| Writing the logo section, when the source has a brand  | [Brand](references/brand.md)                                             | sometimes |
 | Pinning CLI/TUI conventions, for platform `cli`        | [Terminal UX](references/terminal-ux.md)                                 | sometimes |
-| Passing the pre-delivery gate of the doc               | [Checklist](references/checklist.md)                                     | always    |
+| Passing the pre-delivery gate of the design system     | [Checklist](references/checklist.md)                                     | always    |
 
 ## Rules that don't wait
 
@@ -48,5 +50,5 @@ the reference that matches the layer you are defining.
 
 ## Neighbours
 
-For the elicitation and the write of `docs/blueprint/design-system.md`, see
-`/vwf:design-system`.
+For the elicitation, the Design System artifact and the write of
+`docs/blueprint/design-system.md`, see `/vwf:design system`.

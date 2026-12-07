@@ -95,7 +95,8 @@ export function check(repoRoot: string): Finding[] {
     findings.push(...checkBareMiseUse(plugin));
   }
 
-  findings.push(...checkDesignAdapters(plugins));
+  // Rule 8 (the design-adapter contract) is retired (2026-12-06, plan
+  // 2026-12-06-claude-design-only). Rule 9 onward keep their numbers.
   findings.push(...checkStackAdapters(plugins));
   findings.push(...checkBundleDefaults(plugins, readToolSnapshot(repoRoot)));
   findings.push(...checkVwfIsTechnologyFree(plugins));
@@ -579,9 +580,6 @@ function checkPackConfigTier(plugin: Plugin): Finding[] {
     }
     manifestFaults(join(plugin.root, entry, "tool.yaml"), "tool.yaml");
   }
-  for (const entry of globSync("design-tools/*", { cwd: plugin.root })) {
-    manifestFaults(join(plugin.root, entry, "tool.yaml"), "tool.yaml");
-  }
 
   const packs = globSync("stacks/*/*", { cwd: plugin.root });
   for (const pack of packs) {
@@ -712,9 +710,8 @@ function* filesUnder(dir: string): Generator<string> {
  * they outnumber the plugin's own, they are the documents that actually land in
  * a user's repo — where the host reading them is not this one — and until this
  * widened not one of them had ever been parsed. So are the skills of a tool
- * entry under `tools/` and of `design-tools/`, which land the same way. A
- * pack's `rules/*.md` is left out: frontmatter there is optional, so absence
- * is not a fault.
+ * entry under `tools/`, which land the same way. A pack's `rules/*.md` is
+ * left out: frontmatter there is optional, so absence is not a fault.
  */
 function checkFrontmatterYaml(plugin: Plugin): Finding[] {
   const findings: Finding[] = [];
@@ -742,18 +739,16 @@ function checkFrontmatterYaml(plugin: Plugin): Finding[] {
 }
 
 /**
- * A pack's skills and agents, a tool entry's skills and a design tool's
- * skills, which the reader's plugin-root globs miss.
+ * A pack's skills and agents and a tool entry's skills, which the reader's
+ * plugin-root globs miss.
  */
 const PACK_SKILL_RE = /^stacks\/[^/]+\/[^/]+\/skills\/[^/]+\/SKILL\.md$/;
 const PACK_AGENT_RE = /^stacks\/[^/]+\/[^/]+\/agents\/[^/]+\.md$/;
 const TOOL_SKILL_RE = /^tools\/[^/]+\/skills\/[^/]+\/SKILL\.md$/;
-const DESIGN_TOOL_SKILL_RE = /^design-tools\/(?:[^/]+\/)?skills\/[^/]+\/SKILL\.md$/;
 const LANDED_DOC_RES = [
   PACK_SKILL_RE,
   PACK_AGENT_RE,
   TOOL_SKILL_RE,
-  DESIGN_TOOL_SKILL_RE,
 ];
 
 /** Every document in a plugin whose frontmatter a host parses. */
@@ -852,8 +847,7 @@ function outside(root: string, path: string): boolean {
  * `conventions.md` — like a bundle's body — lands as the body of
  * `.claude/stackgen/templates/<slug>.md`, and the materializer's only mutation
  * is the `p/_project/` -> `p/<id>/` rename. Nothing else is rewritten. A tool
- * entry under `tools/` lands the same tiers and its `conventions.md`, and every
- * file under `design-tools/` but a `tool.yaml` installs into `vwf-tools`.
+ * entry under `tools/` lands the same tiers and its `conventions.md`.
  */
 const LANDED_TIERS = [
   "skills",
@@ -1008,10 +1002,6 @@ function isLandedPath(path: string): boolean {
       ? tier === "conventions.md"
       : LANDED_TIERS.includes(tier);
   }
-  if (parts[0] === "design-tools") {
-    // Everything installs into vwf-tools but a tool's own manifest.
-    return parts.length > 2 && parts[parts.length - 1] !== "tool.yaml";
-  }
   const [stacks, type, slug, tier] = parts;
   if (stacks !== "stacks" || type === undefined || slug === undefined) {
     return false;
@@ -1038,12 +1028,10 @@ function* landedFiles(plugin: Plugin): Generator<LandedFile> {
       yield { path: relative(plugin.root, found), absolute: found };
     }
   }
-  for (const tree of ["tools", "design-tools"]) {
-    for (const found of filesUnder(join(plugin.root, tree))) {
-      const path = relative(plugin.root, found).split(sep).join("/");
-      if (isLandedPath(path)) {
-        yield { path, absolute: found };
-      }
+  for (const found of filesUnder(join(plugin.root, "tools"))) {
+    const path = relative(plugin.root, found).split(sep).join("/");
+    if (isLandedPath(path)) {
+      yield { path, absolute: found };
     }
   }
   for (const pack of globSync("stacks/*/*", { cwd: plugin.root })) {
@@ -1145,17 +1133,6 @@ function landingRootOf(path: string): string | null {
       ? parts.slice(0, 3).join("/")
       : null;
   }
-  // design-tools/skills/<role>/… and design-tools/<tool>/skills/<skill>/…
-  // land as skill directories in vwf-tools; a tool's reference lands inside
-  // another skill's folder, so it has no tree of its own to climb within.
-  if (parts[0] === "design-tools") {
-    if (parts[1] === "skills" && parts.length > 3) {
-      return parts.slice(0, 2).join("/");
-    }
-    return parts[2] === "skills" && parts.length > 4
-      ? parts.slice(0, 3).join("/")
-      : null;
-  }
   return parts[3] === "skills" && parts.length > 5
     ? parts.slice(0, 4).join("/")
     : null;
@@ -1222,107 +1199,15 @@ function checkAgentReferences(plugin: Plugin): Finding[] {
   return findings;
 }
 
-/** The three role skills vwf's design adapter delegates to, by fixed name. */
-const DESIGN_ROLES = [
-  "design-import-screens",
-  "design-import-design-system",
-  "design-import-conversations",
-] as const;
-
-/**
- * The design-adapter contract, on the materialized side.
- *
- * vwf calls three fixed skill names, which in turn delegate to three more fixed
- * names — the generic role skills under `design-tools/skills/`, which install
- * into `vwf-tools` and read the named project's tool reference. Every way of
- * getting that second hop wrong fails silently. A missing skill imports
- * nothing and reports no error; a skill carrying `disable-model-invocation: true`
- * is removed from the model's context altogether, so it cannot be invoked
- * programmatically and the import returns an empty payload that reads exactly
- * like a design nobody authored. And a tool folder missing one role's
- * reference leaves that role skill nothing to follow for that tool. Static
- * checking is the only place any of these is catchable.
- *
- * So a plugin shipping a `design-tools/` tree ships the three role skills, each
- * at the explicit `disable-model-invocation: false` — asserting the literal
- * absence of `true` would also pass a file that says nothing — and every
- * `design-tools/<tool>/` folder carries `tool.yaml`, `conventions.md` and one
- * `references/<role>.md` per role. Tools are discovered from the file list, so
- * adding one extends the rule without touching it.
- */
-function checkDesignAdapters(plugins: readonly Plugin[]): Finding[] {
-  const findings: Finding[] = [];
-
-  for (const plugin of plugins) {
-    const paths = new Set(plugin.files.map((file) => file.path));
-    const tree = [...paths].filter((path) => path.startsWith("design-tools/"));
-    if (tree.length === 0) {
-      continue;
-    }
-
-    for (const role of DESIGN_ROLES) {
-      const wanted = `design-tools/skills/${role}/SKILL.md`;
-      const file = plugin.files.find((entry) => entry.path === wanted);
-      if (file === undefined) {
-        findings.push({
-          scope: `${plugin.dir}:design-tools`,
-          message: `design-tools is missing its "${role}" skill — vwf delegates `
-            + `to that exact name, and a missing one is silently unavailable `
-            + `rather than a smaller feature`,
-        });
-        continue;
-      }
-      const front = frontmatterBlock(readText(file.absolute)) ?? "";
-      if (!/^disable-model-invocation:\s*false\s*$/m.test(front)) {
-        findings.push({
-          scope: `${plugin.dir}:design-tools`,
-          message: `${role} is not \`disable-model-invocation: false\` — vwf `
-            + `delegates to it by name, and a skill the model cannot invoke `
-            + `returns an empty payload rather than an error, which is `
-            + `indistinguishable from a design nobody authored`,
-        });
-      }
-    }
-
-    const tools = [
-      ...new Set(
-        tree
-          .map((path) => /^design-tools\/([^/]+)\//.exec(path)?.[1])
-          .filter((tool): tool is string => tool !== undefined && tool !== "skills"),
-      ),
-    ]
-      .sort();
-    for (const tool of tools) {
-      const wanted = [
-        "tool.yaml",
-        "conventions.md",
-        ...DESIGN_ROLES.map((role) => `references/${role}.md`),
-      ];
-      for (const file of wanted) {
-        if (!paths.has(`design-tools/${tool}/${file}`)) {
-          findings.push({
-            scope: `${plugin.dir}:design-tools/${tool}`,
-            message: `design tool is missing its ${file} — a role skill `
-              + `follows the named tool's reference, and a tool without one `
-              + `is silently unavailable for that role`,
-          });
-        }
-      }
-    }
-  }
-  return findings;
-}
-
 /**
  * The vwf stack-adapter contract.
  *
- * The same failure as the design adapter, on the other constructed name. vwf
- * reaches a stack plugin at `<plugin>-stack-menu` and `<plugin>-stack-template`
- * and never at anything it read from config, so a skill the model cannot invoke
- * does not error — `architecture` gets an empty menu, which is
- * indistinguishable from a plugin that genuinely offers nothing. The stack
- * menu is closed, so an empty one silently removes every option that plugin
- * was the only source of.
+ * A constructed name fails silently. vwf reaches a stack plugin at
+ * `<plugin>-stack-menu` and `<plugin>-stack-template` and never at anything
+ * it read from config, so a skill the model cannot invoke does not error —
+ * `architecture` gets an empty menu, which is indistinguishable from a plugin
+ * that genuinely offers nothing. The stack menu is closed, so an empty one
+ * silently removes every option that plugin was the only source of.
  *
  * Both keys are asserted, and they say different things. The explicit
  * `disable-model-invocation: false` rather than the mere absence of `true`,
@@ -1650,25 +1535,9 @@ const TOOL_TOKENS = [
   "postgres",
   "grafana",
   "opentelemetry",
-  // The design tools. Only ONE of the three tokens is listable, and the reason
-  // is the same false-positive trap the anchoring above exists for:
-  //
-  //   `stitch` is an ordinary English word, and vwf's screens doctrine leans on
-  //   it — "stitch its happy path", "the stitch contract", "an out-of-order
-  //   stitch". Three vwf documents use it that way and name no design tool at
-  //   all. Anchoring does not help, because this is the same word, not a
-  //   substring of a different one.
-  //
-  //   `lovable` is likewise an ordinary adjective. It happens to be unused in
-  //   vwf today, so listing it would pass right now and break on the first
-  //   sentence that calls an interface lovable — a guard that fails later, for a
-  //   reason unrelated to what it guards.
-  //
-  // `claude-design` is a retired token. Standalone Claude Design closes on
-  // 2026-12-14 and its pack was removed on 2026-11-09; the token stays here so
-  // vwf prose cannot prescribe it again. Any MCP server prefix is guarded
-  // separately below, independent of this list.
-  "claude-design",
+  // No design tool is listed. Claude Design is part of the Claude host, like
+  // Claude Code, so vwf may name it (plan 2026-12-06-claude-design-only). Any
+  // MCP server prefix is guarded separately below, independent of this list.
 ];
 
 /**
@@ -1690,35 +1559,26 @@ const TOOL_NAME_EXCEPTIONS = new Set([
   // every occurrence sits in an "instead of" column whose row prescribes the
   // opposite.
   "assets/capability-vocabulary.md",
-  // The three design-adapter references USED TO BE allowlisted here. They are
-  // gone: Wave D moved them to stackgen's `design-tool` packs, which materialize
-  // the resolved tool's adapter into the repo's own `.claude/` under three fixed
-  // skill names vwf invokes. vwf now names no design tool anywhere, so the
-  // exceptions that entry needed are retired rather than maintained.
-  //
-  // That is the intended direction whenever an allowlist entry stops feeling
-  // arguable: move the naming out of vwf, never widen the pattern.
+  // When an allowlist entry stops feeling arguable, move the naming out of
+  // vwf, never widen the pattern.
 ]);
+
+/**
+ * The one MCP server vwf may reach by its bare `mcp__<server>__` prefix.
+ *
+ * `claude-artifacts` is the Claude host's own server for Claude Design, part
+ * of the host like Claude Code rather than a server the user chose (plan
+ * 2026-12-06-claude-design-only). A name, not a path: every other bare prefix
+ * still fails, and so do the retired plugin-scoped prefixes.
+ */
+const MCP_SERVER_EXCEPTIONS = new Set(["mcp__claude-artifacts__"]);
 
 /** How far either side of a match still counts as the same enumeration. */
 const ENUMERATION_WINDOW = 100;
 
 /**
- * Tokens that prove an enumeration without being banned themselves.
- *
- * `claude-code`, `lovable` and `stitch` are the values of the `design` config
- * key, so their presence beside a banned token is exactly what makes a passage
- * a vocabulary rather than a recommendation — but none goes in TOOL_TOKENS:
- * `lovable` and `stitch` are ordinary English words (see the note there), and
- * `claude-code` names the host itself. Keeping the evidence set wider than the
- * prohibition set is what lets a token be recognised as enumerated by a peer
- * that is not itself policed.
- */
-const ENUMERATION_PEERS = ["claude-code", "lovable", "stitch"];
-
-/**
  * Drop fenced code blocks. A fence is a worked example of a config file, and a
- * config example has to show real accepted values — `design: lovable`
+ * config example has to show real accepted values — `backing: postgres`
  * prescribes nothing, it demonstrates the key's shape.
  */
 function stripFences(body: string): string {
@@ -1743,9 +1603,8 @@ const anchored = (token: string) => new RegExp(`(^|[^a-z0-9-])${token}([^a-z0-9]
  * Does this document *prescribe* the token, rather than enumerate it?
  *
  * The distinction that matters: naming ONE tool tells the reader what to use;
- * listing the alternatives describes the domain of a config key vwf owns. The
- * design-adapter contract has to say the value is one of `claude-code`,
- * `lovable` or `stitch` — that is the vocabulary, not a recommendation.
+ * listing the alternatives describes the domain of a config key vwf owns —
+ * that is the vocabulary, not a recommendation.
  *
  * So an occurrence is exempt when at least one OTHER token sits within
  * `ENUMERATION_WINDOW` characters of it. The window is character-based rather
@@ -1753,7 +1612,7 @@ const anchored = (token: string) => new RegExp(`(^|[^a-z0-9-])${token}([^a-z0-9]
  * line-based rule would flag the first line of every one of them.
  */
 export function prescribes(body: string, token: string): boolean {
-  const others = [...TOOL_TOKENS, ...ENUMERATION_PEERS].filter((t) => t !== token);
+  const others = TOOL_TOKENS.filter((t) => t !== token);
   for (const match of body.matchAll(anchored(token))) {
     const at = match.index ?? 0;
     const window = body.slice(
@@ -1835,14 +1694,16 @@ function checkVwfIsTechnologyFree(plugins: readonly Plugin[]): Finding[] {
     // Matched by prefix, independent of TOOL_TOKENS, so a server name no token
     // list knows is caught too: the old plugin-scoped
     // `mcp__plugin_design-tools_`, the `vwf-tools` local plugin's
-    // `mcp__plugin_vwf-tools_`, and the bare `mcp__<server>__`.
+    // `mcp__plugin_vwf-tools_`, and the bare `mcp__<server>__` — save the one
+    // named server in MCP_SERVER_EXCEPTIONS.
     const mcpPrefixes = [
       ...new Set(
         body.match(
           /mcp__plugin_vwf-tools_[a-z0-9_-]*|mcp__plugin_design-tools_[a-z0-9_-]*|mcp__[a-z0-9_-]+__/g,
         ) ?? [],
       ),
-    ];
+    ]
+      .filter((prefix) => !MCP_SERVER_EXCEPTIONS.has(prefix));
     if (mcpPrefixes.length > 0) {
       findings.push({
         scope: `vwf:${file.path}`,

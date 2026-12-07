@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-06 by the user"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-07 — 032217bd..65b21d24 (12 unit commits, 7 plan-state commits)"
   },
   "consent": {
     "merge": true,
@@ -77,11 +77,11 @@
         "U3"
       ],
       "waits": "Its prose names Claude Design and mcp__claude-artifacts__ tools, which pass rule 10 only after U3 adds the D17 exemption.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-06T18:34:58.171Z",
+      "ended": "2026-12-06T19:42:38.388Z",
+      "commit": "cf75bf87",
+      "rounds": 3
     },
     {
       "id": "U2",
@@ -113,11 +113,11 @@
         "U3"
       ],
       "waits": "It deletes plugins/stackgen/design-tools/, which the checker's rule 8 and the design-tools branches of rules 4, 11 and 13 still read until U3 removes them.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-06T18:34:58.208Z",
+      "ended": "2026-12-06T19:42:08.997Z",
+      "commit": "3e5b4b27",
+      "rounds": 2
     },
     {
       "id": "U3",
@@ -135,11 +135,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-06T18:25:05.080Z",
+      "ended": "2026-12-06T18:30:12.522Z",
+      "commit": "032217bd",
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -159,11 +159,11 @@
         "U1"
       ],
       "waits": "It cites the standard, the pins, the sync and the payloads that U1 writes into plugins/vwf/assets/claude-design.md.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-06T19:48:06.880Z",
+      "ended": "2026-12-07T03:50:15.389Z",
+      "commit": "7adf87f3",
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -193,11 +193,11 @@
         "U1"
       ],
       "waits": "It cites the Design System rules, the pointer form and the frame table that U1 writes into plugins/vwf/assets/claude-design.md.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-06T19:48:06.948Z",
+      "ended": "2026-12-07T03:50:15.501Z",
+      "commit": "93cbadfe",
+      "rounds": 2
     },
     {
       "id": "U6",
@@ -216,11 +216,11 @@
         "U1"
       ],
       "waits": "Its pointers to /vwf:design and the pointer form of design-system.md cite plugins/vwf/assets/claude-design.md, which U1 writes.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-06T19:48:07.017Z",
+      "ended": "2026-12-07T03:50:15.610Z",
+      "commit": "b8d9aa20",
+      "rounds": 2
     },
     {
       "id": "U7",
@@ -242,11 +242,11 @@
         "U1"
       ],
       "waits": "The live gate it writes cites the canvas shape and the comparison that U1 writes into plugins/vwf/assets/claude-design.md.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-06T19:48:07.087Z",
+      "ended": "2026-12-07T03:50:15.721Z",
+      "commit": "da286bca",
+      "rounds": 2
     },
     {
       "id": "U8",
@@ -277,11 +277,11 @@
         "U1"
       ],
       "waits": "It cites the comment read and the canvas names that U1 writes into plugins/vwf/assets/claude-design.md.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-06T19:48:07.155Z",
+      "ended": "2026-12-07T03:50:15.831Z",
+      "commit": "127de8c9",
+      "rounds": 2
     },
     {
       "id": "U9",
@@ -301,11 +301,11 @@
         "U1"
       ],
       "waits": "The schema it writes must match the pin keys that U1 defines in plugins/vwf/assets/claude-design.md.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-06T19:48:07.224Z",
+      "ended": "2026-12-07T03:50:15.934Z",
+      "commit": "045d0225",
+      "rounds": 2
     },
     {
       "id": "U10",
@@ -327,14 +327,14 @@
         "U9"
       ],
       "waits": "It reviews the delta of U1 to U9.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T04:01:23.025Z",
+      "ended": "2026-12-07T04:02:57.661Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "43cc9992",
+        "to": "6d6e2994"
       }
     },
     {
@@ -367,17 +367,18 @@
         "docs/memory/decisions/2026-10-08-mockups-on-production-routes.md",
         "docs/memory/decisions/2026-11-06-execute-renders-review-after-the-run.md",
         "docs/memory/decisions/2026-10-10-os-device-frames.md",
-        "docs/memory/decisions/2026-10-09-web-canvas-layout.md"
+        "docs/memory/decisions/2026-10-09-web-canvas-layout.md",
+        "plugins/vwf/skills/execute/references/questions.md"
       ],
       "depends_on": [
         "U10"
       ],
       "waits": "The docs describe the final state, after the review.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-07T04:04:18.115Z",
+      "ended": "2026-12-07T04:19:53.507Z",
+      "commit": "6685e109",
+      "rounds": 2
     },
     {
       "id": "U12",
@@ -416,49 +417,49 @@
         "U11"
       ],
       "waits": "It deletes files that units of wave 3 and the docs cite, and regenerates last.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-07T04:24:20.767Z",
+      "ended": "2026-12-07T04:25:38.259Z",
+      "commit": "65b21d24",
+      "rounds": 1
     }
   ],
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-06T18:25:05.043Z",
+      "ended": "2026-12-06T18:34:31.287Z"
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-06T18:34:58.133Z",
+      "ended": "2026-12-06T19:47:39.046Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-06T19:48:06.845Z",
+      "ended": "2026-12-07T04:00:54.358Z"
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-07T04:01:22.989Z",
+      "ended": "2026-12-07T04:03:10.226Z"
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-07T04:04:18.079Z",
+      "ended": "2026-12-07T04:23:57.836Z"
     },
     {
       "id": "W6",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-07T04:24:20.731Z",
+      "ended": "2026-12-07T04:27:06.389Z"
     }
   ],
   "shared_files": [
@@ -852,35 +853,134 @@
         "U1",
         "U4"
       ]
+    },
+    {
+      "id": "D34",
+      "decision": "Q1: Which id and name does vwf give the one pages entry it writes when it builds a new canvas?",
+      "ruling": "id screens, name <project> — <platform> — fixed and predictable",
+      "rejected": "leave pages empty and leave out page; the id the type writes, if it writes one",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D35",
+      "decision": "Q2: The platform tweak redraws one artboard at each OS size (ios 393x852, android 412x915). What w/h and $preview does the artboard boards entry take?",
+      "ruling": "the largest frame of the OS list — no OS frame is ever clipped",
+      "rejected": "the primary frame — the other OS frames can be clipped",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D36",
+      "decision": "Q3: Does a new canvas built by /vwf:design <flow> hold only that flow screens, or every flow of the project platform?",
+      "ruling": "this flow only (written), others stubbed and added by their own run — small builds",
+      "rejected": "every flow — one run fills the canvas",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D37",
+      "decision": "Q4: Can the user decline an open comment (reply and resolve, no change)?",
+      "ruling": "yes, a fourth answer — comments that ask nothing get closed",
+      "rejected": "no, three answers only (written)",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D38",
+      "decision": "Q5: A flow with no contract and no folder on any canvas: does /vwf:design <flow> halt?",
+      "ruling": "halt, naming /vwf:blueprint or the canvas",
+      "rejected": "build from nothing",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D39",
+      "decision": "Q6: What title does /vwf:design system give the Design System artifact it creates?",
+      "ruling": "<product> — design system — matches the canvas naming style",
+      "rejected": "the product name, as written now",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D40",
+      "decision": "Q7: When 29 to 30 removes the last screens/ entry from blueprint.remaining, does blueprint.coverage move from partial to complete?",
+      "ruling": "leave coverage as it is — the next /vwf:blueprint sweep restamps it",
+      "rejected": "set complete when remaining becomes empty",
+      "units": [
+        "U9"
+      ]
     }
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T04:03:45.109Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T04:03:44.897Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T04:03:45.003Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers and no code unit: no stamps and nothing to persist; no Reconcile commit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T04:03:45.245Z"
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U1",
+      "stage": "",
+      "text": "Wave 2 commit order: the U1 commit failed the marketplace hook, because the pre-commit stash hid the U2 manifest change but not the generated marketplace.json · settled: U2 (3e5b4b27) committed first with marketplace.json, then U1 (2575124a)",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U1",
+      "stage": "",
+      "text": "R3 asked who fixes claude-design.md, which contradicted D36 and D37 · settled by the loop rule: the file is in the U1 Owns, so U1 was re-dispatched (U1-2) and fixed it",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U11",
+      "stage": "",
+      "text": "U7 reported plugins/vwf/skills/execute/references/questions.md:29 ('a failed render copy') as DOCS FALSIFIED in a file no unit owns · U11 owns widened to that file under the plan Goal",
+      "state": "closed"
+    },
+    {
+      "id": "G4",
+      "unit": "U11",
+      "stage": "",
+      "text": "U11 reported a .config/linter.yaml comment that still names the design tools; the file is this repo's own config, edited by hand by the user, and no unit owns it · left for the user",
+      "state": "open"
+    },
+    {
+      "id": "G5",
+      "unit": "",
+      "stage": "",
+      "text": "K2 passed: scratch artifact vwf K2 scratch — design system (deba0f75-0012-44cd-8bed-a66b36311150) read back README.md and tokens.json with 4 dark and 4 light colors. But create_from_type made an empty system, so the check run wrote the three files itself before the read · the read path is proven; that the type fills a new system with themes is not",
+      "state": "open"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/claude-design-only",

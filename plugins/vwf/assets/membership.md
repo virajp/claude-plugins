@@ -157,9 +157,8 @@ detection finds.
 Commands split cleanly by what they actually need:
 
 - **Docs only** — /vwf:product,
-  /vwf:architecture, /vwf:design-system,
-  /vwf:blueprint, /vwf:screens,
-  /vwf:mockups, /vwf:feedback,
+  /vwf:architecture, /vwf:design,
+  /vwf:blueprint, /vwf:feedback,
   plan-management. These read the blueprint, which is wholly in the
   base repo. **Absence is not a condition for them** — never detect, never ask.
 - **Code** — /vwf:plan, /vwf:execute,

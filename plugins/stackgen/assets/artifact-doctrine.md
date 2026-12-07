@@ -190,8 +190,8 @@ What the generated wiring must respect:
 takes one further form: stackgen **generates a plugin** at the fixed path
 `~/.claude/plugins/local/vwf-tools/` — a `.claude-plugin/plugin.json`
 carrying `lspServers`, copied unchanged from `bootstrap lsp --json` as a
-union across the user's repos, beside a single-plugin `marketplace.json`,
-and the design tools' skills under `skills/` — and prints the two
+union across the user's repos, beside a single-plugin `marketplace.json`
+— and prints the two
 `claude plugin` commands that register it at **user** scope. The full
 contract, the consent tier and the lockfile key are
 `${CLAUDE_PLUGIN_ROOT}/assets/output-tree.md`.

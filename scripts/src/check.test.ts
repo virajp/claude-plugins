@@ -90,13 +90,6 @@ function skill(name: string, extra = "", body = "prose"): string {
 
 const messages = (findings: readonly Finding[]) => findings.map((f) => f.message);
 
-/**
- * Findings minus the design-adapter rule's, for a fixture that ships a partial
- * design-tools tree to test another rule.
- */
-const besideDesignRule = (findings: readonly Finding[]) =>
-  findings.filter((f) => !/^design(?:-tools is| tool is) missing/.test(f.message));
-
 describe("the manifest", () => {
   it("flags a name that disagrees with the directory", () => {
     // The directory is what the marketplace `source` points at; the name is what
@@ -609,20 +602,17 @@ describe("the pack config tier", () => {
     );
   });
 
-  it("refuses the same keys in a tool entry's and a design tool's tool.yaml", () => {
+  it("refuses the same keys in a tool entry's tool.yaml", () => {
     const root = tree({
       alpha: {
         files: {
           "tools/swift/tool.yaml": `name: Swift\n${movedYaml}`,
-          "design-tools/acme/tool.yaml": "name: Acme\nharness: n/a\n",
         },
       },
     });
-    expect(messages(besideDesignRule(check(root)))).toEqual([
-      ...moved.map(([key, remedy]) => `tools/swift/tool.yaml: \`${key}:\` is retired — ${remedy}`),
-      "design-tools/acme/tool.yaml: `harness:` is retired — the harness tasks "
-      + "are bootstrap's",
-    ]);
+    expect(messages(check(root))).toEqual(
+      moved.map(([key, remedy]) => `tools/swift/tool.yaml: \`${key}:\` is retired — ${remedy}`),
+    );
   });
 
   it("refuses a retired tool-config, machine_env, values or conditional key", () => {
@@ -890,26 +880,18 @@ describe("frontmatter", () => {
     ]);
   });
 
-  it("flags a tool entry's skill and a design tool's skills", () => {
-    // They land the same way a pack's do — a tool entry's into the repo, the
-    // design tools' into vwf-tools — so a strict host drops them the same way.
+  it("flags a tool entry's skill", () => {
+    // It lands into the repo the same way a pack's does, so a strict host drops
+    // it the same way.
     const bad = "---\nname: x\ndescription: a: b\n---\n\nprose\n";
     const root = tree({
       stackgen: {
         files: {
           "tools/swift/skills/swift/SKILL.md": bad,
-          "design-tools/skills/design-import-x/SKILL.md": bad,
-          "design-tools/acme/skills/session/SKILL.md": bad,
         },
       },
     });
-    expect(messages(besideDesignRule(check(root)))).toEqual([
-      expect.stringContaining(
-        "design-tools/acme/skills/session/SKILL.md: frontmatter is not valid",
-      ),
-      expect.stringContaining(
-        "design-tools/skills/design-import-x/SKILL.md: frontmatter is not valid",
-      ),
+    expect(messages(check(root))).toEqual([
       expect.stringContaining(
         "tools/swift/skills/swift/SKILL.md: frontmatter is not valid YAML",
       ),
@@ -1196,24 +1178,15 @@ describe("landed citations", () => {
     ]);
   });
 
-  it("flags the token in a tool entry and in every design-tools file", () => {
-    // A tool entry lands like a pack; everything under design-tools/ but a
-    // tool.yaml installs into vwf-tools, where the token expands to nothing.
+  it("flags the token in a tool entry", () => {
+    // A tool entry lands like a pack, where the token expands to nothing; its
+    // tool.yaml does not land.
     const root = tree(packs({
       "tools/swift/conventions.md": "read `${CLAUDE_PLUGIN_ROOT}`\n",
       "tools/swift/skills/swift/SKILL.md": skill("swift", "", "`${CLAUDE_PLUGIN_ROOT}`"),
       "tools/swift/tool.yaml": "name: Swift # ${CLAUDE_PLUGIN_ROOT}\n",
-      "design-tools/skills/design-import-x/SKILL.md": skill(
-        "design-import-x",
-        "",
-        "`${CLAUDE_PLUGIN_ROOT}`",
-      ),
-      "design-tools/acme/references/design-import-x.md": "`${CLAUDE_PLUGIN_ROOT}`\n",
-      "design-tools/acme/tool.yaml": "name: Acme # ${CLAUDE_PLUGIN_ROOT}\n",
     }));
-    expect(besideDesignRule(check(root)).map((f) => f.scope).sort()).toEqual([
-      "stackgen:design-tools/acme/references/design-import-x.md:1",
-      "stackgen:design-tools/skills/design-import-x/SKILL.md:6",
+    expect(check(root).map((f) => f.scope).sort()).toEqual([
       "stackgen:tools/swift/conventions.md:1",
       "stackgen:tools/swift/skills/swift/SKILL.md:6",
     ]);
@@ -1262,103 +1235,6 @@ describe("landed citations", () => {
     expect(found[0]?.scope).toBe(
       "stackgen:stacks/framework/x/conventions.md:7",
     );
-  });
-});
-
-describe("the design-adapter contract", () => {
-  // The three role skills vwf delegates to live once, under
-  // design-tools/skills/, and install into vwf-tools; each tool folder beside
-  // them carries the reference a role skill follows for that tool.
-  const roles = ["screens", "design-system", "conversations"];
-  const roleSkills = (extra: string) =>
-    Object.fromEntries(
-      roles.map((role) => [
-        `design-tools/skills/design-import-${role}/SKILL.md`,
-        skill(`design-import-${role}`, extra),
-      ]),
-    );
-  const toolFolder = (tool: string) => ({
-    [`design-tools/${tool}/tool.yaml`]: "name: Acme\n",
-    [`design-tools/${tool}/conventions.md`]: "# Acme\n",
-    ...Object.fromEntries(
-      roles.map((role) => [
-        `design-tools/${tool}/references/design-import-${role}.md`,
-        "# ref\n",
-      ]),
-    ),
-  });
-  const design = (files: Record<string, string>) => ({
-    stackgen: {
-      manifest: { name: "stackgen", version: "1.0.0", description: "x" },
-      files,
-    },
-  });
-  const called = "disable-model-invocation: false\n";
-
-  it("accepts the three role skills and a complete tool folder", () => {
-    const root = tree(design({ ...roleSkills(called), ...toolFolder("acme") }));
-    expect(check(root)).toEqual([]);
-  });
-
-  it("flags a missing role skill", () => {
-    const files = Object.fromEntries(
-      Object
-        .entries({ ...roleSkills(called), ...toolFolder("acme") })
-        .filter(([path]) => !path.includes("skills/design-import-conversations")),
-    );
-    expect(messages(check(tree(design(files))))).toEqual([
-      "design-tools is missing its \"design-import-conversations\" skill — "
-      + "vwf delegates to that exact name, and a missing one is silently "
-      + "unavailable rather than a smaller feature",
-    ]);
-  });
-
-  it("flags a role skill the model cannot invoke", () => {
-    // `true` removes the skill from the model's context entirely, so vwf's
-    // delegation returns an empty payload rather than an error — which reads
-    // exactly like a design nobody authored.
-    const root = tree(design({
-      ...roleSkills("disable-model-invocation: true\n"),
-      ...toolFolder("acme"),
-    }));
-    expect(messages(check(root))).toHaveLength(3);
-    expect(messages(check(root))[0]).toContain(
-      "is not `disable-model-invocation: false`",
-    );
-  });
-
-  it("flags a role skill that says nothing about model invocation", () => {
-    // Only the explicit `false` is a claim; `user-invocable: false` alone
-    // leaves the state vwf depends on unstated.
-    const root = tree(design({
-      ...roleSkills("user-invocable: false\n"),
-      ...toolFolder("acme"),
-    }));
-    expect(messages(check(root))).toHaveLength(3);
-  });
-
-  it("flags a tool folder missing its manifest, conventions or a reference", () => {
-    const files = Object.fromEntries(
-      Object
-        .entries({ ...roleSkills(called), ...toolFolder("acme") })
-        .filter(([path]) =>
-          !path.endsWith("acme/conventions.md")
-          && !path.endsWith("acme/references/design-import-screens.md")
-        ),
-    );
-    expect(messages(check(tree(design(files))))).toEqual([
-      "design tool is missing its conventions.md — a role skill follows the "
-      + "named tool's reference, and a tool without one is silently "
-      + "unavailable for that role",
-      "design tool is missing its references/design-import-screens.md — a "
-      + "role skill follows the named tool's reference, and a tool without one "
-      + "is silently unavailable for that role",
-    ]);
-  });
-
-  it("does not apply to a plugin shipping no design-tools tree", () => {
-    const root = tree({ stackgen: {} });
-    expect(check(root)).toEqual([]);
   });
 });
 
@@ -1485,14 +1361,14 @@ describe("bundle defaults", () => {
   });
 
   it("accepts a tree where no bundle carries the flag", () => {
-    const root = tree(bundles({ a: bundle("design"), b: bundle("design") }));
+    const root = tree(bundles({ a: bundle("deploy"), b: bundle("deploy") }));
     expect(check(root)).toEqual([]);
   });
 
   it("passes two flagged bundles on distinct axes", () => {
     const root = tree(bundles({
-      a: bundle("design", "default: true\n"),
-      b: bundle("design"),
+      a: bundle("deploy", "default: true\n"),
+      b: bundle("deploy"),
       c: bundle("cicd", "default: true\n"),
     }));
     expect(check(root)).toEqual([]);
@@ -1500,13 +1376,13 @@ describe("bundle defaults", () => {
 
   it("flags two flagged bundles on one axis when neither declares platforms", () => {
     const root = tree(bundles({
-      a: bundle("design", "default: true\n"),
-      b: bundle("design", "default: true\n"),
+      a: bundle("deploy", "default: true\n"),
+      b: bundle("deploy", "default: true\n"),
       c: bundle("cicd", "default: true\n"),
     }));
     const found = messages(check(root));
     expect(found).toHaveLength(1);
-    expect(found[0]).toContain("on the `design` axis");
+    expect(found[0]).toContain("on the `deploy` axis");
     expect(found[0]).toContain("\"stacks/bundles/a.md\"");
     expect(found[0]).toContain("\"stacks/bundles/b.md\"");
     expect(found[0]).toContain("declares no `platforms:` list");
@@ -1543,7 +1419,7 @@ describe("bundle defaults", () => {
   });
 
   it("flags a default that is not a boolean", () => {
-    const root = tree(bundles({ a: bundle("design", "default: \"true\"\n") }));
+    const root = tree(bundles({ a: bundle("deploy", "default: \"true\"\n") }));
     expect(messages(check(root))).toEqual([
       "bundle `default` is \"true\", not a boolean — the menu preselects on "
       + "`default: true` alone, so any other spelling never preselects and "
@@ -1660,14 +1536,38 @@ describe("the technology-free vwf guard", () => {
     ]);
   });
 
-  it("reports a retired token inside a prefix once, as the MCP finding", () => {
+  it("reports a banned token inside a prefix once, as the MCP finding", () => {
     const root = tree(
       vwf({
-        "assets/feedback.md": "Call mcp__plugin_vwf-tools_claude-design__get_page.\n",
+        "assets/feedback.md": "Call mcp__plugin_vwf-tools_firebase__get_page.\n",
       }),
     );
     expect(messages(check(root))).toEqual([
       expect.stringContaining("reaches an MCP server directly"),
+    ]);
+  });
+
+  // Claude Design and its claude-artifacts server are part of the Claude host
+  // (plan 2026-12-06-claude-design-only), so vwf may name them.
+  it("passes vwf prose naming Claude Design and its claude-artifacts tool", () => {
+    const root = tree(
+      vwf({
+        "assets/design.md": "Design in Claude Design; read the canvas with "
+          + "mcp__claude-artifacts__read_file.\n",
+      }),
+    );
+    expect(check(root)).toEqual([]);
+  });
+
+  it("exempts only the claude-artifacts server, not another bare prefix", () => {
+    const root = tree(
+      vwf({
+        "assets/design.md": "Call mcp__claude-artifacts__read_file, then "
+          + "mcp__other__x.\n",
+      }),
+    );
+    expect(messages(check(root))).toEqual([
+      expect.stringContaining("(\"mcp__other__\")"),
     ]);
   });
 
@@ -1735,17 +1635,13 @@ describe("prescription vs enumeration", () => {
   // exempts too much is indistinguishable from one that was deleted.
 
   it("flags a tool named on its own", () => {
-    expect(prescribes("Load the claude-design MCP tool.", "claude-design"))
-      .toBe(true);
+    expect(prescribes("Load the firebase SDK.", "firebase")).toBe(true);
     expect(prescribes("run it on cloud-run", "cloud-run")).toBe(true);
   });
 
   it("exempts a tool listed beside its alternatives", () => {
     expect(
-      prescribes(
-        "a token — `claude-design`, `lovable`, `stitch`",
-        "claude-design",
-      ),
+      prescribes("a token — `firebase`, `postgres`, `temporal`", "firebase"),
     )
       .toBe(false);
   });
@@ -1755,44 +1651,25 @@ describe("prescription vs enumeration", () => {
     // flag the first line of each one. This is why the window is by character.
     expect(
       prescribes(
-        "Which tool answers (`claude-design`,\n`lovable`, `stitch`, …) is the\nproduct's choice",
-        "claude-design",
+        "Which store answers (`firebase`,\n`postgres`, …) is the\nproduct's choice",
+        "firebase",
       ),
     )
-      .toBe(false);
-  });
-
-  it("counts claude-code as a peer of the retired claude-design", () => {
-    expect(
-      prescribes(
-        "`claude-design` is retired; the design values are `claude-code`.",
-        "claude-design",
-      ),
-    )
-      .toBe(false);
-  });
-
-  it("counts a peer that is not itself a banned token", () => {
-    // `lovable` and `stitch` are ordinary English words and cannot be banned,
-    // but their presence is still what proves a passage is a vocabulary.
-    expect(prescribes("`claude-design` or `lovable`", "claude-design"))
       .toBe(false);
   });
 
   it("still flags a second, prescriptive mention elsewhere in the same file", () => {
     // The exemption is per occurrence, not per document — otherwise one
     // enumeration would licence every other mention in the file.
-    const body = "the tokens `claude-design`, `lovable`, `stitch`.\n"
+    const body = "the tokens `firebase`, `postgres`, `temporal`.\n"
       + "x".repeat(400)
-      + "\nDefault it to claude-design.";
-    expect(prescribes(body, "claude-design")).toBe(true);
+      + "\nDefault it to firebase.";
+    expect(prescribes(body, "firebase")).toBe(true);
   });
 
   it("does not treat a distant token as a peer", () => {
-    // The separators matter: the guard is anchored, so a token butted straight
-    // against a letter is not a match at all.
-    const body = `claude-design ${"x ".repeat(200)} lovable`;
-    expect(prescribes(body, "claude-design")).toBe(true);
+    const body = `firebase ${"x ".repeat(200)} postgres`;
+    expect(prescribes(body, "firebase")).toBe(true);
   });
 
   it("does not match a token inside a longer word", () => {
@@ -1831,7 +1708,7 @@ describe("prescription vs enumeration", () => {
   it("counts a peer named as the head of a compound", () => {
     // The anchor is shared with the enumeration scan, so widening it widens
     // what counts as evidence too.
-    expect(prescribes("`claude-design`, lovable-style tools", "claude-design"))
+    expect(prescribes("`firebase`, postgres-backed tools", "firebase"))
       .toBe(false);
   });
 });

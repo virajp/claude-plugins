@@ -11,7 +11,7 @@ marketplace itself**, so installing `vwf` needs no other marketplace registered.
 It is authored here.
 
 **`stackgen` is a dependency because without it the stack menu is empty.** The
-seven stack axes are closed to what the installed stack plugins declare, and
+six stack axes are closed to what the installed stack plugins declare, and
 since `config_format` 14 there is no *other (describe)* escape. Since 16 that is
 no longer a dead end — the user can defer the axis as `unresolved` and keep
 defining the product — but deferral only moves the wall: `plan` and `execute`
@@ -107,36 +107,28 @@ generated from it, so the two can no longer drift. (They were once separate
 files kept in sync by hand, which is what `p:plugins:check` used to compare.)
 The checker now verifies each name resolves to a real plugin instead.
 
-**`design-tools` is gone entirely, and vwf now names no design tool at all.**
-Its three import skills became vwf's own in Wave C — `/vwf:import-screens`,
-`/vwf:import-design-system`, `/vwf:import-conversations`, invoked only when a
-project declares a `design:` tool. Wave D finished the job: the three per-tool
-references left vwf for stackgen `design-tool` packs, and the manifest that
-carried the Claude Design MCP server was deleted once `.mcp.json` became a
-permitted target. The `claude-design` pack itself was removed on 2026-11-09,
-before standalone Claude Design closes on 2026-12-14; `config_format` 26 re-pins
-a project that used it to `claude-code`, `lovable` or `stitch`.
-
-The seam is **two hops of fixed names**, and no constructed name anywhere. vwf
-calls its own three skills; those call three role skills of the local
-`vwf-tools` plugin — `vwf-tools:design-import-screens`,
-`vwf-tools:design-import-design-system`,
-`vwf-tools:design-import-conversations` — with the project's name first, each
-following the `references/<tool>.md` the project's `design:` pin installed
-there. The repo's own `.claude/` is not read. It is the same mechanism that
-dissolved `<plugin>-ux-gate`, reused
-rather than reinvented.
+**vwf designs in Claude Design alone, and needs no plugin for it.** The
+`design-tools` plugin went first: its three import skills became vwf's own in
+Wave C, and Wave D moved the per-tool references into stackgen `design-tool`
+packs. The `claude-design` pack was removed on 2026-11-09, before standalone
+Claude Design closes on 2026-12-14. On 2026-12-06 the rest of the seam went:
+vwf's three import skills, stackgen's `design-tools/` tree with its
+`design-import-*` role skills, `claude-code`, `lovable` and `stitch`, and
+the `design` axis. `/vwf:design` now builds and syncs the design in the
+claude.ai Design and Design System artifact types, through the
+claude-artifacts tools — part of the Claude host, like Claude Code, so no
+plugin and no user-installed MCP server stands between vwf and the design.
+`stackgen-sync` removes the retired design tools from a target repo's
+`vwf-tools`.
 
 Two consequences worth knowing. **The technology-free guard's allowlist got
-smaller, not bigger** — the three exceptions those references needed are
+smaller, not bigger** — the three exceptions the old references needed are
 retired, which is the intended direction whenever an entry stops feeling
-arguable. And **the guard's MCP rule was generalized**: it matched the
-plugin-scoped `mcp__plugin_design-tools_` prefix, which a project-scoped
-`.mcp.json` server never produces, so matching only that would have quietly
-stopped catching anything. It is now matched by prefix alone: any
+arguable. And **the guard's MCP rule is matched by prefix alone**: any
 `mcp__<server>__`, `mcp__plugin_vwf-tools_` or `mcp__plugin_design-tools_`
-prefix in vwf prose is a finding, because vwf reaches no MCP server, whoever
-installed it.
+prefix in vwf prose is a finding, because vwf reaches no MCP server the user
+installed — save the one named exemption, `mcp__claude-artifacts__`, the
+host's own server for Claude Design.
 
 **There is no CI dependency edge at all any more.** vwf owns the
 delivery-pipeline **contract** (`assets/delivery-pipeline.md`), which states

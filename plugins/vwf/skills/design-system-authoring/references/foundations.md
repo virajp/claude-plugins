@@ -23,7 +23,7 @@ semantic token *values*, type and spacing *scales*, and motion *principles*. The
 Tokens are **semantic / role-based**, never literal: `color.text.muted`, not
 `gray-500`. A screen references the role; `plan` maps the role to code.
 
-**MASTER + overrides.** `design-system.md` is the MASTER. A screen that must
+**MASTER + overrides.** The design system is the MASTER. A screen that must
 deviate records the deviation (and why) in its entity's Screens section — it
 does not fork the design system.
 

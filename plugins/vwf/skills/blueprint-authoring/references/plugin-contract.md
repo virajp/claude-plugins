@@ -5,8 +5,7 @@ rather than running on its own. Its flows are its **invocable** extension points
 — one flow per registration something can *trigger*: a command, a skill a user
 or the model can invoke, a hook the host fires. Named for what it does. Every
 one is `index.md` alone: `plugin` is screenless, so it takes no
-`<platform>.md`, and never reaches `/vwf:screens`, `/vwf:mockups`, the canvas or
-the scratchpad.
+`<platform>.md`, and never reaches `/vwf:design` or a canvas.
 
 **Invocable is the whole test, and it follows from what a flow is** — a journey
 to an observable outcome. Two kinds of registration are therefore **not** flows,

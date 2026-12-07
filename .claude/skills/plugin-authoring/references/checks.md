@@ -30,7 +30,7 @@ invisible to every other check, and the committed file keeps advertising the old
 version. It is the surviving fragment of the retired `plugins:render-clean`,
 narrowed to the one file that still has the problem.
 
-## The sixteen rules, rule 15 retired
+## The fifteen rules, rules 8 and 15 retired
 
 Each is something no format and no type can state. The checker is deliberately
 much smaller than the one it replaced: whole families of assertion became
@@ -58,10 +58,10 @@ much smaller than the one it replaced: whole families of assertion became
    strict parser rejects — and **a rejected skill is dropped silently**. This is
    the highest-value rule in the file. It reads every skill and agent a plugin
    ships **and** every `stacks/*/*/skills/*/SKILL.md` and
-   `stacks/*/*/agents/*.md` a pack does, every `tools/*/skills/*/SKILL.md` a
-   tool-knowledge entry does, and every skill under `design-tools/` — the
-   landed half is the larger one, and it is what actually lands in a user's
-   repo or in `vwf-tools`, where the host reading it is not this one. A pack's
+   `stacks/*/*/agents/*.md` a pack does, and every `tools/*/skills/*/SKILL.md` a
+   tool-knowledge entry does — the landed half is the larger one, and it is
+   what actually lands in a user's repo, where the host reading it is not this
+   one. A pack's
    `rules/*.md` is left out: frontmatter is optional there.
 5. **Example-bundle links.** Relative links under
    `plugins/vwf/assets/examples/**` resolve. That bundle is the worked "what
@@ -74,22 +74,16 @@ much smaller than the one it replaced: whole families of assertion became
 7. **Agent cross-references, both directions.** Every role-shaped `` `token` ``
    in a plugin's prose names a real agent of that plugin, and every declared
    agent is referenced at least once. Either direction alone misses a rename.
-8. **The vwf design-adapter contract.** A plugin shipping a `design-tools/`
-   tree ships the three generic role skills under `design-tools/skills/` —
-   `design-import-screens`, `design-import-design-system` and
-   `design-import-conversations` — each at the explicit
-   `disable-model-invocation: false`, and every `design-tools/<tool>/` folder
-   carries `tool.yaml`, `conventions.md` and one `references/<role>.md` per
-   role, the reference the role skill follows for that tool. The checker
-   discovers tools from the file list, so adding a tool extends the rule
-   without touching it — see stackgen's
-   [artifact doctrine](../../../../plugins/stackgen/assets/artifact-doctrine.md)
-   §2 for why a user-only adapter skill is worse than a missing one.
+8. **Retired** (2026-12-06). It held the vwf design-adapter contract — the
+   three `design-import-*` role skills and each `design-tools/<tool>/` folder;
+   the seam left with them when vwf moved to Claude Design alone (plan
+   `2026-12-06-claude-design-only`). The number is not reused: rule 9 onward
+   keep theirs.
 9. **The vwf stack-adapter contract, in both directions.** Every plugin
    keyworded `vwf-stack-adapter` ships `<plugin>-stack-menu` and
    `<plugin>-stack-template`, both model-invocable — **and** every plugin
-   shipping either of those skills declares the keyword. Same failure as rule 8
-   on the other constructed name: vwf never reads an adapter name from config,
+   shipping either of those skills declares the keyword. The failure it guards
+   is a constructed name: vwf never reads an adapter name from config,
    so a skill the model cannot see yields an **empty menu** rather than an error
    — and because the stack menu is closed, that silently removes every option
    the plugin was the only source of.
@@ -154,7 +148,7 @@ much smaller than the one it replaced: whole families of assertion became
       all — it lands knowledge only, and its tool's tasks and configs are
       bootstrap's — and its hook scripts are held to the pack's rule above;
     - a **retired key** is **refused** outright in a `pack.yaml` and in a
-      `tool.yaml` (a tool entry's or a design tool's), read off
+      `tool.yaml` (a tool entry's), read off
       `RETIRED_PACK_KEYS`: `tool-config:`, `machine_env:`, `values:`,
       `conditional:`, `user_mcp_servers:`, `languages:`, `lsp_servers:`,
       `package_manager:`, `lockfile:` and `harness:`. Nothing reads any of
@@ -183,9 +177,8 @@ much smaller than the one it replaced: whole families of assertion became
     `skills/`, `agents/`, `rules/`, `hooks/`, `config/`, its `conventions.md`
     and a bundle's body — are copied into a target repo **verbatim**, and that
     repo has no plugin installed. So are a tool-knowledge entry's under
-    `tools/<slug>/` — the same tiers and its `conventions.md` — and every file
-    under `design-tools/` but a `tool.yaml`, which installs into `vwf-tools`.
-    So is every file under each `skills/init/assets/<name>/`; the rule reads
+    `tools/<slug>/` — the same tiers and its `conventions.md`. So is every file
+    under each `skills/init/assets/<name>/`; the rule reads
     each as one landed tree. Inside
     the plugin every citation in them resolves, which is exactly why rule 6 was
     silent about all of them; after landing not one does, and nothing reports it
@@ -306,28 +299,25 @@ form this started as let every compound head through — two escapes shipped in
 vwf before it was tightened.
 
 The MCP-server rule is **matched by prefix**, independent of `TOOL_TOKENS`:
-vwf reaches no MCP server, whoever installed it — it calls the fixed adapter
-skills, and a server is the user's install. So any `mcp__<server>__` prefix in
-vwf prose is a finding, and the two plugin-scoped spellings it once used,
-`mcp__plugin_design-tools_` and `mcp__plugin_vwf-tools_`, with it. A server name
-no token list knows is caught too.
+vwf reaches no MCP server the user installed — a server is the user's install.
+So any `mcp__<server>__` prefix in vwf prose is a finding, and the two
+plugin-scoped spellings it once used, `mcp__plugin_design-tools_` and
+`mcp__plugin_vwf-tools_`, with it. A server name no token list knows is caught
+too. The one named exemption is `mcp__claude-artifacts__`
+(`MCP_SERVER_EXCEPTIONS`): claude-artifacts is the Claude host's own server for
+Claude Design, part of the host like Claude Code, and vwf designs through it
+(plan `2026-12-06-claude-design-only`). It is a name, not a path exception —
+every other bare prefix still fails.
 
 **The manifest half is a separate refusal.** A plugin declares no MCP server,
 so an `mcpServers` key in any plugin manifest — vwf's or stackgen's — is a
 finding (`checkManifestMcpServers`). Every server is the user's install, and an
 agent that needs one asks the user to install it.
 
-`claude-design` stays in `TOOL_TOKENS` as a **retired token**: standalone Claude
-Design closes on 2026-12-14 and its pack is gone, so a lone mention in vwf prose
-is a finding, while a re-pin line that names it beside `claude-code`, `lovable`
-or `stitch` is an enumeration.
-
-**Three design tokens are deliberately unbannable** and live in
-`ENUMERATION_PEERS` instead — `claude-code` (the default design tool),
-`stitch` (an ordinary English word the screens doctrine leans on) and `lovable`
-(an ordinary adjective). They prove an
-enumeration without being policed. The evidence set is wider than the
-prohibition set on purpose.
+`TOOL_TOKENS` lists **no design tool** (2026-12-06): Claude Design and
+claude-artifacts are part of the Claude host, like Claude Code, so vwf may name
+them. The retired `claude-design` token and the `ENUMERATION_PEERS` of the
+design tools (`claude-code`, `lovable`, `stitch`) left with the design seam.
 
 ### The retired-vocabulary rule (rule 12)
 
@@ -373,16 +363,17 @@ that comes back.
 Deleting these was the point of the cutover. They described mechanisms that no
 longer exist:
 
-| Rule                               | Went with                                         |
-| ---------------------------------- | ------------------------------------------------- |
-| cross-plugin skill-name uniqueness | the flat namespaces (Claude scopes per plugin)    |
-| `prefixSkillNames`                 | the same                                          |
-| invocation projection              | the neutral three-valued key                      |
-| `it.cmd()` target resolution       | Eta                                               |
-| no-surviving-template-tags         | Eta                                               |
-| the Oh-My-Pi `package.json` sort   | the Oh-My-Pi render                               |
-| the per-target coverage report     | having targets to compare                         |
-| vwf declares no `languages`        | the neutral manifest key (folded into `keywords`) |
+| Rule                                             | Went with                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------ |
+| cross-plugin skill-name uniqueness               | the flat namespaces (Claude scopes per plugin)               |
+| `prefixSkillNames`                               | the same                                                     |
+| invocation projection                            | the neutral three-valued key                                 |
+| `it.cmd()` target resolution                     | Eta                                                          |
+| no-surviving-template-tags                       | Eta                                                          |
+| the Oh-My-Pi `package.json` sort                 | the Oh-My-Pi render                                          |
+| the per-target coverage report                   | having targets to compare                                    |
+| vwf declares no `languages`                      | the neutral manifest key (folded into `keywords`)            |
+| rule 8, the design-adapter contract (2026-12-06) | the design tools and their role skills (Claude Design alone) |
 
 ## Formatting
 

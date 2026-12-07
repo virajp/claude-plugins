@@ -33,8 +33,9 @@ Steps:
      command's own bootstrap halt handles it.
 4. **Halt only if blocking.** Proceed with the requested operation when its
    required docs are present; hard-halt only when the operation needs an
-   artifact the old format lacks (e.g. a `design-system.md` or section the new
-   format introduced). Never auto-migrate — `/vwf:setup` does that behind its
+   artifact the old format lacks (e.g. the pointer form of `design-system.md`,
+   or a section the new format introduced in its full, text-only form). Never
+   auto-migrate — `/vwf:setup` does that behind its
    own consent gate.
 
 Skip silently if neither config/stamp nor the format constant can be read.

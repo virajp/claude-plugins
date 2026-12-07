@@ -34,3 +34,8 @@ needs no format bump | alt hosted canvas, new kind, separate brand doc rejected
   part 1 alone.
 - The default flag rule this plan added is superseded by the per-platform rule
   in `2026-09-15-default-per-platform`.
+
+> **Superseded by**
+> [`2026-12-06-claude-design-only`](./2026-12-06-claude-design-only.md) — the
+> `claude-code` design tool and its pack are removed; vwf designs in Claude
+> Design alone.

@@ -1,6 +1,6 @@
 ---
 title: "Decide which stack your product pins"
-description: "Decide which stackgen bundle each of your product's seven axes pins, and why, before it reaches /vwf:architecture."
+description: "Decide which stackgen bundle each of your product's six axes pins, and why, before it reaches /vwf:architecture."
 order: 1
 ---
 
@@ -9,7 +9,7 @@ technology: vwf names no language, no framework and no cloud, so every concrete
 option you are ever offered comes from `stackgen`. That plugin arrives as vwf's
 dependency, so there is no install decision left to make — but there is still a
 decision, and it is now one axis at a time rather than one plugin at a time.
-This guide is that decision: which **bundle** each of your product's seven axes
+This guide is that decision: which **bundle** each of your product's six axes
 pins, and why, **before** it reaches `/vwf:architecture`. At the end you have a
 pin list you can defend.
 
@@ -25,13 +25,13 @@ parts of those pages you need to read.
 
 ## The axes in one minute
 
-A stack is composed from seven templates that never merge and never outrank each
+A stack is composed from six templates that never merge and never outrank each
 other: **project** (language, framework, source layout), **backing** (datastore,
 identity, queue, storage, the audit store), **deploy** (build artifact and
-host), **design** (the design tool), **cicd** (the CI system) and **stylesheet**
+host), **cicd** (the CI system) and **stylesheet**
 (how a web frontend's styles are authored) — each pinned per project — and
 **repo** (package manager, task runner, workspace), pinned once for the
-checkout. Five of the seven are asked of every project; `stylesheet` is asked
+checkout. Four of the six are asked of every project; `stylesheet` is asked
 only of one declaring a `site` or a `webapp` platform, and `repo` is answered
 once for the checkout rather than per project. That independence is why picking
 a web framework buys you no database and no cloud, and it is why the pin list
@@ -175,8 +175,8 @@ plane in front of a project that must not be publicly reachable, whichever cloud
 hosts it.
 
 **The stylesheet axis is asked only where there are styles to author.** A
-project declaring `site` or `webapp` gets one more round, after its design
-round, and picks between three: `tailwindcss` — utility classes generated from a
+project declaring `site` or `webapp` gets one more round, and picks between
+three: `tailwindcss` — utility classes generated from a
 token block, the fastest to write and the one with a ceiling on stylesheet
 growth, paid for in markup that carries the styling and in nothing being
 type-checked; `stylex` — typed style objects compiled to atomic CSS at build, so
@@ -197,10 +197,13 @@ the kind's edge, not a gap — and a Flutter checkout's `pub` is tool knowledge
 that lands with the `dart-flutter` project bundle's `flutter` tool, not a repo
 bundle of its own.
 
+**There is no design axis any more.** Since `config_format` 30 vwf designs in
+Claude Design alone, through `/vwf:design`, so no bundle answers design and
+no design tool is pinned.
+
 **There is no addon axis any more.** The optional-tools round retired in
-`config_format` 29: the `claude-code` design tool's `design-session` authors
-with vwf's own design-system doctrine and needs no third-party plugin, and
-`/vwf:setup` uninstalls the plugins an old `addons:` list declared. Every MCP
+`config_format` 29, and `/vwf:setup` uninstalls the plugins an old `addons:`
+list declared. Every MCP
 server is yours to install. A pack that needs one names it in its
 `conventions.md`, and
 the agent asks you to install it when a skill needs it. stackgen's generator
@@ -245,18 +248,16 @@ whether it has screens.
 | [Stallfront](../greenfield/multi-repo.md)        | E-commerce in four repos: a docs-only base plus storefront, API and IaC | `typescript-hono-refine` | `postgres` | `container-generic` |
 
 Relay is the full case in miniature: one project serves both an API and its own
-web app, `postgres` answers the backing axis, and a design tool is what
-makes `/vwf:design-system` runnable at all — a declared screen platform makes
-the design system a foundation, and without a materialized adapter there is
-nothing to import from. Centwise drops the datastore rather than the design
-tool: it is an on-device app, and its screens still have to be imported and
-re-imported as they are designed.
+web app, and `postgres` answers the backing axis; its screens are designed in
+Claude Design, which no pin answers. Centwise drops the datastore: it is an
+on-device app, and its screens are designed and synced with `/vwf:design` as
+they change.
 
 Hookline and clockon are the two subtractions. Hookline publishes an API and
-declares no screen platform, so no design tool is involved anywhere in its
+declares no screen platform, so no canvas is involved anywhere in its
 workflow — but it stores things, so `postgres` stays. clockon declares the
 terminal platform, which has no screens at all and never reaches a canvas, so
-the design system is not one of its foundations; it holds no state of its own
+there is nothing to design in Claude Design; it holds no state of its own
 either, which leaves project, deploy and repo as the whole pin list. A
 three-axis product is a normal answer, not a sign something was missed.
 
@@ -317,8 +318,8 @@ pins, gates and their tasks — is not a pack's: a bundle names the
 its project, behind one consent line, and bootstrap's sync writes them. A
 **language server** cannot be — it is a plugin-manifest feature no project file
 can express — so stackgen writes one small local plugin on your machine,
-`vwf-tools`, which holds the language servers `bootstrap lsp --json` lists and
-the design tools your projects name, and prints the two commands that register
+`vwf-tools`, which holds the language servers `bootstrap lsp --json` lists, and
+prints the two commands that register
 it, rather than running them. It installs no MCP server: those are
 yours. It is user-scoped, so it serves every repo you work in and **your
 collaborators get none of it**: their editor tooling is their own machine's

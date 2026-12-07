@@ -142,17 +142,18 @@ the destructive colour role, and overdue is a status, not a destruction — so t
 fix is the design system:
 
 ```text
-/vwf:design-system
+/vwf:design system
 ```
 
-That command imports rather than authors, so the colour role gets corrected in
-the design tool and the command brings the corrected contract back into
-`design-system.md` for the reviewers and the execute UX gate to read. Had the
+The colour role lives in the Design System artifact in Claude Design, so you
+correct it there with Claude — or let the sync correct it — and the run syncs
+the artifact with its checklist, one preview, one consent; the reviewers and
+the execute UX gate read the artifact itself. Had the
 complaint instead been that the board shows a member who belongs to no team a
 blank page, the surface would be under-pinned rather than mis-styled — nothing
 ever said what that state renders — and the offer would have been
 `/vwf:blueprint team-board`. Which fork to take is a decision point, below.
-[`/vwf:design-system`](../../plugins/vwf.md#vwfdesign-system).
+[`/vwf:design`](../../plugins/vwf.md#vwfdesign).
 
 ### 5. Route the feature idea
 
@@ -222,9 +223,10 @@ through blueprint's own sub-step.
 ```
 
 Everything said while reviewing designs on a canvas is production feedback that
-never reached a chat window, and `canvas` pulls those remarks back through the
-design adapter — one call per pinned design project, so a product designed in
-two different tools harvests both — then runs each remark through the same
+never reached a chat window, and `canvas` pulls those remarks back from Claude
+Design — the
+open comments on every pinned artifact, the design system and each platform
+canvas — then runs each remark through the same
 classification and the same routes as a pasted one.
 [`/vwf:feedback`](../../plugins/vwf.md#vwffeedback).
 
@@ -232,7 +234,7 @@ classification and the same routes as a pasted one.
 
 The bug is a line in the flow doc's Open Questions, waiting for the cycle the
 re-rank just scheduled. The reading is a row in `product.md` and a re-ranked
-slice list. The complaint is a note at one screen and a design-system import.
+slice list. The complaint is a note at one screen and a design-system sync.
 The idea is an unranked candidate under the goal it serves. The shape change is
 an open question in `architecture.md`. Not one of them is a patch somebody
 applied and remembered.
@@ -335,7 +337,7 @@ deferring costs something, and it is worth knowing before you decline.
 - **Verify stops on format drift that removed what it checks against** — a
   blueprint too old to carry acceptance blocks sends you to
   [`/vwf:setup`](../../plugins/vwf.md#vwfsetup) first.
-- **`feedback canvas` stops when no design project is pinned**, and halts
-  separately when a pinned project names a design tool no adapter supports — two
+- **`feedback canvas` stops when no design is pinned**, and halts separately
+  when the claude-artifacts tools are not reachable or a pin does not resolve —
   distinct conditions that are never collapsed into one message.
   [`/vwf:feedback`](../../plugins/vwf.md#vwffeedback)
