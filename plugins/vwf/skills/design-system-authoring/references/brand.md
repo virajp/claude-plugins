@@ -1,9 +1,10 @@
 # Brand
 
-The design system's contract for the **logo**. It is required when the imported
-design-system payload carries a `brand:` block, and deleted otherwise. Unlike
+The design system's contract for the **logo**. It is required when the design
+system's source carries a logo — the Design System artifact's logo assets, or
+the Brand section of a full doc given as input — and deleted otherwise. Unlike
 every other section it is **never elicited in text**. A logo is a file the
-design tool holds, so the section is written from the payload or not at all.
+source holds, so the section is written from the source or not at all.
 Brand & Mood states what the product should feel like; this section states what
 the mark *is* and what may never be done to it.
 
@@ -28,5 +29,7 @@ icons, the social preview. Each **derives** from the source in `plan` and
 Brand section that lists rasterised sizes has leaked the build into the
 contract. The source and the rules are what survive a rebuild.
 
-Every path is **relative to the repo root**, never absolute and never a URL.
-The doc is an offline contract, and it must resolve from a fresh clone.
+In the doc, every path is **relative to the repo root**, never absolute and
+never a URL: the doc is an offline contract, and it must resolve from a fresh
+clone. In the Design System artifact, the source and every variant are its own
+asset files, under its logo asset group.

@@ -1,6 +1,7 @@
 # Design System Pre-Delivery Checklist
 
-The gate for `design-system.md`. The doc passes only when:
+The gate for the design system — the Design System artifact's content, or
+`design-system.md` on the text-only path. It passes only when:
 
 - [ ] Brand & Mood states the product's brand personality/mood — the style
       direction the tokens, type, and motion trace back to.
@@ -16,7 +17,7 @@ The gate for `design-system.md`. The doc passes only when:
 - [ ] Global component behaviors defined for buttons, inputs/forms, overlays,
       feedback, and empty/loading/error states.
 - [ ] Anti-patterns listed.
-- [ ] Brand (only when the imported payload carried `brand:`): pin a
+- [ ] Brand (only when the design system's source carries a logo): pin a
       repo-relative logo source and at least one variant with path and use. Pin
       clear space, a minimum size, and a mono or dark rule. A source with no
       brand is never a gap.
