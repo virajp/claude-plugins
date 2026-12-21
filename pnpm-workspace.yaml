@@ -25,6 +25,10 @@ overrides:
   # Same advisories via ejs → jake → minimatch@5, which breaks on 5.x; jake is ejs's CLI only.
   "ejs>jake": "-"
 
+  # GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff — via astro → svgo (site);
+  # first fixed version.
+  "css-what": "8.1.0"
+
   # GHSA-g7r4-m6w7-qqqr — via tsup and vitest; first fixed version.
   # Not a newer release: minimumReleaseAge exists to keep one that fresh out.
   "esbuild": "0.28.1"
