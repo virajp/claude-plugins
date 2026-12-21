@@ -26,5 +26,5 @@ excludes = []
 includes = []
 
 [check]
-excludes = []
+excludes = [ "site/" ]
 includes = []

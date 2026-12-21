@@ -325,12 +325,11 @@ in [`repo-shape.md`][repo].
 - `CLAUDE.md`, `installer/CLAUDE.md`, `site/CLAUDE.md` and `readme.md` **are**
   dprint-formatted, so widening one table cell re-pads every row.
   `plugins/**/*.md` is **not** formatted — match the surrounding fold width by
-  hand. `**/*.astro` **is** dprint's, via the markup plugin, and is ignored by
-  the linter in `.config/linter.yaml`: the linter has no Astro parser. There is
-  no pre-commit argument list to exclude it from any more — the `lint` hook
-  calls `code:lint` with the staged files, and `code:lint --all` lints the
-  whole tree, so every linter exclusion still lives in
-  `.config/linter.yaml` and nowhere else.
+  hand. A path that no gate may examine goes in `code_files.excludes` of
+  `[tools.mise]` in `.config/bootstrap/tools.toml`, and one for a single group
+  in `code_files.<group>.excludes`: the gates run the linter with `--no-ignore`,
+  so an `ignores` list in `.config/linter.yaml` does nothing. `site/` is out of
+  `code:check` that way: `astro check` of `p:site:check` is its type gate.
 - **`plugins/*/stacks/*/*/config/` is excluded whole, and the reason is not
   style.** That tree is **payload**: it is copied byte-for-byte into a target
   repo, where the dprint config bootstrap syncs there formats it. Format a
