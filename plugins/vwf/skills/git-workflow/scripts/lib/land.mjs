@@ -3,11 +3,16 @@
 // local branch cut from the branch's tip, committed there, rebased on the tip,
 // and landed by bootstrap's git:merge:<branch> task, which merges and pushes,
 // or pushes the branch and opens a pull request when the branch's landing is
-// pr. bootstrap's git:worktree:create and git:worktree:delete make and remove
-// the worktree. The caller waits for a pull request to merge, then calls
-// `finish`.
+// pr. bootstrap's git:worktree:create, git:worktree:setup and
+// git:worktree:delete make, set up and remove the worktree. The caller waits
+// for a pull request to merge, then calls `finish`.
 //
-// open    → { worktree, branch, into, base }
+// The merge task runs every hook over the whole tree in the worktree, so open
+// sets the worktree up: a hook can need the installed dependencies. A failed
+// setup is a warning, never a stop, because the hook pass is the judge; close
+// repeats the warning in the reason of a commit or a merge task that fails.
+//
+// open    → { worktree, branch, into, base[, warning] }
 // close   → { landed: true, commit[, warning] }
 //         | { landed: false, kind: pr, url, branch[, warning] }
 //         | { landed: false, kind: conflict, files, reason[, warning] }
@@ -43,6 +48,8 @@ const TRAILER = "Vwf-Land: close";
 const MIGRATE = "the repo has no bootstrap git task for this step: run `bootstrap migrate`";
 /** The lines of a task's output a reason keeps. */
 const TAIL = 20;
+/** The output one task can print; the 1 MiB default of spawnSync kills a long setup. */
+const MAX_OUTPUT = 64 * 1024 * 1024;
 
 export class LandError extends Error {
   constructor(message) {
@@ -79,8 +86,13 @@ function mise(cwd, args) {
 }
 
 /** One bootstrap task, `mise run <name> -- <args>`: { ok, missing, out }. */
-function task(cwd, name, args) {
-  const r = spawnSync("mise", ["run", name, "--", ...args], { cwd, encoding: "utf8" });
+function task(cwd, name, args, env = process.env) {
+  const r = spawnSync("mise", ["run", name, "--", ...args], {
+    cwd,
+    encoding: "utf8",
+    env,
+    maxBuffer: MAX_OUTPUT,
+  });
   const out = (`${r.stdout ?? ""}${r.stderr ?? ""}`.trim() || r.error?.message) ?? "";
   return {
     ok: r.status === 0,
@@ -122,7 +134,11 @@ export function worktreeDir(repo) {
 const exists = (dir, ref) => git(dir, ["rev-parse", "--verify", "--quiet", ref]).ok;
 const contains = (dir, branch, ref) => git(dir, ["merge-base", "--is-ancestor", branch, ref]).ok;
 const midMerge = (dir) => exists(dir, "MERGE_HEAD");
+/** The changes git add -A would stage: one inside a submodule is not one, as in the merge task. */
+const changes = (dir) => git(dir, ["status", "--porcelain", "--ignore-submodules=dirty"]).out;
 const baseKey = (branch) => `branch.${branch}.vwfLandBase`;
+/** The warning of a failed setup, for close; git branch -D removes it with the branch. */
+const setupKey = (branch) => `branch.${branch}.vwfLandSetup`;
 
 /**
  * Whether `branch` is land.mjs's own scratch: open recorded its base, and
@@ -164,8 +180,45 @@ function dropScratch(main, worktree, branch) {
 }
 
 /**
+ * Set up the fresh `worktree` with git:worktree:setup, or with setup in a repo
+ * that lacks it (references/worktree-setup.md, 2c); a repo with neither needs
+ * none. Returns the warning of a failed setup, or null.
+ */
+function setUp(worktree) {
+  const env = { ...process.env, MISE_ENV: "dev" };
+  for (const name of ["git:worktree:setup", "setup"]) {
+    const r = task(worktree, name, [], env);
+    if (r.ok) {
+      return null;
+    }
+    if (!r.missing) {
+      return `${name} failed in ${worktree}, so a hook can fail there: ${tail(r.out)}`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Put the fresh worktree back at its commit after the setup: a tracked file
+ * the setup rewrote, a file it added and git does not ignore, and a submodule
+ * it moved. close stages every change, and none of these is the caller's.
+ * Returns the paths that still differ.
+ */
+function restoreTree(worktree) {
+  if (changes(worktree) === "") {
+    return "";
+  }
+  git(worktree, ["restore", "--staged", "--worktree", "--", "."]);
+  git(worktree, ["clean", "-fdq"]);
+  if (changes(worktree) !== "") {
+    git(worktree, ["submodule", "update", "--init", "--recursive", "--force"]);
+  }
+  return changes(worktree);
+}
+
+/**
  * A new worktree on a new local branch `name`, cut from the tip of `into` by
- * git:worktree:create. The branch is local: its upstream is unset.
+ * git:worktree:create, then set up. The branch is local: its upstream is unset.
  */
 export function open({ repo, into, name }) {
   if (!into || !name) {
@@ -213,7 +266,18 @@ export function open({ repo, into, name }) {
   if (git(main, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", `${name}@{upstream}`]).ok) {
     must(main, ["branch", "--unset-upstream", name]);
   }
-  return { worktree, branch: name, into, base };
+  const warning = setUp(worktree);
+  const left = restoreTree(worktree);
+  if (left !== "") {
+    const drop = dropScratch(main, worktree, name);
+    const why = `the setup of ${worktree} changed files that could not be put back: ${left}`;
+    throw new LandError(drop === null ? why : `${why}; ${drop}`);
+  }
+  if (warning === null) {
+    return { worktree, branch: name, into, base };
+  }
+  must(main, ["config", setupKey(name), warning]);
+  return { worktree, branch: name, into, base, warning };
 }
 
 /** The branch a worktree is on, and its main checkout. */
@@ -259,9 +323,20 @@ function conflicts(dir) {
   return r.ok && r.out !== "" ? r.out.split("\n") : [];
 }
 
-/** Remove the worktree after a landed or PR result; a warning, or null. */
-function removeWorktree(main, worktree, branch) {
+/**
+ * Remove the worktree after a landed or PR result; a warning, or null. git
+ * refuses to remove a worktree that holds submodules without --force, so
+ * git:worktree:delete leaves it: land.mjs then removes its own scratch, whose
+ * changes are all committed, and the branch when `into` has it.
+ */
+function removeWorktree(main, worktree, branch, into) {
   task(main, "git:worktree:delete", [branch]);
+  if (existsSync(worktree) && isScratch(main, branch) && changes(worktree) === "") {
+    git(main, ["worktree", "remove", "--force", worktree]);
+    if (!existsSync(worktree) && contains(main, branch, `refs/heads/${into}`)) {
+      git(main, ["branch", "-D", branch]);
+    }
+  }
   return existsSync(worktree) ? `${worktree} could not be removed — remove it by hand` : null;
 }
 
@@ -290,6 +365,8 @@ export function close({ worktree, into, message }) {
     throw new LandError("close needs the branch to land on and a message");
   }
   const { branch, main } = where(worktree);
+  const setup = git(main, ["config", "--get", setupKey(branch)]);
+  const withSetup = (reason) => setup.ok && setup.out !== "" ? `${reason}\n${setup.out}` : reason;
   if (midMerge(main)) {
     return {
       landed: false,
@@ -298,7 +375,7 @@ export function close({ worktree, into, message }) {
         `the main checkout ${main} was mid-merge before the landing; resolve and commit it, or run git merge --abort there, then close again`,
     };
   }
-  if (git(worktree, ["status", "--porcelain"]).out === "") {
+  if (changes(worktree) === "") {
     return { landed: false, kind: "failed", reason: `nothing to commit in ${worktree}` };
   }
   const add = git(worktree, ["add", "-A"]);
@@ -308,7 +385,7 @@ export function close({ worktree, into, message }) {
   const commit = mise(worktree, ["git", "commit", "-m", message, "-m", TRAILER]);
   if (!commit.ok) {
     git(worktree, ["reset", "--quiet"]);
-    return { landed: false, kind: "failed", reason: `the commit failed: ${commit.err}` };
+    return { landed: false, kind: "failed", reason: withSetup(`the commit failed: ${commit.err}`) };
   }
 
   const remote = hasRemote(main);
@@ -340,7 +417,7 @@ export function close({ worktree, into, message }) {
   }
   const landed = () => {
     const out = { landed: true, commit: must(main, ["rev-parse", `refs/heads/${into}`]) };
-    const left = removeWorktree(main, worktree, branch);
+    const left = removeWorktree(main, worktree, branch, into);
     return left === null ? out : { ...out, warning: `${into} has the change, but ${left}` };
   };
   if (merge.ok) {
@@ -348,7 +425,7 @@ export function close({ worktree, into, message }) {
       return landed();
     }
     const out = { landed: false, kind: "pr", url: prUrl(worktree, branch), branch };
-    const left = removeWorktree(main, worktree, branch);
+    const left = removeWorktree(main, worktree, branch, into);
     return left === null ? out : { ...out, warning: left };
   }
 
@@ -383,7 +460,7 @@ export function close({ worktree, into, message }) {
       { unpushed: true },
     );
   }
-  return failed(`git:merge:${into} failed: ${tail(merge.out)}`);
+  return failed(withSetup(`git:merge:${into} failed: ${tail(merge.out)}`));
 }
 
 /**

@@ -866,6 +866,57 @@ describe("the branch flags", () => {
     expect(git(member, "log", "-1", "--format=%s", "trunk^2")).toBe(MESSAGE);
   });
 
+  /** A base whose row's folder is in the member example-api, on its branch trunk. */
+  function memberPlan() {
+    const member = join(root, "example-api");
+    local(member, "trunk", []);
+    changeFolder(member, FOLDER);
+    git(member, "add", "-A");
+    git(member, "commit", "-q", "-m", "the folder");
+    local(base, "develop", [row(ID, { target_repo: "example-api" })]);
+    facts(base, { "repo.members": { "example-api": { folder: "../example-api", type: "sibling" } } });
+    return member;
+  }
+
+  const baseRow = () => JSON.parse(git(base, "show", "develop:docs/plans/index.json")).plans[0];
+
+  it("puts the base row back to APPROVED when the member landing fails", () => {
+    const member = memberPlan();
+    write(join(member, ".stub-hook-fail"), "");
+    git(member, "add", "-A");
+    git(member, "commit", "-q", "-m", "a failing hook");
+    const r = plan(base, ["claim", FOLDER, "--member-branch", "trunk"]);
+    expect(r.status).toBe(1);
+    expect(r.json).toMatchObject({ claimed: false, kind: "failed" });
+    expect(r.json.reason).toMatch(/A hook failed[\s\S]*the base row reads APPROVED again/);
+    expect(baseRow()).toMatchObject({ status: "APPROVED", started: "", ended: "" });
+    expect(git(base, "log", "-1", "--format=%s", "develop^2")).toBe(`docs: plan queue — ${ID} unclaimed`);
+    for (const dir of [base, member]) {
+      expect(git(dir, "branch", "--list", "vwf-*")).toBe("");
+    }
+  });
+
+  it("is member-failed with the unclaim request when the base row cannot be put back", () => {
+    const member = memberPlan();
+    write(join(member, ".stub-hook-fail"), "");
+    git(member, "add", "-A");
+    git(member, "commit", "-q", "-m", "a failing hook");
+    git(base, "branch", "vwf-unclaim-example-change");
+    const r = plan(base, ["claim", FOLDER, "--member-branch", "trunk"]);
+    expect(r.status).toBe(1);
+    expect(r.json).toMatchObject({ claimed: false, kind: "member-failed" });
+    expect(r.json.reason).toMatch(/could not be put back: .*already exists.*unclaim/s);
+    expect(baseRow().status).toBe("RUNNING");
+  });
+
+  it("carries the warning of a failed setup on a claim that lands", () => {
+    local(base, "main", [row(ID)]);
+    write(join(base, ".config", "mise", "tasks", "git", "worktree", "setup"), "echo 'sec: a finding' >&2; exit 1\n");
+    const r = plan(base, ["claim", FOLDER, "--branch", "main"]);
+    expect(r.status).toBe(0);
+    expect(r.json.warning).toMatch(/git:worktree:setup failed in .*sec: a finding/);
+  });
+
   it("resolves the base from a sibling member through its repo.home", () => {
     const member = join(root, "example-api");
     local(member, "trunk", []);

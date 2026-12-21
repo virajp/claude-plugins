@@ -269,9 +269,11 @@ a member repo, the `run` edit is a second protected-branch write, on that
 repo's integration branch, beside the base repo's claim and with the same
 message; `worktree` is relative to that repo and `<repo>` is its name. The
 base comes first: the row in the base is the claim. If the member write does
-not land, the claim returns `{claimed: false, kind: member-failed, reason}`:
-the base row is already `RUNNING`, so the reason names the failure and the
-`plan-management unclaim <folder>` request, which the person makes. The claim
+not land, the claim puts the base row back to `APPROVED` and returns
+`{claimed: false, kind: failed, reason}`. If that write does not land either,
+the kind is `member-failed`: the base row still reads `RUNNING`, so the reason
+names both failures and the `plan-management unclaim <folder>` request, which
+the person makes. The claim
 edits the folder's `run` key only — its `status` is still the run's, set in the
 worktree.
 

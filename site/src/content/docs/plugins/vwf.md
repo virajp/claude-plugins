@@ -3803,7 +3803,11 @@ main checkout mid-merge for you to resolve and commit, or abort. A repo with no
 such task stops with the hint `bootstrap migrate`: there is no manual fallback.
 
 The protected-branch write the planners and `execute` use is the skill's
-`land.mjs` script. Before the merge it rebases its own branch on the
+`land.mjs` script. It sets its worktree up with `git:worktree:setup` first,
+because the landing runs every hook there and a hook can need the installed
+dependencies; a file the setup changed never reaches the commit. A setup that
+fails is a warning, repeated in the reason when the landing then fails. Before
+the merge it rebases its own branch on the
 integration branch in its own worktree — on `origin`'s copy after a fetch, when
 there is a remote — so a write that lost the race (another session changed the
 same `docs/plans/index.json` row first) is a clean `conflict` with the rebase

@@ -55,7 +55,8 @@ Then act on that consent:
     main checkout is left mid-merge.
   - When step 4 returns from the merge and push, open the completion's protected-branch write —
     `node ${CLAUDE_PLUGIN_ROOT}/skills/git-workflow/scripts/land.mjs open <base> --into <integration> --name
-    vwf-complete-<plan name>` (`git-workflow/references/protected-branch.md`) — and invoke
+    vwf-complete-<plan name>` (`git-workflow/references/protected-branch.md`), a `warning` it returns (a
+    worktree setup that failed) printed and carried to the final report — and invoke
     `plan-management complete <folder>` in that write's worktree, never as a direct commit. It sets the row's `status` `COMPLETE` and its `gaps` to the count of `open` entries in the
     consolidated gap list. It re-points the row's `folder` under `archived/` when step 3 moved the folder, and
     leaves it at the live path otherwise. It runs the sweep, per *Writing a row — the completion*
