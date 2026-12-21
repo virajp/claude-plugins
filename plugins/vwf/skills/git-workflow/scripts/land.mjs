@@ -17,10 +17,10 @@
 // it, runs the merge task, and prints {landed: true, commit[, warning]}, or
 // {landed: false, kind: pr|conflict|failed, ...}; a failed result with
 // unpushed: true left the merge commit on the local branch, and its reason
-// gives the push command — never retry it. On kind pr the worktree is removed
+// gives the push command — never retry before that push. On kind pr the worktree is removed
 // and the branch kept: wait for the pull request to merge, then run finish. On
-// conflict or failed the worktree and branch stay: fix and close again, or
-// abandon. abandon removes land.mjs's own scratch whole, and keeps any other
+// conflict or failed the worktree and branch stay: fix and close again (close
+// goes on from its own commit when there is nothing new to commit), or abandon. abandon removes land.mjs's own scratch whole, and keeps any other
 // unmerged branch. finish deletes the branch only once gh or glab reports its
 // request merged, and prints {finished: false, reason, command} before that.
 //
