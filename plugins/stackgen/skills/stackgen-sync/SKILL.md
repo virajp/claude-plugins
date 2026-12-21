@@ -5,11 +5,9 @@ description: Diff the repo's materialized entries — the .claude/ tree and
   current knowledge packs and tool knowledge (and offer regeneration per
   generated component), presenting the delta for consent — the explicit
   re-sync that makes drift visible without ever overwriting silently. Also
-  diffs the generated local plugin on this machine, and converts, once, a
-  lockfile written before tool knowledge. Run after
-  upgrading stackgen,
-  or any time you want to see how far the repo's copies have drifted;
-  /vwf:setup also invokes it, on consent, to convert old lock rows.
+  converts, once, a lockfile written before tool knowledge. Run after
+  upgrading stackgen, or any time you want to see how far the repo's copies
+  have drifted; /vwf:setup also invokes it, on consent, to convert old lock rows.
 disable-model-invocation: false
 ---
 
@@ -27,17 +25,14 @@ ever happens on the user's say-so.
 
 1. **Inventory, from the lockfile.** Read `.claude/stackgen/lock.yaml`
    (`${CLAUDE_PLUGIN_ROOT}/assets/output-tree.md`). No lockfile → report
-   "nothing materialized" and stop, after step 4's migration offer when the
-   old plugin's directory exists. The lockfile is the whole inventory:
+   "nothing materialized" and stop. The lockfile is the whole inventory:
    a path it does not list is the repo's own and is invisible to this
    skill. Partition entries by **component** (every landing carries its
    component ref) and by source: pack-sourced vs `generated`. Read the
-   `settings_keys` and `local_plugin` blocks too — those
-   name state outside `.claude/`, and each diffs on its own terms below. An
-   MCP record — a `local_plugin.mcp_servers` list or a top-level
-   `mcp_servers` list an older stackgen wrote — is ignored: sync lands no
-   server, adds no claim and reports nothing for it, and `/vwf:setup`'s step
-   26 deletes it.
+   `settings_keys` block too, which diffs on its own terms below. A
+   top-level `mcp_servers` list an older stackgen wrote is an MCP record and is
+   ignored: sync lands no server and reports nothing for it, and `/vwf:setup`'s
+   step 26 deletes it.
 
    **Entries are not all under `.claude/`.** A component may have landed
    repo config files from its `config/` tree — a
@@ -50,8 +45,8 @@ ever happens on the user's say-so.
    statement of it — never re-list it here.
 
    **What bootstrap syncs is never diffed here.** The tool pins, the
-   gates, their configs, the generic and test tasks and the LSP servers'
-   declarations carry no lockfile record: bootstrap's
+   gates, their configs, the generic and test tasks and the LSP servers
+   carry no lockfile record: bootstrap's
    `mise run setup:configs` keeps them. The lockfile's `bootstrap:` block —
    the tools stackgen asked bootstrap for — is inventoried here and diffed
    at step 2.
@@ -65,8 +60,7 @@ ever happens on the user's say-so.
      `pack/package-manager/<slug>@<v>` or `pack/toolchain-gate/<slug>@<v>`
      becomes `tool/<slug>@1.0.0`, its component `tool/<slug>`, the file kept
      and its hash unchanged;
-   - a row whose source is `pack/design-tool/<tool>@<v>` is removed, and
-     nothing is offered for `vwf-tools`; its old
+   - a row whose source is `pack/design-tool/<tool>@<v>` is removed; its old
      `.claude/skills/design-import-*` files are left in place and reported,
      and are the repo's own from then on;
    - a row whose source is `pack/addon/<slug>@<v>` is removed, with any
@@ -80,10 +74,8 @@ ever happens on the user's say-so.
    - a `bootstrap.tools` entry that lists component refs is rewritten to
      the slugs whose `entries` carry those components, since a bundle now
      names its tools;
-   - a `local_plugin.lsp_servers` entry whose `packs:` lists component refs
-     is rewritten the same way, to the slugs whose `entries` carry those
-     components — the bundles that landed the server; an entry no `entries`
-     row matches is left with owners unknown and reported.
+   - a `local_plugin` block is removed: stackgen registers no LSP server, and
+     nothing on the machine is touched.
 
    A lockfile with none of these rows has nothing to convert, and the report
    says nothing of it. After the conversion, sync diffs knowledge packs and
@@ -114,7 +106,7 @@ ever happens on the user's say-so.
    **A retired record whose file is gone is dropped.** A recorded path
    that its recording component — the `component:` ref — no longer
    ships, **and** that is absent from the
-   tree, leaves `entries:` at step 6 with no row in the delta: nothing
+   tree, leaves `entries:` at step 5 with no row in the delta: nothing
    lands and nothing is deleted, so there is nothing to consent to. The
    sync report names every record it dropped. The motivating case is the
    `.config/vscode.d/*.jsonc` fragments vwf's 21→22 migration deletes. A
@@ -173,62 +165,12 @@ ever happens on the user's say-so.
    user declines — regeneration costs research and review; it is an
    offer, not a default, and taking one component never forces another.
 
-4. **The local plugin: the old names first, then the diff.**
-   `${CLAUDE_PLUGIN_ROOT}/skills/stackgen-stack-template/references/local-plugin.md`
-   is the procedure — the merge classification, the claims file, the version
-   bump, the removal path and the migration.
-
-   - **`~/.claude/plugins/local/stackgen-lsp/` exists** — whatever the
-     lockfile holds, even no `local_plugin` block — the migration is offered
-     on step 5's tier-3 line. Declined → nothing is written and it comes back
-     on the next sync, and every other offer of this step that writes to the
-     manifest waits for it.
-   - **The lockfile names `stackgen-lsp` and that directory does not exist**
-     — its `local_plugin` block is rewritten to the `vwf-tools` names at step
-     6 with no prompt, and the report names the rewrite. The repo's servers
-     then merge behind the normal tier-3 line, as a first write when
-     `vwf-tools` does not exist.
-   - **The retired design tools leave `vwf-tools`.** On the conversion and
-     on every run that finds them, from any lock state, sync removes every
-     `design-tool:<tool>` key from `claims.json` and the `design-import-*`
-     role skills and `design-session` from `vwf-tools`' `skills/`, on step
-     5's tier-3 line, said in one line; the removal bumps the `vwf-tools`
-     version and prints the update pair, as any manifest change does.
-   Then the diff — of LSP keys only; sync subtracts and offers no MCP key.
-   No `local_plugin` block and no server in `data.servers` of
-   `mise x -- bootstrap lsp --json`
-   → skip the rest of this step; this repo has never written to the
-   machine and a sync must not start. Otherwise read
-   `~/.claude/plugins/local/vwf-tools/.claude-plugin/plugin.json` and
-   compare, **key by key and only for the `lspServers` keys this repo claims**
-   under `local_plugin.lsp_servers`, and the servers `bootstrap lsp --json`
-   lists:
-
-   - a server bootstrap lists that this repo does not claim yet
-     — **offer** it, classified by the merge table;
-   - a claimed key whose declaration bootstrap now prints differently —
-     **offer** the update, classified by the merge table too: it is ours only
-     when `claims.json` lists this repo's path, never because the committed
-     lockfile names the key, and is otherwise a conflict;
-   - a claimed key the manifest no longer holds — report it; the user
-     removed it by hand and re-adding it uninvited is exactly the silent
-     write this skill exists to prevent;
-   - a claimed key bootstrap no longer lists —
-     offer **removal by subtraction**, which drops this repo's claim on that
-     key alone, deletes the key only when no repo claims it, and
-     touches no other repo's;
-   - a key the manifest holds that this repo does not claim — invisible
-     here, always. It is another repo's, or the user's.
-
-   Everything in this step is **outside the repo and outside the commit**;
-   only the `local_plugin` block moves with the lockfile.
-
-5. **Present the delta for consent.** One consolidated dry-run plan,
+4. **Present the delta for consent.** One consolidated dry-run plan,
    grouped **per component**: every file that would change, with its
    three-state classification. **Repo edits are never overwritten by
    default** — a *repo edited* file is taken only if the user picks it
    explicitly, and the default selection covers only *pack moved* files.
-   Four things get their **own** consent lines rather than riding the
+   Three things get their **own** consent lines rather than riding the
    file plan, and each is separately declinable:
 
    - any change to entries under `settings_keys` — a
@@ -244,38 +186,19 @@ ever happens on the user's say-so.
      check — and a declined line leaves the `.claude/` side landed and says
      the tasks stay as they are;
    - the bootstrap delta of step 2 — each instruction as it will be sent,
-     on the terms of step 6 of the bootstrap handoff;
-   - anything from step 4 or the conversion — the **tier-3** line, LSP
-     servers and the retired design tools' removal only, which shows
-     each server's full declaration (`command`, `args`, the `env` keys and
-     their values), says plainly that it writes to this machine outside the
-     repo and that a server landing in `vwf-tools` starts in every repo on
-     this machine whose files match its extension map, not only the one that
-     picked it, and where a
-     registration or de-registration is involved **prints the `claude`
-     commands and asks; it never runs them unprompted**.
+     on the terms of step 6 of the bootstrap handoff.
 
    Nothing selected → done, nothing written.
 
-6. **Apply and commit.** A consented migration runs first, in its fixed
-   order: write `vwf-tools`, register it, uninstall
-   `stackgen-lsp@stackgen-lsp`, remove the `stackgen-lsp` marketplace, delete
-   the old directory, each step skipped when already done, and a failed or
-   declined step stopping the run with a report so the next run continues
-   from the first incomplete step. It rewrites a `local_plugin` block that
-   names `stackgen-lsp` to the `vwf-tools` names. Then write only what was
-   selected, update the changed
-   components' lockfile hashes, the `bootstrap:` block and the
-   `local_plugin` block — every entry rewritten to the owners shape, with the
-   conversion of step 1 and the no-prompt rewrite of step 4 — and commit as
-   one commit via the repo's git workflow. The local plugin's own files
-   are on the machine, not in the commit. A consented bootstrap delta is
-   sent first — steps 7 to 9 of the bootstrap handoff — and the files
-   its sync changes join the commit. The retired records step 2 found are
-   dropped here too, on every run — whatever was selected, nothing
-   included.
+5. **Apply and commit.** Write only what was selected, update the changed
+   components' lockfile hashes and the `bootstrap:` block, with the conversion
+   of step 1, and commit as one commit via the repo's git workflow. A
+   consented bootstrap delta is sent first — steps 7 to 9 of the bootstrap
+   handoff — and the files its sync changes join the commit. The retired
+   records step 2 found are dropped here too, on every run — whatever was
+   selected, nothing included.
 
-7. **Re-check the shape.** Once everything selected is written and
+6. **Re-check the shape.** Once everything selected is written and
    committed — or nothing was selected — run the shape check `/vwf:setup`
    runs in its Step 0, in-session, over the base and every member: is
    the shape there, and is it current, evaluated against the lockfile
@@ -288,9 +211,8 @@ ever happens on the user's say-so.
 ## Rules
 
 - **Visible, never silent** — every write traces to a line the user saw in
-  the delta, save a retired record whose file is already gone (step 2), the
-  conversion (step 1) and the rewrite to the `vwf-tools` names (step 4),
-  which the report names instead.
+  the delta, save a retired record whose file is already gone (step 2) and the
+  conversion (step 1), which the report names instead.
 - **The component is the grain.** A framework's major bump regenerates that
   framework component alone; the language baseline beside it is untouched
   unless its own pack moved.
@@ -307,10 +229,3 @@ ever happens on the user's say-so.
 - **Mode travels with a `config/` file.** Write back the recorded mode
   when a task file is taken; a `.config/mise/tasks/**` file restored 644
   is a task that has disappeared as far as mise is concerned.
-- **The local plugin is the one thing subtracted rather than left.** It is
-  the machine's shared file, not a repo copy, so a stale key there is
-  another repo's problem rather than a note the user can ignore. Removal
-  drops only this repo's claims, and a key leaves the plugin only when no
-  repo claims it; the directory and the registration go only when
-  subtracting leaves no server at all, and only after the user confirms the
-  two printed commands.

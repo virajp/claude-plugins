@@ -25,8 +25,7 @@ payload, and both are called by vwf rather than by users — the menu by
 materialize pass lands a first pin), `/vwf:plan` and `/vwf:execute` (pure
 conventions reads). `/vwf:architecture` decides a pin and materializes nothing.
 `skills/stackgen-sync` is the explicit, lockfile-diffed re-sync, which also
-converts, once, a lockfile written before tool knowledge — removing the
-retired design tools from `vwf-tools` wherever it finds them —
+converts, once, a lockfile written before tool knowledge —
 `disable-model-invocation: false`, so `/vwf:setup`'s materialize pass invokes it
 on consent to convert old lock rows, and the user runs it as
 `/stackgen:stackgen-sync` too.
@@ -172,16 +171,13 @@ first under `native-ui`, since 2026-09-23) and `kotlin-compose` (the
 so an app platform's round preselects nothing.
 
 **stackgen ships no design tool** (2026-12-06): `design-tools/` and the
-`design` axis are gone, and vwf designs in Claude Design alone. `stackgen-sync`
-removes a retired `design-tool:<tool>` claim, the `design-import-*` role skills
-and `design-session` from a target repo's `vwf-tools`, saying so in one line.
+`design` axis are gone, and vwf designs in Claude Design alone.
 
 **The `addon` axis retired at `config_format` 29**; `assets/addons.yaml` is
 gone, and the old `pack/addon` lock rows are still dropped by `stackgen-sync`.
 The stack-template's `remove: <slug>` takes any slug a lockfile records, the
 form setup's format steps use to retire a component — a pin dropped from an axis
-setup deletes itself, its bootstrap tools left selected;
-`remove: key <name>` deletes one server key from `vwf-tools`.
+setup deletes itself, its bootstrap tools left selected.
 "The two tool axes" are `cicd` and `stylesheet`.
 
 A project-axis bundle may also carry an **`os:` map**, `<platform>: [ <os> ]`,
@@ -198,27 +194,15 @@ it, reads as no OS known.
 
 Both paths land **directly in the repo's committed `.claude/` tree** — output
 closed to skills, agents, hooks and rules — recorded per component in
-`.claude/stackgen/lock.yaml`. Two targets sit outside it, each **merging, never
-owning**, removed only by subtraction of the keys the lockfile recorded:
+`.claude/stackgen/lock.yaml`. stackgen writes nothing outside the repo and
+**installs no server**: a language server is bootstrap's, and the user owns
+every MCP install. A pack that needs an MCP server names it in a
+`## MCP servers` section of its `conventions.md` (an `(optional)` marker for one
+it can work without), which the materializer records in the lockfile's
+`required_mcp_servers` for `/vwf:doctor`; the checker refuses the retired
+`user_mcp_servers:` key. One target sits outside `.claude/`, **merging, never
+owning**:
 
-- a generated **local plugin**, `vwf-tools`, at the fixed path
-  `~/.claude/plugins/local/vwf-tools/`, which exists because `lspServers` is a
-  manifest-only feature no project file can express — the one way to provide a
-  language server is to *be* a plugin — and which holds the LSP servers, taken
-  unchanged from `data.servers` of `bootstrap lsp --json`.
-  **stackgen installs no MCP server**: the user owns every MCP install, and a
-  pack that needs one names it in a `## MCP servers` section of its
-  `conventions.md` (an `(optional)` marker for one it can work without), which
-  the materializer records in the lockfile's `required_mcp_servers` for
-  `/vwf:doctor`; the retired `user_mcp_servers:` key is refused by the checker.
-  The project-scoped `mcp_servers:` key and the `.mcp.json` write path are
-  retired too; a machine with the older `stackgen-lsp` plugin is offered one
-  migration. A
-  `claims.json` beside the manifest maps each key — a server — to the
-  repos claiming it, so a removal drops a key
-  only when no repo claims it. User scope is safe for a language server
-  because every `lspServers` entry bootstrap gives carries an
-  `extensionToLanguage` map;
 - a pack's own **`config/` tree**, mirroring the repo root, for the repo config
   a component genuinely owns — **mode preserved**, so a task file lands 755.
   Since 2026-10-23 the tier is an **allowlist**, and rule 11 refuses any other
@@ -262,12 +246,10 @@ owning**, removed only by subtraction of the keys the lockfile recorded:
   hash
   is what `/vwf:doctor`'s Content drift predicate judges.
 
-**Three consent tiers**: the `.claude/` files ride the ordinary dry-run gate;
+**Two consent tiers**: the `.claude/` files ride the ordinary dry-run gate;
 `settings.json`, a pack's `config/` tree and the bootstrap
-instructions are never written or sent without their own separate consent lines;
-and the local plugin is two separately declinable items — the manifest write,
-and the user-scoped registration, whose two `claude plugin` commands are
-**printed and confirmed, never auto-run**. CLAUDE.md is vwf's: the materializer
+instructions are never written or sent without their own separate consent lines.
+CLAUDE.md is vwf's: the materializer
 recommends `/vwf:setup`.
 
 ## Authoring a pack

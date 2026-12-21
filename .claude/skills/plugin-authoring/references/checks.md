@@ -153,8 +153,8 @@ much smaller than the one it replaced: whole families of assertion became
       `conditional:`, `user_mcp_servers:`, `languages:`, `lsp_servers:`,
       `package_manager:`, `lockfile:` and `harness:`. Nothing reads any of
       them — the toolchain, a language's facts, its package manager, its
-      lockfile and its tasks are bootstrap's tools', `vwf-tools` takes its LSP
-      entries from `bootstrap lsp --json`, a machine value is found by
+      lockfile, its LSP server and its tasks are bootstrap's tools', a machine
+      value is found by
       bootstrap's task or set in `conf.d/zz-repo`, no pack used
       `conditional:`, and a pack names a server it needs in a
       `## MCP servers` section of its `conventions.md`, which the user
@@ -300,9 +300,9 @@ vwf before it was tightened.
 
 The MCP-server rule is **matched by prefix**, independent of `TOOL_TOKENS`:
 vwf reaches no MCP server the user installed — a server is the user's install.
-So any `mcp__<server>__` prefix in vwf prose is a finding, and the two
-plugin-scoped spellings it once used, `mcp__plugin_design-tools_` and
-`mcp__plugin_vwf-tools_`, with it. A server name no token list knows is caught
+So any `mcp__<server>__` prefix in vwf prose is a finding, and the
+plugin-scoped spelling it once used, `mcp__plugin_design-tools_`, with it. A
+server name no token list knows is caught
 too. The one named exemption is `mcp__claude-artifacts__`
 (`MCP_SERVER_EXCEPTIONS`): claude-artifacts is the Claude host's own server for
 Claude Design, part of the host like Claude Code, and vwf designs through it

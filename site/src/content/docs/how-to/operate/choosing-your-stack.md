@@ -310,20 +310,16 @@ replacing one.
 
 ### Where a language server comes from
 
-Most of what a bundle materializes is plain files in your repo, which every
+What a bundle materializes is plain files in your repo, which every
 collaborator gets with a `git pull`. The toolchain a stack needs — its tool
 pins, gates and their tasks — is not a pack's: a bundle names the
 [bootstrap](https://github.com/virajp/bootstrap) tools it needs, and
 `/vwf:setup` adds each missing one with `bootstrap add tool` and links it to
 its project, behind one consent line, and bootstrap's sync writes them. A
-**language server** cannot be — it is a plugin-manifest feature no project file
-can express — so stackgen writes one small local plugin on your machine,
-`vwf-tools`, which holds the language servers `bootstrap lsp --json` lists, and
-prints the two commands that register
-it, rather than running them. It installs no MCP server: those are
-yours. It is user-scoped, so it serves every repo you work in and **your
-collaborators get none of it**: their editor tooling is their own machine's
-business. Expect to do that once, and to be asked before it happens.
+**language server** belongs to the bootstrap tool of its language too:
+`bootstrap lsp` lists the servers of your repo, and
+`mise run code:lsp:check` tells you when one is missing. stackgen installs no
+server of its own, and an MCP server is yours to install.
 
 ## See also
 

@@ -118,14 +118,12 @@ the `design` axis. `/vwf:design` now builds and syncs the design in the
 claude.ai Design and Design System artifact types, through the
 claude-artifacts tools — part of the Claude host, like Claude Code, so no
 plugin and no user-installed MCP server stands between vwf and the design.
-`stackgen-sync` removes the retired design tools from a target repo's
-`vwf-tools`.
 
 Two consequences worth knowing. **The technology-free guard's allowlist got
 smaller, not bigger** — the three exceptions the old references needed are
 retired, which is the intended direction whenever an entry stops feeling
 arguable. And **the guard's MCP rule is matched by prefix alone**: any
-`mcp__<server>__`, `mcp__plugin_vwf-tools_` or `mcp__plugin_design-tools_`
+`mcp__<server>__` or `mcp__plugin_design-tools_`
 prefix in vwf prose is a finding, because vwf reaches no MCP server the user
 installed — save the one named exemption, `mcp__claude-artifacts__`, the
 host's own server for Claude Design.

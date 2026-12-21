@@ -80,24 +80,21 @@ exec "$@"
  * .bootstrap-stub.json of its cwd (a key it lacks reads null),
  * `describe --json` from that file's describe key, in the shape the real
  * bootstrap prints (D29): data.tools[] {name, category, values.projects},
- * data.ports[] {name, present}, and `lsp --json` from its lsp key,
- * data.servers {<key>: <declaration>} (D35). With no such file it exits 2 as a
- * repo with no .config/bootstrap/ does; a describe or lsp key of "fail" fails
- * that call.
+ * data.ports[] {name, present}. With no such file it exits 2 as a repo with no
+ * .config/bootstrap/ does; a describe key of "fail" fails that call.
  */
 const BOOTSTRAP = `#!${process.execPath}
 const { existsSync, readFileSync } = require("node:fs");
 const args = process.argv.slice(2);
-const command = ["describe", "lsp"].includes(args[0]) ? args[0] : "config get";
+const command = args[0] === "describe" ? "describe" : "config get";
 const out = (ok, code, data, errors) => {
   process.stdout.write(JSON.stringify({ contract: 1, command, ok, code, data, errors, warnings: [] }) + "\\n");
   process.exit(code);
 };
 const describe = args.length === 2 && args[0] === "describe" && args[1] === "--json";
-const lsp = args.length === 2 && args[0] === "lsp" && args[1] === "--json";
 const get = args.length === 4 && args[0] === "config" && args[1] === "get" && args[3] === "--json";
-if (!describe && !lsp && !get) {
-  out(false, 2, null, [{ code: "usage", message: "the stub answers config get, describe and lsp only" }]);
+if (!describe && !get) {
+  out(false, 2, null, [{ code: "usage", message: "the stub answers config get and describe only" }]);
 }
 if (!existsSync(".bootstrap-stub.json")) {
   out(false, 2, null, [{ code: "config", message: "no .config/bootstrap/ here: run bootstrap migrate" }]);
@@ -107,13 +104,7 @@ if (describe) {
   if (facts.describe === "fail") {
     out(false, 1, null, [{ code: "describe", message: "the values file does not parse" }]);
   }
-  out(true, 0, facts.describe ?? { repo: {}, tools: [], members: [], ports: [], lsp: {} }, []);
-}
-if (lsp) {
-  if (facts.lsp === "fail") {
-    out(false, 1, null, [{ code: "lsp", message: "the tool values do not parse" }]);
-  }
-  out(true, 0, facts.lsp ?? { servers: {} }, []);
+  out(true, 0, facts.describe ?? { repo: {}, tools: [], members: [], ports: [] }, []);
 }
 const key = args[2];
 out(true, 0, { key, value: key in facts ? facts[key] : null, source: "file" }, []);
@@ -657,54 +648,6 @@ describe("single repo", () => {
     });
   });
 
-  describe("LSP servers (D8, D35)", () => {
-    const manifest = (servers: string[]) => {
-      const dir = join(root, ".claude", "plugins", "local", "vwf-tools", ".claude-plugin");
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(
-        join(dir, "plugin.json"),
-        JSON.stringify({ name: "vwf-tools", lspServers: Object.fromEntries(servers.map((k) => [k, {}])) }),
-      );
-    };
-
-    beforeEach(() => {
-      facts(
-        base,
-        (f) => (f.lsp = { servers: { "kite-ls": { command: "kite-ls" }, "skein-ls": { command: "skein-ls" } } }),
-      );
-    });
-
-    it("a server bootstrap lists and vwf-tools lacks is degraded, once per server", () => {
-      manifest(["kite-ls"]);
-      const r = checks(base);
-      expect(r.status).toBe(0);
-      expect(find(r.json, "lsp")).toEqual([
-        expect.objectContaining({ severity: "degraded", project: null, subject: "skein-ls", remedy: "/vwf:setup" }),
-      ]);
-    });
-
-    it("no vwf-tools plugin misses every server", () => {
-      expect(find(checks(base).json, "lsp").map((f: Json) => f.subject)).toEqual(["kite-ls", "skein-ls"]);
-    });
-
-    it("every server held is no finding", () => {
-      manifest(["kite-ls", "skein-ls", "quill-ls"]);
-      expect(checks(base).json.findings).toEqual([]);
-    });
-
-    it("a repo with no materialized pin is not read", () => {
-      edit(config(), "stacks: [ stackgen ]", "stacks: []");
-      expect(find(checks(base).json, "lsp")).toEqual([]);
-    });
-
-    it("a failed lsp call is a refusal with bootstrap's errors text", () => {
-      facts(base, (f) => (f.lsp = "fail"));
-      const r = checks(base);
-      expect(r.status).toBe(2);
-      expect(r.stderr).toMatch(/bootstrap lsp failed in .*: the tool values do not parse/);
-    });
-  });
-
   describe("design (config_format 30)", () => {
     it("a leftover projects.<p>.design key yields no design row", () => {
       edit(config(), "    cicd: lumen-ci\n", "    cicd: lumen-ci\n    design: lumen-draw\n");
@@ -897,18 +840,16 @@ describe("multi repo", () => {
     expect(find(r.json, "harness")[0].message).toContain(member);
   });
 
-  it("a member's retired pack rows and LSP servers are read in the member repo", () => {
+  it("a member's retired pack rows are read in the member repo", () => {
     const lock = join(member, ".claude", "stackgen", "lock.yaml");
     writeFileSync(
       lock,
       readFileSync(lock, "utf8").replace("source: tool/kite@1.0.0", "source: pack/language/kite@1.0.0"),
     );
-    facts(member, (f) => (f.lsp = { servers: { "kite-ls": { command: "kite-ls" } } }));
     const r = checks(base);
     expect(r.status).toBe(0);
-    expect(rules(r.json)).toEqual(["old-pack-row:degraded", "lsp:degraded"]);
+    expect(rules(r.json)).toEqual(["old-pack-row:degraded"]);
     expect(find(r.json, "old-pack-row")[0].message).toContain(member);
-    expect(find(r.json, "lsp")[0].message).toContain(member);
   });
 
   it("a folder member needs no url and no repo.home, and its project reads the base's template", () => {

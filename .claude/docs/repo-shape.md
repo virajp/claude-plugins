@@ -191,7 +191,7 @@ one: a stack's own gates are bootstrap's.
   (every skill and agent a plugin ships, every
   `stacks/*/*/skills/*/SKILL.md` and `stacks/*/*/agents/*.md` a pack ships, and
   every skill of a `tools/` entry — the larger half, and
-  the half that actually lands in a user's repo or in `vwf-tools`; a pack's
+  the half that actually lands in a user's repo; a pack's
   `rules/*.md` is out, frontmatter being optional there); relative links under
   `assets/examples/**`; **root-relative reference resolution** (every such
   reference resolves inside the plugin that wrote it — in the files a pack

@@ -319,11 +319,8 @@ lockfile records, on any axis; it returns no payload, one line, **removed** or
 **declined**. A pin dropped from an axis is not removed through it: `/vwf:setup`
 deletes the files the lockfile records for that pin itself, on its own consent,
 and a dropped bundle's bootstrap tools stay selected, named in setup's report.
-One more form exists: `remove: key <name>`
-deletes one server key from this machine's local plugin manifest and its claims
-file, commits nothing and returns the removed key name — the form the machine
-part of `/vwf:setup`'s `config_format` `25 → 26` step calls. That step's repo
-part deletes every MCP record left in a lockfile itself. Setup makes each call
+The `config_format` `25 → 26` step deletes every MCP record left in a lockfile
+itself. Setup makes each call
 inside the repo it targets, a member included. The plugin takes out everything
 its lockfile records for the slug on one plan, and commits once; vwf wraps it
 in no commit. The call asks one consent of its own only when a user runs it
@@ -331,30 +328,6 @@ directly: inside step 26 setup asks the step's one consent and passes it to
 each call, which then asks none of its own. A slug the lockfile does not record
 has nothing to remove, and the call says so. A declined slug removes nothing
 and `/vwf:setup` offers it again on the next run.
-
-**After its `remove:` calls, `/vwf:setup` makes one more call**,
-`/<plugin>:<plugin>-stack-template reconcile-claims:`, once per run in the base
-repo on each plugin named in `stacks:`, whether or not a slug was dropped. It
-takes no slug and returns no payload, one line, **removed**, **declined** or
-**unchanged**. A pin dropped on another machine — a bundle whose server
-left — reaches this one by a pull, so no `remove:` call is
-made for it, while this machine still holds this repo's claim on its
-`vwf-tools` keys; the plugin drops each claim its lockfile no longer records,
-on one consent of its own. A plugin holding no such claim returns **unchanged**
-and asks nothing. vwf wraps it in no consent and no commit. A decline changes
-nothing and `/vwf:setup` offers it again on the next run.
-
-**A call `/vwf:setup` makes may end in a `declined:` line**, after what it
-returns, naming an offer the plugin makes once per run:
-
-```yaml
-declined: <offer> # OPTIONAL — returned by a plugin, passed back as returned
-```
-
-vwf passes each such line, unread, into every later `-stack-template` call of
-that run, beside the `repo:` line, and a call carrying one treats that offer as
-declined without asking. The next run starts without the line, so the offer
-comes back.
 
 ## The template payload
 
@@ -457,9 +430,8 @@ side of the contract is three rules:
   the **tool knowledge** — the skills and conventions written for a tool —
   that follows the tools the project links, never a menu pick. A project's
   languages are its linked bootstrap tools
-  (`${CLAUDE_PLUGIN_ROOT}/assets/stack-vocabulary.md`); the LSP servers the
-  materializer writes into `vwf-tools` are bootstrap's, from `bootstrap lsp
-  --json`. The per-language facts, the required binaries and their probes,
+  (`${CLAUDE_PLUGIN_ROOT}/assets/stack-vocabulary.md`), and their LSP servers
+  are bootstrap's too. The per-language facts, the required binaries and their probes,
   and the lockfile paths a payload once carried are gone, and `/vwf:doctor`
   checks none of them.
 - **A materialized fetch is a pure read.** Once a slug is materialized, every

@@ -513,9 +513,6 @@ single required artifact is named by the kind itself: every pack in it ships a
 `design-import-*` role skills, `claude-code` with its `design-session`,
 `lovable` and `stitch` are gone, with vwf's `design` axis. vwf designs in
 Claude Design alone, through [`/vwf:design`](./vwf.md#vwfdesign).
-`stackgen-sync` removes a retired design tool's claim, the role skills and
-`design-session` from a repo's `vwf-tools` wherever it finds them, saying so
-in one line.
 
 The optional frontmatter key **`default: true`** marks the entry vwf's
 architecture menu preselects on an axis, highlighted and never assumed. The
@@ -547,14 +544,12 @@ reports a declared server it does not list as drift, never blocking, and an
 optional one not at all. The generator never asks for a Context7 server:
 it uses one when Context7 is installed, and the official documentation when not.
 
-A repo that still pins `context7`, `notion` or `claude-design`, or a machine
-whose `vwf-tools` still holds MCP servers, moves off them through `/vwf:setup`'s
+A repo that still pins `context7`, `notion` or `claude-design` moves off them
+through `/vwf:setup`'s
 `config_format` 26 step: it calls `remove: <slug>` — which takes any
 materialized slug on any axis — for each retired component, removes a
-`claude-design` pin, deletes every MCP record in each lockfile, and on the
-machine calls
-`remove: key <name>` for each MCP server key `vwf-tools` holds, listing them for
-you to install by hand. Until then a pin whose pack no longer exists is reported
+`claude-design` pin, and deletes every MCP record in each lockfile. Until then a
+pin whose pack no longer exists is reported
 and skipped, never an error.
 
 ## Kinds — what can be generated, and its shape
@@ -612,23 +607,16 @@ with real options — never fake consensus. Dependencies get no reference — a 
 in manifest doctrine at most; frameworks are written against, dependencies are
 looked up at use time.
 
-## The output — `.claude/` first, and two targets beside it
+## The output — `.claude/` first, and one target beside it
 
 The output vocabulary is **closed**: skills, agents, hooks (config + scripts),
-and rules, all landing in the repo's own `.claude/` tree. Two things cannot be
-`.claude/` files, and each is a separate target with its own consent line rather
-than something that rides the landing:
+and rules, all landing in the repo's own `.claude/` tree. stackgen writes
+nothing outside the repo, and it installs no server: a language server is
+[bootstrap](https://github.com/virajp/bootstrap)'s, and an MCP server is
+[yours](#mcp-servers--yours-to-install). One thing cannot be a `.claude/` file,
+and it is a separate target with its own consent line rather than something that
+rides the landing:
 
-- **A language server** goes into `vwf-tools`, a small local plugin stackgen
-  writes at the fixed path `~/.claude/plugins/local/vwf-tools/`. A language
-  server cannot be expressed by any project file at all — `lspServers` is a
-  plugin-manifest feature — so the one way to provide one is to *be* a plugin:
-  the pick is what a product commits, and each person's machine gets the server
-  when they run `/vwf:setup`. It holds the union of what every repo you have
-  materialized from contributed, LSP servers only, and stackgen **prints the
-  two registration commands rather than running them**. It installs no MCP
-  server, in `vwf-tools` or a repo's `.mcp.json`: those are
-  [yours](#mcp-servers--yours-to-install).
 - **A repo's own config files** belong to the repo, not to `.claude/`. A pack
   declares the repo-specific ones in a `config/` tree mirroring the repo root,
   and they land there. The tier is an allowlist: a `p/_project/` task the
@@ -661,33 +649,7 @@ than something that rides the landing:
   is preserved, because a task file arriving without its exec bit fails as an
   *unknown task* rather than as a permission error.
 
-The servers are bootstrap's: the local plugin takes them unchanged from
-`data.servers` of `bootstrap lsp --json`, and the template payload carries no
-language facts. The local plugin is what actually provides the server. Its scope
-is `user`, so
-**your collaborators get none of it** — a teammate's
-language server is their machine's business, the same line your editor already
-draws, and what user scope buys is one registration serving every repo instead
-of a per-repo obligation nobody maintains. What makes that safe is the
-`extensionToLanguage` map every server bootstrap gives carries: a repo with no
-matching files never starts the server.
-
-**A machine with the older `stackgen-lsp` plugin is offered one migration.** The
-first materialization or sync that finds its directory offers, in order: write
-`vwf-tools` with the union of both manifests' servers, register it, uninstall
-`stackgen-lsp`, remove its marketplace, delete the old directory. Each step
-checks
-its own result and is skipped when already done, a failed or declined step stops
-and reports, and the next run continues from the first incomplete one. Decline
-the whole offer and nothing is written: `stackgen-lsp` stays as it is, a newly
-picked language server lands nowhere, and the offer returns on each later setup
-or sync.
-
-The migration seeds this repo's claim only for a key whose old-manifest
-declaration matches the shipped pack's, or one this run generated; any other key
-stays unclaimed and kept. `.claude-plugin/claims.json` beside the manifest
-records which repos claim each key, so a removal drops a key only when no repo
-still claims it.
+The template payload carries no language facts.
 
 ```text
 .claude/
@@ -700,7 +662,7 @@ still claims it.
 ```
 
 **Repo-owned means:** committed, editable by the project, and working for every
-collaborator with no plugin installed. **Three consent tiers** guard a landing:
+collaborator with no plugin installed. **Two consent tiers** guard a landing:
 
 1. The `.claude/` file set is a dry-run plan you approve — every path listed,
    nothing written unapproved.
@@ -710,17 +672,10 @@ collaborator with no plugin installed. **Three consent tiers** guard a landing:
    hook script can land while its wiring is declined (it stays inert, and the
    plan says so); a declined config write leaves the skills landed and says the
    tasks will be absent.
-3. **The local plugin gets a larger gate still** — writing outside the repo and
-   registering with a user-scoped tool is a bigger act than editing a project
-   file — split into two separately declinable items: the manifest write, and
-   the registration. Declining the registration leaves a valid plugin directory
-   nobody has installed, and prints the two commands for later.
-
-Every target **merges, never owns**: the keys stackgen added are recorded in the
-lockfile, so sync and removal touch only those, and removal of the local plugin
-is **by subtraction** — another repo's contributions to the union stay, and the
-directory and its registration go only when the last key does. Hook *scripts*
-come only from curated packs; generation never emits an executable.
+   Every target **merges, never owns**: the keys stackgen added are recorded in
+   the
+   lockfile, so sync and removal touch only those. Hook *scripts*
+   come only from curated packs; generation never emits an executable.
 
 **A pack may still need repo files the materializer will not write.** The
 `config/` tree is what a pack *owns*, and the fence around it is still real,
@@ -878,13 +833,13 @@ that segment, so an id carrying a dot silently loses everything after it.
 
 ## Skills and the agent
 
-| Name                      | Kind                   | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stackgen-stack-menu`     | adapter, skill-invoked | The shipped bundles and the repo's own bundles, plus the open `compose` entry, as a vwf menu payload. As `compose:`, writes a repo bundle at `.claude/stackgen/bundles/<slug>.md`, checking its tools against `bootstrap catalog --json` and its pack refs against the packs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `stackgen-stack-template` | adapter, skill-invoked | The dispatch: materialized entry → pure read; a first pin — which arrives from `/vwf:setup`'s materialize pass — resolves the bundle's composition — its `tools:` asked of bootstrap, the tool knowledge keyed by them landed, its `packs:` dispatched **per component**, packs copied and `@generated` refs generated — landing once behind one consent gate in the repo the optional `repo:` line names. The payload passes the bundle's `os:` map through as it stands. Unknown slug → error, never a guess                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `stackgen-sync`           | user **and** model     | The explicit re-sync, **per component**, which you run and `/vwf:setup`'s materialize pass invokes on consent when a lockfile holds an old pack row: first converts, once, a lockfile written before tool knowledge and design tools — tool-pack rows become `tool/<slug>@1.0.0`, design-tool rows go and every retired design tool leaves `vwf-tools`, addon rows and rows of the deleted test tasks go with their files left in place, each change reported — then a lockfile-anchored diff against current packs and tool knowledge, regeneration offered per generated component, the delta presented for consent. Repo edits never overwritten by default. What bootstrap syncs carries no lockfile record and are never diffed here; a record whose path its component no longer ships and whose file is gone is dropped with no delta row and named in the report. The lockfile's `bootstrap:` block is diffed against the tools and plugins the current composition needs, read from `bootstrap catalog --json`: a `bootstrap add tool` or `remove tool` call, and a plugin's `bootstrap config set` or `config unset` followed by `mise run setup:ai`, is its own consent line. Closes by **re-checking the repo shape** — `/vwf:setup`'s Step 0 check, in-session, over the base and every member against the lockfile just updated — and on drift offers `/vwf:setup reshape` and invokes it on a yes; clean says nothing. A fragment that moved is folded into the merged config there, by the reshape, never by the sync |
-| `stackgen-reputation`     | user **and** model     | A verdict on every name it is given — `/stackgen:stackgen-reputation <ecosystem>:<name> …`, the prefix one of eight: `npm:`, `pypi:`, `pub:`, `action:` (owner/repo), `image:` (registry/repo), `spm:` (host/owner/repo), `maven:` (group:artifact, a Gradle plugin as its marker coordinate) or `mise:` (backend:path, the full backend form only), an optional version or ref (`npm:left-pad@1.3.0`, `action:actions/checkout@v4`, `image:docker.io/library/nginx:1.27`, `spm:github.com/apple/swift-argument-parser@1.5.0`, `mise:aqua:realm/SwiftLint@0.57.0`) pinning what the advisory check runs against. Go, Cargo, Ruby and .NET tools have no prefix of their own and are reached as `mise:go:…`, `mise:cargo:…`, `mise:gem:…` or `mise:dotnet:…`; the mise backend decides which checks run, and a backend with no registry to ask warns at most — one row per name reading `pass`, `warn` or `block`, with the signals that decided it, from public read APIs. The generator calls it over every concrete name a generated component emits; you call it on a name before typing it anywhere                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `stackgen-skill-reviewer` | subagent               | The stateless trust gate on generation: catalog fidelity, the **when-not-to-apply** checks, citations that resolve and support, honest emitted facts, **kind conformance**, **topic-bar coverage** against the composition, and every emitted name carrying a verdict-table row that does not read `block` — read off the table it is handed, never looked up                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Name                      | Kind                   | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stackgen-stack-menu`     | adapter, skill-invoked | The shipped bundles and the repo's own bundles, plus the open `compose` entry, as a vwf menu payload. As `compose:`, writes a repo bundle at `.claude/stackgen/bundles/<slug>.md`, checking its tools against `bootstrap catalog --json` and its pack refs against the packs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `stackgen-stack-template` | adapter, skill-invoked | The dispatch: materialized entry → pure read; a first pin — which arrives from `/vwf:setup`'s materialize pass — resolves the bundle's composition — its `tools:` asked of bootstrap, the tool knowledge keyed by them landed, its `packs:` dispatched **per component**, packs copied and `@generated` refs generated — landing once behind one consent gate in the repo the optional `repo:` line names. The payload passes the bundle's `os:` map through as it stands. Unknown slug → error, never a guess                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `stackgen-sync`           | user **and** model     | The explicit re-sync, **per component**, which you run and `/vwf:setup`'s materialize pass invokes on consent when a lockfile holds an old pack row: first converts, once, a lockfile written before tool knowledge and design tools — tool-pack rows become `tool/<slug>@1.0.0`, design-tool rows, addon rows and rows of the deleted test tasks go with their files left in place, each change reported — then a lockfile-anchored diff against current packs and tool knowledge, regeneration offered per generated component, the delta presented for consent. Repo edits never overwritten by default. What bootstrap syncs carries no lockfile record and are never diffed here; a record whose path its component no longer ships and whose file is gone is dropped with no delta row and named in the report. The lockfile's `bootstrap:` block is diffed against the tools and plugins the current composition needs, read from `bootstrap catalog --json`: a `bootstrap add tool` or `remove tool` call, and a plugin's `bootstrap config set` or `config unset` followed by `mise run setup:ai`, is its own consent line. Closes by **re-checking the repo shape** — `/vwf:setup`'s Step 0 check, in-session, over the base and every member against the lockfile just updated — and on drift offers `/vwf:setup reshape` and invokes it on a yes; clean says nothing. A fragment that moved is folded into the merged config there, by the reshape, never by the sync |
+| `stackgen-reputation`     | user **and** model     | A verdict on every name it is given — `/stackgen:stackgen-reputation <ecosystem>:<name> …`, the prefix one of eight: `npm:`, `pypi:`, `pub:`, `action:` (owner/repo), `image:` (registry/repo), `spm:` (host/owner/repo), `maven:` (group:artifact, a Gradle plugin as its marker coordinate) or `mise:` (backend:path, the full backend form only), an optional version or ref (`npm:left-pad@1.3.0`, `action:actions/checkout@v4`, `image:docker.io/library/nginx:1.27`, `spm:github.com/apple/swift-argument-parser@1.5.0`, `mise:aqua:realm/SwiftLint@0.57.0`) pinning what the advisory check runs against. Go, Cargo, Ruby and .NET tools have no prefix of their own and are reached as `mise:go:…`, `mise:cargo:…`, `mise:gem:…` or `mise:dotnet:…`; the mise backend decides which checks run, and a backend with no registry to ask warns at most — one row per name reading `pass`, `warn` or `block`, with the signals that decided it, from public read APIs. The generator calls it over every concrete name a generated component emits; you call it on a name before typing it anywhere                                                                                                                                                                                                                                                                                                                                                                           |
+| `stackgen-skill-reviewer` | subagent               | The stateless trust gate on generation: catalog fidelity, the **when-not-to-apply** checks, citations that resolve and support, honest emitted facts, **kind conformance**, **topic-bar coverage** against the composition, and every emitted name carrying a verdict-table row that does not read `block` — read off the table it is handed, never looked up                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 **"skill-invoked" is two frontmatter keys, not one.** The two adapter skills
 carry `disable-model-invocation: false`, so vwf can reach them by their

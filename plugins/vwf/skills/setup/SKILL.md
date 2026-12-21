@@ -190,14 +190,13 @@ only where the two disagree, and deletes each member's
 `.config/vwf-membership.yaml` once its `repo.home` resolves; the
 [format lineage](references/format-lineage.md) row for 27 maps the keys and
 [migrate pipeline](references/migrate-pipeline.md) step 1 runs it. The step
-before it, `25 → 26`, makes every MCP server the user's to install: its repo
-part removes the retired tools from `addons:` and each lockfile, deletes every
+before it, `25 → 26`, makes every MCP server the user's to install: it
+removes the retired tools from `addons:` and each lockfile, deletes every
 MCP record left in each lockfile, removes every project's `claude-design`
 pin with no question and no tool offered in its place, adding nothing to
 `addons:`,
-and moves the stamp only once every part is applied; its machine part runs on
-every run, beside the claims reconcile in the materialize pass. The
-[format lineage](references/format-lineage.md) row for 26 names both. The step
+and moves the stamp only once every part is applied. The
+[format lineage](references/format-lineage.md) row for 26 names the parts. The step
 before it, `24 → 25`, writes `addons: []`, takes `notion` out of every
 `backing_template` and removes its pack, asking no question and adding no tool
 to `addons:`; the row for 25 names its parts. Before that,
@@ -268,11 +267,7 @@ behind the **adapter's own** consent line. Setup reads nothing from
 declined landing leaves the pin untouched and is reported. An `unresolved`
 axis is skipped silently. An **absent** axis is written `unresolved` and the
 run continues — a slug is never rewritten. A declined step, or a failed
-`bootstrap` or `mise` call, stops that repo's pass; the others go on. Beside
-the claims reconcile, on every run, the pass offers the machine part of the
-`25 → 26` step: when this machine's stack plugin manifest holds an MCP server
-key, one consent removes every key and setup lists the servers for the user to
-install by hand.
+`bootstrap` or `mise` call, stops that repo's pass; the others go on.
 
 ### The second shape check
 
@@ -335,7 +330,7 @@ point, since a stamp written before validation describes a tree nothing checked:
 
 3. **Run /vwf:doctor** over the repo — it checks the config just written
    against what the repo actually is. setup **records** what it reports and does
-   not gate on most of it: a missing LSP plugin or an unbuilt harness capability
+   not gate on most of it: a missing LSP server or an unbuilt harness capability
    is a normal state for a freshly onboarded repo.
 
    **Halt on a `blocking` finding, and revert the stamp** — delete

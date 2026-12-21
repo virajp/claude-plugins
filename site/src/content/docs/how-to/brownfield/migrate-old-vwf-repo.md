@@ -103,16 +103,13 @@ sets each value `repo.toml` does not have yet, asks only where `repo.toml` and
 `vwf.yaml` differ, one key at a time, and replaces each member's
 `.config/vwf-membership.yaml` with bootstrap's `[home]` back-link. It is one row
 per repo; declined, the stamp stays at 26 and the next pass offers it again.
-`config_format` **26** makes every MCP server yours to install. Its repo part
-runs once: it
+`config_format` **26** makes every MCP server yours to install. It runs once: it
 removes the retired `context7` and `notion` tools and their `addons:` entries,
 removes a `claude-design` pin without asking, and deletes every MCP record in
 each
 stackgen lockfile directly, so none survives. Each accepted part stays; the
 stamp stays at 25 until every part is applied, and the next pass offers only
-what is left. Its machine part runs on every `/vwf:setup`: when this machine's
-`vwf-tools` still holds an MCP server, one consent removes them all and setup
-lists them for you to install by hand. `config_format` **25** added the
+what is left. `config_format` **25** added the
 top-level `addons:` list, written `[]`: `notion` leaves every
 `backing_template` and is removed, and no tool joins the list, which
 `config_format` 29 retires. It is one numbered row; declined, the stamp stays at

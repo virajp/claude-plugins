@@ -97,8 +97,8 @@ Read the repo's `.claude/stackgen/lock.yaml`. A row
 and design tools, and those kinds are gone. When the lockfile holds any such
 row, setup offers, before anything else in that repo, one consent naming each
 row, and on a yes invokes `/stackgen:stackgen-sync` in that repo, whose
-one-time conversion turns tool-pack rows into tool rows, removes design-tool
-rows and every design tool from `vwf-tools`, and removes addon rows. The
+one-time conversion turns tool-pack rows into tool rows, and removes design-tool
+and addon rows. The
 conversion takes no consent line of its own, so this one is its gate; anything
 else the sync offers is on the sync's own consent lines, and setup adds none. A
 lockfile with no such row asks nothing, and a decline stops that repo's pass.
@@ -172,18 +172,13 @@ repo: <path>
 the current repo, so a base-targeted landing — a `folder` member's project
 among them — carries no such line.
 
-Any call may end in a `declined:` line, after what it returns. Pass each such
-line, as returned, into every later `-stack-template` call of this run, in the
-same payload style, whatever its target repo, `remove:` and `reconcile-claims:`
-calls included. The next run starts without the line, so the offer comes back.
-
 **Each landing is the adapter's own consent line; setup adds no consent of its
 own.** The adapter lands one set and takes one commit per slug — that rule is
 the adapter's and this pass does not change it. Setup does not batch two slugs
 into one gate, and does not present a plan of its own in front of the
-adapter's. The adapter materializes the bundle's packs, its tool knowledge,
-and the LSP servers, on that same consent gate. No design tool is installed
-in `vwf-tools`: vwf designs in Claude Design alone.
+adapter's. The adapter materializes the bundle's packs and its tool knowledge
+on that same consent gate. No design tool is installed: vwf designs in Claude
+Design alone.
 
 ## Record the payload's OS map
 
@@ -218,31 +213,6 @@ additive and moves no `config_format`.
 A slug a repo's lockfile records that no axis targeting that repo names any
 more — `/vwf:architecture` replaced it — has been **dropped**.
 
-**After every removal in this section, one more call reconciles this
-machine's claims**,
-made once per run in the base on each plugin named in `stacks:`, whether or not
-a slug was dropped: `/<plugin>:<plugin>-stack-template reconcile-claims:`. It
-takes no slug and is not a landing-list entry. A slug dropped on another
-machine reaches this one by a pull, so no `remove:` call is made for it, and
-this call is what lets go of its claims. It asks on its own consent and
-returns one line, **removed**, **declined** or **unchanged**; setup wraps it
-in no consent and no commit. A decline changes nothing, and the next run
-offers it again.
-
-**Beside the claims reconcile, on every run, the machine part of the
-`config_format` `25 → 26` step.** When this machine's stack plugin manifest
-holds any MCP server key, setup offers one consent that lists every such key
-and the other repos `claims.json` names for it, and says it changes this
-machine alone. On a yes it calls
-`/<plugin>:<plugin>-stack-template remove: key <name>` once per key, passing
-that consent, so the call asks no second time; each call edits only the
-manifest and `claims.json`, commits nothing and returns the removed key name.
-Setup then prints the removed servers for the user to install by hand, each
-under its own name, if they want to keep one. Declined, nothing is written and
-the next run offers it again. A manifest with no MCP server key asks nothing
-and prints nothing. Each repo's own lockfile records are its `25 → 26` repo
-part's, never this call's.
-
 Setup removes a dropped slug itself, with no `remove:` call. For each of
 its component packs that no slug still pinned in that repo also composes,
 show the files the lockfile records for that component — its `config/`
@@ -251,10 +221,7 @@ A **generated** component of the dropped slug — a `<type>/<name>@generated`
 ref that no slug still pinned in that repo also composes — has no pack: its
 recorded files are the `.claude/` copies the lockfile names for that ref (its
 skill, its citations), and they join the same consent. On a yes, delete those
-recorded files and their lockfile entries — the slug's `local_plugin` LSP
-records with them — and commit, one commit per slug; the claims reconcile then
-subtracts the slug's LSP claims from this machine, since the lockfile no
-longer records them.
+recorded files and their lockfile entries, and commit, one commit per slug.
 A decline leaves everything as it stands and is reported; `/vwf:setup`
 offers it again on the next run. Setup removes no bootstrap tool: the
 dropped bundle's `tools:` stay selected in bootstrap, and the report names
@@ -329,10 +296,6 @@ One block, carried back to the spine:
   with its errors;
 - one line per dropped pack — the repo, the slug, and **removed** or
   **declined**, naming the bundle's tools that stay selected in bootstrap;
-- one line per plugin for the claims reconcile — the plugin, and **removed**,
-  **declined** or **unchanged**;
-- one line for the MCP server cleanup when it was offered — **removed**, with
-  the server names to install by hand, or **declined**;
 - one line per member skipped as absent, with its checkout line;
 - one line per axis written `unresolved`, naming the project and the axis;
 - the sentence **"architecture decides; setup pins"**, so a reader knows where

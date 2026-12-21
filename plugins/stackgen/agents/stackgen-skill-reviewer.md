@@ -70,9 +70,8 @@ edits. You never write files.
    concrete datastore is a gap — the capability vocabulary is the seam),
    each skill's invocation mode matches the kind's ruling, and nothing
    outside the output vocabulary (no executables from generation, no MCP or
-   LSP configuration) appears at all. **The generated local plugin is not
-   an artifact** — its servers come from bootstrap, so a generated server
-   declaration is a gap and its absence never is. A generated
+   LSP configuration) appears at all: an LSP server is bootstrap's, so a
+   generated server declaration is a gap and its absence never is. A generated
    `user_mcp_servers:` entry **is** a gap: the key is retired, and a
    component that needs an MCP server names it in a `## MCP servers` section
    of its `conventions.md` — one line per server, its exact name, what it is
@@ -103,9 +102,8 @@ edits. You never write files.
    it for any of: frontmatter that does not parse as strict YAML; an
    invocation state contradicting its kind's ruling; a skill **or plugin**
    name assembled from configuration rather than fixed at materialization;
-   a hook verdict shape that does not match its event; a `settings.json`
-   edit not behind its own consent line; or a local-plugin write or
-   registration not behind its own tier-3 consent line. **Every one of these
+   a hook verdict shape that does not match its event; or a `settings.json`
+   edit not behind its own consent line. **Every one of these
    fails silently at run time**, which is why they are checked here and nowhere
    downstream — a landed artifact that never fires looks exactly like one
    that fired and had nothing to say.

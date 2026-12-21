@@ -8,8 +8,8 @@ in §3 (a pin not materialized) and §5 (a `custom` template pin, a missing
 extract, a template that does not cover its project's platforms, the vwf
 plugin installed at no scope). A project no bootstrap language tool links, a
 registry project with no `repo.projects.<name>` entry in bootstrap, a bundle
-tool not selected or not linked, a materialized entry with no `tools:` key and
-an LSP server missing from `vwf-tools` (§3), a lockfile row of a retired pack
+tool not selected or not linked and a materialized entry with no `tools:` key
+(§3), a lockfile row of a retired pack
 kind (§5), and an `lsp-check` row of `code:lsp:check` (§3) are each a
 **degraded** row, never blocking.
 
@@ -128,17 +128,8 @@ letters, digits, `_` and `-` only gets no command: the remedy says that tool
 A project with no `repo.projects.<name>` entry is skipped: bootstrap refuses a
 link to it, and its folder row above already reports it.
 
-**The LSP servers are bootstrap's** (`checks.mjs` row `lsp`). In each repo
-that holds a project whose pin materialized, run `bootstrap lsp --json`: every
-key of its `data.servers` is a server that repo needs, and the generated
-`vwf-tools` plugin's manifest,
-`~/.claude/plugins/local/vwf-tools/.claude-plugin/plugin.json`, must hold it
-under `lspServers`. An absent manifest holds none. Each server it lacks is one
-**degraded** row naming the server and the repo, remedy `/vwf:setup`, whose
-materialize pass copies it there. A language `bootstrap lsp` lists no server
-for needs none, and is no row.
-
-**The LSP servers resolve** (`checks.mjs` row `lsp-check`). Once, from the
+**The LSP servers are bootstrap's, and they resolve** (`checks.mjs` row
+`lsp-check`). Once, from the
 base repo root, run bootstrap's `mise run code:lsp:check` (a member repo's
 servers are not checked). The task reads `bootstrap lsp --json` and prints
 `<server>: <path>` for each server that resolves, or
@@ -250,24 +241,6 @@ guess a value, and never copy one project's answer onto another, which is
 exactly the product-wide assumption format 13 removed. A config still carrying a
 product-wide `backing:`, `deploy:` or `design.tool` key is `12` drift: report it
 and nudge `/vwf:setup`.
-
-The `vwf-tools` manifest has three more rows, each **drift**, remedied by
-`/vwf:setup`, and never blocking:
-
-- **An MCP server key in `vwf-tools`** — the manifest,
-  `~/.claude/plugins/local/vwf-tools/.claude-plugin/plugin.json`, holds LSP
-  servers only, so any MCP server key in it is drift, remedy `/vwf:setup`: its
-  machine cleanup, offered on every run, removes every such key on one consent
-  and lists the servers for the user to install by hand.
-- **Unclaimed keys** — a server key in the `vwf-tools` manifest that
-  `~/.claude/plugins/local/vwf-tools/.claude-plugin/claims.json` lists for no
-  repo; an absent `claims.json` lists none, so that is one row naming every key.
-  Nothing deletes such a key automatically: `/vwf:setup` in a repo that uses it
-  adds that repo's claim.
-- **The old plugin** — a `~/.claude/plugins/local/stackgen-lsp/` directory, read
-  whatever the lockfile says, stays drift until its migration is accepted, and
-  `/vwf:setup` is what offers it again (stackgen migrates it). The row says what
-  the wait costs: until then the repo's LSP servers land nowhere.
 
 **A lockfile row of a retired pack kind** (`checks.mjs` row `old-pack-row`).
 The `language`, `package-manager`, `toolchain-gate`, `design-tool` and `addon`

@@ -40,14 +40,11 @@ the lockfile is stackgen's, under stackgen's own consent.
 **`config_format` 25 → 26 takes no question and one consent per part.** A
 project pinned to `claude-design` loses the pin with no question, and no
 design tool is offered in its place, as the [format lineage](format-lineage.md)
-row for 26 states. Each repo-part row of the plan is consented on its own, and
+row for 26 states. Each row of the plan is consented on its own, and
 setup passes that consent to each `remove:` call it makes, so the stack adapter
 asks no second time. A declined row is not recorded under `enforcement:`: it
 writes nothing, the stamp stays at 25, and the next migrate pass offers only the
-rows that remain. The machine part is one more consent, asked on every
-`/vwf:setup` run while this machine's stack plugin manifest holds an MCP server
-key: it lists every key and the other repos that claim one, and a decline
-writes nothing and is offered again on the next run.
+rows that remain.
 
 **`config_format` 26 → 27 takes one consent row per repo.** The base and each
 present member are one row each of the plan, as the

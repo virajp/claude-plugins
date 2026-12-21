@@ -10,7 +10,7 @@ needs under `tools:`. This file is how stackgen asks bootstrap for them.
 Every call below follows the contract in
 `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`.
 
-Read it from the materializer (step 1 and step 5), from
+Read it from the materializer (step 1 and step 4), from
 `/stackgen:stackgen-sync`, and on the removal of a slug.
 
 ## The rule

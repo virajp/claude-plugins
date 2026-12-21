@@ -1,10 +1,8 @@
 # The Materializer
 
 Read this on a **first pin** — a slug with no
-`.claude/stackgen/templates/` entry yet — and for the calls at the end of
-this file:
-[removing a component](#removing-a-component) and
-[reconciling claims](#reconciling-this-repos-claims). It is the one code path
+`.claude/stackgen/templates/` entry yet — and for
+[removing a component](#removing-a-component). It is the one code path
 that writes to a repo, and every write it makes is consent-gated and committed
 once.
 
@@ -23,9 +21,8 @@ once.
   repo's root. Every write below, and the lockfile, resolve under that
   root: read "the repo" throughout as that repo.
 - **The repo's bootstrap tools** — the tools it already selects and the
-  projects each links, read with `bootstrap describe --json`, and its LSP
-  servers, read with `bootstrap lsp --json`. A repo that fails the
-  shaped test of `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`
+  projects each links, read with `bootstrap describe --json`. A repo that
+  fails the shaped test of `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`
   stops the landing set before anything is written
   ([the bootstrap handoff](bootstrap-handoff.md), step 1).
 
@@ -133,7 +130,7 @@ once.
      `bootstrap catalog --json` and sent with `bootstrap add tool`.
      **The procedure is [the bootstrap handoff](bootstrap-handoff.md)**:
      steps 1 to 5 run here, step 6 is a consent line in step 3, and steps
-     7 to 9 run in step 5. No pack names a bootstrap tool — the bundle does
+     7 to 9 run in step 4. No pack names a bootstrap tool — the bundle does
      — and stackgen never writes a file in `.config/bootstrap/` itself.
    - The lockfile update — every path above, with its component ref,
      source and content hash, plus the **mode** for a `config/` file, and
@@ -192,12 +189,8 @@ once.
    **Never in the set**: CLAUDE.md — that one is vwf's, out of scope
    outright.
 
-   **Server configuration is not in the set, for a different reason**: it
-   does not go in a repo at all. A language server is a plugin-manifest
-   feature no project file can express: it comes from
-   `bootstrap lsp --json`, and what provides it is the **generated local
-   plugin**, a tier-3 target outside the repo, handled at its own consent
-   line in step 4. **No MCP
+   **Server configuration is not in the set either.** A language server is
+   bootstrap's, and stackgen registers none. **No MCP
    server is landed anywhere**: the user owns every MCP install, and a
    component that needs one names it in its `## MCP servers` section, which
    the lockfile records (above) and nothing installs.
@@ -290,79 +283,7 @@ once.
    as it will be sent, and for each tool the bundle that names it. A delta
    with no instruction shows no line.
 
-4. **The local plugin — its own gate, and a larger one.** One thing lands in
-   the generated local plugin at `~/.claude/plugins/local/vwf-tools/`
-   (`${CLAUDE_PLUGIN_ROOT}/assets/output-tree.md` — the fixed path, the
-   manifest shape, the lockfile key): the repo's **LSP servers**, each entry
-   of `data.servers` of `mise x -- bootstrap lsp --json`, copied unchanged.
-   No pack and no generator
-   declares a server. This gate is asked once step 5 has sent the
-   bootstrap instructions, so the servers it shows are the ones
-   `bootstrap lsp --json` lists then, a server of a tool this landing added
-   among them. **The procedure is
-   [the local plugin](local-plugin.md)**: the merge classification, the
-   file shapes, the claims file, the already-registered detection, the
-   version bump a re-read depends on, and removal by subtraction.
-
-   **The migration comes first.** When
-   `~/.claude/plugins/local/stackgen-lsp/` exists, this step offers
-   [the migration](local-plugin.md#migrating-from-stackgen-lsp) before either
-   item: write `vwf-tools`, register it, uninstall
-   `stackgen-lsp@stackgen-lsp`, remove the `stackgen-lsp` marketplace, delete
-   the old directory. Each step checks its own result first and is skipped
-   when already done; a failed or declined step stops the run with a report,
-   and the next run continues from the first incomplete step. Declined whole
-   → nothing is written, newly picked LSP servers land nowhere until it is
-   accepted, and the offer comes back on each later run, once per
-   `/vwf:setup` run ([one offer per setup run](#one-offer-per-setup-run)). A
-   lockfile that names `stackgen-lsp`
-   on a machine with no such directory is rewritten to the `vwf-tools` names
-   with no prompt, and `vwf-tools` is then a first write behind the two items
-   below when it does not exist.
-
-   The write goes **outside the repo** and
-   registers with a **user-scoped** tool, so it is gated apart from
-   everything above and as **two** separately declinable items:
-
-   - **The manifest write.** Show the exact `lspServers` keys being added,
-     each with its full declaration (`command`, `args`, the `env` keys and
-     their values) and whether it is new or already
-     present from another repo. It **merges, never owns** — an existing key
-     the claims file does not list for this repo is left untouched, whatever the
-     committed lockfile names, and a key another repo already
-     contributed is reported, not rewritten. This repo's path joins each key
-     in the claims file beside the manifest, in the same step, and each
-     key's `local_plugin.lsp_servers` entry gains this bundle's slug in its
-     `packs:` list — the owners `/vwf:doctor` reads.
-   - **The registration.** Print the two commands and ask; **never run
-     them unprompted**:
-
-     ```sh
-     claude plugin marketplace add ~/.claude/plugins/local/vwf-tools --scope user
-     claude plugin install vwf-tools@vwf-tools --scope user
-     ```
-
-     Skip both when the plugin is already registered — say so instead.
-
-   Declining either leaves everything else landed. A declined manifest write
-   means the server is simply absent, and the plan says so; a
-   declined registration leaves a valid directory nobody installed, and
-   reprints the two commands for later. Record the outcome under the
-   lockfile's `local_plugin` block, `registered:` following the answer.
-
-   **Say plainly that this is the developer's machine, not the repo.**
-   Collaborators pulling the commit get none of it, and a server landing in
-   `vwf-tools` starts in every repo on this machine whose files match its
-   extension map, not only the one that picked it.
-
-   **MCP records in a lockfile are ignored here.** A `local_plugin.mcp_servers`
-   list or a top-level `mcp_servers` list an older stackgen wrote lands no
-   server, adds no claim and is not reported; `/vwf:setup`'s step 26 deletes
-   them. An MCP key already in this machine's manifest is left as it is — it
-   is someone's — until `/vwf:setup`'s machine cleanup removes it through
-   [`remove: key <name>`](#removing-a-component).
-
-5. **Write and commit.** On approval: write the set, then, when the
+4. **Write and commit.** On approval: write the set, then, when the
    bootstrap line was consented, send its instructions — steps 7 to 9 of
    [the bootstrap handoff](bootstrap-handoff.md). A stop that
    bootstrap reports is shown as it is; the files already written
@@ -392,26 +313,11 @@ once.
    mode goes into the file's lockfile entry, so sync writes it back the
    same way.
 
-   The local plugin is written and registered here too, but it is **outside
-   the repo and outside the commit** — only its `local_plugin` lockfile
-   block is committed, which is what makes removal able to find it.
-
-6. **Return, and point forward.** Re-read the freshly written
+5. **Return, and point forward.** Re-read the freshly written
    `.claude/stackgen/templates/<slug>.md` and return the payload from it —
    the same read every later fetch performs. Then recommend **`/vwf:setup`**
    as the next step: the repo's CLAUDE.md and workspace wiring are vwf's
    domain, and stackgen never edits them.
-
-## One offer per setup run
-
-`/vwf:setup` makes several calls in one run, so the migration and the
-registration are each offered once per run, never once per call. A call on
-which the migration is declined or stops, or the registration is declined, says
-so in one line after what it returns: `declined: migration` or
-`declined: registration`. The caller passes each such line into every later
-call of that run, beside the `repo:` line. A call carrying one treats that offer
-as declined without asking. The next run starts without the line, so the offer
-comes back.
 
 ## Tool knowledge
 
@@ -438,100 +344,39 @@ stay with the slug that landed it.
 
 ## Removing a component
 
-`remove:` takes two forms, in the current repo or the one a `repo:` line
-names — `/vwf:setup` calls it once inside each member repo, the way it
-materializes members, and it takes no repo argument of its own. `/vwf:setup`
-is the caller.
-
-- **`remove: <slug>`** takes out one materialized slug, on any axis, such
-  as a component whose pack was removed. It deletes the component
-  with all its records and keys, MCP ones included.
-- **`remove: key <name>`** deletes one server key from the `vwf-tools`
-  manifest and its entry from `claims.json`, whichever repos claim it, and
-  returns the removed key name. It touches no lockfile and commits nothing.
+`remove: <slug>` takes out one materialized slug, on any axis, such as a
+component whose pack was removed. It deletes the component with all its records,
+in the current repo or the one a `repo:` line names — `/vwf:setup` calls it once
+inside each member repo, the way it materializes members, and it takes no repo
+argument of its own. `/vwf:setup` is the caller.
 
 **Consent.** A call carrying a `consented` line — `/vwf:setup` passes one into
-each call it makes under a consent it already asked, in step 26 and in its
-machine cleanup — asks nothing, and step 3 below shows the plan without a
-question. A call without one asks its own consent at step 3.
+each call it makes under a consent it already asked, in step 26 — asks nothing,
+and step 2 below shows the plan without a question. A call without one asks its
+own consent at step 2.
 
 1. **Collect what the lockfile records.** Every `entries` record with this
    `slug:` — the template entry, the skill files, the citations. Every
    `bootstrap:` tool
    [the handoff's removal](bootstrap-handoff.md#removal) selects for this
-   slug. Every `local_plugin` key
-   [a slug leaving](local-plugin.md#removal--by-subtraction) subtracts, its
-   MCP keys included, and the component's `required_mcp_servers` records.
-   The `key` form collects the one named key alone, with no lockfile read.
-   Nothing outside the lockfile is ever in the set. The lockfile is
-   committed, so a
-   recorded path is not trusted for being recorded: one that is absolute, climbs
-   out with `..`, or whose parent directory resolves outside the repo root once
+   slug, and the component's `required_mcp_servers` records. Nothing outside
+   the lockfile is ever in the set. The lockfile is committed, so a recorded
+   path is not trusted for being recorded: one that is absolute, climbs out
+   with `..`, or whose parent directory resolves outside the repo root once
    symlinks are followed is **refused** — never deleted, named in the plan and
-   the report, its record dropped with the others at step 5.
-2. **The migration comes first**, when a key is in the set and
-   `~/.claude/plugins/local/stackgen-lsp/` exists. Declined or stopped, now or
-   by a carried `declined: migration` line → nothing is removed, and the call
-   returns **declined**.
-3. **One plan, one consent.** Show every path, marking a file whose hash
-   differs from its record as edited since landing, each bootstrap instruction
-   as it will be sent, and each server key with what happens to it: claim
-   dropped, or key deleted because no repo claims it — for the `key` form,
-   deleted, with every repo that claimed it named. Say plainly that the
-   server part is this machine's, and that collaborators' machines are not
-   touched. With a `consented` line the plan is shown and not asked.
-   Declined → nothing is removed, the caller says so, and
+   the report, its record dropped with the others at step 4.
+2. **One plan, one consent.** Show every path, marking a file whose hash
+   differs from its record as edited since landing, and each bootstrap
+   instruction as it will be sent. With a `consented` line the plan is shown
+   and not asked. Declined → nothing is removed, the caller says so, and
    `/vwf:setup` offers it again on the next run.
-4. **Apply.** Delete the recorded files step 1 did not refuse, send the
-   bootstrap instructions, and
-   subtract the keys, printing the pair
-   [the removal](local-plugin.md#removal--by-subtraction) or
-   [the bumped manifest](local-plugin.md#the-two-files) calls for and asking
-   on its own terms. The `key` form deletes the key from the manifest and from
-   `claims.json` outright. A failed call or a stop bootstrap reports is shown
+3. **Apply.** Delete the recorded files step 1 did not refuse, and send the
+   bootstrap instructions. A failed call or a stop bootstrap reports is shown
    as it is, and that tool keeps its record, where sync's bootstrap
    delta finds it.
-5. **Update the lockfile and commit.** Drop the entries, the bootstrap records,
-   the `required_mcp_servers` records and the subtracted keys, then commit
-   once, as step 5 above commits. The `key` form has no lockfile change and
-   commits nothing. Return one line: **removed**, or **declined**, the `key`
-   form followed by the removed key name.
-
-## Reconciling this repo's claims
-
-`reconcile-claims:` takes no slug. `/vwf:setup` makes the call once per run in
-the base repo, after its `remove:` calls. It is for an LSP server dropped on
-another machine: after a pull this repo's lockfile no longer records the
-server, so no `remove:` call is made, while this machine's claims file still
-holds this repo's claim. It acts on LSP keys only: an MCP key in the manifest
-or the claims file, and an MCP record in the lockfile, are ignored and not
-reported — `/vwf:setup`'s machine cleanup removes them through
-`remove: key <name>`. It returns no payload: one line, **removed**,
-**declined** or **unchanged**.
-
-1. **Collect what the claims file holds.** Every `lspServers` key in
-   `claims.json` under `~/.claude/plugins/local/vwf-tools/.claude-plugin/`
-   whose list holds this repo's path and that the lockfile's
-   `local_plugin.lsp_servers` does not name. No claims file, or no such
-   key →
-   no gate and no write: return **unchanged**.
-2. **The migration comes first**, when a key is in the set and
-   `~/.claude/plugins/local/stackgen-lsp/` exists. Declined or stopped, now or
-   by a carried `declined: migration` line → nothing changes, and the call
-   returns **declined**.
-3. **The normal tier-3 gate.** Show each key with what happens to it: claim
-   dropped, or key deleted because no repo claims it. Say plainly that this
-   changes this machine alone, and that the repo and collaborators' machines are
-   not touched. Declined → nothing changes, the call returns **declined**, and
-   the next run offers it again.
-4. **Apply.** Subtract the keys by
-   [the removal's steps](local-plugin.md#removal--by-subtraction), a key leaving
-   the manifest only when no repo claims it, printing the pair the removal or
-   [the bumped manifest](local-plugin.md#the-two-files) calls for and asking on
-   its own terms. It deletes no repo path, and the one directory the removal can
-   delete is the fixed `vwf-tools` one, never a path a lockfile records. The
-   lockfile already lacks these keys, so nothing is
-   committed. Return **removed**.
+4. **Update the lockfile and commit.** Drop the entries, the bootstrap records
+   and the `required_mcp_servers` records, then commit once, as step 4 of the
+   steps above commits. Return one line: **removed**, or **declined**.
 
 ## Rules
 
@@ -547,24 +392,17 @@ reported — `/vwf:setup`'s machine cleanup removes them through
   entries — and so has a dropped generated component, its `.claude/` skill
   and citations included, and a tool-knowledge entry no remaining tool
   calls for.
-- **Three targets, and nothing else.** Inside `.claude/`, nothing lands
-  outside the output vocabulary. Outside `.claude/` but inside the repo,
-  there is exactly one: the repo config files a
-  component declares in its `config/` tree — tier 2, behind its
-  own consent line, and **merging, never owning**, so only what the
-  lockfile records is ever rewritten or removed. Outside the repo, the
-  **only** path stackgen may write is
-  `~/.claude/plugins/local/vwf-tools/`, behind the tier-3
-  gate. **Server configuration never lands in the repo** whatever the
-  source ships; an LSP server goes from `bootstrap lsp --json` to the local
-  plugin. **No
-  MCP server lands anywhere**: the user installs it. A repo's `.mcp.json` is
-  never written, and no declaration is ever copied out of it.
+- **Two targets, and nothing else.** Inside `.claude/`, nothing lands outside
+  the output vocabulary. Outside `.claude/` but inside the repo, there is
+  exactly one: the repo config files a component declares in its `config/`
+  tree — tier 2, behind its own consent line, and **merging, never owning**,
+  so only what the lockfile records is ever rewritten or removed. stackgen
+  writes nothing outside the repo. **Server configuration never lands**
+  whatever the source ships: an LSP server is bootstrap's, and the user
+  installs an MCP server. A repo's `.mcp.json` is never written, and no
+  declaration is ever copied out of it.
 - **The `config/` tier is what a pack declares, and no more.** The
   toolchain, its gates and their configs are bootstrap's; the
   repo's manifests, its CI workflows, its editor settings and its CLAUDE.md
   are not (`${CLAUDE_PLUGIN_ROOT}/assets/output-tree.md`), and neither is
   any root path off the allowlist.
-- **The local plugin is the machine's, not the repo's.** It is user-scoped
-  and uncommitted, so it is never assumed present: nothing the repo owns may
-  depend on it having been registered.

@@ -29,8 +29,3 @@ required_mcp_servers:
       optional: true,
       components: [ language/typescript ],
     }
-local_plugin:
-  path: ~/.claude/plugins/local/vwf-tools
-  lsp_servers:
-    - name: example-ls
-      packs: [ language/typescript ]

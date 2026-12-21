@@ -87,7 +87,7 @@ the composition's single consent gate and landing. Generation is
      a registry that cannot be read is the reputation `UNRESOLVED:` halt
      (step 4).
      No research here is for a language server: the servers are
-     bootstrap's, read from `bootstrap lsp --json`.
+     bootstrap's.
 
      **A source that fails mid-run.** Only a Context7 tool error or
      timeout is a failure. From the topic that failed on, the run uses

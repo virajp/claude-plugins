@@ -111,8 +111,8 @@ belongs to `claude`, which is why it writes **no receipt**.
   installs `DEFAULT_INSTALL` (`vwf`) alone and lets the edge bring `stackgen`.
 - **MCP and LSP declarations** ride in the plugin manifest. No plugin declares
   an MCP server, so an `mcpServers` block in any installed manifest is a
-  finding: the user installs every MCP server, and stackgen lands LSP servers
-  only, into `vwf-tools`.
+  finding: the user installs every MCP server, and an LSP server is
+  bootstrap's.
 
 ## Procedure
 

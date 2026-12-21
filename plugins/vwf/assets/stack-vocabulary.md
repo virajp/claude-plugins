@@ -27,12 +27,12 @@ file defines only what a language fact consists of:
 | Field        | Means                                                                    |
 | ------------ | ------------------------------------------------------------------------ |
 | name         | The bootstrap tool name, of category `languages`                         |
-| LSP plugin   | The plugin whose `lspServers` covers the language — for a materialized stack, stackgen's generated `vwf-tools` |
+| LSP server   | The server bootstrap provides for the tool                               |
 | manifest     | The file whose presence identifies a project of that language           |
 | toolchain    | The bootstrap tool itself, which pins it                                 |
 
 Any of these may legitimately be absent, and no absence among them is a failure.
-A language with no LSP in this marketplace is reported as *unavailable here*
+A language bootstrap has no LSP server for is reported as *unavailable here*
 rather than *missing*, because there is no install command to suggest.
 
 **A project with no linked language tool is drift.** `/vwf:doctor` reports it
