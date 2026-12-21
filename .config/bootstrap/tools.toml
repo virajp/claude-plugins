@@ -1,5 +1,5 @@
 # The tools of bootstrap for this repository, and their values. See docs/sync/index.md of bootstrap.
-format = 3
+format = 4
 
 [tools.claude]
 [tools.cloudflare]
@@ -31,3 +31,9 @@ excludes = [
   "docs/design/site/",
   "plugins/**/*.md",
 ]
+
+[tools.virajp-plugins]
+# The site has its own type gate, `astro check` of p:site:check: plain tsc does
+# not find the types that Astro generates.
+[tools.mise.code_files.check]
+excludes = [ "site/" ]

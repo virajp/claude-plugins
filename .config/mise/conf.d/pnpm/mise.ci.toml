@@ -3,5 +3,5 @@
 
 [tools]
 [tools.pnpm]
-depends = [ "node" ]
+depends = [ "node", "npm:typescript" ]
 version = "latest"

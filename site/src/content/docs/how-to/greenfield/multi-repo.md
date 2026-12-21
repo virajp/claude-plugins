@@ -344,7 +344,7 @@ first of these surfaces at `/vwf:execute`:
   repository, and bootstrap's `docs/sync` takes the paths from `repo.members`
   in the base's `.config/bootstrap/repo.toml`, per its Siblings section.
   Bootstrap's member flags, on
-  `setup` and `code:worktrees`, cover git submodules only.
+  `setup` and `git:worktree:list`, cover git submodules only.
 
 Neither answer is permanent — both are written uniformly enough that switching
 is a config edit rather than a second migration.

@@ -74,8 +74,29 @@ if HERE == THERE:
   helpers.print_warn("- run it from another worktree")
   sys.exit(2)
 
+REMOVE = ["git", "worktree", "remove", WORKTREE]
+# git refuses to remove a worktree with an initialized submodule, also a clean
+# one, without --force. --force also removes each change, so the task first
+# does the check of git itself: a worktree with a change stays.
+if os.path.isfile(os.path.join(WORKTREE, ".gitmodules")):
+  status = subprocess.run(
+    ["git", "-C", WORKTREE, "status", "--porcelain", "--ignore-submodules=none"],
+    check=False,
+    stdout=subprocess.PIPE,
+    text=True,
+  )
+  if status.returncode != 0:
+    helpers.print_error(f"git status failed in {WORKTREE}.")
+    sys.exit(1)
+  if status.stdout.strip():
+    helpers.print_error(f"{WORKTREE} has changes, so it stays:")
+    for change in status.stdout.rstrip("\n").split("\n"):
+      helpers.print_warn(f"- {change}")
+    sys.exit(1)
+  REMOVE = ["git", "worktree", "remove", "--force", WORKTREE]
+
 helpers.print_info(f"Removing {WORKTREE}")
-if subprocess.run(["git", "worktree", "remove", WORKTREE], check=False).returncode != 0:
+if subprocess.run(REMOVE, check=False).returncode != 0:
   helpers.print_error("git worktree remove failed.")
   sys.exit(1)
 helpers.print_success(f"Removed {WORKTREE}")

@@ -1,49 +1,9 @@
 # @virajp.dev/linter configuration
 #
-# Add custom ignores, rule overrides, and additional config blocks below.
+# Add rule overrides and additional config blocks below. The path excludes are
+# code_files.excludes of [tools.mise] in .config/bootstrap/tools.toml.
 
 version: 1
-
-ignores:
-  - "**/archived/**"
-  # The gitignored render surface — ux-gate screenshots and run renders reviewed
-  # in a browser, never committed, and not ours to style.
-  - "docs/scratchpad/**"
-  # tsup's bundle of installer/. Build output, gitignored, and not ours to style —
-  # esbuild emits empty catch blocks and keeps unused helpers from bundled deps.
-  # The source it is built from is linted.
-  - "bin/**"
-  # The website's build output.
-  - "site/dist/**"
-  # Astro's generated types.
-  - "site/.astro/**"
-  # `.astro` is dprint's: the markup plugin formats it and the linter has no
-  # Astro parser.
-  - "site/**/*.astro"
-  # Copied verbatim into dist/ — SVG, PNG, ICO, the web manifest, robots, the
-  # social-preview render source, and `_headers`, which Cloudflare Workers
-  # Static Assets parses rather than serves. None of it is the linter's, and
-  # its HTML rewrite fights dprint's.
-  - "site/public/**"
-  # /brag launch-video output: rendered media and the throwaway scripts and
-  # HTML composition that drew it. Scratch, not source, and its HTML rewrite
-  # fights dprint's the same way site/public/ does.
-  - "brag-output/**"
-  # Template trees: `@@` lines are not valid TOML, YAML or shell until rendered.
-  - "plugins/stackgen/skills/tool-config/templates/**"
-  - "plugins/*/stacks/*/*/templates/**"
-  # JSONC once it carries the tool-config markers.
-  - "plugins/stackgen/skills/tool-config/assets/.config/dprint.json"
-  # The gitignored dev-marketplace staging copies of plugins/ — linted at source.
-  - ".dev-marketplace/**"
-  # Plan folders: `/vwf:execute` and `yq` write them field by field, and a
-  # formatter or a linter rewrite of a plan file fights those writes.
-  - "docs/plans/**"
-  # Design exports kept byte-for-byte — each folder is one design version.
-  - "docs/design/**"
-  # The fenced code blocks of the plugin docs: fragments with placeholders and
-  # elisions, written to be read, not run. The prose of each doc stays linted.
-  - "plugins/**/*.md/**"
 
 overrides:
   markdown:

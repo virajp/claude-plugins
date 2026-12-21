@@ -6,8 +6,9 @@
 **Tasks**
 
 - Run a task with `mise run <task>`, and list the tasks with `mise tasks`.
-- The aggregate tasks are `setup`, `code`, `code:format`, `code:lint`,
-  `code:sec`, `code:precommit`, `test`, `test:e2e` and `test:golden`.
+- The aggregate tasks are `setup`, `code`, `code:format`, `code:check`,
+  `code:lint`, `code:sec`, `code:precommit`, `test`, `test:e2e` and
+  `test:golden`.
 - A part of an aggregate has a number prefix for its run order, for example
   `code:lint:NN-<name>` or `setup:deps:NN-<name>`.
 - To add a tool, run `bootstrap add tool <tool>`. Do not run a bare
@@ -25,6 +26,10 @@
 - Ask the user before you add a dependency: name it and what it is for.
 - For a merge conflict in a lockfile, take one side, then install again with
   `mise run setup`.
+- mise run setup installs from the lockfile and fails when it does not agree
+  with its package.json; after an edit of a package.json, run mise run setup
+  --upgrade, which writes the lockfile inside the ranges and never edits a
+  range, and commit both files.
 - pnpm 11 ignores onlyBuiltDependencies and its related keys; allow a build with
   an allowBuilds entry in pnpm-workspace.yaml, and never weaken strictDepBuilds
   or minimumReleaseAge.
@@ -34,6 +39,10 @@
 
 **Gates**
 
+- `code:check:50-pyrefly`: pyrefly checks the types of the Python files, in a
+  repository with a `pyproject.toml`.
+- `code:check:80-tsc`: tsc --noEmit checks the types of each folder with a
+  tsconfig.json.
 - `code:format:05-dprint`: dprint checks the format of each file type that
   `dprint.jsonc` configures.
 - `code:lint:05-linter`: the house linter (`@virajp.dev/linter`) lints the
@@ -43,13 +52,13 @@
 - `code:lint:07-pinact`: each GitHub Action of a workflow or an `action.yml`
   must be pinned to a commit SHA; `mise run setup --upgrade` pins and upgrades
   them.
-- `code:lint:50-pyrefly`: pyrefly checks the types of the Python files, in a
-  repository with a `pyproject.toml`.
 - `code:lint:60-bootstrap`: bootstrap check validates the values in
   `.config/bootstrap/`.
 - `code:lint:70-ruff`: ruff lints the Python files, in a repository with a
   `pyproject.toml`.
 - `code:lint:90-uv`: each `uv.lock` must agree with its `pyproject.toml`.
+- `code:lint:91-node`: each pnpm or aube lockfile must agree with its
+  package.json; mise run setup --upgrade writes it.
 - `code:sec:10-gitleaks`: gitleaks finds secrets in the files and in the staged
   changes; its seed is `.config/gitleaks.toml`: fix the code, not the seed.
 - `code:sec:20-grype`: grype finds the known vulnerabilities of the
@@ -316,12 +325,11 @@ in [`repo-shape.md`][repo].
 - `CLAUDE.md`, `installer/CLAUDE.md`, `site/CLAUDE.md` and `readme.md` **are**
   dprint-formatted, so widening one table cell re-pads every row.
   `plugins/**/*.md` is **not** formatted — match the surrounding fold width by
-  hand. `**/*.astro` **is** dprint's, via the markup plugin, and is ignored by
-  the linter in `.config/linter.yaml`: the linter has no Astro parser. There is
-  no pre-commit argument list to exclude it from any more — the `lint` hook
-  calls `code:lint` with the staged files, and `code:lint --all` lints the
-  whole tree, so every linter exclusion still lives in
-  `.config/linter.yaml` and nowhere else.
+  hand. A path that no gate may examine goes in `code_files.excludes` of
+  `[tools.mise]` in `.config/bootstrap/tools.toml`, and one for a single group
+  in `code_files.<group>.excludes`: the gates run the linter with `--no-ignore`,
+  so an `ignores` list in `.config/linter.yaml` does nothing. `site/` is out of
+  `code:check` that way: `astro check` of `p:site:check` is its type gate.
 - **`plugins/*/stacks/*/*/config/` is excluded whole, and the reason is not
   style.** That tree is **payload**: it is copied byte-for-byte into a target
   repo, where the dprint config bootstrap syncs there formats it. Format a

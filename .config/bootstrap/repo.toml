@@ -1,8 +1,8 @@
 # The bootstrap commit of the last sync. repo-sync writes it.
 
-format = 3
+format = 4
 
-bootstrap_commit = "8d8b85bf3e016ccfb38ce4eaacd2c65602940e48"
+bootstrap_commit = "945761565025e863f59d66901b687015bd39a243"
 core_branches = [ "main", "develop" ]
 environments = [ "dev", "ci" ]
 repo_name = "claude-plugins"
@@ -58,3 +58,6 @@ type = "task"
 [release.site.production]
 task = "p:site:release"
 type = "task"
+
+[migrations]
+keep = [ "M43-old-task-name", "M09-marked-position", "M09-vscode-d-block", "M58-script", "M71-trust", "M48-shell-task" ]

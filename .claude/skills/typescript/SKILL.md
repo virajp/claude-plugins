@@ -62,7 +62,8 @@ paths:
 
 - Use three layers: `tsconfig.base.json` (strict), then `tsconfig.json`
   (`noEmit`, `@/*` to `./src/*`), then `tsconfig.build.json` (emit, no tests).
-- The `check` script runs `tsc` with `tsconfig.build.json`.
+- The gate `code:check:80-tsc` runs `tsc --noEmit` with `tsconfig.json`, and
+  the build checks with `tsconfig.build.json`.
 - Set `noUncheckedIndexedAccess`, `noUnusedLocals` and `noUnusedParameters`
   in addition to `strict`.
 - In `tsconfig.build.json`, set the `base-url` replacer of `tsc-alias` to off,
