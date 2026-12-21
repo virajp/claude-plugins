@@ -513,7 +513,7 @@
     },
     {
       "id": "D33",
-      "decision": "Q1: The shared worktree init task setup:worktree failed at setup:deps:node (no package manager selected in .config/bootstrap.toml), leaving no node_modules; how should the run proceed?",
+      "decision": "Q1: The shared worktree init task setup:worktree failed at setup:deps:40-node (no package manager selected in .config/bootstrap.toml), leaving no node_modules; how should the run proceed?",
       "ruling": "Install from the lockfile — run pnpm install --frozen-lockfile in the worktree, then continue; nothing in the tree changes.",
       "rejected": "Continue without node deps; Stop",
       "units": []

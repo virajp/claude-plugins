@@ -156,3 +156,13 @@ repos:
         name: "Audit — every exclude matches at least one file"
         description: "Catches an exclusion whose reason expired, which is the failure mode nobody re-reads because it keeps working."
         stages: [ "manual" ]
+  - hooks:
+      - description: The repo's type checks, run over the files being committed.
+        entry: mise x -- mise run code:check
+        exclude: ^-
+        id: check
+        language: system
+        name: Type check (mise run code:check)
+        pass_filenames: true
+        require_serial: true
+    repo: local
