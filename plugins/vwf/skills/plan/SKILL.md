@@ -578,7 +578,8 @@ In this order.
    folder only once the folder lands there, and the index row lands with it:
    - `node ${CLAUDE_PLUGIN_ROOT}/skills/git-workflow/scripts/land.mjs open <repo>
      --into <integration> --name vwf-approve-<slice>`, `<integration>` the
-     integration branch as git-workflow resolves it
+     integration branch as git-workflow resolves it; print a `warning` it
+     returns, a worktree setup that failed, and go on
    - **move** into that worktree, at the same paths, exactly the plan folder
      and each parked record this interview wrote to `docs/memory/gaps/`, so
      the main checkout no longer carries them; then the row — read it from the

@@ -12,8 +12,10 @@ branch, else `main`.
 ## The rule
 
 1. Cut a worktree and a local branch from the tip of the protected branch,
-   with `git:worktree:create`. The branch stays local; it is pushed only when
-   a pull request needs it.
+   with `git:worktree:create`, and set it up with `git:worktree:setup`: the
+   landing runs every hook in it, and a hook can need the installed
+   dependencies. The branch stays local; it is pushed only when a pull request
+   needs it.
 2. Make the change in that worktree, and commit it there.
 3. Rebase the branch on the tip of the protected branch, in its own worktree,
    then land it with `mise x -- mise run git:merge:<branch> -- <name>`, run
@@ -50,12 +52,20 @@ node land.mjs finish <repo dir> --branch <branch name> --into <branch>
   runs `git:worktree:create -- <name> --from origin/<branch> --no-setup`
   (`--from <branch>` with no remote), and drops an upstream that an old
   `git:worktree:create` (synced before bootstrap `c3e3ddd`) gives the new
-  branch. The worktree is `<repo>/.worktrees/<name>` (or `worktrees/`, as
+  branch. It then runs `git:worktree:setup` in the new worktree under
+  `MISE_ENV=dev`, or `setup` when the repo lacks that task, or nothing when it
+  has neither. A tracked file the setup rewrote, a file it added and git does
+  not ignore, and a submodule it moved are put back, so none of them reaches
+  the change commit. A setup that fails does not fail `open`: the worktree
+  stays, and the result carries a `warning` with the end of the task's output.
+  The hook pass of `git:merge:<branch>` stays the judge.
+  The worktree is `<repo>/.worktrees/<name>` (or `worktrees/`, as
   the task chooses). `<repo>` is the main checkout of the repo `<repo dir>` is
   in; for a submodule, that is the submodule's own work tree (the
   `core.worktree` of its git dir), never the superproject. It refuses a branch
   or a worktree path that already exists, and a `<name>` that exists on
-  `origin`. It prints `{worktree, branch, into, base}`. The caller now edits
+  `origin`. It prints `{worktree, branch, into, base}`, and the `warning` of
+  a failed setup. The caller shows that `warning`, goes on, and now edits
   files **in that worktree**, never in the main checkout.
 - **`close`** stages every change in the worktree, commits it with
   `mise x -- git commit -m <message>` (the repo's hooks run; the commit
@@ -75,13 +85,18 @@ node land.mjs finish <repo dir> --branch <branch name> --into <branch>
     on `files`; the rebase is aborted in the branch's own worktree, nothing
     merged, the worktree and branch stay;
   - `{landed: false, kind: "failed", reason}` — a commit or the task failed;
-    the worktree and branch stay. When the task conflicts in the main
+    the worktree and branch stay. When the setup of `open` failed, the reason
+    repeats its warning, a likely cause of a failed hook. When the task conflicts in the main
     checkout, the reason names the files and says the main checkout is left
     mid-merge for the user to resolve and commit, or `git merge --abort`.
     When the push failed, the result also carries `unpushed: true`: the merge
     commit stays on local `<branch>`, and the reason gives
     `git push origin <branch>`, run from the main checkout. Every reason
     after the task says the main checkout is now on `<branch>` when it is.
+
+  `git:worktree:delete` leaves a worktree that holds submodules, because git
+  refuses to remove one without `--force`; `close` then removes its own
+  scratch worktree itself, once its changes are committed.
 
   Any of them can carry a `warning`: a worktree that could not be removed, or
   the task's output when the change landed but the task's restoring checkout
@@ -108,6 +123,12 @@ land or `finish` did not finish; 2 on a usage error or a git failure, with
 nothing on stdout. When a `git:*` task is missing, the verb returns `failed`
 with the hint of *The git ports* in
 `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`.
+
+**The time it takes.** `open` runs a full setup and `close` runs every hook
+over the whole tree, minutes each in a large repo. Run each call in the
+background and wait for its end — a subagent that cannot be notified waits
+with `TaskOutput` — or give it the longest timeout the shell takes. A call
+killed at a shorter limit can stop in the middle of a landing.
 
 ## Acting on a failed result
 
@@ -150,7 +171,7 @@ their word that it merged before `finish`.
 | Caller                                   | Branch name                | Message                                                      |
 | ---------------------------------------- | -------------------------- | ------------------------------------------------------------ |
 | `plan.mjs claim` (inside `start.mjs`)    | `vwf-claim-<plan name>`    | `docs: plan queue — <folder> running`                        |
-| `plan-management` `unclaim`              | `vwf-unclaim-<plan name>`  | `docs: plan queue — <folder> unclaimed`                      |
+| `plan-management` `unclaim`, and `plan.mjs claim` when the member landing fails | `vwf-unclaim-<plan name>`  | `docs: plan queue — <folder> unclaimed` |
 | `/vwf:execute` completion                | `vwf-complete-<plan name>` | `docs: plan queue — <folder> complete`                       |
 | `/vwf:plan`, `/vwf:change-plan` hand-off | `vwf-approve-<plan name>`  | `docs: plan — <slice> — approved, …` / `docs: change plan — …` |
 

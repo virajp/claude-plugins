@@ -10,6 +10,11 @@ base per `${CLAUDE_PLUGIN_ROOT}/assets/membership.md`):
 node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/start.mjs <folder|next> --branch <integration> [--member-branch <integration>] [--worktree <repo-relative path>]
 ```
 
+The claim sets up a worktree and runs every hook over the whole tree, once per
+repo it lands on, which takes minutes. Run the call in the background and wait
+for its end; a runner waits with `TaskOutput`. A call killed at a shorter limit
+can stop in the middle of a claim.
+
 `<folder|next>` is the argument: a folder or its `index.json`, or `next`. A runner
 under `all` passes the folder it was handed. `--branch` is necessary: the base
 repo's integration branch, as `vwf:git-workflow` resolves it — the script never
@@ -73,7 +78,7 @@ usage or internal error, with nothing on stdout — report the stderr line and s
 | `projects`       | the plan's projects the checks were scoped to                                                      |
 | `findings`       | each `{rule, severity, project, subject, message, remedy}`: the rows of the checks phase: the `blocking` rows, and the `degraded` `lsp-check` rows of `code:lsp:check`; no other `degraded` row is kept. A `blocking` row stops every run; an `lsp-check` row stops a plan with a `code` unit only; `project` is `null` on a repo-level row |
 | `open_questions` | `null` on a fresh run; on a resume, `{gaps, events, stopped_outside}`: the ids of the open `QUESTION` gaps, the `question` events with no `answer`, and `true` when the log's last `run.start` has no `run.end` |
-| `claim`          | the `plan.mjs claim` result, `{claimed: true, commit}` (a `warning` beside it when the landing left one: a worktree it could not remove, or the task's output when the claim landed but the task's restoring checkout failed) or `{claimed: false, kind, reason}`, `kind` one of `lost`, `member-failed`, `failed` (with `unpushed: true` when the merge commit was not pushed), or `pr` with `url`, `branch` and `repo` on a pending claim; `null` when no claim ran |
+| `claim`          | the `plan.mjs claim` result, `{claimed: true, commit}` (a `warning` beside it when the landing left one: a worktree setup that failed, a worktree it could not remove, or the task's output when the claim landed but the task's restoring checkout failed) or `{claimed: false, kind, reason}`, `kind` one of `lost`, `member-failed`, `failed` (with `unpushed: true` when the merge commit was not pushed), or `pr` with `url`, `branch` and `repo` on a pending claim; `null` when no claim ran |
 | `message`        | one line for the user                                                                              |
 
 Hold `mode`, `folder`, `has_code_unit` and `has_covers` for every gate below.
@@ -170,8 +175,11 @@ the log for each with an `event stop` and an `end`:
   its `message` gives `git push origin <integration>`, which the person runs
   from the main checkout, and the claim is never retried. The result is
   `refused` under `next` and a named folder alike, with no re-pick, and the log
-  ends with `--outcome claim-failed`. A `member-failed` claim leaves the base
-  row `RUNNING`: its `message` names the `plan-management unclaim <folder>`
+  ends with `--outcome claim-failed`. When the member's landing fails after the
+  base row is `RUNNING`, the claim puts that row back to `APPROVED` in a second
+  landing, `docs: plan queue — <folder> unclaimed`, and the kind is `failed`. It
+  is `member-failed` only when that landing fails too: the base row still reads
+  `RUNNING`, its `message` names the `plan-management unclaim <folder>`
   request, which the person makes; the run never makes it.
 
 A resume whose row already reads `RUNNING` takes no claim; one whose row reads

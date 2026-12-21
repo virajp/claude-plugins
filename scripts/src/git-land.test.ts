@@ -136,6 +136,19 @@ echo "- delete it anyway: git branch -D $branch" >&2
 exit 1
 `;
 
+/**
+ * git:worktree:setup: writes an ignored file, as an install does. A file
+ * .stub-setup of the main checkout is run in the worktree first.
+ */
+const SETUP = `#!/bin/sh
+${LOG}
+${MAIN}
+echo "setup MISE_ENV=$MISE_ENV" >> "$common/stub-tasks.log"
+echo installed > .installed
+if [ -f "$main/.stub-setup" ]; then . "$main/.stub-setup"; fi
+exit 0
+`;
+
 /** A `gh` that logs its arguments, opens a pull request, and reports its URL or $GH_STATE. */
 const GH = (log: string) => `#!/bin/sh
 echo "$*" >> "${log}"
@@ -195,6 +208,16 @@ function stubTasks(dir: string) {
   const exclude = git(dir, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude");
   mkdirSync(dirname(exclude), { recursive: true });
   appendFileSync(exclude, "/.config/mise/tasks/git/\n/.stub-create-fail\n");
+}
+
+/** Add the setup task `name` to `dir`; `script` runs in the worktree. */
+function stubSetup(dir: string, script = "", name = "worktree/setup") {
+  const file = join(dir, ".config", "mise", "tasks", "git", name);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, SETUP);
+  writeFileSync(join(dir, ".stub-setup"), script);
+  const exclude = git(dir, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude");
+  appendFileSync(exclude, "/.stub-setup\n/.installed\n/.config/mise/tasks/setup\n");
 }
 
 /** The stub tasks' log of `dir`. */
@@ -340,6 +363,122 @@ describe("open", () => {
       "the repo has no bootstrap git task for this step: run `bootstrap migrate`",
     );
     expect(git(repo, "branch", "--list", "change-one")).toBe("");
+  });
+});
+
+describe("the setup of the worktree", () => {
+  const FAIL = "echo 'sec: a finding' >&2; exit 1\n";
+
+  it("runs git:worktree:setup in the worktree after the create, under MISE_ENV=dev", () => {
+    seed(true);
+    stubSetup(repo);
+    const r = land(["open", repo, "--into", "develop", "--name", "change-one"]);
+    expect(r.status).toBe(0);
+    expect(r.json.warning).toBeUndefined();
+    expect(taskLog(repo)).toMatch(/worktree\/create[^\n]*\n[^\n]*worktree\/setup[^\n]*\nsetup MISE_ENV=dev/);
+    expect(existsSync(join(r.json.worktree, ".installed"))).toBe(true);
+  });
+
+  it("falls back to setup in a repo with no git:worktree:setup", () => {
+    seed(true);
+    stubSetup(repo, "", "../setup");
+    const r = land(["open", repo, "--into", "develop", "--name", "change-one"]);
+    expect(r.status).toBe(0);
+    expect(existsSync(join(r.json.worktree, ".installed"))).toBe(true);
+  });
+
+  it("opens with no warning in a repo with neither task", () => {
+    seed(true);
+    const r = land(["open", repo, "--into", "develop", "--name", "change-one"]);
+    expect(r.status).toBe(0);
+    expect(r.json.warning).toBeUndefined();
+  });
+
+  it("keeps the worktree and warns when the setup fails, and the change still lands", () => {
+    seed(true);
+    stubSetup(repo, FAIL);
+    const r = land(["open", repo, "--into", "develop", "--name", "change-one"]);
+    expect(r.status).toBe(0);
+    expect(r.json.warning).toMatch(/git:worktree:setup failed in .*sec: a finding/);
+    expect(existsSync(r.json.worktree)).toBe(true);
+    writeFileSync(join(r.json.worktree, "notes.md"), "two\n");
+    const c = land(["close", r.json.worktree, "--into", "develop", "--message", "docs: change one"]);
+    expect(c.status).toBe(0);
+    expect(gitOk(repo, "config", "branch.change-one.vwfLandSetup")).toBe(false);
+  });
+
+  it("names the failed setup in the reason when the hook pass then fails", () => {
+    seed(true);
+    stubSetup(repo, FAIL);
+    const wt = opened();
+    writeFileSync(join(wt, ".stub-hook-fail"), "");
+    const r = land(["close", wt, "--into", "develop", "--message", "docs: change one"]);
+    expect(r.status).toBe(1);
+    expect(r.json.reason).toMatch(/A hook failed/);
+    expect(r.json.reason).toMatch(/git:worktree:setup failed in .*sec: a finding/);
+  });
+
+  it("commits no file that the setup changed or added", () => {
+    seed(true);
+    writeFileSync(join(repo, "lock.txt"), "locked\n");
+    git(repo, "add", "lock.txt");
+    git(repo, "commit", "-q", "-m", "lock");
+    git(repo, "push", "-q", "origin", "develop");
+    stubSetup(repo, "echo moved > lock.txt; echo x > added.txt; git add lock.txt\n");
+    const wt = opened();
+    const r = land(["close", wt, "--into", "develop", "--message", "docs: change one"]);
+    expect(r.status).toBe(0);
+    expect(git(origin, "show", "--name-only", "--format=", "develop^2")).toBe("notes.md");
+    expect(git(origin, "show", "develop:lock.txt")).toBe("locked");
+  });
+
+  it("opens after a setup that prints more than 1 MiB", () => {
+    seed(true);
+    stubSetup(repo, "head -c 2000000 /dev/zero | tr '\\0' 'x'\n");
+    const r = land(["open", repo, "--into", "develop", "--name", "change-one"]);
+    expect(r.status).toBe(0);
+    expect(r.json.warning).toBeUndefined();
+  });
+
+  describe("of a repo with a submodule", () => {
+    /** A repo whose submodule `sub` the setup fills, then moves to another commit. */
+    function withSub() {
+      seed(true);
+      const src = join(root, "sub-src");
+      git(root, "init", "-q", "-b", "develop", src);
+      git(src, "commit", "-q", "--allow-empty", "-m", "first");
+      git(repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", src, "sub");
+      git(repo, "commit", "-q", "-m", "add sub");
+      git(repo, "push", "-q", "origin", "develop");
+      stubSetup(
+        repo,
+        "git -c protocol.file.allow=always submodule update -q --init --recursive\n"
+          + "git -C sub commit -q --allow-empty -m moved\necho x > sub/cache.txt\n",
+      );
+    }
+
+    it("commits no moved pointer, and removes the worktree and the branch", () => {
+      withSub();
+      const pointer = git(repo, "rev-parse", "HEAD:sub");
+      const wt = opened();
+      expect(existsSync(join(wt, "sub", ".git"))).toBe(true);
+      expect(git(wt, "status", "--porcelain", "--ignore-submodules=dirty")).toBe("M notes.md");
+      const r = land(["close", wt, "--into", "develop", "--message", "docs: change one"]);
+      expect(r.json).toEqual({ landed: true, commit: git(repo, "rev-parse", "develop") });
+      expect(git(origin, "rev-parse", "develop:sub")).toBe(pointer);
+      expect(existsSync(wt)).toBe(false);
+      expect(git(repo, "branch", "--list", "change-one")).toBe("");
+    });
+
+    it("removes the worktree and keeps the branch under a pr landing", () => {
+      withSub();
+      const wt = opened();
+      const r = land(["close", wt, "--into", "develop", "--message", "docs: change one"], { STUB_LANDING: "pr" });
+      expect(r.json).toMatchObject({ landed: false, kind: "pr" });
+      expect(r.json.warning).toBeUndefined();
+      expect(existsSync(wt)).toBe(false);
+      expect(git(repo, "branch", "--list", "change-one")).not.toBe("");
+    });
   });
 });
 

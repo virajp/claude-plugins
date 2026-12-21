@@ -264,7 +264,8 @@ changes are never swept into the commit.
 1. `land.mjs open <base> --into <integration> --name <name>`, `<name>`
    `vwf-claim-<plan name>`, `vwf-unclaim-<plan name>` or
    `vwf-complete-<plan name>`. It cuts the worktree from the tip, so the row
-   read there is the tip's row.
+   read there is the tip's row, and sets it up; print a `warning` it returns
+   and go on.
 2. In that worktree, re-read the row and edit it, each change one
    `plan.mjs set` on `docs/plans/index.json`:
    - **Claim** — the row must still read `APPROVED`, else the claim is lost
@@ -333,10 +334,14 @@ changes are never swept into the commit.
 When the folder lives in a member repo, the claim's base write comes first —
 the row in the base is the claim — and then the folder's `run` is a second
 write in the member repo, the same steps with `--into` the member's
-integration branch. If that write does not land, the claim returns
-`{claimed: false, kind: member-failed, reason}`, the reason naming the failure
-and the `plan-management unclaim <folder>` request, because the row is already
-`RUNNING`. A landed write can carry a `warning` from `land.mjs`, which the
+integration branch. If that write does not land, the claim puts the base row
+back to `APPROVED` with a write of its own, `vwf-unclaim-<plan name>`, and
+returns `{claimed: false, kind: failed, reason}`. Only when that write does not
+land either, it returns `kind: member-failed`, the reason naming both failures
+and the `plan-management unclaim <folder>` request, because the row still reads
+`RUNNING`. The base stays first, although a failure then costs one more landing:
+the row is the lock, and a member landed first would carry the `run` of a
+session that can still lose the claim. A landed write can carry a `warning` from `land.mjs`, which the
 caller prints. This reverses the older rule that the row was the one edit the
 run made there (approved 2026-10-24): a reader of the folder now finds a
 running plan's worktree and action log without searching.

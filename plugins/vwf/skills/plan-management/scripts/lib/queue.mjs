@@ -22,6 +22,8 @@
 // claim   → { claimed: true, commit[, warning] }
 //         | { claimed: false, kind: pr, url, branch, repo, reason[, warning] }
 //         | { claimed: false, kind: lost|member-failed|failed, reason[, unpushed: true][, warning] }
+// A member landing that fails puts the base row back to APPROVED, kind failed;
+// member-failed means that this failed too, and the row still reads RUNNING.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -455,16 +457,17 @@ function planSet(cwd, file, path, value, json) {
 }
 
 /**
- * One claim commit on `into` of `dir`, through git-workflow's land: a worktree
+ * One queue commit on `into` of `dir`, through git-workflow's land: a worktree
  * and local branch cut from the tip, `edit(worktree)` there, then close —
  * commit, rebase, the merge task, clean up. `edit` returns null, { lost: reason }
  * or { failed: reason }. A rebase conflict on `contested` is a lost claim.
+ * `verb` and `state` word the branch and the message: a claim, or its undo.
  */
-function landClaim(dir, into, id, contested, edit) {
+function landClaim(dir, into, id, contested, edit, verb = "claim", state = "running") {
   const fail = (reason) => ({ claimed: false, kind: "failed", reason });
   let opened;
   try {
-    opened = open({ repo: dir, into, name: `vwf-claim-${planName(id)}` });
+    opened = open({ repo: dir, into, name: `vwf-${verb}-${planName(id)}` });
   } catch (e) {
     if (e instanceof LandError) {
       return fail(e.message);
@@ -485,8 +488,9 @@ function landClaim(dir, into, id, contested, edit) {
     const out = edited.lost ? { claimed: false, kind: "lost", reason: edited.lost } : fail(edited.failed);
     return left === null ? out : { ...out, warning: left };
   }
-  const r = close({ worktree: opened.worktree, into, message: `docs: plan queue — ${id} running` });
-  const keep = (out) => (r.warning ? { ...out, warning: r.warning } : out);
+  const r = close({ worktree: opened.worktree, into, message: `docs: plan queue — ${id} ${state}` });
+  const landWarning = [opened.warning, r.warning].filter(Boolean).join("; ");
+  const keep = (out) => (landWarning ? { ...out, warning: landWarning } : out);
   if (r.landed) {
     return keep({ claimed: true, commit: r.commit });
   }
@@ -585,14 +589,34 @@ export function claim({ base, folder, worktree, branches }) {
     return warning ? { ...out, warning } : out;
   }
   if (!memberResult.claimed) {
+    const undo = landClaim(
+      base,
+      product.branches.base,
+      id,
+      INDEX,
+      (wt) => {
+        const current = readJson(readFileSync(join(wt, INDEX), "utf8"));
+        const now = current?.plans?.find?.((r) => r && r.id === id);
+        if (now?.status !== "RUNNING") {
+          return { lost: `${id} is ${now ? now.status : "gone"} at the tip` };
+        }
+        const err = planSet(wt, INDEX, `plans.${id}.status`, "APPROVED", false);
+        return err === null ? null : { failed: err };
+      },
+      "unclaim",
+      "unclaimed",
+    );
+    const why = `the member run commit failed: ${memberResult.reason}`;
     const out = {
       claimed: false,
-      kind: "member-failed",
-      reason:
-        `the row is RUNNING at ${baseResult.commit}, but the member run commit failed: ${memberResult.reason}; make the plan-management unclaim ${id} request`,
-      ...(memberResult.unpushed ? { unpushed: true } : {}),
+      kind: undo.claimed ? "failed" : "member-failed",
+      reason: undo.claimed
+        ? `${why}; the base row reads APPROVED again at ${undo.commit}`
+        : `the row is RUNNING at ${baseResult.commit}, but ${why}; the row could not be put back: ${undo.reason}; make the plan-management unclaim ${id} request`,
+      ...(memberResult.unpushed || undo.unpushed ? { unpushed: true } : {}),
     };
-    return warning ? { ...out, warning } : out;
+    const all = [warning, undo.warning].filter(Boolean).join("; ");
+    return all ? { ...out, warning: all } : out;
   }
   return warning
     ? { claimed: true, commit: baseResult.commit, warning }

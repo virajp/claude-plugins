@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Land a change on a protected branch (develop or main) the one way vwf
-// allows: its own worktree and local branch (bootstrap's git:worktree:create),
-// a commit there, a rebase on the branch's tip, then bootstrap's
+// allows: its own worktree and local branch (bootstrap's git:worktree:create,
+// then git:worktree:setup), a commit there, a rebase on the branch's tip, then bootstrap's
 // git:merge:<branch> task, which merges and pushes, or opens a pull request
 // when the branch's landing is pr. No stash, no push retry, no pull request of
 // its own. See lib/land.mjs.
@@ -11,8 +11,9 @@
 //   node land.mjs abandon <worktree>
 //   node land.mjs finish <repo dir> --branch <branch name> --into <branch>
 //
-// open makes the worktree and prints {worktree, branch, into, base}; the caller
-// then edits files in it. close commits every change in the worktree, rebases
+// open makes the worktree, sets it up, and prints {worktree, branch, into,
+// base[, warning]}; a warning is a setup that failed: show it, and go on. The
+// caller then edits files in it. close commits every change in the worktree, rebases
 // it, runs the merge task, and prints {landed: true, commit[, warning]}, or
 // {landed: false, kind: pr|conflict|failed, ...}; a failed result with
 // unpushed: true left the merge commit on the local branch, and its reason
