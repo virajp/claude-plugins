@@ -72,12 +72,10 @@ Four sources define it, and none of them is a history:
    the next pass offers only that part. A declined row leaves the config and
    the stamp at 24, since a 25 stamp over a slug left in `backing_template`
    would claim a move that did not happen, and the next migrate pass offers it
-   again. The lockfile's `local_plugin` rename is stackgen's, behind its own
-   consent, run by the [materialize pass](materialize.md) that follows.
+   again.
    **`config_format` 25 → 26** makes every MCP server the user's to install.
    It runs once the stamp reads 25, including when this pass just moved it
-   there, and has the two parts the [format lineage](format-lineage.md) row for
-   26 states. The **repo part** is this step: in each repo whose
+   there, as the [format lineage](format-lineage.md) row for 26 states: in each repo whose
    `.claude/stackgen/lock.yaml` names the component — the base and each member,
    setup calling the stack adapter inside each member as it materializes
    members — plain `remove:` for each retired tool and its `addons:` entry;
@@ -92,9 +90,7 @@ Four sources define it, and none of them is a history:
    Each accepted row is applied and stays, a declined row writes nothing, and a
    member that is not cloned locally is a row not yet applied. The stamp moves
    to **26** only once every row is applied; until then each migrate pass
-   offers only the rows that remain, since every row is idempotent. The
-   **machine part** is not a migrate row: it runs on every `/vwf:setup` run,
-   beside the claims reconcile in the [materialize pass](materialize.md).
+   offers only the rows that remain, since every row is idempotent.
    **`config_format` 26 → 27** moves the repo facts to bootstrap's
    `.config/bootstrap/repo.toml`, each key as the
    [format lineage](format-lineage.md) row for 27 maps it. It runs once the

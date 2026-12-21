@@ -581,7 +581,7 @@ describe("the pack config tier", () => {
       "a language's facts are its bootstrap tool's, which a bundle names under "
       + "`tools:`",
     ],
-    ["lsp_servers", "vwf-tools takes its LSP entries from `bootstrap lsp --json`"],
+    ["lsp_servers", "a language's LSP server is its bootstrap tool's"],
     [
       "package_manager",
       "the package manager is a bootstrap tool a bundle names under `tools:`",
@@ -1526,7 +1526,7 @@ describe("the technology-free vwf guard", () => {
   // vwf reaches no MCP server, whoever installed it, so every prefix is a
   // finding — with a server name no token list knows.
   it.each([
-    "mcp__plugin_vwf-tools_foo__bar",
+    "mcp__plugin_example_foo__bar",
     "mcp__plugin_design-tools_foo_bar",
     "mcp__foo__bar",
   ])("flags vwf reaching an MCP server by prefix: %s", (tool) => {
@@ -1539,7 +1539,7 @@ describe("the technology-free vwf guard", () => {
   it("reports a banned token inside a prefix once, as the MCP finding", () => {
     const root = tree(
       vwf({
-        "assets/feedback.md": "Call mcp__plugin_vwf-tools_firebase__get_page.\n",
+        "assets/feedback.md": "Call mcp__plugin_design-tools_firebase__get_page.\n",
       }),
     );
     expect(messages(check(root))).toEqual([

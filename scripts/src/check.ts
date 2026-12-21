@@ -664,7 +664,7 @@ const RETIRED_PACK_KEYS: ReadonlyMap<string, string> = new Map([
     "a language's facts are its bootstrap tool's, which a bundle names under "
     + "`tools:`",
   ],
-  ["lsp_servers", "vwf-tools takes its LSP entries from `bootstrap lsp --json`"],
+  ["lsp_servers", "a language's LSP server is its bootstrap tool's"],
   [
     "package_manager",
     "the package manager is a bootstrap tool a bundle names under `tools:`",
@@ -1693,13 +1693,12 @@ function checkVwfIsTechnologyFree(plugins: readonly Plugin[]): Finding[] {
     //
     // Matched by prefix, independent of TOOL_TOKENS, so a server name no token
     // list knows is caught too: the old plugin-scoped
-    // `mcp__plugin_design-tools_`, the `vwf-tools` local plugin's
-    // `mcp__plugin_vwf-tools_`, and the bare `mcp__<server>__` — save the one
+    // `mcp__plugin_design-tools_` and the bare `mcp__<server>__` — save the one
     // named server in MCP_SERVER_EXCEPTIONS.
     const mcpPrefixes = [
       ...new Set(
         body.match(
-          /mcp__plugin_vwf-tools_[a-z0-9_-]*|mcp__plugin_design-tools_[a-z0-9_-]*|mcp__[a-z0-9_-]+__/g,
+          /mcp__plugin_design-tools_[a-z0-9_-]*|mcp__[a-z0-9_-]+__/g,
         ) ?? [],
       ),
     ]

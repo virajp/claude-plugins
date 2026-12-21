@@ -863,17 +863,13 @@ earlier than 65/90/80), never loosen.
 - **`25 → 26` migration** (performed by `/vwf:setup`, its migrate pipeline):
   **every MCP server is the user's to install.** No stack plugin lands one, so
   the retired optional tools leave `addons:`, a project pinned to the retired
-  design tool is re-pinned, and every MCP record goes. The step has two parts.
-  The **repo part** is the format step and runs once: it removes the retired
+  design tool is re-pinned, and every MCP record goes. The step runs once: it removes the retired
   tools and their `addons:` entries, asks one question that re-pins every
   project on `claude-design` to claude-code, lovable or stitch, clears that
   tool's `design.*` values, and deletes every MCP record from each repo's stack
   lockfile directly, so none survives — in the base and each member. Each
   accepted part is applied and stays, a declined part writes nothing, and the
-  stamp moves to 26 only once every part is applied. The **machine part** runs
-  on every `/vwf:setup` run, beside the claims reconcile: when this machine's
-  stack plugin manifest holds an MCP server key, one consent removes them all
-  and setup lists the servers for the user to install by hand. The slugs, the
+  stamp moves to 26 only once every part is applied. The slugs, the
   verbs and the questions are the setup skill's `format-lineage` row for 26.
 
   A config still reading **25** is not broken for a reader: a retired tool in

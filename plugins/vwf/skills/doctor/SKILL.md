@@ -108,7 +108,7 @@ nothing. With no `prefer:`, doctor offers as §9 says.
   user runs it. This matches the installer CLI's own rule.
 - **Unavailable ≠ missing ≠ not linked ≠ not materialized.** An LSP server is
   bootstrap's: a language `bootstrap lsp --json` lists no server for has none
-  to install, and only a listed server absent from `vwf-tools` is a
+  to install, and only a listed server `code:lsp:check` cannot find is a
   **degraded** row (§3). A language is a bootstrap tool of category `languages`
   linked to the project (`bootstrap describe --json`); a project no such tool
   links is a **degraded** row, never blocking, unless every platform it declares
@@ -205,8 +205,7 @@ decline, pinned not materialized, a project no language tool links, a registry
 project with no bootstrap folder entry, the `harness` row — a capability a
 project's platforms imply (`dev`, `screenshots`, `goldens`) absent in the repo
 that holds it (§6) — and the bundle rows (§§3, 5): a bundle tool not selected
-or not linked to its project, a materialized entry with no `tools:` key, an
-LSP server of `bootstrap lsp --json` missing from `vwf-tools`, a lockfile row
+or not linked to its project, a materialized entry with no `tools:` key, a lockfile row
 of a retired pack kind, and the `lsp-check` rows — each **degraded**. The
 `lsp-check` rows come from bootstrap's `code:lsp:check`, run once from the base
 repo root (a member repo's servers are not checked): each output line
@@ -245,7 +244,7 @@ optional, and no reference restates a rule that lives above.
 
 | Sections                                                   | Reference                                                 | Covers                                                                                            |
 | ------------------------------------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| **3–5** — languages, manifests, repo tooling               | [Stack checks](references/stack-checks.md)                | LSP servers against `bootstrap lsp --json`, the toolchain per linked language tool, each bundle tool selected and linked, a project no language tool links, a registry project with no bootstrap folder entry, framework/dependency drift per manifest, the six stack axes, the `vwf-tools` manifest (drift), a lockfile row of a retired pack kind, the Declared MCP servers check (each lockfile's `required_mcp_servers` against `claude mcp list`, drift only, never blocking), a declared backing capability with no provider, the `iac` own-repo rule, `mise`, `repo.stack`, each package-manager tool's lockfile at the repo root, the recommended forge CLI, the vwf plugin at any scope (`claude plugin list --json`, blocking when installed at no scope) and the base's `virajp-plugins` tool (`bootstrap describe --json`, drift when missing; a note when the catalog lacks it), and the repo shape against its baseline, evaluated **per repo** — the adapter lockfile's pack and tool versions, the registry ids behind the task groups, the bootstrap contract check (blocking when it fails), whether the repo is shaped by the contract's shaped test (blocking when it refuses), `bootstrap check --json` and `bootstrap sync --json --dry-run` showing a finding or a change as drift (stated below this table), every pack-copied file's content against the hash the lockfile recorded — a mismatch re-tested with every marked position spliced out before it counts — and the forge state — the default branch, each core branch's protection, a stray `develop` in a one-branch repo, the base's backlog project — read from the forge when its CLI answers for the origin host and noted as not checked otherwise. **Blocking findings live here** |
+| **3–5** — languages, manifests, repo tooling               | [Stack checks](references/stack-checks.md)                | the LSP servers through `code:lsp:check`, the toolchain per linked language tool, each bundle tool selected and linked, a project no language tool links, a registry project with no bootstrap folder entry, framework/dependency drift per manifest, the six stack axes, a lockfile row of a retired pack kind, the Declared MCP servers check (each lockfile's `required_mcp_servers` against `claude mcp list`, drift only, never blocking), a declared backing capability with no provider, the `iac` own-repo rule, `mise`, `repo.stack`, each package-manager tool's lockfile at the repo root, the recommended forge CLI, the vwf plugin at any scope (`claude plugin list --json`, blocking when installed at no scope) and the base's `virajp-plugins` tool (`bootstrap describe --json`, drift when missing; a note when the catalog lacks it), and the repo shape against its baseline, evaluated **per repo** — the adapter lockfile's pack and tool versions, the registry ids behind the task groups, the bootstrap contract check (blocking when it fails), whether the repo is shaped by the contract's shaped test (blocking when it refuses), `bootstrap check --json` and `bootstrap sync --json --dry-run` showing a finding or a change as drift (stated below this table), every pack-copied file's content against the hash the lockfile recorded — a mismatch re-tested with every marked position spliced out before it counts — and the forge state — the default branch, each core branch's protection, a stray `develop` in a one-branch repo, the base's backlog project — read from the forge when its CLI answers for the origin host and noted as not checked otherwise. **Blocking findings live here** |
 | **6–7** — harness & health, memory                         | [Harness & memory](references/harness-and-memory.md)      | Each required capability's task and health paths; the `docs/memory/` store's handoff ignore line |
 | **8** — leftovers                                          | below                                                     | Files, keys and folders of retired tools — drift, never blocking |
 
@@ -351,8 +350,7 @@ axis reading `unresolved`, whose dependent checks report
 `not checked — no stack resolved` (§§3–5), a project no language tool links or
 with no bootstrap `repo.projects.<name>` entry (§3), a harness capability its
 platforms imply and its repo lacks (§6), a bundle tool not selected or not
-linked, a materialized entry with no `tools:` key, an LSP server missing from
-`vwf-tools` (§3), a lockfile row of a retired pack kind (§5), and an `iac`
+linked, a materialized entry with no `tools:` key (§3), a lockfile row of a retired pack kind (§5), and an `iac`
 extraction declined under `enforcement:`, each reported every run and never
 escalating back to blocking). §8's leftovers are **drift**, listed under their
 own heading. State the count of checks that passed rather than listing them.

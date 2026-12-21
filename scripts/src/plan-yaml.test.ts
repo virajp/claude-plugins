@@ -192,9 +192,6 @@ describe("the fake config files", () => {
       components: ["app-framework/example-framework"],
     });
     expect(doc.required_mcp_servers[0].install).toBe("https://example.com/mcp");
-    expect(doc.local_plugin.lsp_servers).toEqual([
-      { name: "example-ls", packs: ["language/typescript"] },
-    ]);
   });
 
   it("reads a template's frontmatter", () => {

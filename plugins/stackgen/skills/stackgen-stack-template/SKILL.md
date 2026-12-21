@@ -7,9 +7,8 @@ description: Return one stackgen stack as a vwf template payload — reading the
   knowledge those tools call for, behind a consent gate. Invoked by /vwf:setup,
   which materializes a first pin, and by /vwf:plan and /vwf:execute, which
   fetch an already-materialized entry. /vwf:setup also calls it to remove
-  a component or a server key, and to reconcile this repo's claims — not a
-  general-purpose skill.
-argument-hint: "<slug> | remove: <slug> | remove: key <name> | reconcile-claims:"
+  a component — not a general-purpose skill.
+argument-hint: "<slug> | remove: <slug>"
 disable-model-invocation: false
 user-invocable: false
 ---
@@ -28,9 +27,8 @@ re-run**.
 > stay `false`** — the first so vwf can reach the skill by its constructed
 > name, the second because no user types it. See `stackgen-stack-menu`. The
 > `argument-hint` stays: it costs nothing on a hidden skill and documents the
-> one argument the caller passes. `remove: <slug>`, `remove: key <name>`
-> ([Removing a component](#removing-a-component)) and `reconcile-claims:`
-> ([Reconciling claims](#reconciling-claims)) are that argument's other forms.
+> one argument the caller passes. `remove: <slug>`
+> ([Removing a component](#removing-a-component)) is that argument's other form.
 
 ## Resolution order
 
@@ -63,9 +61,8 @@ re-run**.
    through `stackgen-reputation` and halts on a `block` — the user names
    the replacement, never the generator. Beside the packs, the
    materializer selects the **tool knowledge** the tools call for
-   ([the materializer](references/materializer.md#tool-knowledge)), takes
-   and the LSP servers from `bootstrap lsp --json`. The whole composition
-   then lands
+   ([the materializer](references/materializer.md#tool-knowledge)). The whole
+   composition then lands
    **once** through the materializer — one dry-run plan, one consent, one
    commit — with the template entry recording the bundle's `tools:` and
    `packs:` and the lockfile recording every landing per component, so a
@@ -87,48 +84,23 @@ re-run**.
 `/stackgen:stackgen-stack-template remove:` is the one call that takes a
 component out, and the one `/vwf:setup` reaches to do it. It skips the
 resolution order and returns no payload: one line, **removed** or
-**declined**. It has two forms:
+**declined**. It takes any materialized slug, on any axis, such as a pin
+whose bundle was removed, and deletes the component with all its records. A
+slug the lockfile does not record has nothing to remove, and the call says so.
 
-- **`remove: <slug>`** — any materialized slug, on any axis, such as a pin
-  whose bundle was removed. It deletes the component with all its
-  records and keys, MCP ones included. A slug the lockfile does not record
-  has nothing to remove, and the call says so.
-- **`remove: key <name>`** — deletes one server key from the `vwf-tools`
-  manifest and `claims.json`, whichever repos claim it, and returns the removed
-  key name. It edits no lockfile and commits nothing. `/vwf:setup`'s machine
-  cleanup uses it for every MCP key in `vwf-tools`.
-
-The first applies, on one plan and one consent, the removal rules of
-[the local plugin](references/local-plugin.md#removal--by-subtraction) and
-[the bootstrap handoff](references/bootstrap-handoff.md#removal), delete
+The call applies, on one plan and one consent, the removal rules of
+[the bootstrap handoff](references/bootstrap-handoff.md#removal), deletes
 the slug's recorded files, refusing and reporting a recorded path that resolves
-outside the repo root, update the lockfile and commit once. A call carrying a
+outside the repo root, updates the lockfile and commits once. A call carrying a
 `consented` line — `/vwf:setup` passes one into each call it makes under a
 consent it already asked — shows the plan and asks nothing; a call without one
 asks its own consent. `/vwf:setup` reaches a member repo with the `repo:` line,
 as it does for a materialization. The procedure
 is [the materializer](references/materializer.md#removing-a-component).
 
-## Reconciling claims
-
-`/stackgen:stackgen-stack-template reconcile-claims:` takes no slug.
-`/vwf:setup` makes the call once per run in the base repo, because a claim
-dropped on another machine reaches this one by a pull: the lockfile no longer
-records the LSP server, so no `remove:` call is made, and this repo's claim
-stays. Every key in `claims.json` that claims this repo's path and that the
-repo no longer records loses this repo's claim, behind the normal tier-3
-consent, and leaves `vwf-tools` only when no repo claims it. It skips the
-resolution order and returns no payload: one line, **removed**, **declined**
-or **unchanged**. A decline changes nothing and is offered again on the next
-run. The procedure is
-[the materializer](references/materializer.md#reconciling-this-repos-claims).
-
 ## The payload
 
-Return **only** this, filled from `.claude/stackgen/templates/<slug>.md`,
-followed on a call `/vwf:setup` makes by any `declined:` line
-[one offer per setup run](references/materializer.md#one-offer-per-setup-run)
-calls for:
+Return **only** this, filled from `.claude/stackgen/templates/<slug>.md`:
 
 ```yaml
 slug: <the requested slug>
@@ -194,10 +166,8 @@ when it does not, the key is omitted and vwf draws its generic frame.
   own config, because that edit is framework-specific and this component does
   not know which framework it was pinned beside. A config file that guessed
   would overwrite the framework pack's.
-- **Servers never land in a repo.** An LSP server comes from
-  `bootstrap lsp --json`, copied unchanged into the generated local plugin,
-  `vwf-tools` ([the local plugin](references/local-plugin.md)), which holds
-  LSP servers alone; no pack or generator writes one. **No MCP
+- **stackgen installs no server.** An LSP server is bootstrap's, and no pack
+  or generator declares one. **No MCP
   server is installed by this skill**: the user owns every MCP install. A
   component that needs one names it in its `conventions.md`'s
   `## MCP servers` section, and the materializer records each line in the
@@ -238,17 +208,14 @@ when it does not, the key is omitted and vwf draws its generic frame.
   invocation beside the catalog paths, in the same payload style the vwf
   stack-adapter contract's delegation protocol uses for those — a path
   relative to the current repo's root. The argument itself stays
-  `<slug>`, one of the `remove:` forms or `reconcile-claims:`; there is no
-  second positional. When the
+  `<slug>` or `remove: <slug>`; there is no second positional. When the
   line is present every
   read of `.claude/stackgen/…` in steps 1–3, every write the materializer
   makes, and the lockfile it keeps
   (`<repo>/.claude/stackgen/lock.yaml`) resolve under that path; absent
   means the current repo. Each repo gets its own independent copies and
   its own lockfile — never one repo's copies pasted around. This
-  line, the `declined:` line
-  [one offer per setup run](references/materializer.md#one-offer-per-setup-run)
-  defines and the `consented` line of
+  line and the `consented` line of
   [removing a component](#removing-a-component) are the whole of the optional
   input beside the catalog paths.
 - **The caller may pass context; this skill never reaches for another

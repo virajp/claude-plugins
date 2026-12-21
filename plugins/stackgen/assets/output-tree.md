@@ -6,22 +6,18 @@ with no plugin installed. There is no intermediate tree and no symlink
 wiring: what Claude Code discovers is what the repo owns.
 
 The output vocabulary is **closed to four artifact kinds** plus stackgen's
-own bookkeeping, a **fourth target**, the repo config files a pack declares
-(below), and one **tier-3 target outside the repo entirely**: a generated
-local plugin on the developer's machine (below).
+own bookkeeping and **one more target**, the repo config files a pack declares
+(below). stackgen writes nothing outside the repo.
 
-Server configuration stays **excluded from the repo**: a language server
-is a plugin-manifest feature no project file can express, so no `.claude/`
-artifact and no project file can carry one. The servers are bootstrap's —
-`bootstrap lsp --json` prints them — and what provides one is the local
-plugin, which holds LSP servers, nothing else.
+**Server configuration is excluded**: an LSP server is bootstrap's, and
+stackgen registers none.
 
 The template payload carries no language facts, no package manager, no
 lockfile and no harness: a language's facts, its package manager and its
 tasks are bootstrap's, read from the repo through the bootstrap CLI.
 
-**`.mcp.json` is no longer written.** It was the second target from Wave D
-until stackgen's next major retired it, and the numbers below keep their names.
+**`.mcp.json` is no longer written.** It was a target from Wave D until a
+later major retired it.
 **No MCP server is materialized anywhere**: the user owns every MCP install. A
 pack that needs a server names it in its `conventions.md`'s `## MCP servers`
 section (`${CLAUDE_PLUGIN_ROOT}/assets/pack-format.md`), the materializer
@@ -52,76 +48,10 @@ needs references and judgment is a paths-scoped skill; a one-screen
 constraint bound to a glob is a rule. The kind definitions
 (`${CLAUDE_PLUGIN_ROOT}/assets/kinds.md`) say which each kind uses.
 
-## The third target — the generated local plugin
+## The second target — repo config files
 
-An LSP server can only be declared in a plugin manifest, so the one way to
-provide one is to **be** a plugin. stackgen generates `vwf-tools`, the one local
-plugin that holds every LSP server this machine's repos materialized — each
-copied unchanged from `data.servers` of `bootstrap lsp --json` — and
-registers it with Claude:
-
-```text
-~/.claude/plugins/local/vwf-tools/
-├── .claude-plugin/
-│   ├── plugin.json       # lspServers, union across the user's stacks
-│   ├── marketplace.json  # a single-plugin directory marketplace, also vwf-tools
-│   └── claims.json       # server key -> the absolute repo paths that claim it
-```
-
-Registration is two commands, and **stackgen prints them and asks — it never
-runs them unprompted**:
-
-```sh
-claude plugin marketplace add ~/.claude/plugins/local/vwf-tools --scope user
-claude plugin install vwf-tools@vwf-tools --scope user
-```
-
-A machine that still has the old `~/.claude/plugins/local/stackgen-lsp/` gets
-one tier-3 migration first: write `vwf-tools`, register it, uninstall
-`stackgen-lsp@stackgen-lsp`, remove the `stackgen-lsp` marketplace, delete the
-old directory. Declined, it writes nothing and comes back on the next run. The
-procedure is the stack-template skill's local-plugin reference.
-
-The path and the plugin name are **fixed**, never constructed from the stack
-pin — one plugin per machine, holding the union.
-
-**Scope is `user`, and the trade is taken knowingly.** Collaborators get
-nothing by pulling: a teammate's language server is their own machine's
-business, which is the same line every editor already draws. What user scope
-buys is one registration serving every repo, instead of a per-repo
-obligation nobody would maintain. The manifest-write gate shows each server's
-full declaration and says the price: a server landing here, with any account
-grant it holds, is reachable from every repo on this machine, not only the one
-that picked it.
-
-**The extension map is what makes user scope safe.** A server declared with
-an `extensionToLanguage` map never starts in a repo with no matching files,
-so a user-scoped declaration costs a repo that does not need it nothing. A
-generated LSP declaration **without** one is forbidden
-(`${CLAUDE_PLUGIN_ROOT}/assets/artifact-doctrine.md` §5) — it would start
-unconditionally in every session in every repo, which is exactly the
-objection user scope would otherwise deserve.
-
-**MCP does not ride this mechanism.** The `user_mcp_servers:` key is retired
-and `.mcp.json` is no longer a path a server can take; an MCP server key left in
-the manifest by an older stackgen is removed by `/vwf:setup`'s machine cleanup,
-through the stack-template skill's `remove: key <name>`.
-
-**It merges, never owns.** The plugin is a union across every repo that
-materialized into it, so a landing adds its keys and leaves the rest. The claims
-file records which repos claim each server key: a materialization adds this
-repo's path, and a removal drops only this repo's path and deletes the key from
-the manifest only when its list is empty. An absent claims file means every key
-is unclaimed and kept; any write drops a claimed repo path that no longer exists
-on disk; a key no repo claims is never deleted automatically. A key is this
-repo's to rewrite only when the claims file, which lives on the machine, lists
-this repo; the committed lockfile naming it does not make it so. The directory
-and the registration go down only when the last key goes.
-
-## The fourth target — repo config files
-
-`.claude/` and the local plugin are the targets above, and
-a repo's own configuration is neither of them. The toolchain of a repo — tool
+`.claude/` is the target above, and a repo's own configuration is not part of
+it. The toolchain of a repo — tool
 pins, gates, gate configs, generic tasks, pre-commit hooks — is bootstrap's,
 and stackgen asks bootstrap for it (the stack-template skill's bootstrap
 handoff). What is left is the repo-specific part, which a component
@@ -276,7 +206,7 @@ Those files are bootstrap's, kept by its `mise run setup:configs`.
 `.config/` holds the repo's own files too, and presence in the tree has
 never meant stackgen put it there.
 
-## The three consent tiers
+## The two consent tiers
 
 1. **Files in the tree above** land through the materializer's ordinary
    dry-run consent gate — every path listed, nothing written unapproved.
@@ -293,13 +223,6 @@ never meant stackgen put it there.
    agree, either of which would silently rewrite a hook the user owns. Its
    lockfile spelling is `hooks.<Event>[<matcher>]`, since a hooks entry is
    not a top-level key and removal needs a name for exactly one group.
-3. **The local plugin gets its own, larger gate** — writing outside the repo
-   and registering with a user-scoped tool is a bigger act than editing a
-   project file, and is gated as two separate items: the write of its
-   servers, and the registration. Declining either is
-   fine and leaves the rest landed; a declined registration leaves a valid
-   plugin directory nobody has installed, and says so, with the two
-   commands printed for later.
 
 **CLAUDE.md is vwf's domain.** stackgen never writes it. After a
 materialization lands, stackgen recommends `/vwf:setup` as the next step —
@@ -336,38 +259,22 @@ bootstrap: # what stackgen asked bootstrap for — absent when it asked for noth
 settings_keys: [] # exact settings.json keys stackgen added, with consent — a hooks entry is spelled `hooks.<Event>[<matcher>]`
 required_mcp_servers: # each `## MCP servers` line of a landed component's conventions.md — a record; nothing installs it
   - { name: <server name>, purpose: <one line>, install: <official URL>, optional: true, components: [ <component ref>, … ] } # optional: only on a line marked (optional)
-local_plugin: # the generated local plugin — absent when none was written
-  path: ~/.claude/plugins/local/vwf-tools # fixed; a record only — removal uses the fixed path, never this value
-  marketplace: vwf-tools # the name given to `claude plugin marketplace add`
-  plugin: vwf-tools@vwf-tools # what `claude plugin install` was given
-  scope: user
-  lsp_servers: # exact lspServers keys THIS repo contributed to the union, from bootstrap lsp --json
-    - { name: <key>, packs: [ <bundle slug>, … ] } # the bundles that landed it
-  registered: true # false when the manifest landed but registration was declined
 ```
 
-**Every item records its owners as a list**: a `local_plugin` server its
-`packs:` (the bundle slugs that landed it), a `bootstrap.tools` entry its
+**Every item records its owners as a list**: a `bootstrap.tools` entry its
 slugs, a `required_mcp_servers` line its `components:`, a skill entry its
 `component:`. A lockfile with no
 `required_mcp_servers` key declares no server; `/stackgen:stackgen-sync` fills
 it when it updates a component to a version whose `conventions.md` has a
-`## MCP servers` section. A `local_plugin` list of bare names, the old
-shape, is read with owners unknown and rewritten on the next sync;
-`/vwf:doctor` reads the owners from here and skips an entry whose owners are
-unknown.
+`## MCP servers` section.
 
-**Lockfiles written earlier** may name `stackgen-lsp`, which the migration
-rewrites (the stack-template skill's local-plugin reference); with no
-`stackgen-lsp/` directory on the machine, the `local_plugin` names are
-rewritten with no prompt. They may also carry **MCP records** — a
-`local_plugin.mcp_servers` list, or a top-level `mcp_servers` list of
-`.mcp.json` keys. Every verb but `remove:` ignores an MCP record: it lands no
-server, adds no claim and reports nothing. `/vwf:setup`'s step 26 deletes them.
-And they may carry rows of the retired `language`, `package-manager`,
-`toolchain-gate`, `design-tool` and `addon` packs, of the test task files the
-packs no longer ship, and a `bootstrap.plugins` block: `/stackgen:stackgen-sync`
-converts those once. The sample above shows none of these.
+**Lockfiles written earlier** may carry a top-level `mcp_servers` list of
+`.mcp.json` keys. Every verb ignores it, and `/vwf:setup`'s step 26 deletes it.
+They may also carry a `local_plugin` block and rows of the retired `language`,
+`package-manager`, `toolchain-gate`, `design-tool` and `addon` packs, of the
+test task files the packs no longer ship, and a `bootstrap.plugins` block:
+`/stackgen:stackgen-sync` converts those once. The sample above shows none of
+these.
 
 Rules the lockfile enforces:
 
@@ -395,19 +302,3 @@ Rules the lockfile enforces:
   removed only when no remaining slug names it, through bootstrap's own
   `remove` instruction; one the repo selected itself has no record and is
   never removed.
-- **The local plugin is removed by subtraction, not deletion.** Removal drops
-  this repo's claim on the keys under `local_plugin.lsp_servers` (and, for
-  `remove:`, an older `local_plugin.mcp_servers`); a key leaves the
-  generated plugin only when no repo claims it — another repo's
-  keys stay. Only when that leaves no server at all is the
-  plugin uninstalled, the marketplace removed and the directory deleted:
-
-  ```sh
-  claude plugin uninstall vwf-tools@vwf-tools --scope user
-  claude plugin marketplace remove vwf-tools
-  ```
-
-  Those two are printed and confirmed, exactly as the registration pair is;
-  the directory is stackgen's own and is deleted outright once they succeed.
-  A `local_plugin` block absent from a lockfile means this repo contributed
-  nothing, so removal touches the machine not at all.

@@ -69,7 +69,7 @@ bump regenerates one pack without churning the language baseline.
   official documentation), never the datastore's or cloud's
   judgment.
 - **Facts**: none in the pack — a language's facts and its language
-  server come from bootstrap (`bootstrap lsp --json`), never from
+  server come from bootstrap, never from
   `pack.yaml`.
 - **Invocation**: routers paths-scoped; doctrine paths-scoped
   (`**/*.<ext>` plus the config files); rules for one-screen constraints.

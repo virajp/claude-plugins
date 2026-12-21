@@ -123,7 +123,7 @@ artifact: <token> # deploy-target components, and deploy-side cloud-service ones
 
 **A pack carries no toolchain facts.** No languages and their facts, no
 server, no package manager, no lockfile and no harness: a language's facts,
-its LSP server (`bootstrap lsp --json`), its package manager, its lockfile
+its LSP server, its package manager, its lockfile
 and its tasks are bootstrap's, and `p:plugins:check` rule 11 refuses the
 retired keys.
 

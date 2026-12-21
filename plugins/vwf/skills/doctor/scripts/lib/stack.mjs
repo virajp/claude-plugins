@@ -5,24 +5,18 @@
 // stops execute (D28): a registry project bootstrap has no
 // repo.projects.<name> for (D26), a project no bootstrap tool of category
 // languages links (D18, D27), a bundle tool not selected or not linked to its
-// project, a materialized entry with no tools: key, an LSP server of
-// `bootstrap lsp --json` missing from vwf-tools, and a lockfile row of a
+// project, a materialized entry with no tools: key, and a lockfile row of a
 // retired pack kind (R5b D8). A project's folder and its tools are read
 // through bootstrap in the repo that holds it (D9, D11). A capability a
 // project's platforms imply and its repo lacks is a degraded harness row too
 // (D37, lib/harness.mjs).
 
-import {
-  existsSync,
-  readFileSync,
-} from "node:fs";
-import { homedir } from "node:os";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   BootstrapError,
   describe,
   linkedTools,
-  lspServers,
   projectFolder,
   projectRepo,
   selectedTool,
@@ -167,45 +161,6 @@ export function oldPackRows(dir, adapters) {
   return rows;
 }
 
-/** The vwf-tools local plugin on this machine (stackgen's output tree). */
-function vwfTools() {
-  return join(homedir(), ".claude", "plugins", "local", "vwf-tools");
-}
-
-/** The lspServers keys of the vwf-tools manifest; none when it is absent. */
-function vwfToolsServers() {
-  const file = join(vwfTools(), ".claude-plugin", "plugin.json");
-  if (!existsSync(file)) {
-    return [];
-  }
-  let manifest;
-  try {
-    manifest = JSON.parse(readFileSync(file, "utf8"));
-  } catch (error) {
-    throw new ChecksError(`${file}: ${error.message}`);
-  }
-  return isObject(manifest?.lspServers) ? Object.keys(manifest.lspServers) : [];
-}
-
-/**
- * D8, D35: each server of `bootstrap lsp --json` run in `dir` that the
- * vwf-tools manifest does not hold is one degraded row.
- */
-function lspRows(dir, held) {
-  return bootstrapRead(() => lspServers(dir))
-    .filter((server) => !held().includes(server))
-    .map((server) =>
-      row(
-        "lsp",
-        "degraded",
-        null,
-        server,
-        `LSP server ${server}, which bootstrap lsp lists in ${dir}, is not in the vwf-tools plugin`,
-        "/vwf:setup",
-      )
-    );
-}
-
 /**
  * A name that becomes one bootstrap key segment or tool name: a remedy that
  * prints a command checks it first, and prints no command for a bad one.
@@ -296,18 +251,15 @@ function iacRow(config, project, folder, dir) {
 /**
  * The per-project rows for the registry projects named in `scope`, then once
  * per repo that holds one: its retired pack rows (the base's are repo-level,
- * lib/index.mjs) and, where a pin of it materialized, its LSP servers.
+ * lib/index.mjs).
  */
 export function projectRows({ base, config, members, registry, scope }) {
   const rows = [];
   const adapters = Array.isArray(config.stacks) ? config.stacks.filter((s) => typeof s === "string") : [];
   const projects = (Array.isArray(registry?.projects) ? registry.projects : [])
     .filter((p) => isObject(p) && scope.includes(p.name));
-  /** repo dir → whether a pin materialized there, in first-seen order */
-  const repos = new Map();
-  /** the vwf-tools manifest's servers, read once and only when needed */
-  let held = null;
-  const heldOf = () => (held ??= vwfToolsServers());
+  /** the repo dirs that hold a project, in first-seen order */
+  const repos = new Set();
   /** repo dir → its describe data, read once */
   const described = new Map();
   const describeOf = (dir) => {
@@ -336,9 +288,7 @@ export function projectRows({ base, config, members, registry, scope }) {
     if (!target.present) {
       continue; // an absent member is a blind spot, not a finding
     }
-    if (!repos.has(target.dir)) {
-      repos.set(target.dir, false);
-    }
+    repos.add(target.dir);
     const folder = bootstrapRead(() => projectFolder(target.dir, name));
     if (folder === null) {
       rows.push(
@@ -405,7 +355,6 @@ export function projectRows({ base, config, members, registry, scope }) {
       );
       continue; // the bundle's tools are unread
     }
-    repos.set(target.dir, true);
     const frontmatter = readFrontmatter(found.file);
     if (frontmatter !== null && Array.isArray(frontmatter.platforms)) {
       const missing = platforms.filter((p) => !frontmatter.platforms.includes(p));
@@ -427,12 +376,9 @@ export function projectRows({ base, config, members, registry, scope }) {
     }
   }
 
-  for (const [dir, landed] of repos) {
+  for (const dir of repos) {
     if (dir !== base) {
       rows.push(...oldPackRows(dir, adapters));
-    }
-    if (landed) {
-      rows.push(...lspRows(dir, heldOf));
     }
   }
   return rows;

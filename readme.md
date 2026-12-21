@@ -305,26 +305,15 @@ on any name as `/stackgen:stackgen-reputation <ecosystem>:<name> …`. Both path
 land mostly in the repo's committed
 `.claude/` tree — skills, agents, hooks and rules only, shaped by a closed kind
 vocabulary whose per-kind **topic bar** fixes what the output must cover and how
-deep, recorded in a lockfile per component — so most of the result is plain
-files your collaborators get with a `git pull` and no plugin install. **Language
-servers** are the exception, and they carry their own consent line rather than
-riding the landing: a language server is a plugin-manifest feature no project
-file can express at all, so stackgen writes one small local plugin on your
-machine — at the fixed path `~/.claude/plugins/local/vwf-tools/`, holding the
-union across the repos you have materialized from — and **prints the two
-registration commands for you to run rather than running them itself**. That one
-is user-scoped and your collaborators get none of it, which is the same line
-your editor already draws: a product commits which tools it picked, and each
-person's machine gets the servers when they run `/vwf:setup`. The servers are
-bootstrap's — stackgen takes them as `bootstrap lsp --json` prints them, each
-with an extension map, so one never starts in a repo with no matching files —
-**MCP
-servers are yours**: stackgen installs none.
+deep, recorded in a lockfile per component — so the result is plain
+files your collaborators get with a `git pull` and no plugin install. stackgen
+installs no server: **language servers** are
+[bootstrap](https://github.com/virajp/bootstrap)'s, and **MCP servers are
+yours**.
 A pack that needs one names it, what it is for and its official install page in
 a `## MCP servers` section of its `conventions.md`; when a skill needs it and it
 is missing, the agent asks you to install it and waits, and `/vwf:doctor`
-reports a declared server that is not installed. A machine that still has the
-older `stackgen-lsp` plugin is offered one migration to `vwf-tools`. Re-syncing
+reports a declared server that is not installed. Re-syncing
 against newer packs is an explicit, diffed decision — never a silent overwrite,
 never a `settings.json` edit without separate consent, and removal is by
 subtraction, dropping only the keys your repo's lockfile recorded. A pack may
@@ -490,8 +479,7 @@ maintainers. 🙏
   the **[Dart SDK](https://dart.dev/)**,
   **[kotlin-lsp](https://github.com/Kotlin/kotlin-lsp)**, and
   **[SourceKit-LSP](https://github.com/swiftlang/sourcekit-lsp)** — the engines
-  behind the language servers `bootstrap lsp --json` reports and `vwf-tools`
-  installs.
+  behind the language servers bootstrap provides.
 - **[tsup](https://tsup.egoist.dev/)** — bundles the installer CLI for
   publication. Argument parsing is Node's own `util.parseArgs`; the CLI carries
   no parser dependency.
