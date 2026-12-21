@@ -648,6 +648,59 @@ describe("close", () => {
     expect(r.status).toBe(1);
     expect(r.json.reason).toMatch(/nothing to commit/);
   });
+
+  it("continues from its own commit once the cause of a failed merge is gone", () => {
+    seed(true);
+    const wt = opened();
+    appendFileSync(join(repo, ".git", "info", "exclude"), ".stub-hook-fail\n");
+    writeFileSync(join(wt, ".stub-hook-fail"), "");
+    expect(land(["close", wt, "--into", "develop", "--message", "docs: change one"]).json.kind).toBe("failed");
+    expect(git(wt, "status", "--porcelain")).toBe("");
+    const o = join(root, "o");
+    git(root, "clone", "-q", "-b", "develop", origin, o);
+    writeFileSync(join(o, "other.md"), "x\n");
+    git(o, "add", "-A");
+    git(o, "commit", "-q", "-m", "other");
+    git(o, "push", "-q", "origin", "develop");
+    rmSync(join(wt, ".stub-hook-fail"));
+    const r = land(["close", wt, "--into", "develop", "--message", "docs: change one"]);
+    expect(r.json).toMatchObject({ landed: true });
+    expect(r.status).toBe(0);
+    expect(git(origin, "log", "-1", "--format=%s", "develop^2")).toBe("docs: change one");
+    expect(git(origin, "rev-list", "--count", "--no-merges", "--grep=change one", "develop")).toBe("1");
+    expect(existsSync(wt)).toBe(false);
+    expect(git(repo, "branch", "--list", "change-one")).toBe("");
+  });
+
+  it("does not continue from a commit that is not its own", () => {
+    seed(true);
+    const wt = opened();
+    git(wt, "commit", "-q", "-am", "mine");
+    const r = land(["close", wt, "--into", "develop", "--message", "docs: change one"]);
+    expect(r.status).toBe(1);
+    expect(r.json.reason).toMatch(/nothing to commit/);
+    expect(taskLog(repo)).not.toMatch(/merge\/develop/);
+  });
+
+  it("does not merge again after a failed push, and lands once the push is done", () => {
+    seed(true);
+    const hook = join(origin, "hooks", "pre-receive");
+    writeFileSync(hook, "#!/bin/sh\nexit 1\n");
+    chmodSync(hook, 0o755);
+    const wt = opened();
+    const args = ["close", wt, "--into", "develop", "--message", "docs: change one"];
+    expect(land(args).json.unpushed).toBe(true);
+    rmSync(hook);
+    const merge = git(repo, "rev-parse", "develop");
+    const again = land(args);
+    expect(again.status).toBe(1);
+    expect(again.json).toMatchObject({ landed: false, kind: "failed", unpushed: true });
+    expect(again.json.reason).toMatch(/git push origin develop/);
+    expect(git(repo, "rev-parse", "develop")).toBe(merge);
+    git(repo, "push", "-q", "origin", "develop");
+    expect(land(args).json).toMatchObject({ landed: true, commit: merge });
+    expect(existsSync(wt)).toBe(false);
+  });
 });
 
 describe("abandon", () => {

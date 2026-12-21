@@ -3813,7 +3813,13 @@ there is a remote — so a write that lost the race (another session changed the
 same `docs/plans/index.json` row first) is a clean `conflict` with the rebase
 aborted, and the main checkout is never left mid-merge by it. The merge commit
 takes git's default subject; the message `land.mjs` is given is the subject of
-the change commit. Its `abandon` step keeps an unmerged branch and its worktree
+the change commit. When a landing fails after that commit, for example on a
+hook, correct the cause and run the same `close` step again: it goes on from
+the commit it made. When only the push failed, push first, as the reason says.
+Because the worktree has its dependencies, a type check that was skipped there
+before can now run; in a monorepo it can fail on a shared package that no setup
+task built, and the repo's own setup must build it. Its `abandon` step keeps an
+unmerged branch and its worktree
 and reports them, unless both are `land.mjs`'s own scratch (every commit after
 the recorded base carries its `Vwf-Land: close` trailer), which it discards so
 a retry can open the same name again.

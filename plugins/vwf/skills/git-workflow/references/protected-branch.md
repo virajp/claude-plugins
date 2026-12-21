@@ -74,7 +74,12 @@ node land.mjs finish <repo dir> --branch <branch name> --into <branch>
   Then, from that worktree, it runs `git:merge:<branch> -- <name>` and reads
   the result from git. The merge commit has git's default subject; the
   `<message>` is the subject of the change commit. It refuses before the task
-  when the main checkout is already mid-merge. It prints one of:
+  when the main checkout is already mid-merge. With nothing to commit, it goes
+  on from the change commit of an earlier `close` that did not land: it
+  fetches, rebases and runs the task again, and ignores `<message>`. It does
+  this only on `land.mjs`'s own scratch branch, and not when the merge commit
+  waits on local `<branch>` for its push: that result is `failed` with
+  `unpushed: true` again. It prints one of:
   - `{landed: true, commit}` — the branch is in `<branch>`; the worktree and
     the branch are removed;
   - `{landed: false, kind: "pr", url, branch}` — the landing model is `pr`:
@@ -133,10 +138,12 @@ killed at a shorter limit can stop in the middle of a landing.
 ## Acting on a failed result
 
 Only a `conflict` may be retried, after `abandon`, as each caller says. On
-`failed` the caller stops and reports the reason. On `unpushed: true` it
-stops, reports `git push origin <branch>`, and never retries: a retry would
-conflict with the unpushed merge commit and leave the main checkout
-mid-merge.
+`failed` the caller stops and reports the reason. Once the cause is corrected,
+the same `close` call lands the change; no new `open` is necessary. On
+`unpushed: true` the caller stops, reports `git push origin <branch>`, and
+never retries before that push: the merge commit exists already, and `close`
+refuses to merge again. After the push, the same `close` call removes the
+worktree and the branch.
 
 ## Waiting on a pull request
 

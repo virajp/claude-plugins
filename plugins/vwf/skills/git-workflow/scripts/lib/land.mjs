@@ -159,6 +159,13 @@ function isScratch(main, branch) {
   });
 }
 
+/** Whether `branch` is land.mjs's own scratch and holds a change commit an earlier close made. */
+function hasChangeCommit(main, branch) {
+  return isScratch(main, branch)
+    && must(main, ["rev-list", "--count", `${must(main, ["config", "--get", baseKey(branch)])}..refs/heads/${branch}`])
+      !== "0";
+}
+
 /** Remove land.mjs's own scratch worktree and branch, dirty or unmerged; null or the error. */
 function dropScratch(main, worktree, branch) {
   const errs = [];
@@ -358,7 +365,9 @@ function prUrl(dir, branch) {
  * tip of `into` in the worktree, then run git:merge:<into> from the worktree:
  * the task merges and pushes, or opens a pull request. On landed or PR the
  * worktree is removed (a PR keeps the branch for `finish`); on a conflict or
- * a failure the worktree and branch stay for the caller.
+ * a failure the worktree and branch stay for the caller. With nothing to
+ * commit, it goes on from the change commit of an earlier close that did not
+ * land, unless only the push of the merge commit is left.
  */
 export function close({ worktree, into, message }) {
   if (!into || !message) {
@@ -375,20 +384,31 @@ export function close({ worktree, into, message }) {
         `the main checkout ${main} was mid-merge before the landing; resolve and commit it, or run git merge --abort there, then close again`,
     };
   }
-  if (changes(worktree) === "") {
+  const remote = hasRemote(main);
+  if (changes(worktree) !== "") {
+    const add = git(worktree, ["add", "-A"]);
+    if (!add.ok) {
+      return { landed: false, kind: "failed", reason: `git add failed: ${add.err}` };
+    }
+    const commit = mise(worktree, ["git", "commit", "-m", message, "-m", TRAILER]);
+    if (!commit.ok) {
+      git(worktree, ["reset", "--quiet"]);
+      return { landed: false, kind: "failed", reason: withSetup(`the commit failed: ${commit.err}`) };
+    }
+  } else if (!hasChangeCommit(main, branch)) {
     return { landed: false, kind: "failed", reason: `nothing to commit in ${worktree}` };
-  }
-  const add = git(worktree, ["add", "-A"]);
-  if (!add.ok) {
-    return { landed: false, kind: "failed", reason: `git add failed: ${add.err}` };
-  }
-  const commit = mise(worktree, ["git", "commit", "-m", message, "-m", TRAILER]);
-  if (!commit.ok) {
-    git(worktree, ["reset", "--quiet"]);
-    return { landed: false, kind: "failed", reason: withSetup(`the commit failed: ${commit.err}`) };
+  } else if (
+    remote && contains(main, branch, `refs/heads/${into}`) && !contains(main, branch, `refs/remotes/${REMOTE}/${into}`)
+  ) {
+    return {
+      landed: false,
+      kind: "failed",
+      reason:
+        `the merge commit is on the local ${into} but not pushed: run git push ${REMOTE} ${into} from ${main}, then close again`,
+      unpushed: true,
+    };
   }
 
-  const remote = hasRemote(main);
   if (remote) {
     const f = git(worktree, ["fetch", REMOTE]);
     if (!f.ok) {
