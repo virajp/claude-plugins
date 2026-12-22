@@ -546,5 +546,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/stackgen-tool-knowledge",
+    "log": "~/Library/Caches/vwf/claude-plugins/2026-12-22-stackgen-tool-knowledge.jsonl"
+  }
 }
