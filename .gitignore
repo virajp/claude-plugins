@@ -352,3 +352,4 @@ sbom.*
 # ==== Overrides from .config/bootstrap.toml ====
 .dev-marketplace/
 .impeccable/
+**/brag-output*/

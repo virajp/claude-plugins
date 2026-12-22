@@ -27,9 +27,11 @@ def run(*args):
 
 # The same install steps as `setup`, without --upgrade and without the steps
 # that configure the machine rather than the checkout: the linter init and
-# `setup:ai`. The hooks stay: the root shares the main checkout's hooks, but a
-# submodule checked out in a linked worktree gets a new git directory under
-# `.git/worktrees/<name>/modules/`, with no hooks in it.
+# `setup:ai`. The one file of the checkout that setup:ai writes, the LSP plugin,
+# is tracked by git, so a new worktree has it. The hooks stay: the root shares
+# the main checkout's hooks, but a submodule checked out in a linked worktree
+# gets a new git directory under `.git/worktrees/<name>/modules/`, with no hooks
+# in it.
 
 root = os.environ["MISE_PROJECT_ROOT"]
 
