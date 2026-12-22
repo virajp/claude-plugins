@@ -1,0 +1,14 @@
+# Security review: stackgen-tool-knowledge (51ca5b80...HEAD)
+
+No vulnerabilities found. Nothing reached step 2, the false-positive filter, and nothing reached the confidence threshold of 8 or higher.
+
+## Examined
+
+- `scripts/src/check.ts`: the one new logic is an `existsSync(join(plugin.root, "tools"))` refusal. Its path is fixed and it starts no process. The other changes delete tool-tier handling and edit comments.
+- `scripts/src/inventory.ts`: removes the reading of tool entries. Nothing new reads input or starts a process.
+- `plugins/vwf/skills/doctor/scripts/lib/bootstrap.mjs`: only the `INSTALL_HINT` string changed. The `spawnSync` calls are untouched.
+- `plugins/vwf/skills/doctor/scripts/lib/stack.mjs`: `oldPackRows` now has a `startsWith` filter over the lock.yaml `source` strings. Matching refs only go into a report message, so they reach no fs or exec sink. The YAML parsing is unchanged.
+- `plugins/stackgen/tools/pnpm/hooks/npm-normalize.sh`, `hooks.yaml`, `.config/mise/tasks/p/plugins/npm-normalize-test.py`: deleted. Removing them adds nothing.
+- `.github/workflows/plugins.yml`, `.config/pre-commit-config.yaml`: each only removes the npm-normalize test step or hook. There are no new triggers, inputs or interpolations.
+- Commit 6134b5a7, `plugins/stackgen/skills/stackgen-sync/SKILL.md`: adds hardening prose for the agent. It requires the slug to be a single segment and refuses absolute paths, `..` segments, symlink segments and real paths outside the repo before any delete or write. This narrows path traversal and adds no flaw.
+- The rest of the delta is Markdown documentation and plan files. They are out of scope.
