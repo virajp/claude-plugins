@@ -30,7 +30,6 @@
     "docs/design/",
     "**/*.svg",
     "**/package-lock.json",
-    "**/brag-output/**",
     "docs/design/site/**",
   ],
   "shuck": {
