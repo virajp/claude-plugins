@@ -6,8 +6,8 @@ tools:
 - kotlin
 - android
 packs:
-- framework/android@2.0.1
-- app-framework/compose@1.0.2
+- framework/android@2.0.2
+- app-framework/compose@1.0.3
 platforms:
 - mobile
 - tablet

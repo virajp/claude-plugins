@@ -6,7 +6,7 @@ tools:
 - node
 - pnpm
 packs:
-- framework/html@1.0.1
+- framework/html@1.0.2
 - framework/web-ui@1.0.0
 platforms:
 - site

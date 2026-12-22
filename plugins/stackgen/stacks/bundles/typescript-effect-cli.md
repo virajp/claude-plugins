@@ -6,7 +6,7 @@ tools:
 - node
 - pnpm
 packs:
-- framework/effect@1.0.1
+- framework/effect@1.0.2
 platforms:
 - cli
 ---

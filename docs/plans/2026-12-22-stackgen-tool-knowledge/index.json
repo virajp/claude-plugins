@@ -236,11 +236,11 @@
         "U6"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-22T06:08:29.578Z",
+      "ended": "2026-12-22T06:09:51.954Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -264,8 +264,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-22T06:08:29.513Z",
       "ended": ""
     }
   ],

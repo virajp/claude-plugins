@@ -5,7 +5,7 @@ kind: app-framework
 tools:
 - flutter
 packs:
-- app-framework/flutter@2.0.2
+- app-framework/flutter@2.0.3
 platforms:
 - mobile
 - tablet

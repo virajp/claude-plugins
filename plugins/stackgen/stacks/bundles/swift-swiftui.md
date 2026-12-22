@@ -5,7 +5,7 @@ kind: app-framework
 tools:
 - swift
 packs:
-- app-framework/swiftui@2.0.2
+- app-framework/swiftui@2.0.3
 platforms:
 - mobile
 - tablet
