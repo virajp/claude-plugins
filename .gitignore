@@ -340,10 +340,6 @@ docs/scratchpad/
 # The entity list, written at the repo root.
 /entities.json
 
-# ==== brag ====
-# The video renders its frames here; the sources stay tracked.
-brag-output/work/frames/
-
 # ==== Reports ====
 gitleaks-report.*
 grype-report.*
