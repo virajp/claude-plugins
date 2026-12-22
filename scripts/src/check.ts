@@ -453,10 +453,10 @@ const PACK_CONFIG_FORGE_FENCE = join(".github", "workflows");
  *   project ({@link PACK_CONFIG_DOTCONFIG_ALLOWLIST}); the toolchain, test
  *   tasks included, is bootstrap's, so any other path is a second copy of a
  *   bootstrap file, and a pack `templates/` tier is refused outright;
- * - a **tool entry** under `tools/` ships no `config/` tier at all, and its
- *   hook scripts are held to the pack's rule;
- * - the retired keys are refused in a `pack.yaml` and a `tool.yaml`
- *   (`packFactFaults`).
+ * - a plugin's **`tools/` directory** is refused: tool knowledge is
+ *   bootstrap's tool skills, so a tree a merge from an old branch brings back
+ *   would be a second copy that nothing reads;
+ * - the retired keys are refused in a `pack.yaml` (`packFactFaults`).
  *
  * Each `/vwf:init` asset tree is walked as a landed tree too, and lands only
  * its hygiene allowlist.
@@ -469,6 +469,10 @@ function checkPackConfigTier(plugin: Plugin): Finding[] {
   const findings: Finding[] = [];
   const at = (message: string) => findings.push({ scope: plugin.dir, message });
   const path = (absolute: string) => relative(plugin.root, absolute);
+
+  if (existsSync(join(plugin.root, "tools"))) {
+    at("tools/ is retired — tool knowledge is bootstrap's");
+  }
 
   const landedTree = (
     tree: string,
@@ -568,19 +572,6 @@ function checkPackConfigTier(plugin: Plugin): Finding[] {
     }
   };
 
-  // A tool entry lands knowledge only: its tasks and configs are bootstrap's.
-  for (const entry of globSync("tools/*", { cwd: plugin.root })) {
-    hookScripts(entry);
-    const config = join(plugin.root, entry, "config");
-    if (existsSync(config)) {
-      at(
-        `tool entry ships a config/ tier — a tool entry lands knowledge only; `
-          + `its tool's tasks and configs are bootstrap's: ${path(config)}`,
-      );
-    }
-    manifestFaults(join(plugin.root, entry, "tool.yaml"), "tool.yaml");
-  }
-
   const packs = globSync("stacks/*/*", { cwd: plugin.root });
   for (const pack of packs) {
     hookScripts(pack);
@@ -623,7 +614,7 @@ function checkPackConfigTier(plugin: Plugin): Finding[] {
 }
 
 /**
- * The keys a `pack.yaml` or a `tool.yaml` may no longer carry.
+ * The keys a `pack.yaml` may no longer carry.
  *
  * A key in {@link RETIRED_PACK_KEYS} is refused — nothing reads one any more,
  * so a manifest still carrying one is asking for lines and values that never
@@ -642,7 +633,7 @@ function packFactFaults(document: unknown): string[] {
   return faults;
 }
 
-/** The pack.yaml and tool.yaml keys nothing reads any more, and what replaced each. */
+/** The pack.yaml keys nothing reads any more, and what replaced each. */
 const RETIRED_PACK_KEYS: ReadonlyMap<string, string> = new Map([
   ["tool-config", "a pack's toolchain is bootstrap's, chosen from a clone"],
   [
@@ -709,8 +700,7 @@ function* filesUnder(dir: string): Generator<string> {
  * A pack's skills and agents are held to it too, and they are the larger half:
  * they outnumber the plugin's own, they are the documents that actually land in
  * a user's repo — where the host reading them is not this one — and until this
- * widened not one of them had ever been parsed. So are the skills of a tool
- * entry under `tools/`, which land the same way. A pack's `rules/*.md` is
+ * widened not one of them had ever been parsed. A pack's `rules/*.md` is
  * left out: frontmatter there is optional, so absence is not a fault.
  */
 function checkFrontmatterYaml(plugin: Plugin): Finding[] {
@@ -739,16 +729,13 @@ function checkFrontmatterYaml(plugin: Plugin): Finding[] {
 }
 
 /**
- * A pack's skills and agents and a tool entry's skills, which the reader's
- * plugin-root globs miss.
+ * A pack's skills and agents, which the reader's plugin-root globs miss.
  */
 const PACK_SKILL_RE = /^stacks\/[^/]+\/[^/]+\/skills\/[^/]+\/SKILL\.md$/;
 const PACK_AGENT_RE = /^stacks\/[^/]+\/[^/]+\/agents\/[^/]+\.md$/;
-const TOOL_SKILL_RE = /^tools\/[^/]+\/skills\/[^/]+\/SKILL\.md$/;
 const LANDED_DOC_RES = [
   PACK_SKILL_RE,
   PACK_AGENT_RE,
-  TOOL_SKILL_RE,
 ];
 
 /** Every document in a plugin whose frontmatter a host parses. */
@@ -846,8 +833,7 @@ function outside(root: string, path: string): boolean {
  * `rules/`, `hooks/` and `config/` are copied byte-for-byte, a pack's
  * `conventions.md` — like a bundle's body — lands as the body of
  * `.claude/stackgen/templates/<slug>.md`, and the materializer's only mutation
- * is the `p/_project/` -> `p/<id>/` rename. Nothing else is rewritten. A tool
- * entry under `tools/` lands the same tiers and its `conventions.md`.
+ * is the `p/_project/` -> `p/<id>/` rename. Nothing else is rewritten.
  */
 const LANDED_TIERS = [
   "skills",
@@ -992,16 +978,6 @@ function isLandedPath(path: string): boolean {
     return true;
   }
   const parts = path.split("/");
-  if (parts[0] === "tools") {
-    // tools/<slug>/conventions.md, or a file under one of its landed tiers.
-    const [, slug, tier] = parts;
-    if (slug === undefined || tier === undefined) {
-      return false;
-    }
-    return parts.length === 3
-      ? tier === "conventions.md"
-      : LANDED_TIERS.includes(tier);
-  }
   const [stacks, type, slug, tier] = parts;
   if (stacks !== "stacks" || type === undefined || slug === undefined) {
     return false;
@@ -1028,12 +1004,6 @@ function* landedFiles(plugin: Plugin): Generator<LandedFile> {
       yield { path: relative(plugin.root, found), absolute: found };
     }
   }
-  for (const found of filesUnder(join(plugin.root, "tools"))) {
-    const path = relative(plugin.root, found).split(sep).join("/");
-    if (isLandedPath(path)) {
-      yield { path, absolute: found };
-    }
-  }
   for (const pack of globSync("stacks/*/*", { cwd: plugin.root })) {
     const absolute = join(plugin.root, pack);
     if (pack.startsWith("stacks/bundles/")) {
@@ -1055,7 +1025,7 @@ function* landedFiles(plugin: Plugin): Generator<LandedFile> {
 }
 
 /**
- * The retired pack types: the tool packs moved to `tools/`, and the design
+ * The retired pack types: the tool packs are bootstrap's tools, and the design
  * tools and the addon left the stacks tree. None is a pack type any more,
  * even where a directory of that name is left behind.
  */
@@ -1126,12 +1096,6 @@ function landingRootOf(path: string): string | null {
   // An init asset tree lands whole as the repo root.
   if (path.startsWith(`${INIT_ASSETS}/`)) {
     return parts.slice(0, 4).join("/");
-  }
-  // A tool entry's skills land as sibling directories, like a pack's.
-  if (parts[0] === "tools") {
-    return parts[2] === "skills" && parts.length > 4
-      ? parts.slice(0, 3).join("/")
-      : null;
   }
   return parts[3] === "skills" && parts.length > 5
     ? parts.slice(0, 4).join("/")

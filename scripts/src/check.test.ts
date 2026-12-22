@@ -323,13 +323,8 @@ describe("the pack config tier", () => {
         files: {
           "stacks/framework/x/hooks/guard.sh": "#!/usr/bin/env sh\n",
           "stacks/framework/x/hooks/hooks.yaml": "hooks: {}\n",
-          "tools/pnpm/hooks/guard.sh": "#!/usr/bin/env sh\n",
-          "tools/pnpm/hooks/hooks.yaml": "hooks: {}\n",
         },
-        executable: [
-          "stacks/framework/x/hooks/guard.sh",
-          "tools/pnpm/hooks/guard.sh",
-        ],
+        executable: ["stacks/framework/x/hooks/guard.sh"],
       },
     });
     expect(messages(check(root))).toEqual([]);
@@ -338,8 +333,8 @@ describe("the pack config tier", () => {
   it("flags a hook script that is not executable", () => {
     // The materializer copies it to `.claude/hooks/` and settings.json names it
     // as a bare path, so the host execs the file. A hook that cannot run is the
-    // quietest fault there is. A tool entry's hook is held to the same rule.
-    const script = "tools/pnpm/hooks/guard.sh";
+    // quietest fault there is.
+    const script = "stacks/framework/x/hooks/guard.sh";
     const root = tree({
       alpha: { files: { [script]: "#!/usr/bin/env bash\n" } },
     });
@@ -532,22 +527,14 @@ describe("the pack config tier", () => {
     ]);
   });
 
-  it("flags a config/ tier in a tool entry, and passes one without", () => {
-    // A tool entry lands knowledge only: its tool's tasks and configs are
-    // bootstrap's, whatever the path.
+  it("flags a plugin that holds a tools/ directory", () => {
+    // Tool knowledge is bootstrap's tool skills: a tree a merge from an old
+    // branch brings back is refused, not left to land in silence.
     const root = tree({
-      alpha: {
-        files: {
-          "tools/swift/tool.yaml": "name: Swift\n",
-          "tools/swift/config/.config/mise/tasks/p/_project/x": "#!/usr/bin/env bash\n",
-          "tools/ruff/tool.yaml": "name: Ruff\n",
-        },
-        executable: ["tools/swift/config/.config/mise/tasks/p/_project/x"],
-      },
+      alpha: { files: { "tools/swift/tool.yaml": "name: Swift\n" } },
     });
     expect(messages(check(root))).toEqual([
-      "tool entry ships a config/ tier — a tool entry lands knowledge only; "
-      + "its tool's tasks and configs are bootstrap's: tools/swift/config",
+      "tools/ is retired — tool knowledge is bootstrap's",
     ]);
   });
 
@@ -599,19 +586,6 @@ describe("the pack config tier", () => {
     const at = "stacks/app-framework/swiftui/pack.yaml";
     expect(messages(check(tree(facts(movedYaml))))).toEqual(
       moved.map(([key, remedy]) => `${at}: \`${key}:\` is retired — ${remedy}`),
-    );
-  });
-
-  it("refuses the same keys in a tool entry's tool.yaml", () => {
-    const root = tree({
-      alpha: {
-        files: {
-          "tools/swift/tool.yaml": `name: Swift\n${movedYaml}`,
-        },
-      },
-    });
-    expect(messages(check(root))).toEqual(
-      moved.map(([key, remedy]) => `tools/swift/tool.yaml: \`${key}:\` is retired — ${remedy}`),
     );
   });
 
@@ -880,24 +854,6 @@ describe("frontmatter", () => {
     ]);
   });
 
-  it("flags a tool entry's skill", () => {
-    // It lands into the repo the same way a pack's does, so a strict host drops
-    // it the same way.
-    const bad = "---\nname: x\ndescription: a: b\n---\n\nprose\n";
-    const root = tree({
-      stackgen: {
-        files: {
-          "tools/swift/skills/swift/SKILL.md": bad,
-        },
-      },
-    });
-    expect(messages(check(root))).toEqual([
-      expect.stringContaining(
-        "tools/swift/skills/swift/SKILL.md: frontmatter is not valid YAML",
-      ),
-    ]);
-  });
-
   it("accepts a valid pack skill, and ignores a pack rule", () => {
     // `rules/*.md` is left out on purpose: frontmatter is optional there, so
     // absence is not a fault and this would be a finding on every one of them.
@@ -1042,14 +998,12 @@ describe("root-relative references", () => {
       stackgen: {
         files: {
           "stacks/framework/x/conventions.md": "read `${CLAUDE_PLUGIN_ROOT}/assets/nope.md`\n",
-          "tools/swift/conventions.md": "read `${CLAUDE_PLUGIN_ROOT}/assets/nope.md`\n",
         },
       },
     });
     const found = check(root);
-    expect(found).toHaveLength(2);
+    expect(found).toHaveLength(1);
     expect(found.map((f) => f.scope)).toEqual([
-      "stackgen:tools/swift/conventions.md:1",
       "stackgen:stacks/framework/x/conventions.md:1",
     ]);
     expect(found[0]?.message).toContain("expands to nothing");
@@ -1178,22 +1132,8 @@ describe("landed citations", () => {
     ]);
   });
 
-  it("flags the token in a tool entry", () => {
-    // A tool entry lands like a pack, where the token expands to nothing; its
-    // tool.yaml does not land.
-    const root = tree(packs({
-      "tools/swift/conventions.md": "read `${CLAUDE_PLUGIN_ROOT}`\n",
-      "tools/swift/skills/swift/SKILL.md": skill("swift", "", "`${CLAUDE_PLUGIN_ROOT}`"),
-      "tools/swift/tool.yaml": "name: Swift # ${CLAUDE_PLUGIN_ROOT}\n",
-    }));
-    expect(check(root).map((f) => f.scope).sort()).toEqual([
-      "stackgen:tools/swift/conventions.md:1",
-      "stackgen:tools/swift/skills/swift/SKILL.md:6",
-    ]);
-  });
-
   it("does not count a retired pack type as a pack type", () => {
-    // The tool packs moved to tools/, and design-tool and addon left: a
+    // The tool packs are bootstrap's tools, and design-tool and addon left: a
     // directory of that name left behind is not a type the form polices.
     const root = tree(packs({
       "stacks/language/x/pack.yaml": "name: x\n",
