@@ -24,14 +24,12 @@
     "plugins/vwf/skills/init/assets/",
     "**/.claude/skills/flutter-interoperating-with-native-apis",
     "site/public/**/*.svg",
-    "brag-output/",
     // Plan folders are written field by field by plan.mjs.
     "docs/plans/",
     // Design exports kept byte for byte.
     "docs/design/",
     "**/*.svg",
     "**/package-lock.json",
-    "**/brag-output/**",
     "docs/design/site/**",
   ],
   "shuck": {

@@ -18,19 +18,12 @@ exclude = [ "^docs/design/" ]
 [tools.osv-scanner]
 [tools.python]
 [tools.pnpm]
-# No code:format or code:lint gate examines these paths. brag-output/: the
-# /brag output, kept byte for byte. plugins/**/*.md: dprint keeps their fold
-# width, and the gate cannot skip only their fenced code blocks.
+# No code:format or code:lint gate examines these paths. plugins/**/*.md:
+# dprint keeps their fold width, and the gate cannot skip only their fenced
+# code blocks.
 # docs/design/site/: the site design export, kept byte for byte.
 [tools.mise.code_files]
-excludes = [
-  "**/*-lock.yaml",
-  "**/*.svg",
-  "**/package-lock.json",
-  "brag-output/",
-  "docs/design/site/",
-  "plugins/**/*.md",
-]
+excludes = [ "**/*-lock.yaml", "**/*.svg", "**/package-lock.json", "docs/design/site/", "plugins/**/*.md" ]
 
 [tools.virajp-plugins]
 # The site has its own type gate, `astro check` of p:site:check: plain tsc does
