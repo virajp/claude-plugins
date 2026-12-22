@@ -121,6 +121,7 @@ git	.config/mise/tasks/release/stackgen/production.py
 git	.config/mise/tasks/release/vwf/local.py
 git	.config/mise/tasks/release/vwf/production.py
 git	.gitattributes
+git	.gitignore	{"kind":"item","path":[],"value":"**/brag-output*/"}
 git	.gitignore	{"kind":"item","path":[],"value":".impeccable/"}
 github	.config/mise/conf.d/github/mise.ci.toml
 github	.config/mise/conf.d/github/mise.dev.toml
