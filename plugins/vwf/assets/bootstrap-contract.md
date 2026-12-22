@@ -26,13 +26,13 @@ mise x -- bootstrap contract --json
 
 or `bootstrap contract --json` when mise has no pin for it. The check passes
 when the command runs, `data.versions` of its output holds `1`, and
-`data.cli_version` is 4.1.0 or newer. A local build reports `dev`, and passes.
+`data.cli_version` is 7.0.0 or newer. A local build reports `dev`, and passes.
 
 When the `bootstrap` command is absent, `data.versions` has no `1`, or
-`data.cli_version` is older than 4.1.0 (a 4.0.0 install), the skill stops with
+`data.cli_version` names an install older than 7.0.0, the skill stops with
 this hint, word for word:
 
-> bootstrap 4.1.0 or newer is required: install it as bootstrap's README says
+> bootstrap 7.0.0 or newer is required: install it as bootstrap's README says
 > (https://github.com/virajp/bootstrap)
 
 `/vwf:doctor` reports the same stop as a blocking finding.

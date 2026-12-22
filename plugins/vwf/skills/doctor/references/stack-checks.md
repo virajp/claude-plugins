@@ -10,8 +10,8 @@ plugin installed at no scope). A project no bootstrap language tool links, a
 registry project with no `repo.projects.<name>` entry in bootstrap, a bundle
 tool not selected or not linked and a materialized entry with no `tools:` key
 (§3), a lockfile row of a retired pack
-kind (§5), and an `lsp-check` row of `code:lsp:check` (§3) are each a
-**degraded** row, never blocking.
+kind or a `tool/` row (§5), and an `lsp-check` row of `code:lsp:check` (§3)
+are each a **degraded** row, never blocking.
 
 **These checks are one script.** The findings `/vwf:execute` stops on —
 pinned not materialized (§3), a `custom` pin, template platform coverage, the
@@ -242,17 +242,19 @@ exactly the product-wide assumption format 13 removed. A config still carrying a
 product-wide `backing:`, `deploy:` or `design.tool` key is `12` drift: report it
 and nudge `/vwf:setup`.
 
-**A lockfile row of a retired pack kind** (`checks.mjs` row `old-pack-row`).
-The `language`, `package-manager`, `toolchain-gate`, `design-tool` and `addon`
-packs are retired: their knowledge is a tool entry now, a `design-tool` row
-is a retired design tool (vwf designs in Claude Design alone), and an `addon`
-row is an old lock row of the retired addon axis. In each repo
+**A lockfile row of a retired pack kind or a `tool/` row** (`checks.mjs` row
+`old-pack-row`). The `language`, `package-manager`, `toolchain-gate`,
+`design-tool` and `addon` packs are retired: their knowledge is bootstrap's
+tool skills now, a `design-tool` row is a retired design tool (vwf designs in
+Claude Design alone), and an `addon` row is an old lock row of the retired
+addon axis. stackgen no longer lands a tool's rules either: a
+`tool/<slug>@<version>` row is an old row of the same kind. In each repo
 that holds a project in scope, and in the base always, an `entries:` row of
 `.claude/stackgen/lock.yaml` whose `source:` is `pack/<kind>/<slug>@<version>`
-for one of those kinds is a row awaiting conversion: one **degraded** row per
-lockfile naming every such ref, remedy `/vwf:setup`, whose materialize pass
-converts them through `/stackgen:stackgen-sync` on consent, before anything
-lands.
+for one of those kinds, or `tool/<slug>@<version>`, is a row awaiting
+conversion: one **degraded** row per lockfile naming every such ref, remedy
+`/vwf:setup`, whose materialize pass converts them through
+`/stackgen:stackgen-sync` on consent, before anything lands.
 
 **Declared MCP servers.** No plugin installs an MCP server: each is the user's.
 A pack that needs one declares it in the `## MCP servers` section of its
@@ -511,21 +513,19 @@ a repo the user declined to clone would describe a shape nobody here can read.
 the adapter's materialization record — its `-sync` skill owns the file, and
 this check reads one thing out of it: the `entries:` list. Each entry names
 the component it landed for and a `source:` of the form
-`pack/<type>/<slug>@<version>`, or `tool/<slug>@<version>` for a
-tool-knowledge entry; an entry sourced `generated` carries no version and is
-skipped, as is everything outside `entries:`, and so is a row of a retired
-pack kind, which §5's own row reports. Compare each
-recorded version against the version the adapter ships **now** for that ref,
-and resolve "now" from the adapter rather than by guessing: the
+`pack/<type>/<slug>@<version>`; an entry sourced `generated` carries no
+version and is skipped, as is everything outside `entries:`, and so is a row
+of a retired pack kind or a `tool/` row, which §5's own row reports. Compare
+each recorded version against the version the adapter ships **now** for that
+ref, and resolve "now" from the adapter rather than by guessing: the
 `-stack-template` payload for a pinned template carries the same
 `<type>/<slug>@<version>` composition refs, so a component named there is read
 off the payload. A component no pinned template names is read from
-`stacks/<type>/<slug>/pack.yaml` — a tool row's from
-`tools/<slug>/tool.yaml` — inside the installed adapter plugin's own
+`stacks/<type>/<slug>/pack.yaml` inside the installed adapter plugin's own
 tree, located from `claude plugin list` the way this section locates `mise` —
 vwf's own plugin-root token names vwf and can never spell another plugin's
 root. For a
-**pack** or **tool** record — and only those — a recorded version **older** than
+**pack** record — and only that — a recorded version **older** than
 the shipped one is one drift row naming the component and both versions. A
 **newer** recorded version is not a finding here: the adapter went
 backwards, which is the sync skill's conversation, not doctor's. **No

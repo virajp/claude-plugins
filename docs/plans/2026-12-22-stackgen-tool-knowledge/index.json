@@ -106,7 +106,7 @@
       "status": "green",
       "started": "2026-12-22T05:04:41.601Z",
       "ended": "2026-12-22T05:13:10.005Z",
-      "commit": "",
+      "commit": "f42378b0",
       "rounds": 2
     },
     {
@@ -132,7 +132,7 @@
       "status": "green",
       "started": "2026-12-22T05:04:41.676Z",
       "ended": "2026-12-22T05:13:10.123Z",
-      "commit": "",
+      "commit": "f42378b0",
       "rounds": 2
     },
     {

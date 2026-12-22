@@ -6,10 +6,10 @@
 // repo.projects.<name> for (D26), a project no bootstrap tool of category
 // languages links (D18, D27), a bundle tool not selected or not linked to its
 // project, a materialized entry with no tools: key, and a lockfile row of a
-// retired pack kind (R5b D8). A project's folder and its tools are read
-// through bootstrap in the repo that holds it (D9, D11). A capability a
-// project's platforms imply and its repo lacks is a degraded harness row too
-// (D37, lib/harness.mjs).
+// retired pack kind or a tool/ row (R5b D8, D6). A project's folder and its
+// tools are read through bootstrap in the repo that holds it (D9, D11). A
+// capability a project's platforms imply and its repo lacks is a degraded
+// harness row too (D37, lib/harness.mjs).
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -134,8 +134,9 @@ function materialized(dir, adapters, slug) {
 
 /**
  * D6, D8: one degraded row per repo whose adapter lockfile still holds rows
- * of a retired pack kind — source pack/<kind>/<slug>@<version> — naming the
- * refs; /vwf:setup converts them through stackgen-sync.
+ * of a retired pack kind — source pack/<kind>/<slug>@<version> — or of tool
+ * knowledge — source tool/<slug>@<version> — naming the refs; /vwf:setup
+ * converts them through stackgen-sync.
  */
 export function oldPackRows(dir, adapters) {
   const rows = [];
@@ -143,7 +144,9 @@ export function oldPackRows(dir, adapters) {
     const refs = new Set(
       (lockEntries(dir, adapter) ?? [])
         .map((e) => (typeof e.source === "string" ? e.source : ""))
-        .filter((source) => RETIRED_KINDS.some((kind) => source.startsWith(`pack/${kind}/`))),
+        .filter((source) =>
+          source.startsWith("tool/") || RETIRED_KINDS.some((kind) => source.startsWith(`pack/${kind}/`))
+        ),
     );
     if (refs.size > 0) {
       rows.push(
@@ -152,7 +155,8 @@ export function oldPackRows(dir, adapters) {
           "degraded",
           null,
           `.claude/${adapter}/lock.yaml`,
-          `${dir}: .claude/${adapter}/lock.yaml holds rows of a retired pack kind: ${[...refs].join(", ")}`,
+          `${dir}: .claude/${adapter}/lock.yaml holds rows of a retired pack kind or of tool knowledge: `
+            + [...refs].join(", "),
           "/vwf:setup",
         ),
       );

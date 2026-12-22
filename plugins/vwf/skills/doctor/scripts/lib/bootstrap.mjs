@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { isWorkTree } from "./util.mjs";
 
-export const INSTALL_HINT = "bootstrap 4.1.0 or newer is required: install it as bootstrap's README says "
+export const INSTALL_HINT = "bootstrap 7.0.0 or newer is required: install it as bootstrap's README says "
   + "(https://github.com/virajp/bootstrap)";
 
 /**
