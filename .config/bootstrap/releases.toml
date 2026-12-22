@@ -1,1 +1,4 @@
 format = 4
+site = "PATCH"
+stackgen = "MAJOR"
+vwf = "MINOR"
