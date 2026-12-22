@@ -117,6 +117,16 @@ ever happens on the user's say-so.
    offers the same deletes: a file one of them already deleted is absent,
    and the other does not name it. With nothing to name, there is no line.
 
+   **Every conversion path is checked before it is touched.** The paths
+   and the `<slug>` come from the committed lockfile, so a `<slug>` must
+   be a single path segment — no `/`, no `..` — before
+   `.claude/stackgen/templates/<slug>.md` is built from it. Each path the
+   consent line names, and each entry path sync writes again, is then
+   refused and reported — never deleted or written — when it is absent
+   from the lockfile's row set, is absolute, contains a `..` segment, has
+   a symlink path segment below the repo root, or has a real path outside
+   the real path of the repo root.
+
    A lockfile with none of these rows has nothing to convert, and the report
    says nothing of it. After the conversion, sync diffs the knowledge packs
    by version, as below.

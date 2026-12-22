@@ -176,14 +176,14 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-22T05:54:08.628Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "51ca5b80",
+        "to": "de76d82f"
       }
     },
     {
@@ -252,8 +252,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-22T05:54:08.558Z",
       "ended": ""
     },
     {
