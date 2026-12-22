@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-22T05:04:21Z in /Users/virajpatel/Projects/github.com/virajp/claude-plugins/.worktrees/stackgen-tool-knowledge"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-22 — da2fe87e f42378b0 a6fd0ce7 6134b5a7 6078d252 3494729a"
   },
   "consent": {
     "merge": true,
