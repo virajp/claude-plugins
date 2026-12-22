@@ -127,7 +127,7 @@ its materialize pass, `/stackgen:stackgen-sync` after a re-sync, and
 `/vwf:recall` prints its drift lines at session start — each offers a remedy,
 none runs it unasked. vwf and stackgen reach
 [bootstrap](https://github.com/virajp/bootstrap) only through its CLI and its
-JSON contract, and need bootstrap 4.1.0 or newer. A repo is shaped when
+JSON contract, and need bootstrap 7.0.0 or newer. A repo is shaped when
 `bootstrap config get repo.format --json` answers `ok`; one bootstrap refuses —
 not shaped, or on an older layout — is named with bootstrap's own words, and the
 reshape runs `bootstrap migrate` to move it onto bootstrap's. Those drift lines
@@ -330,8 +330,9 @@ bootstrap's with them. A pack ships no toolchain at all: its tool pins, its
 gates and their configs, its generic tasks and its test tasks are bootstrap's. A
 **bundle** — the stack you pick — names the bootstrap tools it needs and the
 knowledge packs that go with them; the doctrine of each tool (a language, its
-package manager, its gates) is **tool knowledge**, which lands wherever a
-project uses the tool. A combination no shipped bundle covers is composed into
+package manager, its gates) is bootstrap's tool skill, which bootstrap syncs
+into `.claude/skills/`, and the stack's template entry lists their paths. A
+combination no shipped bundle covers is composed into
 a repo bundle of your own. The materializer checks the bundle's tools against
 `bootstrap catalog`, and adds them with `bootstrap add tool`, behind its own
 consent line; a plugin a pack names is
@@ -341,7 +342,7 @@ written to the `claude` tool's values with `bootstrap config set`, and
 repo builds with — is found by bootstrap's task, or set by the repo in
 `.config/mise/conf.d/zz-repo/`. Language manifests and CI workflow files stay
 outside that fence: they declare what the project *is*, and no pack decides
-either. The packs, bundles, tool knowledge and kinds that ship are
+either. The packs, bundles and kinds that ship are
 inventoried in [`stacks/inventory.md`](plugins/stackgen/stacks/inventory.md),
 generated from the tree itself. The newest kind is `stylesheet`, the one that
 answers vwf's stylesheet axis — how a web

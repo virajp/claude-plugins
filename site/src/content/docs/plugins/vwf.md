@@ -712,8 +712,9 @@ package manager and tooling — each package-manager tool's lockfile at the repo
 root — the harness capabilities' tasks, health paths. Each tool a pinned
 bundle's `tools:` names must be selected and, for a language or package-manager
 tool, linked to the project; a
-lockfile row of a retired pack kind and a materialized entry with no `tools:`
-key are flagged too — each of these a **degradation** remedied by
+lockfile row of a retired pack kind or a `tool/` row of stackgen's retired tool
+knowledge and a materialized entry with no `tools:` key are flagged too — each
+of these a **degradation** remedied by
 `/vwf:setup`. Doctor also runs bootstrap's `code:lsp:check` once, from the base
 repo root, with a 60-second timeout on each `mise` call: each server it cannot
 find is one degraded `lsp-check` row with the fix the task prints, and a missing
@@ -868,7 +869,7 @@ record.
 | `/vwf:plan [slice]`                                           | Write a reviewable cycle-plan folder — a diff of blueprint vs code, deps chained as plans; interviews, records consent, commits and pushes it at hand-off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `/vwf:execute <folder>`                                       | Run an approved plan folder of either kind in a fresh context, asking only what the plan missed — TDD per `code` unit, code + security review at each `review` row, waves and review per `edit` unit, E2E + UX when the plan covers a slice, then land per the plan's consent; `next` picks the queue's runnable plan; `all` runs every runnable plan, each in its own runner, until one stops                                                                                                                                                                                                                                                                                                                               |
 | `/vwf:plan-management`                                        | Internal — the one writer of the plan queue: the index rows, every folder's status, the archive move, all through its `plan.mjs` script; called by the planners and `execute`, or when you ask to archive or list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `/vwf:doctor [project ... \| baseline] [prefer: report only]` | Check the repo against `.config/vwf.yaml` — LSP servers (through `code:lsp:check`), toolchains, bundle tools, manifests, harness, dependency audit, the `docs/memory/` store, leftovers of retired tools, the vwf plugin at any scope (blocking when installed at none) and the base's `virajp-plugins` tool (drift when missing), the repo shape of every member, stamps. A full run's Bootstrap drift check is `bootstrap check --json` and `bootstrap sync --json --dry-run`; a missing bootstrap contract (4.1.0 or newer) is blocking; `baseline` runs the local repo-shape predicates alone, so it does not report config drift; a trailing `prefer: report only` reports the findings, offers no fix and asks nothing |
+| `/vwf:doctor [project ... \| baseline] [prefer: report only]` | Check the repo against `.config/vwf.yaml` — LSP servers (through `code:lsp:check`), toolchains, bundle tools, manifests, harness, dependency audit, the `docs/memory/` store, leftovers of retired tools, the vwf plugin at any scope (blocking when installed at none) and the base's `virajp-plugins` tool (drift when missing), the repo shape of every member, stamps. A full run's Bootstrap drift check is `bootstrap check --json` and `bootstrap sync --json --dry-run`; a missing bootstrap contract (7.0.0 or newer) is blocking; `baseline` runs the local repo-shape predicates alone, so it does not report config drift; a trailing `prefer: report only` reports the findings, offers no fix and asks nothing |
 | `/vwf:verify [env]`                                           | Post-deploy: health-check + re-run acceptance criteria against the environment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `/vwf:feedback [input]`                                       | Route production feedback to the doc/command that fixes it (`canvas` harvests the open comments on the Claude Design canvases and the Design System artifact)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `/vwf:backlog [verb]`                                         | The prioritised list of work that cannot be picked up now — a GitHub Project named for the base repo, and this is its only writer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -957,7 +958,7 @@ gates and hooks, the branch model, the secrets tools, the ignore and attribute
 files, the issue forms, the Claude plugins — and each repo's values, in its
 `.config/bootstrap/` folder, are bootstrap's, and `init` writes none of them.
 vwf reaches bootstrap only through its CLI and its JSON contract, and needs
-bootstrap 4.1.0 or newer: `init` runs that contract check first, and stops with
+bootstrap 7.0.0 or newer: `init` runs that contract check first, and stops with
 bootstrap's install hint when it fails. It reaches the repo's values through one
 step, the **bootstrap step**, in each repo, the base first: it runs
 `bootstrap migrate --json --dry-run`, asks you each question bootstrap lists,
@@ -1275,7 +1276,7 @@ each printed once: `/stackgen:stackgen-sync` for Pack versions and Content
 drift, `/vwf:setup` for a missing pack lockfile and Project ids, and
 `/vwf:setup reshape` for bootstrap and the forge. Two findings come before the
 check and **are** blocking: no bootstrap contract — the `bootstrap` command
-absent, or older than 4.1.0 — reported with bootstrap's install hint, and a repo
+absent, or older than 7.0.0 — reported with bootstrap's install hint, and a repo
 bootstrap's shaped test refuses, one row with bootstrap's own `errors` text (not
 shaped, the old form, or a broken folder), which evaluates no predicate. A
 member this machine does not carry is a blind spot rather than a finding,
@@ -1349,7 +1350,7 @@ present on this machine, the same set `/vwf:doctor` evaluates. Is the shape
 *current*, by two of the predicates `/vwf:doctor` owns, evaluated on that repo's
 own artifacts. Setup first runs bootstrap's contract check, and stops with
 bootstrap's install hint when the `bootstrap` command is absent or older than
-4.1.0. **Bootstrap drift** is `bootstrap sync --json --dry-run`: it writes
+7.0.0. **Bootstrap drift** is `bootstrap sync --json --dry-run`: it writes
 nothing in the repository, and any change or file it would write or remove is
 drift. Where it fails, or the clone is stale and offline, setup says it could
 not check drift there, with the reason, and continues. **Forge state** — default
@@ -1543,9 +1544,11 @@ own copies.
 Per repo, base first, the pass runs three steps, and a declined step stops that
 repo's pass. **First**, when the repo's lockfile holds a row of a removed pack
 kind (`language`, `package-manager`, `toolchain-gate`, `design-tool` or
-`addon`), it asks one consent and invokes `/stackgen:stackgen-sync`, whose
-one-time conversion turns those rows into tool rows and drops design-tool and
-addon rows. **Second**, for each landing it
+`addon`) or a `tool/` row, it asks one consent and invokes
+`/stackgen:stackgen-sync`, whose one-time conversion removes those rows — a web
+bundle's `ux-gate` row it re-points to the `framework/web-ui` pack — and offers,
+on its own consent line, to delete the files of the removed rows that are
+unedited. **Second**, for each landing it
 reads the
 bundle's `tools:` from the menu and, on one consent line, adds each tool the
 repo does not select with `bootstrap add tool` and links it to its project with
@@ -3638,7 +3641,7 @@ that led to it: `/stackgen:stackgen-sync` for Pack versions and Content drift,
 `/vwf:setup` for a missing pack lockfile and Project ids, `/vwf:setup reshape`
 for a repo the shaped test refuses. It prints **nothing** when every repo is
 clean. A missing bootstrap contract — the `bootstrap` command absent or older
-than 4.1.0 — is the one stop: `recall` prints bootstrap's install hint and
+than 7.0.0 — is the one stop: `recall` prints bootstrap's install hint and
 stops. Every other line is an offer: `recall` never runs a remedy itself, and no
 drift line stops the recall. This is how a change made outside vwf — a pack
 bumped by hand, a member added, a folder renamed — is seen before the session

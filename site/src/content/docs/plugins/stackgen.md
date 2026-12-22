@@ -40,13 +40,17 @@ where one applies; the type and category vocabularies are closed, in
 `assets/taxonomy.md`, extended deliberately. A language, its package manager and
 a toolchain gate are no component since 2026-11-15: each is a
 [bootstrap](https://github.com/virajp/bootstrap) **tool**, and its doctrine is
-**tool knowledge** — an entry under `tools/<slug>/` whose `tool.yaml` names the
-bootstrap tools it serves, landed wherever a project links one of them or a
-bundle names one. `bash` and `markdown` name none and land in every repo.
+bootstrap's **tool skill** for it, which bootstrap's sync writes into
+`.claude/skills/<skill>/`. Since 2026-12-22 stackgen lands only framework,
+cloud, datastore and stylesheet knowledge: its own tool knowledge, the
+`tools/` tree, is gone, and the template entry ends with a
+`## Tool conventions` section listing the path of each bootstrap tool skill's
+`references/conventions.md` for a tool the project links or the bundle names —
+pointed to, never copied. A tool bootstrap ships no skill for gets none.
 
 **Bundles** are recorded compositions, never directories: `tools:`, bootstrap
 tool names with no version, and `packs:`, knowledge-pack refs —
-`<type>/<slug>@<version>`, or `@generated`. Tool knowledge is never listed; it
+`<type>/<slug>@<version>`, or `@generated`. A tool's skill is never listed; it
 follows the tools. Four bundle shapes exist today: a Language-Bundle is rooted
 at a language tool (the language, its package manager and gates as tools, plus
 its framework packs); a Cloud-Bundle is provider + service components; a
@@ -207,7 +211,8 @@ three covers takes the same `compose` door every other axis has.
 ## The dispatch rule
 
 Given a bundle a project pins, stackgen asks bootstrap for the bundle's
-`tools:`, lands the tool knowledge keyed by them, and dispatches its `packs:`
+`tools:`, lists the paths of their bootstrap tool conventions in the template
+entry, and dispatches its `packs:`
 **per component**:
 
 1. **Pre-created pack first, per component.** Curated packs ship as stackgen
@@ -235,9 +240,9 @@ Given a bundle a project pins, stackgen asks bootstrap for the bundle's
    reputation source unreachable → **halt, never guess**. When the bundle root
    itself is uncovered, the pin is `generated/<technology-slug>`.
 
-Mixed compositions are the ordinary case — a covered language beside an
-uncovered framework lands the language's tool knowledge and generates only the
-framework's artifact — so a later re-sync can act on one component alone.
+Mixed compositions are the ordinary case — a language bootstrap covers beside
+an uncovered framework points to the language's tool skill and generates only
+the framework's artifact — so a later re-sync can act on one component alone.
 
 **The full pack and bundle inventory is generated from the tree** —
 [`stacks/inventory.md`](https://github.com/virajp/claude-plugins/blob/main/plugins/stackgen/stacks/inventory.md),
@@ -259,7 +264,7 @@ The retirement wave then took the four that were left — `typescript`, `flutter
 ordering is the no-skill-lost rule: a pack is the destination that must exist
 *before* a plugin retires, never a replacement the moment it lands.
 
-**The `typescript` tool knowledge's `ux-gate`** captures each changed screen of
+**The `framework/web-ui` pack's `ux-gate`** captures each changed screen of
 a web
 project (`site` or `webapp`) in the browser, in its default view and each pinned
 state it can reach, as `<code>--<state>.png`, and returns the captures as vwf's
@@ -270,8 +275,9 @@ pack's `ux-gate` returns the same list for `mobile`, `tablet`, `watch` and `tv`
 verified. The Flutter and SwiftUI gates return no such list yet, so their
 renders are not kept.
 
-Five **framework** packs ship today, `effect`, `astro`, `cloudflare-agents`,
-`html` and `android`; every other framework a bundle names is a `@generated`
+Six **framework** packs ship today, `effect`, `astro`, `cloudflare-agents`,
+`html`, `android` and `web-ui`; every other framework a bundle names is a
+`@generated`
 ref, which is the generated path working as designed rather than a gap.
 `framework/astro` arrived on 2026-09-06 as the second, and it is the pack all
 four bundles in
@@ -286,20 +292,22 @@ entry beside the four Astro ones. `framework/android` arrived on 2026-10-09 as
 the fifth, under `meta-framework`, the nearest category to a build SDK — the
 Android Gradle plugin owns the module's build as a meta-framework owns an app's
 — and it is the pack the `kotlin-compose` and `android-library` bundles pin.
+`framework/web-ui` arrived on 2026-12-22 as the sixth, under `testing`: it
+carries only the web `ux-gate`, which the deleted `typescript` tool knowledge
+shipped before, and the six web bundles — `html`, the four Astro bundles and
+`typescript-hono-refine` — list it last in their `packs:`.
 
 **Swift** arrived on 2026-09-23 as the fourth language a language-bundle is
 rooted at, after TypeScript and the Markdown and Bash pair the
 `claude-code-plugin` bundle composes: `swift-package`, a Swift library on the
-`packages` platform, names the bootstrap tool `swift`. Four tool-knowledge
-entries keyed by it land with it. `tools/swift` is the 12-topic doctrine; the
-toolchain is the host's rather than mise's, and the facts `/vwf:doctor` reads
-about it and its language server, sourcekit-lsp, are bootstrap's.
-`tools/swiftpm` carries SwiftPM's doctrine and lands no file; where its
-lockfile lives — `Package.resolved` at the root, or inside an `.xcodeproj` for
-an app — is bootstrap's tool's to say. Its skill sends an app whose lockfile
-Xcode manages to `mise run setup` rather than `swift package resolve`; nothing
-lands `Package.swift`, which `swift package init` creates. `tools/swift-format`
-and `tools/swiftlint` carry the two gates' doctrine and land no file. The pins,
+`packages` platform, names the bootstrap tool `swift`. Its rules are
+bootstrap's `swift` tool skill; the four tool-knowledge entries that once
+landed with it were deleted on 2026-12-22. The toolchain is the host's rather
+than mise's, and the facts `/vwf:doctor` reads about it and its language
+server, sourcekit-lsp, are bootstrap's. Where the SwiftPM lockfile lives —
+`Package.resolved` at the root, or inside an `.xcodeproj` for an app — is
+bootstrap's tool's to say; nothing lands `Package.swift`, which
+`swift package init` creates. The pins,
 the format and lint tasks and the
 gate configs come from bootstrap, which the materializer asks for them. No Swift
 pack ships a task: `mise run setup` resolves the packages, and
@@ -307,8 +315,8 @@ pack ships a task: `mise run setup` resolves the packages, and
 
 **SwiftUI** followed the same day as the second `app-framework` pack, and the
 first in the `native-ui` category. `app-framework/swiftui` is the root of the
-`swift-swiftui` bundle, which names the `swift` tool beside it — so the four
-Swift tool-knowledge entries land too — and serves
+`swift-swiftui` bundle, which names the `swift` tool beside it — so its
+template entry points to bootstrap's `swift` tool skill too — and serves
 `mobile`, `tablet`, `desktop`, `auto`, `watch`, `tv` and `spatial` from one
 project — `auto` being CarPlay through the same iOS app, so it is declared
 beside `mobile` and never alone. The app is a **committed Xcode project**,
@@ -366,24 +374,21 @@ is installed; else the official documentation.
 
 **Kotlin** arrived on 2026-10-09 as the fifth language a language-bundle is
 rooted at: `kotlin-library`, a Kotlin/JVM library published as a JAR on the
-`packages` platform, names the bootstrap tool `kotlin`, and four tool-knowledge
-entries keyed by it land with it. `tools/kotlin` is the 12-topic doctrine, with
-tests on `kotlin.test` and JUnit 5,
-`kotlinx-coroutines-test` and Kover. The JDK the Gradle wrapper and the Kotlin
+`packages` platform, names the bootstrap tool `kotlin`. Its rules are
+bootstrap's `kotlin` and `gradle` tool skills; the four tool-knowledge entries
+that once landed with it were deleted on 2026-12-22. The JDK the Gradle wrapper
+and the Kotlin
 Gradle plugin run on — Temurin, on the LTS line — and **kotlin-lsp**,
 JetBrains' language server, come from bootstrap, which the materializer asks
 for them. The compiler is the Kotlin Gradle plugin's and Gradle is the committed
-wrapper's, so mise pins neither. `tools/gradle` carries the wrapper, Kotlin DSL
-and version-catalog doctrine (`gradle/libs.versions.toml`) and lands no file and
-no task; the lockfiles — `gradle.lockfile` at the root and beside each module,
+wrapper's, so mise pins neither. Nothing lands a file or a task for Gradle;
+the lockfiles — `gradle.lockfile` at the root and beside each module,
 and `settings-gradle.lockfile` — are bootstrap's tool's to name. No Kotlin entry
 ships a task: `mise run setup` resolves every project against its
 lockfile and fails when the graph disagrees with one, and
-`mise run setup --upgrade` writes new lockfiles. `tools/ktlint` and
-`tools/detekt` carry the formatting, style-lint and static-analysis
-doctrine, detekt leaving every layout rule to ktlint, and land no file: the
-pins, the tasks and the gate configs are bootstrap's, and `mise run code` runs
-the gates. The bundle carries no Android and no Kotlin Multiplatform.
+`mise run setup --upgrade` writes new lockfiles. The ktlint and detekt
+pins, tasks and gate configs are bootstrap's, and `mise run code` runs the
+gates. The bundle carries no Android and no Kotlin Multiplatform.
 
 **Android** followed the same day on that doctrine, as two bundles:
 `kotlin-compose`, the third `app-framework` bundle and the second under
@@ -558,17 +563,17 @@ Every pack and generation run declares a **kind**, and the kind — not the run 
 decides the output's structure and scope, so generated output is deterministic
 in shape while only content varies:
 
-| Kind                  | vwf axis         | Shape                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| --------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `language-bundle`     | project          | the composition rooted at a language tool — a **12-topic bar** behind a lean router skill → on-demand references, plus paths-scoped doctrine per config file the toolchain owns, carried by the tool knowledge of its tools and its `framework` packs (archetypes: the TypeScript bundles on `node` and `pnpm`, `swift-package` on `swift`, and `android-library` on `kotlin` and `android` with `framework/android`)     |
-| `database`            | backing          | a **6-topic bar** on the instance component — pick & trade, data-model constraints, clause-by-clause satisfaction of the neutral datastore contract *by citation*, connection & access incl. credentials, cost shape, the Docker-composed `local_stack`                                                                                                                                                                   |
-| `capability-provider` | backing          | the same two halves as `database` — the neutral capability contract plus one provider component that realizes it, citing rather than restating                                                                                                                                                                                                                                                                            |
-| `cloud-provider`      | backing + deploy | **4 provider topics** (cost, IAM, local-dev map, networking & private plane) + **5 per `cloud-service` component**, plus a **deploy-target extension** — artifact/pipeline/health — where the service's category is `compute` or `static-hosting`, the two categories that are deploy targets (archetypes: the `cloud-provider/gcp` and `cloudflare-workers-static` bundles)                                              |
-| `workspace`           | repo             | the package manager that installs and locks the repo's members, plus a `build-orchestrator` where there is one — a **5-topic bar**, no router. The only repo-axis kind you **pick**: it is what `repo.stack.template` selects from. A single-package repo pins none, which is the kind's edge rather than a gap                                                                                                           |
-| `ci-system`           | cicd             | the **release-trigger contract** + **exactly one** `ci-system` component, a **6-topic bar** behind a router skill with one reference per system. Three layers, none duplicated: vwf's delivery-pipeline rules say what a deploy must guarantee, the contract is the recommended mechanism above any one system, the component is how that system spells it. A second CI system in one bundle is a gap, not extra coverage |
-| `app-framework`       | project          | rooted at the SDK that owns the manifest and build, carrying its languages as members with a `role` — one `primary`, any number of `platform-edge` (archetypes: the `app-framework/flutter` bundle, and `swift-swiftui` and `kotlin-compose` rooted at `app-framework/swiftui` and `app-framework/compose`)                                                                                                               |
-| `deploy-target`       | deploy           | **one component, standing alone** — the only bundle with no second half. A **6-topic bar** covering pick & trade, the artifact, hygiene, promotion, config/secrets and health. Its discipline is a scope fence: the pipeline, the cloud and the local stack each belong to a kind that already owns them                                                                                                                  |
-| `stylesheet`          | stylesheet       | one component, standing alone — a **7-topic bar** on tokens, authoring, theming, responsive, the single integration hook, performance and (conditionally) testing. `tokens.md` is required of every pack in the kind: the mapping from the design system's semantic roles to something a component can reference is the one topic nothing else in the tree carries                                                        |
+| Kind                  | vwf axis         | Shape                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `language-bundle`     | project          | the composition rooted at a language tool — a **12-topic bar** behind a lean router skill → on-demand references, plus paths-scoped doctrine per config file the toolchain owns, carried by bootstrap's tool skills for its tools and by its `framework` packs (archetypes: the TypeScript bundles on `node` and `pnpm`, `swift-package` on `swift`, and `android-library` on `kotlin` and `android` with `framework/android`) |
+| `database`            | backing          | a **6-topic bar** on the instance component — pick & trade, data-model constraints, clause-by-clause satisfaction of the neutral datastore contract *by citation*, connection & access incl. credentials, cost shape, the Docker-composed `local_stack`                                                                                                                                                                        |
+| `capability-provider` | backing          | the same two halves as `database` — the neutral capability contract plus one provider component that realizes it, citing rather than restating                                                                                                                                                                                                                                                                                 |
+| `cloud-provider`      | backing + deploy | **4 provider topics** (cost, IAM, local-dev map, networking & private plane) + **5 per `cloud-service` component**, plus a **deploy-target extension** — artifact/pipeline/health — where the service's category is `compute` or `static-hosting`, the two categories that are deploy targets (archetypes: the `cloud-provider/gcp` and `cloudflare-workers-static` bundles)                                                   |
+| `workspace`           | repo             | the package manager that installs and locks the repo's members, plus a `build-orchestrator` where there is one — a **5-topic bar**, no router. The only repo-axis kind you **pick**: it is what `repo.stack.template` selects from. A single-package repo pins none, which is the kind's edge rather than a gap                                                                                                                |
+| `ci-system`           | cicd             | the **release-trigger contract** + **exactly one** `ci-system` component, a **6-topic bar** behind a router skill with one reference per system. Three layers, none duplicated: vwf's delivery-pipeline rules say what a deploy must guarantee, the contract is the recommended mechanism above any one system, the component is how that system spells it. A second CI system in one bundle is a gap, not extra coverage      |
+| `app-framework`       | project          | rooted at the SDK that owns the manifest and build, carrying its languages as members with a `role` — one `primary`, any number of `platform-edge` (archetypes: the `app-framework/flutter` bundle, and `swift-swiftui` and `kotlin-compose` rooted at `app-framework/swiftui` and `app-framework/compose`)                                                                                                                    |
+| `deploy-target`       | deploy           | **one component, standing alone** — the only bundle with no second half. A **6-topic bar** covering pick & trade, the artifact, hygiene, promotion, config/secrets and health. Its discipline is a scope fence: the pipeline, the cloud and the local stack each belong to a kind that already owns them                                                                                                                       |
+| `stylesheet`          | stylesheet       | one component, standing alone — a **7-topic bar** on tokens, authoring, theming, responsive, the single integration hook, performance and (conditionally) testing. `tokens.md` is required of every pack in the kind: the mapping from the design system's semantic roles to something a component can reference is the one topic nothing else in the tree carries                                                             |
 
 Every kind in that table is defined; no reservations are outstanding. The
 `design-tool` and `addon` kinds left on 2026-11-15; the `addon` axis retired on
@@ -590,12 +595,12 @@ hanging already pays that bill. A cap would only cap depth, pressuring research
 to stop early. An artifact that has outgrown one sitting is decomposed into a
 router skill plus on-demand references, never trimmed.
 
-The **composition** covers the bar, whichever of its tool knowledge and packs
-supply each topic: the language's tool knowledge owns standards, errors, async,
-testing, build and config/observability wiring; the package manager's owns the
-manifest and workspace/supply-chain topics; the gates' own the compiler config
-and lint/format gates; and each framework pack supplies one usage reference of
-its own.
+The **composition** covers the bar: each framework pack supplies one usage
+reference of its own, and the language topics — standards, errors, async,
+testing, build, config/observability wiring, the manifest and
+workspace/supply-chain topics, the compiler config and the lint/format gates —
+are bootstrap's tool skills. For a tool bootstrap ships no skill for, those
+topics are recorded `n/a`, and the generator does not fill them.
 
 The **framework ruling**: generation is selection-neutral and usage-opinionated
 — it never opines on *which* framework (the pin and the packs own selection),
@@ -714,10 +719,11 @@ materialization landed in `.claude/hooks/` is inert and may be deleted by hand.
 The **lockfile** is the ownership boundary: `.claude/` also holds your own
 hand-written skills, so sync diffs only what the lockfile lists — anything else
 is invisible to every stackgen write path. Each entry carries the component and
-source it came from (`pack/<type>/<slug>@<version>`, `tool/<slug>@<version>`
-for tool knowledge, or `generated`), which is the grain sync acts at — one
-framework's bump never churns the language
-component beside it. A file bootstrap's sync writes has no entry: it is
+source it came from (`pack/<type>/<slug>@<version>`, or `generated`), which is
+the grain sync acts at — one framework's bump never churns the component beside
+it. The template entry's own row takes the bundle's first `packs:` ref. An
+older lockfile's `tool/<slug>@<version>` rows are converted once by
+`stackgen-sync`. A file bootstrap's sync writes has no entry: it is
 bootstrap's. **CLAUDE.md is vwf's domain**: stackgen never edits it, and ends a
 materialization by recommending `/vwf:setup`.
 
@@ -758,7 +764,7 @@ editor settings, the issue forms and the Claude plugins, recorded in each repo's
 values, in its `.config/bootstrap/` folder. The `setup:*` and `code:*` tasks are
 bootstrap's too, and their reference is bootstrap's own docs, so this page does
 not restate them. stackgen and vwf reach bootstrap only through its CLI and its
-JSON contract, and need bootstrap 4.1.0 or newer. On 2026-11-03 the
+JSON contract, and need bootstrap 7.0.0 or newer. On 2026-11-03 the
 `stackgen:tool-config` skill that once rendered all of this was removed.
 
 [`/vwf:init`](./vwf.md#vwfinit) reaches bootstrap by running
@@ -793,10 +799,8 @@ and lint tasks are bootstrap's, and so are its test tasks: the `test/golden`
 of `framework/android` left the packs on 2026-11-15 for bootstrap. What a
 pack's `config/` tree adds is a project task: `framework/astro` and
 `framework/html` add `p:<id>:icons`, and the three Cloudflare deploy packs add
-`p:<id>:deploy`. The pnpm tool knowledge ships no `.npmrc`: it names the two
-settings the file should hold (`ignore-scripts=true` and `fund=false`), and the
-repo sets them itself. bootstrap's sync lands first; composition then lands
-the tool knowledge, then `app-framework`, then
+`p:<id>:deploy`. No pack ships an `.npmrc`: the repo sets the file itself.
+bootstrap's sync lands first; composition then lands `app-framework`, then
 `capability-provider`, then `cloud-provider`, then `cloud-service`, and the
 lockfile records per file which component supplied it. The **deploy target goes
 last** because it is the most specific thing a repo pins — a `cloud-service`
@@ -811,8 +815,8 @@ and no `values:` list, and the toolkit's checker refuses a `templates/` folder,
 a
 retired key — `tool-config:`, `machine_env:`, `values:`, `conditional:`,
 `user_mcp_servers:`, `languages:`, `lsp_servers:`, `package_manager:`,
-`lockfile:` or `harness:` — any `config/` path off the pack allowlist, and any
-`config/` tree in a tool-knowledge entry.
+`lockfile:` or `harness:` — any `config/` path off the pack allowlist, and a
+plugin `tools/` directory, since tool knowledge is bootstrap's.
 
 A pack can still contribute **one task** to a project's group without knowing
 its name: a `config/` tree's `.config/mise/tasks/p/_project/` directory is
@@ -833,13 +837,13 @@ that segment, so an id carrying a dot silently loses everything after it.
 
 ## Skills and the agent
 
-| Name                      | Kind                   | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stackgen-stack-menu`     | adapter, skill-invoked | The shipped bundles and the repo's own bundles, plus the open `compose` entry, as a vwf menu payload. As `compose:`, writes a repo bundle at `.claude/stackgen/bundles/<slug>.md`, checking its tools against `bootstrap catalog --json` and its pack refs against the packs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `stackgen-stack-template` | adapter, skill-invoked | The dispatch: materialized entry → pure read; a first pin — which arrives from `/vwf:setup`'s materialize pass — resolves the bundle's composition — its `tools:` asked of bootstrap, the tool knowledge keyed by them landed, its `packs:` dispatched **per component**, packs copied and `@generated` refs generated — landing once behind one consent gate in the repo the optional `repo:` line names. The payload passes the bundle's `os:` map through as it stands. Unknown slug → error, never a guess                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `stackgen-sync`           | user **and** model     | The explicit re-sync, **per component**, which you run and `/vwf:setup`'s materialize pass invokes on consent when a lockfile holds an old pack row: first converts, once, a lockfile written before tool knowledge and design tools — tool-pack rows become `tool/<slug>@1.0.0`, design-tool rows, addon rows and rows of the deleted test tasks go with their files left in place, each change reported — then a lockfile-anchored diff against current packs and tool knowledge, regeneration offered per generated component, the delta presented for consent. Repo edits never overwritten by default. What bootstrap syncs carries no lockfile record and are never diffed here; a record whose path its component no longer ships and whose file is gone is dropped with no delta row and named in the report. The lockfile's `bootstrap:` block is diffed against the tools and plugins the current composition needs, read from `bootstrap catalog --json`: a `bootstrap add tool` or `remove tool` call, and a plugin's `bootstrap config set` or `config unset` followed by `mise run setup:ai`, is its own consent line. Closes by **re-checking the repo shape** — `/vwf:setup`'s Step 0 check, in-session, over the base and every member against the lockfile just updated — and on drift offers `/vwf:setup reshape` and invokes it on a yes; clean says nothing. A fragment that moved is folded into the merged config there, by the reshape, never by the sync |
-| `stackgen-reputation`     | user **and** model     | A verdict on every name it is given — `/stackgen:stackgen-reputation <ecosystem>:<name> …`, the prefix one of eight: `npm:`, `pypi:`, `pub:`, `action:` (owner/repo), `image:` (registry/repo), `spm:` (host/owner/repo), `maven:` (group:artifact, a Gradle plugin as its marker coordinate) or `mise:` (backend:path, the full backend form only), an optional version or ref (`npm:left-pad@1.3.0`, `action:actions/checkout@v4`, `image:docker.io/library/nginx:1.27`, `spm:github.com/apple/swift-argument-parser@1.5.0`, `mise:aqua:realm/SwiftLint@0.57.0`) pinning what the advisory check runs against. Go, Cargo, Ruby and .NET tools have no prefix of their own and are reached as `mise:go:…`, `mise:cargo:…`, `mise:gem:…` or `mise:dotnet:…`; the mise backend decides which checks run, and a backend with no registry to ask warns at most — one row per name reading `pass`, `warn` or `block`, with the signals that decided it, from public read APIs. The generator calls it over every concrete name a generated component emits; you call it on a name before typing it anywhere                                                                                                                                                                                                                                                                                                                                                                           |
-| `stackgen-skill-reviewer` | subagent               | The stateless trust gate on generation: catalog fidelity, the **when-not-to-apply** checks, citations that resolve and support, honest emitted facts, **kind conformance**, **topic-bar coverage** against the composition, and every emitted name carrying a verdict-table row that does not read `block` — read off the table it is handed, never looked up                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Name                      | Kind                   | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stackgen-stack-menu`     | adapter, skill-invoked | The shipped bundles and the repo's own bundles, plus the open `compose` entry, as a vwf menu payload. As `compose:`, writes a repo bundle at `.claude/stackgen/bundles/<slug>.md`, checking its tools against `bootstrap catalog --json` and its pack refs against the packs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `stackgen-stack-template` | adapter, skill-invoked | The dispatch: materialized entry → pure read; a first pin — which arrives from `/vwf:setup`'s materialize pass — resolves the bundle's composition — its `tools:` asked of bootstrap, the paths of their bootstrap tool conventions listed in the template entry, its `packs:` dispatched **per component**, packs copied and `@generated` refs generated — landing once behind one consent gate in the repo the optional `repo:` line names. The payload passes the bundle's `os:` map through as it stands. Unknown slug → error, never a guess                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `stackgen-sync`           | user **and** model     | The explicit re-sync, **per component**, which you run and `/vwf:setup`'s materialize pass invokes on consent when a lockfile holds an old pack row: first converts, once, an older lockfile — a `tool/<slug>` row and a row of the old tool-pack kinds is removed, a web bundle's `ux-gate` row is re-pointed to `framework/web-ui`, design-tool rows, addon rows and rows of the deleted test tasks go with their files left in place, each change reported; one consent line then names the unedited old tool files with no bootstrap header to delete (`.claude/hooks/npm-normalize.sh` with its `settings.json` entry) and the unedited template entries to write again with their `## Tool conventions` list, and a path outside the repo is refused, never touched — then a lockfile-anchored diff against current packs and each entry's tool conventions list, regeneration offered per generated component, the delta presented for consent. Repo edits never overwritten by default. What bootstrap syncs carries no lockfile record and are never diffed here; a record whose path its component no longer ships and whose file is gone is dropped with no delta row and named in the report. The lockfile's `bootstrap:` block is diffed against the tools and plugins the current composition needs, read from `bootstrap catalog --json`: a `bootstrap add tool` or `remove tool` call, and a plugin's `bootstrap config set` or `config unset` followed by `mise run setup:ai`, is its own consent line. Closes by **re-checking the repo shape** — `/vwf:setup`'s Step 0 check, in-session, over the base and every member against the lockfile just updated — and on drift offers `/vwf:setup reshape` and invokes it on a yes; clean says nothing. A fragment that moved is folded into the merged config there, by the reshape, never by the sync |
+| `stackgen-reputation`     | user **and** model     | A verdict on every name it is given — `/stackgen:stackgen-reputation <ecosystem>:<name> …`, the prefix one of eight: `npm:`, `pypi:`, `pub:`, `action:` (owner/repo), `image:` (registry/repo), `spm:` (host/owner/repo), `maven:` (group:artifact, a Gradle plugin as its marker coordinate) or `mise:` (backend:path, the full backend form only), an optional version or ref (`npm:left-pad@1.3.0`, `action:actions/checkout@v4`, `image:docker.io/library/nginx:1.27`, `spm:github.com/apple/swift-argument-parser@1.5.0`, `mise:aqua:realm/SwiftLint@0.57.0`) pinning what the advisory check runs against. Go, Cargo, Ruby and .NET tools have no prefix of their own and are reached as `mise:go:…`, `mise:cargo:…`, `mise:gem:…` or `mise:dotnet:…`; the mise backend decides which checks run, and a backend with no registry to ask warns at most — one row per name reading `pass`, `warn` or `block`, with the signals that decided it, from public read APIs. The generator calls it over every concrete name a generated component emits; you call it on a name before typing it anywhere                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `stackgen-skill-reviewer` | subagent               | The stateless trust gate on generation: catalog fidelity, the **when-not-to-apply** checks, citations that resolve and support, honest emitted facts, **kind conformance**, **topic-bar coverage** against the composition, and every emitted name carrying a verdict-table row that does not read `block` — read off the table it is handed, never looked up                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 **"skill-invoked" is two frontmatter keys, not one.** The two adapter skills
 carry `disable-model-invocation: false`, so vwf can reach them by their

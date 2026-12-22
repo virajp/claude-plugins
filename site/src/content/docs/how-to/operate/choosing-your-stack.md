@@ -193,8 +193,8 @@ or an `iac` project is never asked and records no key.
 
 **The repo axis** is the package manager and workspace layout: `pnpm-workspace`,
 `pnpm-turbo`, or `bun`. A single-package repo pins no workspace bundle — that is
-the kind's edge, not a gap — and a Flutter checkout's `pub` is tool knowledge
-that lands with the `dart-flutter` project bundle's `flutter` tool, not a repo
+the kind's edge, not a gap — and a Flutter checkout's `pub` comes with the
+`dart-flutter` project bundle's `flutter` tool, which is bootstrap's, not a repo
 bundle of its own.
 
 **There is no design axis any more.** Since `config_format` 30 vwf designs in

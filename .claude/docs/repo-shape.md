@@ -143,8 +143,7 @@ one: a stack's own gates are bootstrap's.
   a plugin quietly serving yesterday's tree.
 - **`p:plugins:inventory`** — generates `plugins/stackgen/stacks/inventory.md`
   from the stacks tree: every `<type>/<slug>/pack.yaml`, every bundle
-  frontmatter, the kind headings in `assets/kinds.md` and every
-  `tools/<slug>/tool.yaml`. It exists
+  frontmatter and the kind headings in `assets/kinds.md`. It exists
   because the pack, bundle and kind counts were typed into four prose files and
   drifted; the tree is the only inventory true by construction. It throws on a
   `kind` no heading defines, since the vocabulary is closed — on a bundle
@@ -182,15 +181,16 @@ one: a stack's own gates are bootstrap's.
   a **CI workflow refused inside `.github/`**, since a pack names the task CI
   runs and never the workflow; under `.config/`, an allowlist — only a
   `p/_project/` task, a `test/` task refused as a bootstrap tool's part, since
-  the toolchain is bootstrap's — and no pack `templates/` tier; no `config/`
-  tier at all in a tool-knowledge entry under `tools/`; and a retired key —
+  the toolchain is bootstrap's — and no pack `templates/` tier; no `tools/`
+  directory in a plugin, since
+  tool knowledge is bootstrap's tool skills; and a retired key —
   `tool-config:`, `machine_env:`, `values:`, `conditional:`,
   `user_mcp_servers:`, `languages:`, `lsp_servers:`, `package_manager:`,
-  `lockfile:` or `harness:` — refused outright in a `pack.yaml` or a
-  `tool.yaml`, since nothing reads any of them); **strict-YAML frontmatter**
+  `lockfile:` or `harness:` — refused outright in a `pack.yaml`, since
+  nothing reads any of them); **strict-YAML frontmatter**
   (every skill and agent a plugin ships, every
-  `stacks/*/*/skills/*/SKILL.md` and `stacks/*/*/agents/*.md` a pack ships, and
-  every skill of a `tools/` entry — the larger half, and
+  `stacks/*/*/skills/*/SKILL.md` and `stacks/*/*/agents/*.md` a pack ships —
+  the larger half, and
   the half that actually lands in a user's repo; a pack's
   `rules/*.md` is out, frontmatter being optional there); relative links under
   `assets/examples/**`; **root-relative reference resolution** (every such
@@ -212,7 +212,7 @@ one: a stack's own gates are bootstrap's.
   list of spellings the corpus stopped meaning, flagged per line and exempt on a
   line that marks itself as history); and **a landed pack file citing nothing by
   plugin path** (in `skills/`, `agents/`, `rules/`, `hooks/`, `config/`, a
-  pack's or tool entry's `conventions.md`, a bundle's body — all copied verbatim
+  pack's `conventions.md`, a bundle's body — all copied verbatim
   where no plugin
   root resolves — the literal `${CLAUDE_PLUGIN_ROOT}`, a bare `assets/…` path,
   a `../` climb leaving the tree the file lands in, and a path into a sibling
@@ -250,18 +250,6 @@ one: a stack's own gates are bootstrap's.
   pointing at vwf's `delivery-pipeline.md` resolved to nothing at runtime. Both
   are in `.claude/skills/plugin-authoring/references/checks.md`, along with the
   nine rules that retired.
-- **`p:plugins:npm-normalize-test`** — table-tests the `npm-normalize.sh` hook
-  through the system sed (the BSD-sed portability guarantee), for **both**
-  package managers: each table runs in a temp dir seeded with the lockfile that
-  selects pnpm or bun, so resolution is exercised alongside the rewrite. It runs
-  against `plugins/stackgen/tools/pnpm/hooks/` — the path the task and the
-  pre-commit lines are pointed at by hand in this repo's `.config/` — which is
-  both the source and what the `pnpm` tool-knowledge entry copies into a target
-  repo. The hook lives with the **package manager** it rewrites for, not in
-  `vwf`: a JS/TS rewrite is
-  stack doctrine, and vwf's workflow doctrine stays language-agnostic — the one
-  TypeScript module vwf ships is engine glue for the progress pane, not
-  doctrine.
 - **`vitest run`** — the `scripts/` and `installer/` suites. The `scripts/`
   suite also runs `/vwf:execute`'s action log for real — `execute-log.test.ts`
   spawns `log.mjs` and the `action-log.sh` hook over a temp `$VWF_LOG_ROOT` —

@@ -148,7 +148,7 @@ a root `.config/mise.dev.toml`, with no such file), `source` (none of those, but
 a language manifest, a source directory, a root tool config or a `.config/`),
 `blank` (none of those). **bootstrap owns the shape.** Every universal file and
 each repo's values are bootstrap's, and `init` reaches them through one step, in
-each repo, the base first: after the contract check (bootstrap 4.1.0 or newer,
+each repo, the base first: after the contract check (bootstrap 7.0.0 or newer,
 contract 1), it runs `bootstrap migrate --json --dry-run`, asks the user each
 question of `data.plan.pending` one at a time, and runs
 `bootstrap migrate --json --yes` with each answer as

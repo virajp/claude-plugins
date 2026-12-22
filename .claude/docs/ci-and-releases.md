@@ -157,7 +157,7 @@ loads the working tree for that session, no install and no cache.
 - **`plugins.yml`** — validates the plugin toolkit on every push to `main` or
   `develop` and every PR: `p:plugins:marketplace --check`, then
   `p:plugins:inventory --check`, then `p:plugins:check`, then the vitest suites,
-  then `p:plugins:npm-normalize-test`, then `p:releases:test` (the table test of
+  then `p:releases:test` (the table test of
   `_scripts/local.py`), then `tsc --noEmit` per project. The order matters —
   proving the two committed generated files are what their sources generate
   *before* validating anything means a stale one fails as staleness rather than

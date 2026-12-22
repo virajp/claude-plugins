@@ -9,7 +9,7 @@ name equals the contract's fixed name, with no prefix.
 metadata:
   archetype: adapter
   implements: stackgen/ux-gate@1
-  provider: typescript
+  provider: web-ui
 ```
 
 | Section       | Holds                                     |
