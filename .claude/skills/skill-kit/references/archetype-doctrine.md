@@ -1,6 +1,6 @@
 # Doctrine
 
-Examples: `typescript`, `astro`, `eslint`, `blueprint-authoring`.
+Examples: `typescript`, `astro`, `html`, `blueprint-authoring`.
 
 A doctrine with a `references/` folder is a router. A doctrine with no such
 folder is a single file. A single file that describes a lint gate uses the

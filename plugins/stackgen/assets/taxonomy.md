@@ -5,8 +5,8 @@ of: `axum`, `postgres`, `kafka`, `cloud-run`. One knowledge pack per
 component (`${CLAUDE_PLUGIN_ROOT}/assets/pack-format.md`); a **bundle** is
 never a directory — it is a recorded composition of bootstrap tools and
 component refs. A language, a package manager and a gate meaningful for one
-toolchain are no component: they are bootstrap tools, and their doctrine is
-tool knowledge (`${CLAUDE_PLUGIN_ROOT}/tools/<slug>/`), keyed by the tool.
+toolchain are no component: they are bootstrap tools, and their tool
+knowledge is bootstrap's tool skills — stackgen ships none.
 This file is the closed vocabulary that classifies every component, curated
 and generated alike. It is **extended deliberately**: a new type or
 category is an edit to this file, reviewed like any contract change — never
@@ -34,7 +34,7 @@ The closed list. A component is exactly one of:
   language is what the SDK brought.
 - **Languages, package managers and toolchain gates are no type** since
   2026-11-15: each is a bootstrap tool, its pin, config, tasks and LSP
-  server bootstrap's, and its doctrine a tool-knowledge entry. The
+  server bootstrap's, and its doctrine bootstrap's tool skill. The
   repo-wide gates — the formatter, the two scanners and the hook runner —
   are no type since 2026-09-26.
 - **The toolchain manager is no type** since 2026-09-26: the repo's mise
@@ -197,8 +197,8 @@ shipped that nothing could ever materialize.
   one — the one composition on the **`repo`** axis: `repo.stack.template` is
   what selects it, while the repo baseline is bootstrap plus `/vwf:init`'s own
   assets. A single-package repo pins none, which is the edge rather than a
-  gap. The package manager's tool knowledge serves both kinds: the
-  language-bundle topics there and the multi-member half here.
+  gap. The package manager's rules are bootstrap's tool skill, for both
+  kinds: the language-bundle topics there and the multi-member half here.
 
 ## Category-level doctrine
 

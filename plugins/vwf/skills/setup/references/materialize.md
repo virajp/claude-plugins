@@ -93,13 +93,15 @@ pass** with the errors it printed, as returned; the other repos go on.
 
 Read the repo's `.claude/stackgen/lock.yaml`. A row
 `pack/<kind>/...` whose `<kind>` is `language`, `package-manager`,
-`toolchain-gate`, `design-tool` or `addon` was written before tool knowledge
-and design tools, and those kinds are gone. When the lockfile holds any such
-row, setup offers, before anything else in that repo, one consent naming each
-row, and on a yes invokes `/stackgen:stackgen-sync` in that repo, whose
-one-time conversion turns tool-pack rows into tool rows, and removes design-tool
-and addon rows. The
-conversion takes no consent line of its own, so this one is its gate; anything
+`toolchain-gate`, `design-tool` or `addon`, or a row `tool/<slug>@<v>`, is an
+old row: those kinds are gone, and a tool's rules are bootstrap's tool skills
+now. When the lockfile holds any such row, setup offers, before anything else
+in that repo, one consent naming each row, and on a yes invokes
+`/stackgen:stackgen-sync` in that repo, whose one-time conversion removes
+those rows — a `ux-gate` row of a web bundle it re-points to the
+`framework/web-ui` pack instead — and offers, on its own consent line, to
+delete the files of the removed rows that are unedited. The conversion of the
+rows takes no consent line of its own, so this one is its gate; anything
 else the sync offers is on the sync's own consent lines, and setup adds none. A
 lockfile with no such row asks nothing, and a decline stops that repo's pass.
 
@@ -176,9 +178,9 @@ among them — carries no such line.
 own.** The adapter lands one set and takes one commit per slug — that rule is
 the adapter's and this pass does not change it. Setup does not batch two slugs
 into one gate, and does not present a plan of its own in front of the
-adapter's. The adapter materializes the bundle's packs and its tool knowledge
-on that same consent gate. No design tool is installed: vwf designs in Claude
-Design alone.
+adapter's. The adapter materializes the bundle's packs on that same consent
+gate, and the entry lists the paths of bootstrap's tool conventions. No
+design tool is installed: vwf designs in Claude Design alone.
 
 ## Record the payload's OS map
 

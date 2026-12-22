@@ -1,5 +1,0 @@
-name: Ruff
-summary: The lint gate for Python, run through the project's uv environment
-  rather than a global install; dprint's ruff plugin formats.
-version: 1.0.1
-tools: [ python ]

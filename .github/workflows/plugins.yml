@@ -60,10 +60,6 @@ jobs:
       - name: Tooling and installer tests
         run: pnpm vitest run
 
-      # GNU sed here is the point — the hook must work under BSD and GNU.
-      - name: npm-normalize hook tests
-        run: mise run p:plugins:npm-normalize-test
-
       - name: Release-level function tests
         run: mise run p:releases:test
 

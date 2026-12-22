@@ -46,4 +46,5 @@ package is a library, whatever operating systems it builds for.
 
 The deep Swift doctrine — library API design, access control, module layout,
 Swift Testing, DocC, platform availability, semantic versioning — lives in the
-`swift` pack's skill; this doc only fixes the stack choice.
+bootstrap's `swift` skill under `.claude/skills/`; this doc only fixes the
+stack choice.

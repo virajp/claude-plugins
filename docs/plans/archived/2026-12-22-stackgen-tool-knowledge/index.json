@@ -1,0 +1,581 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "stackgen stops landing tool knowledge",
+  "requires": [],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-22 — da2fe87e f42378b0 a6fd0ce7 6134b5a7 6078d252 3494729a"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all",
+      "mise x -- mise run p:plugins:inventory"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all",
+      "mise x -- mise run p:plugins:inventory",
+      "mise x -- mise run p:plugins:check",
+      "mise x -- mise run test"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "mise x -- mise run test",
+      "mise x -- mise run p:site:check"
+    ],
+    "keeps": []
+  },
+  "after_landing": [],
+  "release_levels": [
+    {
+      "id": "stackgen",
+      "level": "MAJOR",
+      "reason": "The 18 tool-knowledge entries, the npm-normalize hook and the tool rows of the lockfile are removed; a repo on a bootstrap older than 7.0.0 now stops."
+    },
+    {
+      "id": "vwf",
+      "level": "MINOR",
+      "reason": "doctor and setup report and convert tool/ lockfile rows, and the bootstrap floor goes from 4.1.0 to 7.0.0."
+    },
+    {
+      "id": "site",
+      "level": "PATCH",
+      "reason": "The manual reconciles with the change; no site behaviour changes."
+    },
+    {
+      "id": "repo",
+      "level": "NONE",
+      "reason": "scripts/, .config/, .github/ and .claude/ change only; nothing a user runs."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "Repo tooling: checker and inventory",
+      "wave": 1,
+      "file": "01-repo-tooling.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "scripts/src/check.ts",
+        "scripts/src/check.test.ts",
+        "scripts/src/inventory.ts",
+        "scripts/src/inventory.test.ts",
+        ".config/mise/tasks/p/plugins/npm-normalize-test.py",
+        ".config/pre-commit-config.yaml",
+        ".github/workflows/plugins.yml"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-22T05:04:41.523Z",
+      "ended": "2026-12-22T05:13:09.878Z",
+      "commit": "da2fe87e",
+      "rounds": 1
+    },
+    {
+      "id": "U2",
+      "title": "Packs: the web-ui pack, the bundles and the pointer line",
+      "wave": 1,
+      "file": "02-packs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/stackgen/tools/**",
+        "plugins/stackgen/stacks/framework/**",
+        "plugins/stackgen/stacks/app-framework/**",
+        "plugins/stackgen/stacks/cloud-service/**",
+        "plugins/stackgen/stacks/capability-provider/**",
+        "plugins/stackgen/stacks/ci-system/**",
+        "plugins/stackgen/stacks/bundles/**",
+        "plugins/stackgen/stacks/readme.md",
+        "plugins/stackgen/stacks/inventory.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-22T05:04:41.601Z",
+      "ended": "2026-12-22T05:13:10.005Z",
+      "commit": "f42378b0",
+      "rounds": 2
+    },
+    {
+      "id": "U3",
+      "title": "stackgen skills and assets",
+      "wave": 1,
+      "file": "03-stackgen-skills.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/stackgen/skills/stackgen-stack-template/**",
+        "plugins/stackgen/skills/stackgen-sync/**",
+        "plugins/stackgen/skills/stackgen-stack-menu/SKILL.md",
+        "plugins/stackgen/assets/taxonomy.md",
+        "plugins/stackgen/assets/pack-format.md",
+        "plugins/stackgen/assets/output-tree.md",
+        "plugins/stackgen/assets/kinds.md",
+        "plugins/stackgen/assets/artifact-doctrine.md",
+        "plugins/stackgen/assets/bootstrap-contract.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-22T05:04:41.676Z",
+      "ended": "2026-12-22T05:13:10.123Z",
+      "commit": "6134b5a7",
+      "rounds": 3
+    },
+    {
+      "id": "U4",
+      "title": "vwf: doctor, setup and the bootstrap floor",
+      "wave": 1,
+      "file": "04-vwf.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/assets/stack-adapter.md",
+        "plugins/vwf/assets/stack-vocabulary.md",
+        "plugins/vwf/assets/bootstrap-contract.md",
+        "plugins/vwf/skills/doctor/references/stack-checks.md",
+        "plugins/vwf/skills/doctor/scripts/lib/stack.mjs",
+        "plugins/vwf/skills/doctor/scripts/lib/bootstrap.mjs",
+        "plugins/vwf/skills/setup/references/materialize.md",
+        "scripts/src/doctor-checks.test.ts",
+        "scripts/src/fixtures/doctor-checks/**"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-22T05:04:41.752Z",
+      "ended": "2026-12-22T05:13:10.245Z",
+      "commit": "a6fd0ce7",
+      "rounds": 2
+    },
+    {
+      "id": "U5",
+      "title": "Review: the wave 1 delta",
+      "wave": 2,
+      "file": "05-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-22T05:54:08.628Z",
+      "ended": "2026-12-22T05:57:36.473Z",
+      "commit": "",
+      "rounds": 2,
+      "range": {
+        "from": "51ca5b80",
+        "to": "6134b5a7"
+      }
+    },
+    {
+      "id": "U6",
+      "title": "Docs",
+      "wave": 3,
+      "file": "06-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "CLAUDE.md",
+        "readme.md",
+        ".claude/docs/**",
+        ".claude/skills/plugin-authoring/**",
+        ".claude/skills/skill-kit/**",
+        ".claude/skills/stackgen-plugin/**",
+        ".claude/skills/vwf-plugin/**",
+        "site/src/content/docs/**",
+        "docs/memory/decisions/2026-12-22-tool-knowledge-is-bootstraps.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-22T05:59:27.829Z",
+      "ended": "2026-12-22T06:05:22.493Z",
+      "commit": "6078d252",
+      "rounds": 2
+    },
+    {
+      "id": "U7",
+      "title": "Gates",
+      "wave": 4,
+      "file": "07-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/stackgen/stacks/*/*/pack.yaml",
+        "plugins/stackgen/stacks/bundles/*.md",
+        "plugins/stackgen/stacks/inventory.md",
+        "plugins/stackgen/.claude-plugin/plugin.json",
+        ".claude-plugin/marketplace.json"
+      ],
+      "depends_on": [
+        "U6"
+      ],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-22T06:08:29.578Z",
+      "ended": "2026-12-22T06:09:51.954Z",
+      "commit": "3494729a",
+      "rounds": 1
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "green",
+      "started": "2026-12-22T05:04:41.484Z",
+      "ended": "2026-12-22T05:53:51.461Z"
+    },
+    {
+      "id": "W2",
+      "status": "green",
+      "started": "2026-12-22T05:54:08.558Z",
+      "ended": "2026-12-22T05:58:48.870Z"
+    },
+    {
+      "id": "W3",
+      "status": "green",
+      "started": "2026-12-22T05:59:27.757Z",
+      "ended": "2026-12-22T06:08:16.657Z"
+    },
+    {
+      "id": "W4",
+      "status": "green",
+      "started": "2026-12-22T06:08:29.513Z",
+      "ended": "2026-12-22T06:11:12.612Z"
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "plugins/stackgen/stacks/inventory.md",
+      "why": "generated by p:plugins:inventory; the unit gate regenerates it before each commit, U2 commits it in wave 1 (D16) and U7 in wave 4",
+      "owner": "U7"
+    },
+    {
+      "id": "S2",
+      "file": ".claude-plugin/marketplace.json",
+      "why": "generated by p:plugins:marketplace from plugin.json",
+      "owner": "U7"
+    },
+    {
+      "id": "S3",
+      "file": "plugins/stackgen/.claude-plugin/plugin.json",
+      "why": "the plugins-marketplace hook refuses a commit whose description differs from marketplace.json, so the description edit and the regeneration are one commit",
+      "owner": "U7"
+    },
+    {
+      "id": "S4",
+      "file": "plugins/stackgen/stacks/*/*/pack.yaml (the version key) and the packs: pins of plugins/stackgen/stacks/bundles/*.md",
+      "why": "U2 creates framework/web-ui/pack.yaml at 1.0.0 and adds the web-ui ref and prose to bundles in wave 1; only U7 moves an existing version or pin, in wave 4",
+      "owner": "U7"
+    },
+    {
+      "id": "S5",
+      "file": "every human-facing doc: CLAUDE.md, readme.md, .claude/docs/**, .claude/skills/*-plugin/**, .claude/skills/plugin-authoring/**, .claude/skills/skill-kit/**, site/src/content/docs/**, docs/memory/decisions/**",
+      "why": "many units falsify the same docs",
+      "owner": "U6"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "What happens to plugins/stackgen/tools/?",
+      "ruling": "Delete plugins/stackgen/tools/ whole: the 18 entries, their skills, the pnpm hooks/ folder with npm-normalize.sh and hooks.yaml, and every tool.yaml. bootstrap's tool skills (typescript, pnpm, kotlin, gradle, swift, since bootstrap 6.3.0) are the one source of tool knowledge. A tool that bootstrap ships no skill for gets none from stackgen.",
+      "rejected": "Keep the entries that bootstrap has no skill for (bash, markdown, eslint, ruff, uv and the rest).",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "Where does the web ux-gate skill go when tools/typescript/ is deleted?",
+      "ruling": "A new pack plugins/stackgen/stacks/framework/web-ui/ at version 1.0.0: pack.yaml (name Web UI gate, type framework, category testing, kind language-bundle, axis project), a short conventions.md, and skills/ux-gate/SKILL.md, the byte copy of plugins/stackgen/tools/typescript/skills/ux-gate/SKILL.md with only the mise pointer line changed per D8 and the tool-entry words changed per D17. The six web bundles html, astro-csr, astro-hybrid, astro-ssg, astro-ssr and typescript-hono-refine add framework/web-ui@1.0.0 as the last entry of packs:.",
+      "rejected": "A copy in the html and astro packs, or in the stylesheet packs.",
+      "units": [
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "What does the template entry carry in place of the folded tool conventions.md?",
+      "ruling": "The materializer writes a section ## Tool conventions in the template entry body. It lists the repo-relative path of each .claude/skills/<skill>/references/conventions.md whose second line starts with Synced from bootstrap: repo/tools/<tool>/ where <tool> is a tool this project links or a tool the bundle names. A tool links the project when its projects list in data.tools of bootstrap describe --json names the project; a tool with no projects key links none. When no tool names the project, the tools the bundle names count as linked, as the materializer rule says today. The materializer writes the list after its bootstrap step has added and synced the tools. With no such file, the section is omitted. /stackgen:stackgen-sync re-derives the list and reports a changed list as a delta. The text of those files is never copied.",
+      "rejected": "Copy the text into the entry (item 3 of the parked note in bootstrap docs/memory/gaps/2026-11-28-stackgen-tool-knowledge-moves-parked.md), or leave the conventions out.",
+      "units": [
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "What does sync do with a lockfile row of a tool-knowledge file?",
+      "ruling": "The one-time conversion of /stackgen:stackgen-sync removes every row whose source is tool/<slug>@<v>, and every row of the old tool-pack kinds pack/language/, pack/package-manager/ and pack/toolchain-gate/ (these no longer become tool/ rows). Then sync offers one consent line that names the files to delete: each file of a removed row that is unchanged against its landing hash and has no Synced from bootstrap header in its first five lines; when .claude/hooks/npm-normalize.sh is among them, also the PreToolUse entry of .claude/settings.json whose command names that path, named and deleted only together with the hook file. A repo copy of the hook is always stackgen's: bootstrap ships its hook at user level. On a yes it deletes them; on a no they stay as the repo's own. An edited file and a file with the bootstrap header always stay and are not named. bootstrap 7.0.0 has its own claude-tool migration M62 that offers the same deletes; a file that one already deleted is absent and not named by the other. Confirmed by the user 2026-12-22 (keep D4). D5 is the one exception.",
+      "rejected": "Keep every file in place (item 4 of the parked note).",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "What happens to a ux-gate row of tool/typescript?",
+      "ruling": "When the repo pins one of the six web bundles of D2, the conversion re-points the .claude/skills/ux-gate/SKILL.md row to component pack/framework/web-ui and source pack/framework/web-ui@1.0.0, the file kept and its hash unchanged, whether the old source is tool/typescript@<v> or pack/language/typescript@<v>. Step 2 of sync then diffs it as any pack file. Without such a bundle, the row takes the D4 treatment. A ux-gate row of a compose, swiftui or flutter pack is a pack row and is not touched.",
+      "rejected": "Remove the ux-gate from every repo.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "How do /vwf:doctor and /vwf:setup see a tool/ row?",
+      "ruling": "As an old row. oldPackRows in stack.mjs also flags a source that starts with tool/, with the same degraded row and the remedy /vwf:setup. Pack versions no longer reads tools/<slug>/tool.yaml and no longer checks tool/ rows. Setup's Convert old lock rows step names tool/ rows beside the retired kinds and calls /stackgen:stackgen-sync for the conversion of D4.",
+      "rejected": "No signal: the stale rows stay silent.",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "Which bootstrap version is the floor?",
+      "ruling": "7.0.0: the tool skills exist since 6.3.0, and the claude-tool migration M62 that cleans the old stackgen copies since 7.0.0. Every 4.1.0 floor becomes 7.0.0: plugins/stackgen/assets/bootstrap-contract.md, plugins/vwf/assets/bootstrap-contract.md (the sentence names the old example install as older than 7.0.0), INSTALL_HINT in plugins/vwf/skills/doctor/scripts/lib/bootstrap.mjs, and the docs. The contract version (1) does not change. Confirmed by the user 2026-12-22.",
+      "rejected": "6.3.0, without the M62 cleanup; or keep 4.1.0, and lose the tool rules with no message on an older bootstrap.",
+      "units": [
+        "U3",
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "What replaces the pointer line to the mise skill, which bootstrap does not ship?",
+      "ruling": "Each line The repo's mise skill, .claude/skills/mise/, lists every task. becomes The bootstrap section of CLAUDE.md lists every task. Each prose mention of .claude/skills/mise/ in stackgen's assets and generator says the bootstrap section of CLAUDE.md in its place.",
+      "rejected": "Keep the line, which names a skill that does not exist.",
+      "units": [
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "Does the generator fill the language topics that a bootstrap skill omits?",
+      "ruling": "No. bootstrap's skill covers the language. The generator generates framework, cloud and datastore knowledge only, and a generated skill cites the bootstrap skill by path when it needs it.",
+      "rejected": "Generate the missing topics.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "What does the checker do about a tools/ tree after the delete?",
+      "ruling": "check.ts drops every tools/ branch: the tools/* loop in checkPackConfigTier, the tool.yaml manifest read, the tools branch of isLandedPath and the tools/ docs of LANDED_TIERS and checkFrontmatterYaml. It adds one finding: a plugin that holds a tools/ directory gets tools/ is retired — tool knowledge is bootstrap's. The -ux-gate rule and RETIRED_STACK_TYPES stay. inventory.ts drops TOOLS_DIR, readToolEntries and the ## Tool knowledge section.",
+      "rejected": "Drop the tools/ code with no refusal, so a merge from an old branch brings the tree back in silence.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "What happens to the npm-normalize hook test? (a reversal of the standing rule that plans do not edit this repo's .config/)",
+      "ruling": "Confirmed by the user at the shape gate 2026-12-22: delete .config/mise/tasks/p/plugins/npm-normalize-test.py, the npm-normalize-hook-test hook in .config/pre-commit-config.yaml, and the npm-normalize hook tests step in .github/workflows/plugins.yml. The hook ships from bootstrap's Mac claude tool now. U1 does it, so the config change is staged in the first commit of the run and the old hook is gone before U2 deletes plugins/stackgen/tools/pnpm/hooks/ (D16).",
+      "rejected": "Leave the task, the hook and the step for the user to remove by hand, which leaves CI red on a deleted script.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Does this change plan get a review unit?",
+      "ruling": "Yes, one, U5, in wave 2 after the four wave 1 units. U1 changes runnable code: scripts/src/check.ts, scripts/src/inventory.ts, a mise task and a CI workflow; U4 changes the doctor scripts stack.mjs and bootstrap.mjs. U2 and U3 change prose and a copied skill; the review covers them so that no unit lands outside a review.",
+      "rejected": "No review, as for a prose-only plan.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "How do the versions and the generated files move?",
+      "ruling": "U7 alone: it bumps the PATCH component of the version in pack.yaml of each existing pack that U2 edited, moves every bundle packs: pin of those packs to the new version, edits the description in plugins/stackgen/.claude-plugin/plugin.json so it no longer names tool knowledge, then runs p:plugins:inventory and p:plugins:marketplace. framework/web-ui stays 1.0.0. No plugin version is bumped.",
+      "rejected": "Each unit bumps what it edits.",
+      "units": [
+        "U7"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Which standing decisions does this reverse, and where is that recorded?",
+      "ruling": "Confirmed by the user 2026-12-22. It supersedes B3 (Tool knowledge) of docs/memory/decisions/2026-11-14-bootstrap-plugins-split.md and D14 and D6 of docs/memory/decisions/2026-11-26-mise-skill-is-bootstraps.md. U6 writes docs/memory/decisions/2026-12-22-tool-knowledge-is-bootstraps.md with a Supersedes line for each, and edits neither older doc.",
+      "rejected": "Edit the older docs in place.",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "Which execution mode?",
+      "ruling": "teams, the default; the user named no reason for solo.",
+      "rejected": "solo.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U6",
+        "U7"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "How do the wave 1 commits pass the pre-commit hooks (the inventory check on stacks/ and kinds.md, the npm hook test, the plugins check)?",
+      "ruling": "Confirmed by the user 2026-12-22. The units commit in wave order U1, U2, U3, U4. U1 (tooling) commits first: the new check.ts and inventory.ts, and the npm test removal of D11, so .config/pre-commit-config.yaml is staged in that commit and no later commit meets it modified and unstaged; no plugins/ hook runs on U1. The unit gate runs p:plugins:inventory before each commit, so U2 commits the inventory.md that the committed inventory.ts writes, and U2 owns inventory.md in wave 1 (U7 owns it again in wave 4). U3 changes no part of kinds.md that the inventory reads (the kind headings), so its commit passes the inventory check with the inventory.md of U2.",
+      "rejected": "One more wave: tooling in wave 1, packs and skills in wave 2.",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Small cases the rulings review found.",
+      "ruling": "The ux-gate copy of D2 rewrites the words that named the tool entry (this entry's stack, this entry owns) to name a web project of the framework/web-ui pack; the description stays strict YAML. Every tool/kite row of each doctor fixture lockfile becomes pack rows of framework/kite-web; a test that edits a row names the row it edits by its path.",
+      "rejected": "A byte copy with stale words; a fixture with one row left on tool/.",
+      "units": [
+        "U2",
+        "U4"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "What does the sync conversion do with a template entry whose body holds folded tool conventions, or whose own row is a tool/ row?",
+      "ruling": "Confirmed by the user 2026-12-22. When .claude/stackgen/templates/<slug>.md is unchanged against its landing hash, the conversion writes it again from the current bundle and packs, with the ## Tool conventions list of D3, and its row gets the component and source the materializer gives a template entry today, with the new hash. When it is edited, sync reports it and leaves the file and its row; the user re-pins it. The entry is never named for delete.",
+      "rejected": "Change only the row and leave the folded text until the next re-pin.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "Where does the whole test suite run, since check(repoRoot) and the on-disk inventory test fail until every wave 1 edit is done?",
+      "ruling": "In the wave gate, after p:plugins:inventory regenerates inventory.md. A wave 1 unit runs only its own test files with mise x -- pnpm vitest run <files>; a failure of the repo-tree tests (check of the repo root, the inventory compare) is expected there until the wave ends.",
+      "rejected": "Each unit runs mise run test and fails on the work of a peer unit.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "In a repo with more than one slug, which slug does a re-pointed ux-gate row carry?",
+      "ruling": "Confirmed by the user 2026-12-22. The row keeps its own slug. D5 applies only when that slug pins one of the six web bundles; otherwise the row takes the D4 treatment.",
+      "rejected": "Move the row to another slug that pins a web bundle.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "Does the D18 re-render of a template entry need consent?",
+      "ruling": "Confirmed by the user 2026-12-22. Yes: the D4 consent line names each template entry it will write again beside the files it will delete. On a no, the entry and its row stay as they are and sync reports them.",
+      "rejected": "Re-render with no consent, as a part of the silent row conversion.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "What happens to the language topics of the kinds.md topic bar, which named language, package-manager and toolchain-gate components?",
+      "ruling": "Confirmed by the user 2026-12-22. Those topics are covered by bootstrap's tool skills. For a tool with no bootstrap skill, the topics are recorded n/a, and the generator does not fill them (D9).",
+      "rejected": "Keep the bar as it is, naming components that no longer exist.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "Q1: When stackgen-sync re-renders an unedited template entry (D18), which component and source does its lockfile row get?",
+      "ruling": "The first packs: ref of the bundle: component <type>/<slug>, source pack/<type>/<slug>@<version>.",
+      "rejected": "Leave the ruling words only",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D24",
+      "decision": "Q2: Which component does the D5 re-pointed ux-gate row get in lock.yaml: framework/web-ui or pack/framework/web-ui?",
+      "ruling": "framework/web-ui, the <type>/<slug> shape of every other row; the source stays pack/framework/web-ui@<version>.",
+      "rejected": "pack/framework/web-ui",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q3: The D16 commit order cannot pass the hooks (U2 and U3 each need the other). How do U2 and U3 land?",
+      "ruling": "One commit for U2 and U3 together; both units record its hash. U4 commits next, by itself.",
+      "rejected": "Stop the plan here; the planner rewrites D16",
+      "units": [
+        "U2",
+        "U3"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "skipped",
+      "detail": "no covers: a change plan has no acceptance criteria and no Screens contract",
+      "started": "",
+      "ended": "2026-12-22T05:59:22.525Z"
+    },
+    "acceptance": {
+      "state": "skipped",
+      "detail": "no covers: a change plan has no acceptance criteria and no Screens contract",
+      "started": "",
+      "ended": "2026-12-22T05:59:22.299Z"
+    },
+    "ux": {
+      "state": "skipped",
+      "detail": "no covers: a change plan has no acceptance criteria and no Screens contract",
+      "started": "",
+      "ended": "2026-12-22T05:59:22.413Z"
+    },
+    "reconcile": {
+      "state": "skipped",
+      "detail": "no covers and no code unit: no stamps, nothing to persist; no Reconcile commit",
+      "started": "",
+      "ended": "2026-12-22T05:59:22.633Z"
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {
+    "worktree": ".worktrees/stackgen-tool-knowledge",
+    "log": "~/Library/Caches/vwf/claude-plugins/2026-12-22-stackgen-tool-knowledge.jsonl"
+  }
+}

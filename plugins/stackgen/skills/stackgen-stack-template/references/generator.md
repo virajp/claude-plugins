@@ -69,6 +69,13 @@ the composition's single consent gate and landing. Generation is
    absence as a gap. A kind whose bar is still pending elicitation has no
    topic list to walk; its structure sketch bounds what is generated, and
    nothing here invents a bar for it.
+   **The generator writes framework, cloud, datastore and stylesheet
+   knowledge only.** A language, a package manager and a toolchain gate
+   are bootstrap's tool skills: a bar topic that one of those covers is
+   recorded `n/a` with why — covered by bootstrap's tool skill, or, for a
+   tool with no bootstrap skill, not stackgen's — and never researched or
+   written. A generated skill that needs a language rule cites the
+   bootstrap skill by its path, `.claude/skills/<skill>/`.
 3. **The topic loop — research, write, cite, per topic.** For each
    applicable topic, in order:
    - **Research** — one pass of the primary source per topic, minimum: a
@@ -128,8 +135,8 @@ the composition's single consent gate and landing. Generation is
    package-manager or lockfile key and no `harness`: a language's facts, its
    server, its package manager and its tasks are bootstrap's. **A generated
    skill names no task**, not even an aggregate such as `code:lint`: the
-   repo's mise skill, `.claude/skills/mise/`, which bootstrap writes,
-   describes the tasks, and the generated skill points to it. **Never an
+   bootstrap section of `CLAUDE.md`, which bootstrap writes, lists the
+   tasks, and the generated skill points to it. **Never an
    executable** (hook scripts are shipped only), and **no artifact ever
    contains MCP or LSP configuration**; generation never writes a config
    file or a manifest
@@ -169,7 +176,8 @@ the composition's single consent gate and landing. Generation is
    from the dependency's package URL, the host kept (`github.com` included). A
    Gradle plugin is vetted as its plugin marker coordinate. A tool pin is no
    name the generator emits: the tools are bootstrap's. Nor is a task name:
-   the tasks are bootstrap's, described by `.claude/skills/mise/`.
+   the tasks are bootstrap's, listed by the bootstrap section of
+   `CLAUDE.md`.
 
    Invoke `stackgen-reputation` with that list, one argument per name. It
    returns a verdict table, one row per name reading `pass`, `warn` or

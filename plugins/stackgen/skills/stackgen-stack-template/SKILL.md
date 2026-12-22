@@ -3,8 +3,8 @@ name: stackgen-stack-template
 description: Return one stackgen stack as a vwf template payload — reading the
   materialized entry from the target repo's .claude/ tree, or, on a first pin,
   reading the bundle's bootstrap tools and knowledge packs and dispatching
-  per pack (shipped packs copied, @generated refs generated), with the tool
-  knowledge those tools call for, behind a consent gate. Invoked by /vwf:setup,
+  per pack (shipped packs copied, @generated refs generated), with the paths
+  of bootstrap's tool conventions, behind a consent gate. Invoked by /vwf:setup,
   which materializes a first pin, and by /vwf:plan and /vwf:execute, which
   fetch an already-materialized entry. /vwf:setup also calls it to remove
   a component — not a general-purpose skill.
@@ -19,9 +19,9 @@ Return the template payload for the slug the caller names, per the vwf
 stack-adapter contract. This skill is the **dispatch rule**, and dispatch
 runs **per pack**: materialized entries are read back; a first pin reads the
 bundle's `tools:` and `packs:` and materializes each pack — shipped packs by
-copy, `@generated` refs by generation — and the tool knowledge its tools call
-for. Materialization is **explicit and consent-gated — never a silent
-re-run**.
+copy, `@generated` refs by generation — and lists the paths of bootstrap's
+tool conventions in the template entry. Materialization is **explicit and
+consent-gated — never a silent re-run**.
 
 > **`disable-model-invocation` must stay `false`, and `user-invocable` must
 > stay `false`** — the first so vwf can reach the skill by its constructed
@@ -37,8 +37,8 @@ re-run**.
    names, else the current one (in a worktree, the tree is part of the
    checkout like any committed file). If it exists: return the payload
    below, filled from its frontmatter with the body as `conventions:`.
-   **Stop — never regenerate, never diff.** Drift against packs and tool
-   knowledge is `/stackgen:stackgen-sync`'s job, on the user's clock — and it
+   **Stop — never regenerate, never diff.** Drift against the packs is
+   `/stackgen:stackgen-sync`'s job, on the user's clock — and it
    acts per component.
 2. **A first pin? Read the recorded composition.** The slug names a **bundle
    file**: `${CLAUDE_PLUGIN_ROOT}/stacks/bundles/<slug>.md`, a shipped
@@ -59,9 +59,9 @@ re-run**.
    research, catalog instantiation, the `stackgen-skill-reviewer` gate, per
    component. Generation vets every concrete third-party name it emits
    through `stackgen-reputation` and halts on a `block` — the user names
-   the replacement, never the generator. Beside the packs, the
-   materializer selects the **tool knowledge** the tools call for
-   ([the materializer](references/materializer.md#tool-knowledge)). The whole
+   the replacement, never the generator. No tool knowledge lands: the
+   template entry lists the paths of bootstrap's **tool conventions**
+   ([the materializer](references/materializer.md#tool-conventions)). The whole
    composition then lands
    **once** through the materializer — one dry-run plan, one consent, one
    commit — with the template entry recording the bundle's `tools:` and
@@ -146,10 +146,11 @@ when it does not, the key is omitted and vwf draws its generic frame.
   set and gets one commit, never a drip of gates. A caller landing several
   slugs in one repo invokes this skill once per slug, and gets one consent
   and one commit per slug.
-- **Tool knowledge follows the tools, never the menu.** No bundle lists a
-  tool-knowledge entry: the materializer copies each entry under
-  `${CLAUDE_PLUGIN_ROOT}/tools/` whose `tool.yaml` names a tool the project
-  links or the bundle names, and every entry naming none.
+- **The rules for a tool are bootstrap's, never stackgen's.** stackgen
+  ships no tool knowledge: bootstrap's tool skills carry it. The template
+  entry's `## Tool conventions` section lists the path of each synced
+  `conventions.md` of a tool the project links or the bundle names, and
+  never copies its text.
 - **Structure follows the kind; the slice follows the type.** Every
   composition declares a kind (`${CLAUDE_PLUGIN_ROOT}/assets/kinds.md`) and
   each component ships the structural slice its type owns within it

@@ -276,7 +276,7 @@ describe("single repo", () => {
     rmSync(join(boot, "bootstrap"));
     const r = checks(base);
     expect(r.status).toBe(2);
-    expect(r.stderr).toMatch(/bootstrap 4\.1\.0 or newer is required/);
+    expect(r.stderr).toMatch(/bootstrap 7\.0\.0 or newer is required/);
   });
 
   it("early (no registry) is info and skips the project checks", () => {
@@ -659,15 +659,18 @@ describe("single repo", () => {
   });
 
   describe("retired pack rows (D6, D8)", () => {
+    /** The source of the .claude/skills/kite/SKILL.md row of the single fixture's lockfile. */
+    const SKILL_ROW_SOURCE = "path: .claude/skills/kite/SKILL.md\n    slug: kite-service\n"
+      + "    component: framework/kite-web\n    source: pack/framework/kite-web@1.0.0";
+
     it("a lockfile row of a retired kind is one degraded row naming the refs", () => {
       const lock = join(base, ".claude", "stackgen", "lock.yaml");
       writeFileSync(
         lock,
-        readFileSync(lock, "utf8")
-          .replace(
-            "source: tool/kite@1.0.0\n    hash: sha256:0000",
-            "source: pack/language/kite@1.0.0\n    hash: sha256:0000",
-          ),
+        readFileSync(lock, "utf8").replace(
+          SKILL_ROW_SOURCE,
+          SKILL_ROW_SOURCE.replace("pack/framework/kite-web@1.0.0", "pack/language/kite@1.0.0"),
+        ),
       );
       writeFileSync(
         lock,
@@ -689,15 +692,29 @@ describe("single repo", () => {
       );
     });
 
-    it("a current pack row is no finding", () => {
+    it("a tool/ row is one degraded row naming the ref", () => {
       const lock = join(base, ".claude", "stackgen", "lock.yaml");
       writeFileSync(
         lock,
         readFileSync(lock, "utf8").replace(
-          "source: tool/kite@1.0.0\n    hash: sha256:0000",
-          "source: pack/framework/kite-web@1.0.0\n    hash: sha256:0000",
+          SKILL_ROW_SOURCE,
+          SKILL_ROW_SOURCE.replace("pack/framework/kite-web@1.0.0", "tool/kite@1.0.0"),
         ),
       );
+      const r = checks(base);
+      expect(r.status).toBe(0);
+      expect(find(r.json, "old-pack-row")).toEqual([
+        expect.objectContaining({
+          severity: "degraded",
+          project: null,
+          subject: ".claude/stackgen/lock.yaml",
+          remedy: "/vwf:setup",
+        }),
+      ]);
+      expect(find(r.json, "old-pack-row")[0].message).toContain("tool/kite@1.0.0");
+    });
+
+    it("a current pack row is no finding", () => {
       expect(checks(base).json.findings).toEqual([]);
     });
   });
@@ -844,7 +861,12 @@ describe("multi repo", () => {
     const lock = join(member, ".claude", "stackgen", "lock.yaml");
     writeFileSync(
       lock,
-      readFileSync(lock, "utf8").replace("source: tool/kite@1.0.0", "source: pack/language/kite@1.0.0"),
+      readFileSync(lock, "utf8").replace(
+        "path: .claude/stackgen/templates/kite-app.md\n    slug: kite-app\n"
+          + "    component: framework/kite-web\n    source: pack/framework/kite-web@1.0.0",
+        "path: .claude/stackgen/templates/kite-app.md\n    slug: kite-app\n"
+          + "    component: framework/kite-web\n    source: pack/language/kite@1.0.0",
+      ),
     );
     const r = checks(base);
     expect(r.status).toBe(0);

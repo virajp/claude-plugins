@@ -1,8 +1,8 @@
 # Testing an Astro project
 
-The Astro layer on top of the language pack's Vitest reference. That file owns
-the runner — config, `_testUtils/`, how suites are run. This one owns what
-Astro adds.
+The Astro layer on top of bootstrap's `typescript` skill under
+`.claude/skills/`, which owns the runner — config, `_testUtils/`, how suites
+are run. This one owns what Astro adds.
 
 ## Two gates, and neither replaces the other
 

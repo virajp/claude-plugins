@@ -6,8 +6,9 @@ tools:
 - node
 - pnpm
 packs:
-- framework/astro@1.0.1
+- framework/astro@1.0.2
 - framework/react@generated
+- framework/web-ui@1.0.0
 platforms:
 - site
 ---

@@ -21,7 +21,6 @@ import {
   readInventory,
   renderInventory,
   STACKS_DIR,
-  TOOLS_DIR,
 } from "./inventory.ts";
 
 const repoRoot = join(import.meta.dirname, "..", "..");
@@ -85,32 +84,9 @@ describe("the generated stackgen inventory", () => {
         capability: "",
       }],
       bundles: [],
-      tools: [],
     });
     expect(rendered).toContain("| a \\| b |");
     expect(rendered).toContain("| line one line two |");
-  });
-});
-
-describe("tool entries", () => {
-  it("lists every tools/<slug>/tool.yaml", () => {
-    const tools = readdirSync(join(repoRoot, TOOLS_DIR)).length;
-    expect(inventory.tools.length).toBe(tools);
-    expect(generated).toContain(`${tools} tool entries.**`);
-  });
-
-  it("renders an entry naming no tool as one for every repo", () => {
-    const rendered = renderInventory({
-      kinds: [],
-      packs: [],
-      bundles: [],
-      tools: [
-        { slug: "bash", version: "1.0.0", tools: [] },
-        { slug: "pnpm", version: "1.0.0", tools: ["pnpm"] },
-      ],
-    });
-    expect(rendered).toContain("| `bash` | 1.0.0 | every repo |");
-    expect(rendered).toContain("| `pnpm` | 1.0.0 | `pnpm` |");
   });
 });
 

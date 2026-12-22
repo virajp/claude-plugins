@@ -52,7 +52,7 @@ different vocabularies that cannot be compared, so that check is gone — from
 stack plugin's bundles name bootstrap tools, a template carries no language
 facts at all.
 
-## A bundle's tools, and the knowledge that follows them
+## A bundle's tools, and the rules that follow them
 
 **A bundle's tools are bootstrap tool names.** A bundle — what a stack pin
 names — lists the tools it needs under `tools:`, each a name of
@@ -61,10 +61,11 @@ names — lists the tools it needs under `tools:`, each a name of
 the project's languages are read from the links as above, never from the
 bundle.
 
-**Tool knowledge follows the linked tools.** The skills and conventions
-written for a tool land because the project links that tool (or the bundle
-names it), never because anyone picked them from a menu: there is no menu
-entry for them, and vwf names none.
+**The rules for a linked tool are bootstrap's skill for that tool.**
+bootstrap syncs it into the repo because the project links that tool (or the
+bundle names it), never because anyone picked it from a menu: there is no menu
+entry for it, and vwf names none. The template entry lists the paths of those
+tool conventions, and copies none of their text.
 
 ## The six axes
 

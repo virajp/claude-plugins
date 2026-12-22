@@ -120,8 +120,8 @@ project's own task group — this pack ships none of them:
 Both dependencies are `devDependencies` in the project's manifest, pinned by
 the package manager the bundle names: `vite` on its current major (8 at the
 time of writing) and `html-validate` on its (11). Nothing else is required;
-a rendering check is the language pack's `ux-gate` skill, which already
-drives a browser and is not duplicated here.
+a rendering check is the `framework/web-ui` pack's `ux-gate` skill, which
+already drives a browser and is not duplicated here.
 
 ## Scripts
 

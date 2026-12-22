@@ -12,8 +12,8 @@ materializer copies it into a repo's `.claude/` tree.
 
 **Every pack in the tree is authored here**, and no curated plugin stands
 behind any pack: the tree is each pack's only home. This file is the contract
-every pack and tool-knowledge entry is folded into, so an author
-targets a shape the materializer already reads.
+every pack is folded into, so an author targets a shape the materializer
+already reads.
 
 ## Layout
 
@@ -70,8 +70,7 @@ plugin. The artifact set is closed to the output vocabulary
 (`${CLAUDE_PLUGIN_ROOT}/assets/output-tree.md`): skills, agents, hooks,
 rules — **never MCP or LSP configuration**.
 
-**Hook scripts are shipped only.** A pack or a tool-knowledge entry may ship
-them because they were
+**Hook scripts are shipped only.** A pack may ship them because they were
 curated and tested here; generation never emits an executable — a generated
 "hook" is at most a recommendation in the conventions prose. The
 `hooks.yaml` entries land in `.claude/settings.json` only behind the
@@ -134,10 +133,10 @@ names it in a `## MCP servers` section of its `conventions.md` (below).
 
 ### `## MCP servers` — a server the component needs
 
-Any pack or tool-knowledge entry may name an MCP server its skills reach, in
-its `conventions.md`, under a `## MCP servers` heading, one bullet for
-each server: its exact name, what it is for, and its official install page —
-never an install command, never a config block. A server the pack can work
+Any pack may name an MCP server its skills reach, in its `conventions.md`,
+under a `## MCP servers` heading, one bullet for each server: its exact
+name, what it is for, and its official install page — never an install
+command, never a config block. A server the pack can work
 without carries the marker `(optional)` after its name.
 
 ```markdown
@@ -160,32 +159,6 @@ The bundle-level lists the previous format carried per pack — `frameworks`,
 composition time** now: a bundle's `frameworks:` is its framework
 components' slugs, its `capabilities:` its components' `capability` tokens.
 A pack states only what its own component is.
-
-## Tool knowledge — `tools/<slug>/`
-
-A **tool-knowledge entry** is the doctrine of one or more bootstrap tools —
-a language, a package manager, a gate meaningful for one toolchain. It is
-keyed by the tools, not picked: no bundle lists it, and the materializer
-lands it where a project links, or a bundle names, one of its tools.
-
-```text
-tools/<slug>/
-├── tool.yaml            # name, summary, version, tools
-├── conventions.md       # folded into the template entry's body
-├── skills/<name>/…      # optional: copied into .claude/skills/
-└── hooks/               # optional: a script + its hooks.yaml, as a pack's
-```
-
-```yaml
-name: <display name>
-summary: <one line>
-version: <semver — what sync diffs against>
-tools: [ <bootstrap tool name> ] # [] — the entry lands in every repo
-```
-
-An entry carries no `config/` tree, no `platforms:` and no toolchain fact:
-the tools' pins, tasks, test parts and servers are bootstrap's. Its landed
-files are lockfile entries of the component `tool/<slug>`.
 
 ## Bundle files — the recorded composition
 
@@ -214,7 +187,8 @@ packs: # knowledge packs; [] when none
 **A repo bundle has the same frontmatter**, `kind` included, and its
 `@generated` refs the same pack-type prefix; it never carries `default`.
 
-**Tool knowledge is never listed**: it follows the tools. A bundle with
+**Tool knowledge is never listed**: it is bootstrap's tool skills, and
+stackgen ships none. A bundle with
 empty `tools:` and `packs:` is valid. `p:plugins:check` rule 14 checks each
 tool against bootstrap's catalog snapshot and each pack ref against
 `stacks/`.

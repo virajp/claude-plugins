@@ -2,7 +2,7 @@
 
 The one artifact the `language-bundle` bar owes for this framework component:
 what Astro is for, the four-mode decision in full, the routing model, and the
-seam with the language pack.
+seam with bootstrap's `typescript` skill.
 
 **Every opinion below traces to a source**, in the bar's precedence order:
 (1) the repo's settled pattern where one exists; (2) Astro's own documented
@@ -101,7 +101,7 @@ Middleware (`src/middleware.ts`) runs per request, so it exists only where
 routes render on demand. Full detail:
 [`content-and-routing.md`](content-and-routing.md).
 
-## The seam with the language pack
+## The seam with bootstrap's `typescript` skill
 
 Astro adds a file type and a build; it changes none of the baseline's rules.
 `.astro` frontmatter is TypeScript and is held to them. The type gate over
@@ -114,5 +114,5 @@ the baseline's rule applied, not an exception to it.
 
 Neighbours are named only through the capability vocabulary. This file does
 not decide the UI kit, the datastore, the deploy target or the CI system, and
-cross-framework integration judgment lives in the language pack's standards
-reference — never here.
+cross-framework integration judgment lives in bootstrap's `typescript` skill
+under `.claude/skills/` — never here.

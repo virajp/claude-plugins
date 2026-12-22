@@ -6,7 +6,8 @@ tools:
 - node
 - pnpm
 packs:
-- framework/html@1.0.1
+- framework/html@1.0.2
+- framework/web-ui@1.0.0
 platforms:
 - site
 ---
@@ -94,6 +95,6 @@ build, so a repo on the copy-only opt-out cannot pick it.
 document's shape, offline, on every commit. **Vitest on the node
 environment** for any module under `src/js/` that does more than wire an
 event; no jsdom default, since a page tree ships a module or two and a DOM in
-every test buys nothing. Rendering is the language pack's `ux-gate` skill,
-which already drives a browser. A build that fails is a test too: a page in
-`input` that does not parse fails `vite build` in the repo's gate.
+every test buys nothing. Rendering is the `framework/web-ui` pack's `ux-gate`
+skill, which already drives a browser. A build that fails is a test too: a
+page in `input` that does not parse fails `vite build` in the repo's gate.

@@ -1,0 +1,16 @@
+# Security Review: stackgen-tool-knowledge (51ca5b80..HEAD)
+
+No high-confidence vulnerabilities found.
+
+## Scope examined
+
+- `scripts/src/check.ts`: the only new code is a check, `existsSync(join(plugin.root, "tools"))`, that reports a finding. The other changes remove code: the tool-entry glob, `TOOL_SKILL_RE`, and the `tools/` branches in `isLandedPath`, `landedFiles` and `landingRootOf`. No new path reads, no new command runs, and no new parsing.
+- `scripts/src/inventory.ts`: removals only (`readToolEntries`, `ToolEntry`, the tool-knowledge table). No new YAML parsing and no new strings built from input.
+- `plugins/vwf/skills/doctor/scripts/lib/stack.mjs`: the lockfile source filter now also matches the `tool/` prefix, and the message text changed. This is string matching only. It runs nothing and builds no path.
+- `plugins/vwf/skills/doctor/scripts/lib/bootstrap.mjs`: only the version in the install-hint string changed.
+- `.github/workflows/plugins.yml` and `.config/pre-commit-config.yaml`: the npm-normalize test step and its hook were removed. No new triggers, inputs or permissions.
+- `plugins/stackgen/tools/pnpm/hooks/npm-normalize.sh` and `hooks.yaml`: deleted. Nothing replaces them. `.config/mise/tasks/p/plugins/npm-normalize-test.py` is deleted too.
+- `plugins/stackgen/stacks/framework/web-ui/pack.yaml` (new): plain metadata only. Every `tool.yaml` file is deleted.
+- New markdown (the ux-gate `SKILL.md`, `conventions.md` and so on): outside scope, since documentation is excluded.
+
+The branch removes executable code and adds no new attack surface.

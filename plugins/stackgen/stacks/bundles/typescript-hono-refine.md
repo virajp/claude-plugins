@@ -7,9 +7,10 @@ tools:
 - pnpm
 packs:
 - framework/hono@generated
-- framework/effect@1.0.1
+- framework/effect@1.0.2
 - framework/react@generated
 - framework/refine@generated
+- framework/web-ui@1.0.0
 platforms:
 - service
 - webapp

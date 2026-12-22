@@ -1,0 +1,8 @@
+name: Web UI gate
+summary: Renders a web UI slice's changed screens and runs an accessibility
+  scan for vwf's UX-review stage.
+version: 1.0.0
+type: framework
+category: testing
+kind: language-bundle
+axis: project

@@ -6,7 +6,7 @@ tools:
 - kotlin
 - android
 packs:
-- framework/android@2.0.1
+- framework/android@2.0.2
 platforms:
 - packages
 ---
@@ -29,10 +29,12 @@ use, Android apps included: it needs no SDK, no emulator and no Android Lint.
 
 ## Stack
 
-- **Kotlin on the JVM**, from the `kotlin` pack: the toolchain bootstrap
+- **Kotlin on the JVM**, per bootstrap's `kotlin` skill under
+  `.claude/skills/`: the toolchain bootstrap
   syncs pins the **JDK**, the compiler is the Kotlin Gradle plugin's, and
   **kotlin-lsp** is the language server.
-- **Gradle**, from the `gradle` pack, owns the build through the committed
+- **Gradle**, per bootstrap's `gradle` skill under `.claude/skills/`, owns
+  the build through the committed
   wrapper, with versions in the version catalog `gradle/libs.versions.toml`
   and dependency locking in the tracked `gradle.lockfile`.
 - **ktlint** formats and lints and **detekt** lints for code smells; the
@@ -56,7 +58,7 @@ use, Android apps included: it needs no SDK, no emulator and no Android Lint.
 - **No signing or Play publishing** — a library is published to a Maven
   repository, never to Google Play.
 
-The deep doctrine — library API design, coroutines and Gradle in the
-`kotlin` and `gradle` packs' skills, the SDK, AGP, Lint and the emulator in
-the `android` pack's — lives in the packs; this doc only fixes the stack
-choice.
+The deep doctrine — library API design, coroutines and Gradle in
+bootstrap's `kotlin` and `gradle` skills under `.claude/skills/`, the SDK,
+AGP, Lint and the emulator in the `android` pack's — lives in those skills;
+this doc only fixes the stack choice.

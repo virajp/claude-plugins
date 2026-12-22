@@ -426,9 +426,11 @@ side of the contract is three rules:
 
 - **The payload carries the bundle's `tools:`, never their facts.** A bundle
   names the bootstrap tools it needs; `/vwf:setup` adds each missing one and
-  links it to its project before the first fetch, and the materializer lands
-  the **tool knowledge** — the skills and conventions written for a tool —
-  that follows the tools the project links, never a menu pick. A project's
+  links it to its project before the first fetch. The rules for a tool are
+  bootstrap's skill for that tool, which bootstrap syncs into the repo; the
+  materializer copies none of them, and the template entry lists the paths of
+  the tool conventions the project links (or the bundle names), under
+  `## Tool conventions`, never a menu pick. A project's
   languages are its linked bootstrap tools
   (`${CLAUDE_PLUGIN_ROOT}/assets/stack-vocabulary.md`), and their LSP servers
   are bootstrap's too. The per-language facts, the required binaries and their probes,
@@ -473,8 +475,8 @@ repo's answers live in `.config/bootstrap/`, written by the bootstrap CLI; and
 
 `execute-ux-reviewer` no longer knows how to render anything. For a UI slice it
 invokes the repo's **own** `ux-gate` skill — a fixed name in the repo's
-`.claude/skills/`, materialized there with the tool knowledge of the
-project's stack — passing the slice, the changed screens, the design-system
+`.claude/skills/`, materialized there by a pack of the project's stack —
+passing the slice, the changed screens, the design-system
 path and the flow's Screens contract.
 
 **The name is fixed, and that is the point.** vwf used to construct a name,

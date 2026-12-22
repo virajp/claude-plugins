@@ -11,7 +11,6 @@ format, and the one generated file that needs a freshness gate of its own.
 | `p:plugins:marketplace`         | regenerates both marketplace manifests from the 2 plugin manifests, plus the `.dev-marketplace/plugins/` staging dir                                                                   |
 | `p:plugins:marketplace --check` | asserts the committed manifest matches a fresh generation                                                                                                                              |
 | `p:plugins:inventory`           | regenerates `plugins/stackgen/stacks/inventory.md` from the stacks tree, and asserts every bundle pin resolves to a pack at that version; `--check` asserts the committed file matches |
-| `p:plugins:npm-normalize-test`  | table-tests the pnpm pack's `npm-normalize.sh` through the system sed                                                                                                                  |
 | `pnpm vitest run`               | the `scripts/` and `installer/` suites                                                                                                                                                 |
 
 `p:plugins:marketplace --check`, `p:plugins:inventory --check` and then
@@ -58,8 +57,8 @@ much smaller than the one it replaced: whole families of assertion became
    strict parser rejects — and **a rejected skill is dropped silently**. This is
    the highest-value rule in the file. It reads every skill and agent a plugin
    ships **and** every `stacks/*/*/skills/*/SKILL.md` and
-   `stacks/*/*/agents/*.md` a pack does, and every `tools/*/skills/*/SKILL.md` a
-   tool-knowledge entry does — the landed half is the larger one, and it is
+   `stacks/*/*/agents/*.md` a pack does — the landed half is the larger one,
+   and it is
    what actually lands in a user's repo, where the host reading it is not this
    one. A pack's
    `rules/*.md` is left out: frontmatter is optional there.
@@ -144,11 +143,11 @@ much smaller than the one it replaced: whole families of assertion became
       list names no bootstrap tool, so it does not drift when bootstrap
       changes. A pack `templates/` tier is refused too: retired with the pack's
       `values:`;
-    - a **tool-knowledge entry** under `tools/` ships **no `config/` tier** at
-      all — it lands knowledge only, and its tool's tasks and configs are
-      bootstrap's — and its hook scripts are held to the pack's rule above;
-    - a **retired key** is **refused** outright in a `pack.yaml` and in a
-      `tool.yaml` (a tool entry's), read off
+    - a plugin's **`tools/` directory** is **refused**, with
+      `tools/ is retired — tool knowledge is bootstrap's`: the rules for a
+      tool are bootstrap's tool skills, so a tree a merge from an old branch
+      brings back would be a second copy that nothing reads;
+    - a **retired key** is **refused** outright in a `pack.yaml`, read off
       `RETIRED_PACK_KEYS`: `tool-config:`, `machine_env:`, `values:`,
       `conditional:`, `user_mcp_servers:`, `languages:`, `lsp_servers:`,
       `package_manager:`, `lockfile:` and `harness:`. Nothing reads any of
@@ -176,8 +175,7 @@ much smaller than the one it replaced: whole families of assertion became
 13. **A landed pack file cites nothing by plugin path.** A pack's landed tiers —
     `skills/`, `agents/`, `rules/`, `hooks/`, `config/`, its `conventions.md`
     and a bundle's body — are copied into a target repo **verbatim**, and that
-    repo has no plugin installed. So are a tool-knowledge entry's under
-    `tools/<slug>/` — the same tiers and its `conventions.md`. So is every file
+    repo has no plugin installed. So is every file
     under each `skills/init/assets/<name>/`; the rule reads
     each as one landed tree. Inside
     the plugin every citation in them resolves, which is exactly why rule 6 was

@@ -14,8 +14,6 @@ once.
   output for that component (an in-memory pack in the same shape —
   `pack.yaml` fields including the classification, conventions prose,
   artifacts).
-- The tool knowledge those tools call for — entries under
-  `${CLAUDE_PLUGIN_ROOT}/tools/<slug>/` ([tool knowledge](#tool-knowledge)).
 - The target repo root — the current repo by default, or the repo the
   invocation's `repo: <path>` line names, a path relative to the current
   repo's root. Every write below, and the lockfile, resolve under that
@@ -37,17 +35,16 @@ once.
 
    - `.claude/stackgen/templates/<slug>.md` — **one entry for the bundle**:
      the payload fields (including `kind`, the `tools:` and the `packs:`
-     refs) as frontmatter, the conventions prose of the bundle, of its
-     packs and of the tool knowledge it lands as body.
+     refs) as frontmatter, the conventions prose of the bundle and of its
+     packs as body, and the [tool conventions](#tool-conventions) list.
    - `.claude/stackgen/citations/<component-slug>.yaml` — per component:
      the research sources with URLs and fetch dates (generation; a pack
      lists its provenance here).
    - `.claude/skills/<name>/…`, `.claude/agents/<name>.md`,
      `.claude/rules/<name>.md` — copied verbatim from each component's
-     source, a tool-knowledge entry among them.
-   - `.claude/hooks/<name>.sh` — **shipped scripts only**, a pack's or a
-     tool-knowledge entry's (`tools/pnpm/hooks/` is the case); generation
-     never emits an executable.
+     source.
+   - `.claude/hooks/<name>.sh` — **shipped scripts only**, a pack's;
+     generation never emits an executable.
    - **The repo config files a component declares** — each component's
      `config/` tree (`${CLAUDE_PLUGIN_ROOT}/assets/pack-format.md`)
      mirrors the **repo root**, not `.claude/`, so
@@ -134,7 +131,10 @@ once.
      — and stackgen never writes a file in `.config/bootstrap/` itself.
    - The lockfile update — every path above, with its component ref,
      source and content hash, plus the **mode** for a `config/` file, and
-     the `bootstrap:` block the handoff records. The
+     the `bootstrap:` block the handoff records. The template entry's
+     row takes the bundle's first `packs:` ref: the component
+     `<type>/<slug>` and the source `pack/<type>/<slug>@<version>`, or
+     `generated` for a generated ref. The
      per-component record is what lets sync act on one component alone,
      and per file it is what makes `config/` precedence auditable: it
      names which component supplied the version that actually landed.
@@ -174,8 +174,7 @@ once.
    Landing a config tree does not make stackgen the owner of a repo's
    configuration. What a pack **may** declare is the repo-specific rest:
    its `p/_project/` tasks and the root files on the allowlist. Gate
-   configs, tool pins, generic and test tasks are bootstrap's, and a
-   tool-knowledge entry declares no `config/` tree at all.
+   configs, tool pins, generic and test tasks are bootstrap's.
    What stays outside is enumerated
    (`${CLAUDE_PLUGIN_ROOT}/assets/output-tree.md`): a language manifest, a
    CI workflow, editor settings — the editor is the user's to configure —
@@ -287,8 +286,9 @@ once.
    bootstrap line was consented, send its instructions — steps 7 to 9 of
    [the bootstrap handoff](bootstrap-handoff.md). A stop that
    bootstrap reports is shown as it is; the files already written
-   stay, and the plan names the tools that are absent. Update the
-   lockfile, then commit as **one commit**
+   stay, and the plan names the tools that are absent. The template
+   entry's [tool conventions](#tool-conventions) list is derived after
+   that bootstrap step. Update the lockfile, then commit as **one commit**
    via the repo's git workflow (the vwf
    git-workflow skill when present; plain `git add <paths>` + a conventional
    commit otherwise — never `git add -A`). The commit is what makes the
@@ -319,28 +319,27 @@ once.
    as the next step: the repo's CLAUDE.md and workspace wiring are vwf's
    domain, and stackgen never edits them.
 
-## Tool knowledge
+## Tool conventions
 
-A bundle never lists tool knowledge: it follows the tools. Each entry
-`${CLAUDE_PLUGIN_ROOT}/tools/<slug>/` holds a `tool.yaml` whose `tools:`
-list names bootstrap tools, a `conventions.md`, and optionally `skills/` and
-`hooks/`. The landing set takes:
+stackgen lands no tool knowledge: the rules for a tool are bootstrap's tool
+skills, which bootstrap's sync writes into `.claude/skills/<skill>/`. The
+template entry points to them. Its body ends with a `## Tool conventions`
+section that lists the repo-relative path of each
+`.claude/skills/<skill>/references/conventions.md` whose second line starts
+with `Synced from bootstrap: repo/tools/<tool>/`, where `<tool>` is:
 
-- **every entry whose `tools:` meets a tool this project links** — a tool
-  whose `projects` list in `data.tools` of `bootstrap describe --json` names
-  the project the pin is for — **or a tool the bundle names**. When
-  `describe` lists no project yet, every tool the bundle names counts as
-  linked;
-- **every entry whose `tools:` is `[]`** — `bash` and `markdown` apply to
-  every repo.
+- **a tool this project links** — a tool whose `projects` list in
+  `data.tools` of `bootstrap describe --json` names the project the pin is
+  for; a tool with no `projects` key links none;
+- **or a tool the bundle names.** When no tool names the project, every tool
+  the bundle names counts as linked.
 
-An entry lands where a pack's files land: its skills in `.claude/skills/`,
-its `hooks/` script in `.claude/hooks/` with its `hooks.yaml` wiring behind
-the settings consent line of step 3, and its `conventions.md` folded into the
-template entry's body. Each landed file is a lockfile entry with the
-component `tool/<slug>` and the source `tool/<slug>@<version>`. An entry
-already landed in this repo by another slug is not landed twice: its records
-stay with the slug that landed it.
+The materializer writes the list after step 4 has sent the bootstrap
+instructions and bootstrap has added and synced the tools, then writes the
+template entry with it. With no such file, the section is omitted. The text
+of those files is never copied, and none of them is a lockfile entry: they
+are bootstrap's. `/stackgen:stackgen-sync` derives the list again and reports
+a changed list as a delta.
 
 ## Removing a component
 
@@ -390,8 +389,7 @@ own consent at step 2.
   ([the bootstrap handoff](bootstrap-handoff.md#removal)). A pack dropped
   from a composition has its recorded files removed with its lockfile
   entries — and so has a dropped generated component, its `.claude/` skill
-  and citations included, and a tool-knowledge entry no remaining tool
-  calls for.
+  and citations included.
 - **Two targets, and nothing else.** Inside `.claude/`, nothing lands outside
   the output vocabulary. Outside `.claude/` but inside the repo, there is
   exactly one: the repo config files a component declares in its `config/`

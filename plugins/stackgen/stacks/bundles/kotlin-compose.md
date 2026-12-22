@@ -6,8 +6,8 @@ tools:
 - kotlin
 - android
 packs:
-- framework/android@2.0.1
-- app-framework/compose@1.0.2
+- framework/android@2.0.2
+- app-framework/compose@1.0.3
 platforms:
 - mobile
 - tablet
@@ -68,10 +68,12 @@ side of a product that ships a native app on each.
 
 ## Stack
 
-- **Kotlin on the JVM**, from the `kotlin` pack: the toolchain bootstrap
+- **Kotlin on the JVM**, per bootstrap's `kotlin` skill under
+  `.claude/skills/`: the toolchain bootstrap
   syncs pins the **JDK**, the compiler is the Kotlin Gradle plugin's, and
   **kotlin-lsp** is the language server.
-- **Gradle**, from the `gradle` pack, owns the build through the committed
+- **Gradle**, per bootstrap's `gradle` skill under `.claude/skills/`, owns
+  the build through the committed
   wrapper, with versions in the version catalog `gradle/libs.versions.toml`
   and dependency locking in the tracked `gradle.lockfile`.
 - **ktlint** formats and lints and **detekt** lints for code smells; the

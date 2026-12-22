@@ -35,8 +35,9 @@ Centwise's install is the spine's exactly.
 claude plugin install vwf@virajp-plugins
 ```
 
-`stackgen` supplies the `dart-flutter` bundle — its Dart, Kotlin and Swift
-doctrine — plus the `ux-gate` that renders Flutter screens, which matters at the
+`stackgen` supplies the `dart-flutter` bundle — its Flutter doctrine, beside
+bootstrap's tool skills for Kotlin and Swift — plus the `ux-gate` that renders
+Flutter screens, which matters at the
 end of the run. Scopes and upgrades:
 [the installer CLI](../../installer/usage.md#installing-plugins); the rest of
 this step is the spine's

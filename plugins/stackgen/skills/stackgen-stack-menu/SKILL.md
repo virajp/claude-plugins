@@ -46,11 +46,10 @@ Called with `compose:`, it writes one repo bundle instead
    the prose files from its own assets — so nothing here is a choice that
    is not one.
 
-   **Never list bare components.** `stacks/<type>/<slug>/pack.yaml` files,
-   the tool-knowledge entries under `${CLAUDE_PLUGIN_ROOT}/tools/` and the
-   bootstrap tools themselves are the parts a bundle composes, not options —
-   offering them would ask the user to assemble a stack rather than choose
-   one. Tool knowledge is never offered at all: it follows the tools.
+   **Never list bare components.** `stacks/<type>/<slug>/pack.yaml` files
+   and the bootstrap tools themselves are the parts a bundle composes, not
+   options — offering them would ask the user to assemble a stack rather
+   than choose one.
 
    **Copy `default: true` from the bundle, never compute it.** An entry
    carries the key exactly when its bundle file's frontmatter does, and omits

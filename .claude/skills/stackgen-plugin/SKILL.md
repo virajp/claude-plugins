@@ -2,8 +2,8 @@
 name: stackgen-plugin
 description: The stackgen plugin's own shape — the dispatch rule, the pack and
   bundle model, the kind vocabulary, where a materialization lands and the
-  consent tiers around it, the one script it ships as tool-knowledge payload,
-  and the one contract vwf holds it to. Auto-applies when editing anything under
+  consent tiers around it, the tool conventions it points to rather than
+  ships, and the one contract vwf holds it to. Auto-applies when editing anything under
   plugins/stackgen/.
 user-invocable: false
 allowed-tools: Read Grep Glob Edit Write Bash
@@ -25,7 +25,7 @@ payload, and both are called by vwf rather than by users — the menu by
 materialize pass lands a first pin), `/vwf:plan` and `/vwf:execute` (pure
 conventions reads). `/vwf:architecture` decides a pin and materializes nothing.
 `skills/stackgen-sync` is the explicit, lockfile-diffed re-sync, which also
-converts, once, a lockfile written before tool knowledge —
+converts, once, a lockfile holding rows of stackgen's old tool knowledge —
 `disable-model-invocation: false`, so `/vwf:setup`'s materialize pass invokes it
 on consent to convert old lock rows, and the user runs it as
 `/stackgen:stackgen-sync` too.
@@ -42,7 +42,7 @@ library, dprint, taplo, pre-commit, gitleaks, grype, the house linter, git and
 the editor settings — is [bootstrap](https://github.com/virajp/bootstrap)'s, the
 `setup:*` and `code:*` tasks with them, and `stackgen:tool-config`, which once
 rendered them, was removed on 2026-11-03. Both plugins reach bootstrap only
-through its CLI and JSON contract (bootstrap 4.1.0 or newer), per each plugin's
+through its CLI and JSON contract (bootstrap 7.0.0 or newer), per each plugin's
 `assets/bootstrap-contract.md`, whose `## Passing values` says how each value
 is quoted and each name in a key is checked. `/vwf:init` runs
 `bootstrap migrate`, `/vwf:setup`'s materialize pass applies packs through the
@@ -56,13 +56,12 @@ restate a count or a rule that an asset below already owns.
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `assets/taxonomy.md`          | the closed component **types** and **categories**; capability tokens stay vwf's                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `assets/kinds.md`             | the **kind vocabulary** — each kind a closed topic bar, one artifact per topic                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `assets/pack-format.md`       | the shape of a pack (`<type>/<slug>/pack.yaml` + prose + optional skills/agents/`config/`), of a tool-knowledge entry, and of a bundle's `tools:` and `packs:`                                                                                                                                                                                                                                                                                                                                                |
+| `assets/pack-format.md`       | the shape of a pack (`<type>/<slug>/pack.yaml` + prose + optional skills/agents/`config/`) and of a bundle's `tools:` and `packs:`                                                                                                                                                                                                                                                                                                                                                                            |
 | `assets/output-tree.md`       | where a materialization lands, the lockfile, the two targets outside `.claude/`                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `assets/ids.md`               | one **slug rule**, two independent tokens: a project's **id** (`p:<id>/` and the commit scopes) and a repo's **name** (`REPO_NAME`, the checkout folder); flags name member **repos**                                                                                                                                                                                                                                                                                                                         |
 | `assets/artifact-doctrine.md` | the **host rules** deciding whether a generated skill, agent or hook is valid at all                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `assets/contracts/`           | the provider-neutral doctrine per capability or kind that instance packs cite and stay thin; the newest is `contracts/web-head.md`, what **any** web framework pack — shipped or generated — realizes for a project declaring `site`, or `webapp` with `seo`: the head set, the icon sizes, the manifest, robots and sitemap, and the icon task; and before that `contracts/audit.md`, the `audit` category's, realizing vwf's `audit-store` and deliberately beside `observability.md` rather than inside it |
-| `tools/<slug>/`               | **tool knowledge** — one entry per bootstrap tool or tools (`tool.yaml` names them), landed where a project links or a bundle names one; never listed in a bundle                                                                                                                                                                                                                                                                                                                                             |
-| `stacks/inventory.md`         | **generated** — every pack, bundle, tool entry and kind with counts; `mise run p:plugins:inventory`                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `stacks/inventory.md`         | **generated** — every pack, bundle and kind with counts; `mise run p:plugins:inventory`                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `stacks/readme.md`            | the narrative — which wave landed what, and why                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `agents/`                     | `stackgen-skill-reviewer`, the generator's gate                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
@@ -76,9 +75,16 @@ A **bundle** is a recorded composition — never a directory — of two lists:
 `tools:`, bootstrap tool names with no version (a language, its package
 manager, its gates), and `packs:`, knowledge packs as
 `<type>/<slug>@<version>` or `@generated` (a framework, a datastore instance, a
-cloud service). Tool knowledge is never listed: each `tools/<slug>/` entry
-whose `tool.yaml` names a tool a project links or the bundle names — and every
-entry naming none — lands beside it. Given a bundle a project pins, stackgen
+cloud service). stackgen lands only framework, cloud, datastore and stylesheet
+knowledge: the rules for a tool are bootstrap's tool skills, which bootstrap's
+sync writes into `.claude/skills/<skill>/`, and the template entry ends with a
+`## Tool conventions` section listing the path of each such
+`references/conventions.md` whose tool a project links or the bundle names —
+pointed to, never copied, and no lockfile entry. A plugin's `tools/` directory
+is refused by `p:plugins:check` rule 11. The web `ux-gate` skill is the
+`framework/web-ui` pack's, which the six web bundles — `html`, the four Astro
+bundles and `typescript-hono-refine` — list last in their `packs:`. Given a
+bundle a project pins, stackgen
 asks bootstrap for the tools and dispatches **per pack**:
 
 1. A pack ref a shipped **pack** covers is **copied verbatim** from `stacks/`.
@@ -218,7 +224,7 @@ owning**:
   and `config/_<name>/`, pack-private and never copied. A test task
   (`.config/mise/tasks/test/`) is refused as a bootstrap tool's part — the
   `test/golden` swiftui and compose shipped and android's `test/e2e` left the
-  packs for bootstrap. A tool-knowledge entry ships no `config/` tier at all.
+  packs for bootstrap.
   Everything a pack once shipped beyond that — subtasks, gate configs
   (`.config/swiftlint.yml`, …),
   `templates/` mise folders, pnpm's `.npmrc` and `npx` alias, fnox's `fnox.toml`
@@ -256,7 +262,7 @@ recommends `/vwf:setup`.
 
 - **A landed file cites nothing by plugin path.** Everything under `skills/`,
   `agents/`, `rules/`, `hooks/` and `config/`, plus a pack's `conventions.md`
-  and a bundle's body — and the same tiers of a `tools/` entry — is copied
+  and a bundle's body — is copied
   verbatim where **no plugin
   root resolves**, so `p:plugins:check` rule 13 refuses four forms in them: the
   literal `${CLAUDE_PLUGIN_ROOT}`, a bare `assets/…` path, a `../` climb leaving
@@ -280,11 +286,11 @@ recommends `/vwf:setup`.
   is refused like any unallowlisted path — with a CI workflow refused inside
   `.github/`; under `.config/`, only `p/_project/` tasks
   (`PACK_CONFIG_DOTCONFIG_ALLOWLIST`), which names no bootstrap tool, a test
-  task refused with its own message; no pack `templates/` tier; no `config/`
-  tier in a `tools/` entry; and that a retired key — `tool-config:`,
+  task refused with its own message; no pack `templates/` tier; no `tools/`
+  directory in the plugin; and that a retired key — `tool-config:`,
   `machine_env:`, `values:`, `conditional:`, `user_mcp_servers:`,
   `languages:`, `lsp_servers:`, `package_manager:`, `lockfile:`, `harness:` —
-  is refused outright in a `pack.yaml` or a `tool.yaml`. The rule
+  is refused outright in a `pack.yaml`. The rule
   in
   full is the `plugin-authoring` skill's `references/checks.md`. Rule 15 is
   retired, with the exclusion lists it compared. Rule 17 fails any `mise use`
@@ -327,28 +333,16 @@ recommends `/vwf:setup`.
   keeps that repo's own `.claude/stackgen/lock.yaml`, so two members pinning the
   same slug hold two independent materializations.
 
-## A script that is not a plugin hook
+## No hook script ships
 
-One hook script ships here as a **tool-knowledge payload**, copied into the
-target repo by a materialization rather than discovered from a
-`hooks/hooks.json`: the `tools/pnpm` entry's npm→pnpm/bun normalizer
-(`PreToolUse` on `Bash`,
-via `updatedInput`), which moved here from the retired `typescript` plugin with
-the package manager it rewrites for — a JS/TS rewrite is stack doctrine, and
-vwf's workflow doctrine stays language-agnostic; the one TypeScript module vwf
-ships is engine glue for the progress pane, not doctrine. The
-`capability-provider/fnox` pack's ciphertext guard was the second, and was
-deleted on 2026-10-07 with the encrypted mode it gated.
-
-It is still gated here, as payload rather than as a hook: rule 11 asserts the
-script's exec bit and its shebang; nothing lints the body. What no rule reads is
-the `hooks.yaml` beside it — `checkHookScripts`, the older rule, follows only a
-plugin's own `hooks/hooks.json`, so the event and matcher a payload hook is
-wired to are asserted by nothing in this repo.
-`mise run p:plugins:npm-normalize-test` covers the normalizer's behaviour: it
-table-tests the script through the **system sed** for both package managers,
-each table in a temp dir seeded with the lockfile that selects pnpm or bun. Hook
-scripts must stay portable to macOS BSD `sed` — no `\s`, no `\b`.
+stackgen ships no hook script. The npm→pnpm/bun normalizer (`PreToolUse` on
+`Bash`, via `updatedInput`) left with the `tools/pnpm` entry on 2026-12-22:
+bootstrap's Mac `claude` tool ships it at user level. A repo copy at
+`.claude/hooks/npm-normalize.sh` is stackgen's old payload, which
+`stackgen-sync`'s conversion offers to delete with its `settings.json` entry.
+The `capability-provider/fnox` pack's ciphertext guard was the other, deleted
+on 2026-10-07 with the encrypted mode it gated. Rule 11 still asserts the exec
+bit and a known shebang on any pack `hooks/*.sh`.
 
 ## Documentation
 
@@ -356,7 +350,7 @@ Any change to stackgen's behaviour must reconcile `readme.md`, `CLAUDE.md` and
 `site/src/content/docs/plugins/stackgen.md` in the **same commit** — the repo's
 hard rule. Delegate the sweep to `/vwf:docs-sync`. A behaviour change also bumps
 `version` in `plugin.json` (plain `X.Y.Z`) and regenerates the marketplace with
-`mise run p:plugins:marketplace`. A new pack, bundle, tool entry or kind
+`mise run p:plugins:marketplace`. A new pack, bundle or kind
 regenerates `stacks/inventory.md` with `mise run p:plugins:inventory` —
 never type a count into prose; `--check` in pre-commit and CI fails a stale
 inventory, and the generator throws on a `kind` that `assets/kinds.md` does not
