@@ -80,7 +80,7 @@
       "status": "green",
       "started": "2026-12-22T05:04:41.523Z",
       "ended": "2026-12-22T05:13:09.878Z",
-      "commit": "",
+      "commit": "da2fe87e",
       "rounds": 1
     },
     {
@@ -532,6 +532,16 @@
       "ruling": "framework/web-ui, the <type>/<slug> shape of every other row; the source stays pack/framework/web-ui@<version>.",
       "rejected": "pack/framework/web-ui",
       "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q3: The D16 commit order cannot pass the hooks (U2 and U3 each need the other). How do U2 and U3 land?",
+      "ruling": "One commit for U2 and U3 together; both units record its hash. U4 commits next, by itself.",
+      "rejected": "Stop the plan here; the planner rewrites D16",
+      "units": [
+        "U2",
         "U3"
       ]
     }

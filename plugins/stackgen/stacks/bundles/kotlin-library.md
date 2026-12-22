@@ -44,5 +44,6 @@ projects through a Maven repository, tagged with semantic versions.
   public API.
 
 The deep Kotlin doctrine — library API design, visibility, module layout,
-coroutines, testing, Gradle and the version catalog — lives in the `kotlin`
-and `gradle` packs' skills; this doc only fixes the stack choice.
+coroutines, testing, Gradle and the version catalog — lives in bootstrap's
+`kotlin` and `gradle` skills under `.claude/skills/`; this doc only fixes the
+stack choice.

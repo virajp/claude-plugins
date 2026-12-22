@@ -9,6 +9,7 @@ packs:
 - framework/astro@1.0.1
 - framework/react@generated
 - framework/effect@1.0.1
+- framework/web-ui@1.0.0
 platforms:
 - site
 ---

@@ -20,7 +20,7 @@ paths:
 The single entry point for the iOS-native side of a Flutter app. Each topic
 lives in its own reference file — **read the one matching your task**.
 
-The repo's mise skill, .claude/skills/mise/, lists every task.
+The bootstrap section of CLAUDE.md lists every task.
 
 | Doing | Read |
 | --- | --- |

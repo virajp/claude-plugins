@@ -36,12 +36,18 @@ repo's `.mcp.json`, and it never copies a declaration out of that file.
     ├── bundles/<slug>.md      # repo bundles, written by the menu's compose: verb
     ├── templates/<slug>.md    # template payloads: frontmatter (incl. the
     │                          #   tools: and packs: composition) + conventions body
+    │                          #   + a ## Tool conventions list of paths
     └── citations/<component-slug>.yaml  # per-component research sources with URLs + fetch dates
 ```
 
-A pack's files and a tool-knowledge entry's land in the same places: skills
-in `skills/`, a hook script in `hooks/`, its `conventions.md` folded into the
-template entry's body.
+A pack's files land in these places: skills in `skills/`, a hook script in
+`hooks/`, its `conventions.md` folded into the template entry's body. No
+tool knowledge lands: it is bootstrap's tool skills, which bootstrap's sync
+writes. The template entry's body ends with a `## Tool conventions` section
+listing the path of each bootstrap-synced
+`.claude/skills/<skill>/references/conventions.md` of a tool the project
+links or the bundle names — the paths only, never the text, and omitted when
+there is none (the stack-template skill's materializer).
 
 **Skills vs rules — one mechanism per content, never both.** Doctrine that
 needs references and judgment is a paths-scoped skill; a one-screen
@@ -65,7 +71,7 @@ stacks/<type>/<slug>/
 
 `config/.config/mise/tasks/p/_project/deploy.py` lands at
 `<repo>/.config/mise/tasks/p/<id>/deploy.py`, the same way `skills/` mirrors
-`.claude/skills/`. A tool-knowledge entry declares no `config/` tree.
+`.claude/skills/`.
 
 **What the tier covers is an allowlist**, and `p:plugins:check` rule 11
 refuses any other path — a test task among them: the test tasks are
@@ -166,10 +172,9 @@ plain reason rather than an oversight: no `cloud-provider` or
 theirs to compose. `cloud-service/workers-static-assets` is the first that
 does, and is what put them on it.
 
-**Precedent, and its limit.** The `pnpm` tool-knowledge entry already ships
-a hook script copied into a target repo, so stackgen already writes outside
-`.claude/`. This generalizes that from
-`hooks/` to a declared tree, for this reason: the alternative is that the one
+**Precedent, and its limit.** A pack may already ship a hook script copied
+into a target repo. This generalizes that from `hooks/` to a declared tree,
+for this reason: the alternative is that the one
 thing which writes a repo's config lives in a plugin that exists for no other
 reason.
 
@@ -242,10 +247,10 @@ entries:
     component: framework/gin # the component ref — <type>/<slug> (assets/taxonomy.md)
     source: generated # or pack/<type>/<slug>@<version>
     hash: <content hash — at landing>
-  - path: .claude/skills/typescript/SKILL.md
-    slug: ts-service
-    component: tool/typescript # a tool-knowledge entry — tools/<slug>/
-    source: tool/typescript@<version>
+  - path: .claude/skills/ux-gate/SKILL.md
+    slug: astro-ssg
+    component: framework/web-ui # a shipped pack — stacks/<type>/<slug>/
+    source: pack/framework/web-ui@<version>
     hash: <content hash — at landing>
   - path: .config/mise/tasks/p/web/deploy # a `config/` tier file — outside .claude/
     slug: cloudflare-workers-static
@@ -271,7 +276,8 @@ it when it updates a component to a version whose `conventions.md` has a
 **Lockfiles written earlier** may carry a top-level `mcp_servers` list of
 `.mcp.json` keys. Every verb ignores it, and `/vwf:setup`'s step 26 deletes it.
 They may also carry a `local_plugin` block and rows of the retired `language`,
-`package-manager`, `toolchain-gate`, `design-tool` and `addon` packs, of the
+`package-manager`, `toolchain-gate`, `design-tool` and `addon` packs, rows of
+stackgen's old tool knowledge (`tool/<slug>@<v>`), of the
 test task files the packs no longer ship, and a `bootstrap.plugins` block:
 `/stackgen:stackgen-sync` converts those once. The sample above shows none of
 these.

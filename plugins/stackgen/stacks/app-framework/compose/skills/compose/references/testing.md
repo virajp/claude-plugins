@@ -8,8 +8,8 @@ Three tiers, each in its own source set, each answering one question.
 | Goldens             | `src/test/`        | the JVM, under Robolectric       | does each screen look right, and pass the a11y checks |
 | Compose UI (E2E)    | `src/androidTest/` | a headless emulator, via Gradle Managed Devices | does the app work end to end |
 
-The test framework, assertions and coroutine testing are the `kotlin` skill's;
-this reference is what the app adds.
+The test framework, assertions and coroutine testing are bootstrap's `kotlin`
+skill's, under `.claude/skills/`; this reference is what the app adds.
 
 ## Unit tests
 
@@ -84,6 +84,6 @@ this reference is what the app adds.
 
 ## Coverage
 
-Coverage is the unit and golden tiers', measured by the coverage tool the
-`kotlin` skill names over `testDebugUnitTest`. Emulator tests are not counted;
-they exist for the paths only a device can exercise.
+Coverage is the unit and golden tiers', measured by the coverage tool
+bootstrap's `kotlin` skill names over `testDebugUnitTest`. Emulator tests are
+not counted; they exist for the paths only a device can exercise.

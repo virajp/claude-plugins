@@ -2,7 +2,7 @@
 name: ux-gate
 description: Render a web UI slice's changed screens and run an accessibility
   scan, returning findings in vwf's UX-gate vocabulary. Invoked by vwf's
-  UX-review stage for a project whose stack this entry owns — not a
+  UX-review stage for a web project of the framework/web-ui pack — not a
   general-purpose skill.
 disable-model-invocation: false
 model: sonnet
@@ -11,10 +11,10 @@ model: sonnet
 # ux-gate
 
 vwf's UX-review stage knows a UI slice must have its screens rendered and
-scanned. It does not know how. This skill is the how, for a web project built on
-this entry's stack.
+scanned. It does not know how. This skill is the how, for a web project of
+the `framework/web-ui` pack.
 
-The repo's mise skill, .claude/skills/mise/, lists every task.
+The bootstrap section of CLAUDE.md lists every task.
 
 > **`invocation` must stay `both`.** A `user` skill is removed from the model's
 > context entirely and cannot be invoked by vwf — and the failure is silent, not

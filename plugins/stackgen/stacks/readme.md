@@ -21,19 +21,13 @@ files a deploy pack owns; its test tasks are bootstrap's tool parts.
 bundle lists the bootstrap tools it needs under `tools:`, by name and with no
 version, and its knowledge packs under `packs:`, as
 `<type>/<slug>@<version>` refs that mix shipped packs with `@generated` ones
-researched on first fetch. Tool knowledge is never listed: it follows the
-tools. A component answers *what is TypeScript*; a bundle answers *what is a
-TypeScript service*, and the menu lists bundles only.
+researched on first fetch. A component answers *what is TypeScript*; a
+bundle answers *what is a TypeScript service*, and the menu lists bundles
+only.
 
-**Tool knowledge — `../tools/`.** One entry per former tool pack, keyed by the
-bootstrap tools its `tool.yaml` names: the languages (TypeScript, Kotlin,
-Swift, Markdown, Bash), the package managers (pnpm, Gradle, pub, SwiftPM, uv)
-and the gates meaningful for one toolchain (tsconfig, ESLint, ktlint, detekt,
-swift-format, SwiftLint, analysis_options, Ruff). An entry carries
-`conventions.md`, its skills and, for pnpm, a hook; it lands where a project
-links, or a bundle names, one of its tools, and an entry naming no tool lands
-in every repo.
+Tool knowledge is bootstrap's tool skills, which bootstrap syncs under a
+repo's `.claude/skills/` with the tools a bundle names.
 
 **The inventory is [`inventory.md`](inventory.md)** — generated from this tree
-and `../tools/` by `mise run p:plugins:inventory`, never
-typed by hand, and guarded by `--check` in pre-commit and CI.
+by `mise run p:plugins:inventory`, never typed by hand, and guarded by
+`--check` in pre-commit and CI.

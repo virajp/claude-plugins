@@ -1,8 +1,8 @@
 # Testing a hand-authored page tree
 
-The layer on top of the language pack's Vitest reference. That file owns the
-runner — config, `_testUtils/`, how suites are run. This one owns what a
-page tree adds, which is mostly one tool.
+The layer on top of bootstrap's `typescript` skill under `.claude/skills/`,
+which owns the runner — config, `_testUtils/`, how suites are run. This one
+owns what a page tree adds, which is mostly one tool.
 
 ## The `test` task is validation
 
@@ -49,14 +49,14 @@ matches the page's URL, or that the sitemap lists the page. Those are the
 checklist's, by review — the head reference says so, and this file does not
 pretend otherwise.
 
-## Rendering is the language pack's gate
+## Rendering is the web-ui pack's gate
 
 A page that validates can still render wrong, and rendering is not
-duplicated here: the language pack ships the `ux-gate` skill, which drives a
-real browser over a served page, takes the screenshots the harness expects
-of a `site`, and runs the accessibility scan. Point it at the dev server or
-at a served `dist/`; this component adds nothing to it and states no
-second rendering tool.
+duplicated here: the `framework/web-ui` pack ships the `ux-gate` skill, which
+drives a real browser over a served page, takes the screenshots the harness
+expects of a `site`, and runs the accessibility scan. Point it at the dev
+server or at a served `dist/`; this component adds nothing to it and states
+no second rendering tool.
 
 ## Scripts are tested as modules
 

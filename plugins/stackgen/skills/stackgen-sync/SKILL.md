@@ -2,10 +2,10 @@
 name: stackgen-sync
 description: Diff the repo's materialized entries — the .claude/ tree and
   the repo config files a component landed — against the
-  current knowledge packs and tool knowledge (and offer regeneration per
-  generated component), presenting the delta for consent — the explicit
-  re-sync that makes drift visible without ever overwriting silently. Also
-  converts, once, a lockfile written before tool knowledge. Run after
+  current knowledge packs (and offer regeneration per generated component),
+  presenting the delta for consent — the explicit re-sync that makes drift
+  visible without ever overwriting silently. Also converts, once, a lockfile
+  with rows of stackgen's old tool knowledge, now bootstrap's. Run after
   upgrading stackgen, or any time you want to see how far the repo's copies
   have drifted; /vwf:setup also invokes it, on consent, to convert old lock rows.
 disable-model-invocation: false
@@ -51,15 +51,26 @@ ever happens on the user's say-so.
    the tools stackgen asked bootstrap for — is inventoried here and diffed
    at step 2.
 
-   **The conversion, once.** A lockfile written before tool knowledge holds
-   rows of the retired kinds. Sync converts them before
-   anything else, with no consent line of its own — it lands nothing and
-   deletes nothing — and the report lists each change:
+   **The conversion, once.** An older lockfile holds rows of the retired
+   kinds, and rows of stackgen's tool knowledge, which bootstrap's tool
+   skills replaced. Sync converts the rows before anything else, with no
+   consent line of its own — it lands nothing and deletes nothing — and the
+   report lists each change:
 
-   - a row whose source is `pack/language/<slug>@<v>`,
+   - a row whose source is `tool/<slug>@<v>`, `pack/language/<slug>@<v>`,
      `pack/package-manager/<slug>@<v>` or `pack/toolchain-gate/<slug>@<v>`
-     becomes `tool/<slug>@1.0.0`, its component `tool/<slug>`, the file kept
-     and its hash unchanged;
+     is removed, the file kept for the consent line below — save a
+     template entry's own row, which the template-entry rule below
+     handles;
+   - the exception: a `.claude/skills/ux-gate/SKILL.md` row whose source is
+     `tool/typescript@<v>` or `pack/language/typescript@<v>`, when the row's
+     own slug pins one of the six web bundles — `html`, `astro-csr`,
+     `astro-hybrid`, `astro-ssg`, `astro-ssr`, `typescript-hono-refine` —
+     is re-pointed to the component `framework/web-ui` and the source
+     `pack/framework/web-ui@1.0.0`, the file kept and its hash unchanged;
+     step 2 then diffs it as any pack file. The row keeps its slug. Under
+     another slug it is removed as above. A `ux-gate` row of a compose,
+     swiftui or flutter pack is a pack row and is not touched;
    - a row whose source is `pack/design-tool/<tool>@<v>` is removed; its old
      `.claude/skills/design-import-*` files are left in place and reported,
      and are the repo's own from then on;
@@ -77,24 +88,55 @@ ever happens on the user's say-so.
    - a `local_plugin` block is removed: stackgen registers no LSP server, and
      nothing on the machine is touched.
 
+   **The template entry of a converted slug.** For each slug that had a
+   row the conversion removed, or whose template entry row's source is
+   `tool/<slug>@<v>`: when `.claude/stackgen/templates/<slug>.md` is
+   unchanged against its landing hash, sync writes it again from the
+   current bundle and packs, with the `## Tool conventions` list of the
+   materializer
+   (`${CLAUDE_PLUGIN_ROOT}/skills/stackgen-stack-template/references/materializer.md`),
+   and its row gets the component and source the materializer gives a
+   template entry — those of the bundle's first `packs:` ref — with the
+   new hash. An edited entry is reported and
+   left, file and row: the user re-pins it. An entry is never named for
+   delete.
+
+   **One consent line for the old tool files.** It names each template
+   entry sync will write again, and each file of a removed tool row that
+   is unchanged against its landing hash and carries no
+   `Synced from bootstrap` header in its first five lines. When
+   `.claude/hooks/npm-normalize.sh` is among those files, the line also
+   names the `PreToolUse` entry of `.claude/settings.json` whose command
+   names that path: the two are named and deleted only together. A repo
+   copy of that hook is always stackgen's: bootstrap ships its hook at user
+   level. On a yes, sync deletes the files, removes that settings entry and
+   writes the entries again, at step 5; on a no, the files stay as the
+   repo's own, and the entries and their rows stay as they are and are
+   reported. An edited file and a file with the bootstrap header always
+   stay and are never named. bootstrap 7.0.0's claude-tool migration
+   offers the same deletes: a file one of them already deleted is absent,
+   and the other does not name it. With nothing to name, there is no line.
+
    A lockfile with none of these rows has nothing to convert, and the report
-   says nothing of it. After the conversion, sync diffs knowledge packs and
-   tool knowledge by version, as below.
+   says nothing of it. After the conversion, sync diffs the knowledge packs
+   by version, as below.
 
 2. **Diff shipped components.** For each component, re-derive its
    landing set from the current pack
    (`${CLAUDE_PLUGIN_ROOT}/stacks/<type>/<slug>/`, per
-   `${CLAUDE_PLUGIN_ROOT}/assets/pack-format.md`), or, for a `tool/<slug>`
-   component, from the current tool-knowledge entry
-   (`${CLAUDE_PLUGIN_ROOT}/tools/<slug>/`), and classify each copied
+   `${CLAUDE_PLUGIN_ROOT}/assets/pack-format.md`), and classify each copied
    file by hash against the lockfile and the tree — three states, reported per
    file: **unchanged**, **pack moved** (the pack's version/content changed,
    the copy still matches its landing hash), **repo edited** (the copy no
    longer matches its landing hash — whether or not the pack also moved).
-   A pack or entry that no longer exists in this stackgen version is
-   reported, never deleted. A tool-knowledge entry the repo's tools now call
-   for and no lockfile row holds — a tool the repo linked since — is offered
-   as a new landing, by the materializer's tool-knowledge rule.
+   A pack that no longer exists in this stackgen version is reported,
+   never deleted.
+
+   **The tool conventions list.** For each template entry, derive its
+   `## Tool conventions` list again by the materializer's rule, from the
+   bootstrap-synced files in the tree now. A list that differs from the
+   entry's — a tool the project linked since, or a file bootstrap no
+   longer syncs — is a delta, shown and taken as a change to that entry.
 
    **The required MCP servers.** A component updated to a pack version whose
    `conventions.md` has a `## MCP servers` section gets its lines recorded in
@@ -192,11 +234,11 @@ ever happens on the user's say-so.
 
 5. **Apply and commit.** Write only what was selected, update the changed
    components' lockfile hashes and the `bootstrap:` block, with the conversion
-   of step 1, and commit as one commit via the repo's git workflow. A
-   consented bootstrap delta is sent first — steps 7 to 9 of the bootstrap
-   handoff — and the files its sync changes join the commit. The retired
-   records step 2 found are dropped here too, on every run — whatever was
-   selected, nothing included.
+   of step 1 and what its consent line took, and commit as one commit via
+   the repo's git workflow. A consented bootstrap delta is sent first —
+   steps 7 to 9 of the bootstrap handoff — and the files its sync changes
+   join the commit. The retired records step 2 found are dropped here too,
+   on every run — whatever was selected, nothing included.
 
 6. **Re-check the shape.** Once everything selected is written and
    committed — or nothing was selected — run the shape check `/vwf:setup`
@@ -214,8 +256,8 @@ ever happens on the user's say-so.
   the delta, save a retired record whose file is already gone (step 2) and the
   conversion (step 1), which the report names instead.
 - **The component is the grain.** A framework's major bump regenerates that
-  framework component alone; the language baseline beside it is untouched
-  unless its own pack moved.
+  framework component alone; the components beside it are untouched
+  unless their own pack moved.
 - **The lockfile is the boundary**, and it is the boundary **outside**
   `.claude/` too: a `.config/` file stackgen did not materialize is the
   repo's own and is never diffed, updated or removed, however exactly its

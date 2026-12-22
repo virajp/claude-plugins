@@ -4,16 +4,16 @@
 
 What this tree ships, rendered from the tree itself: every `<type>/<slug>/pack.yaml`
 under `stacks/`, every `bundles/<slug>.md` frontmatter, the kind headings in
-`../assets/kinds.md` and every `../tools/<slug>/tool.yaml`. The narrative is
-[`readme.md`](readme.md); the shape of a pack is `../assets/pack-format.md`.
+`../assets/kinds.md`. The narrative is [`readme.md`](readme.md); the shape
+of a pack is `../assets/pack-format.md`.
 
-**51 packs, 62 bundles, 9 kinds, 18 tool entries.**
+**52 packs, 62 bundles, 9 kinds.**
 
 ## Kinds
 
 | Kind | Packs | Bundles |
 | ---- | ----: | ------: |
-| `language-bundle` | 5 | 17 |
+| `language-bundle` | 6 | 17 |
 | `database` | 1 | 1 |
 | `cloud-provider` | 31 | 26 |
 | `workspace` | 0 | 3 |
@@ -75,6 +75,7 @@ under `stacks/`, every `bundles/<slug>.md` frontmatter, the kind headings in
 | `framework/cloudflare-agents` | Cloudflare Agents SDK | `language-bundle` | project | agent-sdk |  | 1.0.0 | The `agents` package as the shape of a stateful, addressable agent on Workers — an `Agent` class that compiles to a Durable Object, with state that survives hibernation, its own SQLite, scheduled work and live client connections, plus the client that talks to it. |
 | `framework/effect` | Effect-TS | `language-bundle` | project | meta-framework |  | 1.0.1 | Effect as the composition and error model for a TypeScript codebase — writing effects, running them, and testing them. |
 | `framework/html` | HTML | `language-bundle` | project | document |  | 1.0.1 | A hand-authored HTML5 page tree with plain CSS and ES-module JavaScript as the whole of a static site — no framework, no components, no content model; Vite serves it in development and builds it into `./dist`, with a copy-only build as the documented opt-out. It also carries the head doctrine every page states itself through — title, description, canonical, icons, sitemap and structured data, repeated per page since no layout owns them — and lands the one task that rasterizes the favicon set from the product's mark. |
+| `framework/web-ui` | Web UI gate | `language-bundle` | project | testing |  | 1.0.0 | Renders a web UI slice's changed screens and runs an accessibility scan for vwf's UX-review stage. |
 | `stylesheet/plain-css` | Plain CSS | `stylesheet` | stylesheet | plain |  | 1.0.0 | The design system's roles as CSS custom properties and hand-authored rules in cascade layers — no build step of its own, no generated classes, and nothing between the contract and the browser. |
 | `stylesheet/stylex` | StyleX | `stylesheet` | stylesheet | compile-time |  | 1.0.0 | Styles authored as typed objects in the component's own language and compiled to atomic CSS at build — the token mapping type-checked, the cascade replaced by explicit merge order, and nothing evaluated at runtime. |
 | `stylesheet/tailwindcss` | Tailwind CSS | `stylesheet` | stylesheet | utility |  | 1.0.0 | Utility classes generated from a token block — the design system's semantic roles declared once in CSS, and every style written at the call site as a class rather than in a stylesheet of its own. |
@@ -84,10 +85,10 @@ under `stacks/`, every `bundles/<slug>.md` frontmatter, the kind headings in
 | Bundle | Name | Kind | Axis | Tools | Packs |
 | ------ | ---- | ---- | ---- | ----- | ----- |
 | `android-library` | Android · library | `language-bundle` | project | `kotlin`, `android` | `framework/android@2.0.1` |
-| `astro-csr` | Astro (CSR) | `language-bundle` | project | `node`, `pnpm` | `framework/astro@1.0.1`, `framework/react@generated` |
-| `astro-hybrid` | Astro (Hybrid) | `language-bundle` | project | `node`, `pnpm` | `framework/astro@1.0.1`, `framework/react@generated`, `framework/effect@1.0.1` |
-| `astro-ssg` | Astro (SSG) | `language-bundle` | project | `node`, `pnpm` | `framework/astro@1.0.1`, `framework/react@generated` |
-| `astro-ssr` | Astro (SSR) | `language-bundle` | project | `node`, `pnpm` | `framework/astro@1.0.1`, `framework/react@generated`, `framework/effect@1.0.1` |
+| `astro-csr` | Astro (CSR) | `language-bundle` | project | `node`, `pnpm` | `framework/astro@1.0.1`, `framework/react@generated`, `framework/web-ui@1.0.0` |
+| `astro-hybrid` | Astro (Hybrid) | `language-bundle` | project | `node`, `pnpm` | `framework/astro@1.0.1`, `framework/react@generated`, `framework/effect@1.0.1`, `framework/web-ui@1.0.0` |
+| `astro-ssg` | Astro (SSG) | `language-bundle` | project | `node`, `pnpm` | `framework/astro@1.0.1`, `framework/react@generated`, `framework/web-ui@1.0.0` |
+| `astro-ssr` | Astro (SSR) | `language-bundle` | project | `node`, `pnpm` | `framework/astro@1.0.1`, `framework/react@generated`, `framework/effect@1.0.1`, `framework/web-ui@1.0.0` |
 | `audit-store-d1` | Audit store · Cloudflare D1 | `capability-provider` | backing |  | `capability-provider/audit-store-d1@1.0.0` |
 | `audit-store-postgres` | Audit store · PostgreSQL | `capability-provider` | backing |  | `capability-provider/audit-store-postgres@1.0.0` |
 | `bun` | bun · workspaces | `workspace` | repo | `bun` |  |
@@ -122,7 +123,7 @@ under `stacks/`, every `bundles/<slug>.md` frontmatter, the kind headings in
 | `gcp-firebase` | Google Cloud · Firebase | `cloud-provider` | backing |  | `cloud-provider/gcp@1.0.0`, `cloud-service/firestore@1.0.0`, `cloud-service/firebase-auth@1.0.0`, `cloud-service/firebase-storage@1.0.0`, `cloud-service/firebase-messaging@1.0.0` |
 | `gcp-gke` | Google Cloud · GKE Autopilot · Artifact Registry | `cloud-provider` | deploy |  | `cloud-provider/gcp@1.0.0`, `cloud-service/gke@1.0.1` |
 | `github-actions` | GitHub Actions | `ci-system` | cicd |  | `ci-system/github-actions@1.0.1` |
-| `html` | HTML | `language-bundle` | project | `node`, `pnpm` | `framework/html@1.0.1` |
+| `html` | HTML | `language-bundle` | project | `node`, `pnpm` | `framework/html@1.0.1`, `framework/web-ui@1.0.0` |
 | `kotlin-compose` | Kotlin · Compose | `app-framework` | project | `kotlin`, `android` | `framework/android@2.0.1`, `app-framework/compose@1.0.2` |
 | `kotlin-library` | Kotlin · library | `language-bundle` | project | `kotlin` |  |
 | `npm-package` | Package registry · npm | `deploy-target` | deploy |  | `deploy-target/npm-registry@generated` |
@@ -142,29 +143,6 @@ under `stacks/`, every `bundles/<slug>.md` frontmatter, the kind headings in
 | `typescript-effect-hono` | TypeScript · Hono · Effect | `language-bundle` | project | `node`, `pnpm` | `framework/effect@1.0.1`, `framework/hono@generated` |
 | `typescript-effect-temporal` | TypeScript · Temporal · Effect | `language-bundle` | project | `node`, `pnpm` | `framework/effect@1.0.1`, `framework/temporal@generated` |
 | `typescript-effect` | TypeScript · Effect | `language-bundle` | project | `node`, `pnpm` | `framework/effect@1.0.1` |
-| `typescript-hono-refine` | TypeScript · Hono + Effect · React + Refine | `language-bundle` | project | `node`, `pnpm` | `framework/hono@generated`, `framework/effect@1.0.1`, `framework/react@generated`, `framework/refine@generated` |
+| `typescript-hono-refine` | TypeScript · Hono + Effect · React + Refine | `language-bundle` | project | `node`, `pnpm` | `framework/hono@generated`, `framework/effect@1.0.1`, `framework/react@generated`, `framework/refine@generated`, `framework/web-ui@1.0.0` |
 | `typescript-parseargs-cli` | TypeScript · parseArgs CLI | `language-bundle` | project | `node`, `pnpm` |  |
 | `typescript-pulumi` | TypeScript · Pulumi | `language-bundle` | project | `node`, `pnpm` | `framework/pulumi@generated` |
-
-## Tool knowledge
-
-| Entry | Version | Tools |
-| ----- | ------- | ----- |
-| `analysis-options` | 1.0.0 | `flutter` |
-| `bash` | 1.0.0 | every repo |
-| `detekt` | 1.0.1 | `kotlin`, `android` |
-| `eslint` | 1.0.1 | `node`, `bun`, `linter` |
-| `gradle` | 1.0.1 | `kotlin`, `java`, `android` |
-| `kotlin` | 1.0.1 | `kotlin`, `android` |
-| `ktlint` | 1.0.1 | `kotlin`, `android` |
-| `markdown` | 1.0.0 | every repo |
-| `pnpm` | 1.0.0 | `pnpm` |
-| `pub` | 1.0.0 | `flutter` |
-| `ruff` | 1.0.1 | `python` |
-| `swift` | 1.0.1 | `swift` |
-| `swift-format` | 1.0.1 | `swift` |
-| `swiftlint` | 1.0.1 | `swift` |
-| `swiftpm` | 1.0.1 | `swift` |
-| `tsconfig` | 1.0.0 | `node`, `bun` |
-| `typescript` | 1.0.3 | `node`, `bun` |
-| `uv` | 1.0.0 | `python` |

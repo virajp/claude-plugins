@@ -95,7 +95,7 @@ built — the dev server will happily serve it, which is why the omission is
 found in production. The depth on this, and on the `404.html` page, is
 [`pages-and-navigation.md`](pages-and-navigation.md).
 
-## The seam with the language pack
+## The seam with bootstrap's `typescript` skill
 
 This component adds a directory of pages and a build; it changes none of
 the baseline's rules. A `.ts` file under `src/js/` is TypeScript and is held
@@ -112,5 +112,5 @@ dressed up as a derivation.
 
 Neighbours are named only through the capability vocabulary. This file does
 not decide the stylesheet approach, the deploy target or the CI system, and
-cross-framework integration judgment lives in the language pack's standards
-reference — never here.
+cross-framework integration judgment lives in bootstrap's `typescript` skill
+under `.claude/skills/` — never here.

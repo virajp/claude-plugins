@@ -19,7 +19,7 @@ paths:
 The app SDK, and the entry point for its Dart codebase. Read the reference
 matching your task — one, not all of them.
 
-The repo's mise skill, .claude/skills/mise/, lists every task.
+The bootstrap section of CLAUDE.md lists every task.
 
 | Doing | Read |
 | --- | --- |

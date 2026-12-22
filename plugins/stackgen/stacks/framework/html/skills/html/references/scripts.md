@@ -1,8 +1,8 @@
 # Scripts
 
-What a page may load, in what form, and what a script may import. The
-language pack's standards own how TypeScript is written; this owns the seam
-between a page and its behaviour.
+What a page may load, in what form, and what a script may import.
+Bootstrap's `typescript` skill owns how TypeScript is written; this owns the
+seam between a page and its behaviour.
 
 ## ES modules, and one tag per page
 

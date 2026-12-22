@@ -50,4 +50,5 @@ open, and committing it breaks every other machine. The SDK location is
   Migrations are tested against it; see [Room](integrations/room.md).
 - **`src/test/screenshots/`** — the goldens. Re-recorded deliberately, reviewed
   as PNG diffs; see [testing](testing.md).
-- **`gradle.lockfile`** — per the Gradle pack.
+- **`gradle.lockfile`** — per bootstrap's `gradle` skill under
+  `.claude/skills/`.

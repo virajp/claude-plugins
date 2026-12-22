@@ -12,7 +12,7 @@ model: sonnet
 vwf's UX-review stage knows a UI slice must have its screens rendered and
 scanned. It does not know how. This skill is the how, for a SwiftUI project.
 
-The repo's mise skill, .claude/skills/mise/, lists every task.
+The bootstrap section of CLAUDE.md lists every task.
 
 > **`invocation` must stay `both`.** A `user` skill is removed from the model's
 > context entirely and cannot be invoked by vwf — and the failure is silent, not
