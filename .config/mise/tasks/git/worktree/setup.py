@@ -40,11 +40,9 @@ run("git", "-C", root, "submodule", "update", "--init", "--recursive")
 
 run("mise", "run", "setup:mise")
 
-for task in helpers.own_tasks("setup:secrets"):
-  run("mise", "run", task)
+run("mise", "run", "setup:secrets")
 
-for task in helpers.own_tasks("setup:deps"):
-  run("mise", "run", task)
+run("mise", "run", "setup:deps")
 
 if helpers.has_own_task("setup:precommit"):
   run("mise", "run", "setup:precommit")
