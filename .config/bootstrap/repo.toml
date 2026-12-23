@@ -60,4 +60,4 @@ task = "p:site:release"
 type = "task"
 
 [migrations]
-keep = [ "M43-old-task-name", "M09-marked-position", "M09-vscode-d-block", "M58-script", "M71-trust", "M48-shell-task" ]
+keep = [ "M43-old-task-name", "M09-marked-position", "M09-vscode-d-block" ]
