@@ -161,7 +161,9 @@ mise	.config/mise/tasks/git/worktree/list.py
 mise	.config/mise/tasks/git/worktree/setup.py
 mise	.config/mise/tasks/setup/_default.py
 mise	.config/mise/tasks/setup/configs/_default.py
+mise	.config/mise/tasks/setup/deps/_default.py
 mise	.config/mise/tasks/setup/mise.py
+mise	.config/mise/tasks/setup/secrets/_default.py
 mise	.config/mise/tasks/test/_default.py
 mise	.config/mise/tasks/test/e2e/_default.py
 mise	.config/mise/tasks/test/golden/_default.py

@@ -6,9 +6,9 @@
 **Tasks**
 
 - Run a task with `mise run <task>`, and list the tasks with `mise tasks`.
-- The aggregate tasks are `setup`, `code`, `code:format`, `code:check`,
-  `code:lint`, `code:sec`, `code:precommit`, `test`, `test:e2e` and
-  `test:golden`.
+- The aggregate tasks are `setup`, `setup:deps`, `setup:secrets`, `code`,
+  `code:format`, `code:check`, `code:lint`, `code:sec`, `code:precommit`,
+  `test`, `test:e2e` and `test:golden`.
 - A part of an aggregate has a number prefix for its run order, for example
   `code:lint:NN-<name>` or `setup:deps:NN-<name>`.
 - To add a tool, run `bootstrap add tool <tool>`. Do not run a bare

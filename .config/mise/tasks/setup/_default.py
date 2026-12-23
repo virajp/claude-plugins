@@ -47,11 +47,9 @@ upgrade = ["--upgrade"] if os.environ.get("usage_upgrade") == "true" else []
 
 mise("run", "setup:mise", *upgrade)
 
-for task in helpers.own_tasks("setup:secrets"):
-  mise("run", task)
+mise("run", "setup:secrets")
 
-for task in helpers.own_tasks("setup:deps"):
-  mise("run", task, *upgrade)
+mise("run", "setup:deps", *upgrade)
 
 # Optional, and only in the root repository.
 if upgrade and helpers.has_own_task("setup:external:update"):
