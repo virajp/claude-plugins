@@ -143,7 +143,7 @@ the heading is what says which repo that is.
 Bootstrap step               run | not needed — green
 virajp-plugins tool          add | present | skipped — <warning>   (the base's alone)
 Old values file              delete .config/stackgen.yaml if the repository is green | none
-Uncommitted sync             if bootstrap leaves its sync uncommitted, commit it first
+Uncommitted sync             if bootstrap leaves its sync uncommitted, commit it first   (no line in a repo with no commit)
 Moves                  <n>
 Renames                <n>
 Creates                <n>
@@ -154,7 +154,8 @@ Close **each repo's section** with that repo's total, **counting only what would
 be applied** — `Kept` is outside it. Then close the document with one **product
 total**, the per-repo totals summed, so the user reads one number before the one
 consent. The conditional `Uncommitted sync` line is printed for every repo that
-takes the bootstrap step, and counts for nothing until it happens. A delete line
+takes the bootstrap step, save a repo with no commit, whose sync goes into its
+one first commit. It counts for nothing until it happens. A delete line
 under `Old values file` counts as one, so a green repo holding that file never
 totals zero, and so does an `add` under `virajp-plugins tool`.
 

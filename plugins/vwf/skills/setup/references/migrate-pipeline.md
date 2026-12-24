@@ -147,17 +147,17 @@ Four sources define it, and none of them is a history:
    with the member's flag. A `folder` member is a folder of the base repo's
    tree and has no `vwf-membership.yaml` to delete.
 
-   **Order and commits.** The base step's sets (steps 1-6) come first; then
-   each member commits the deletion of its `vwf-membership.yaml` through
-   `/vwf:git-workflow`; then the base makes its step commit — the spine's
-   approval-gate commit, after its validation and doctor steps — carrying
-   `vwf.yaml`, what bootstrap wrote, the sync's output and the new submodule
-   pointers. A failed `bootstrap` call stops that repo's step with
-   bootstrap's `errors` messages, and nothing of that repo's step is
-   committed. The step's questions come before the plan, and each repo is one
-   consent row of it, per [migration and consent](migration-and-consent.md):
-   a declined row writes nothing, the stamp stays at 26, and the next migrate
-   pass offers the step again.
+   **Order and commits.** The base step's sets (steps 1-6) come first; then each
+   member commits the deletion of its `vwf-membership.yaml` per
+   `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`; then the base makes its step
+   commit — the spine's approval-gate commit, after its validation and doctor
+   steps — carrying `vwf.yaml`, what bootstrap wrote, the sync's output and the
+   new submodule pointers. A failed `bootstrap` call stops that repo's step with
+   bootstrap's `errors` messages, and nothing of that repo's step is committed.
+   The step's questions come before the plan, and each repo is one consent row
+   of it, per [migration and consent](migration-and-consent.md): a declined row
+   writes nothing, the stamp stays at 26, and the next migrate pass offers the
+   step again.
 
    **`config_format` 27 → 28** slims the stack to a decision record and moves
    each project's folder to bootstrap, as the
@@ -228,22 +228,21 @@ Four sources define it, and none of them is a history:
    with the name checked and the value quoted per `## Passing values`, and
    `/vwf:doctor` reports the missing entry as `degraded` until then.
 
-   **Order and commits.** Each member's step runs and commits first, through
-   `/vwf:git-workflow`, carrying what bootstrap wrote and the sync's output;
-   then the base makes its step commit — the spine's approval-gate commit,
-   after its validation and doctor steps — carrying `vwf.yaml`, the registry,
-   what bootstrap wrote, the sync's output and the new submodule pointers.
-   The base's step 6 and its stamps run only after every member step
-   succeeds: a member step that fails stops the base step too, so the
-   registry keeps each `path` a re-run still needs. A member that is not on
-   this machine stops the migration: the report names the member to clone,
-   and the base stays at 27 until it is present. A failed `bootstrap` call
-   stops that repo's step with bootstrap's `errors` messages, and nothing of
-   that repo's step is committed. The step's questions come before the plan,
-   and each repo is one consent row of it, per
-   [migration and consent](migration-and-consent.md): a declined row writes
-   nothing, the stamp stays at 27, and the next migrate pass offers the step
-   again.
+   **Order and commits.** Each member's step runs and commits first, per
+   `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, carrying what bootstrap wrote
+   and the sync's output; then the base makes its step commit — the spine's
+   approval-gate commit, after its validation and doctor steps — carrying
+   `vwf.yaml`, the registry, what bootstrap wrote, the sync's output and the new
+   submodule pointers. The base's step 6 and its stamps run only after every
+   member step succeeds: a member step that fails stops the base step too, so
+   the registry keeps each `path` a re-run still needs. A member that is not on
+   this machine stops the migration: the report names the member to clone, and
+   the base stays at 27 until it is present. A failed `bootstrap` call stops
+   that repo's step with bootstrap's `errors` messages, and nothing of that
+   repo's step is committed. The step's questions come before the plan, and each
+   repo is one consent row of it, per
+   [migration and consent](migration-and-consent.md): a declined row writes nothing, the stamp
+   stays at 27, and the next migrate pass offers the step again.
 
    **`config_format` 28 → 29** retires the addon axis, as the
    [format lineage](format-lineage.md) row for 29 states. It runs once the

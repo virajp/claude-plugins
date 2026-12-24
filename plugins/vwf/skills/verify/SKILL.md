@@ -180,5 +180,7 @@ one `docs/memory/problems/` file (a release also as one
 `docs/memory/decisions/` file); each gap is already its own
 `docs/memory/gaps/` file from the routing above.
 
-If any doc was edited (deferred routings, release snapshots), commit via
-`/vwf:git-workflow`. Verify is otherwise read-only.
+If any doc was edited (deferred routings, release snapshots), commit per
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`: in the main checkout, ask the user
+for a worktree first, then declare the answer and the branch name. Verify is
+otherwise read-only.

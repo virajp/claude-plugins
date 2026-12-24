@@ -16,9 +16,9 @@ disable-model-invocation: false
 # doctor — Check the Repo Against Its Config
 
 `.config/vwf.yaml` declares what each project is built with. This checks the
-repo agrees. Everything here is a **read**, save the one dry-run full mode runs
-(below the table in §§3–8) — doctor reports and offers, it never edits without
-consent.
+repo agrees. Everything here is a **read**, save the dry-runs full mode runs
+(below the table in §§3–8, and the finished worktrees row of §5) — doctor
+reports and offers, it never edits without consent.
 
 Scope to the projects named in `$ARGUMENTS`; with no argument, check every
 project in the registry. An argument with only a preference counts as no
@@ -151,26 +151,27 @@ never as a finding, and never as a setup nudge, since setup has nothing left to
 do here. §§3–5 have no projects to scope to and are skipped, saying so; §§6–8
 run in full, as they always do.
 
-**Membership, both directions** (multi-repo only). The base lists its members
-in bootstrap's `repo.members` (`bootstrap config get repo.members --json`, each
+**Membership, both directions** (multi-repo only). The base lists its members in
+bootstrap's `repo.members` (`bootstrap config get repo.members --json`, each
 keyed by name with its `folder`, `type` and `url`), and each `submodule` or
 `sibling` member back-links to the base through its own `repo.home`
 (`bootstrap config get repo.home --json`, run in that member). A repo is a
 member when its `repo.home` has a value; with `null` it acts as a base. A
 `folder` member is a folder of the base's tree: its base is the git top level,
 and it has no `repo.home` to check. Report as **blocking** a `multi-repo`
-topology with no `repo.members` at all. Report as **drift** a listed
-`submodule` or `sibling` member whose own `repo.home` is `null` — a command
-run from the base works while the same command run inside the member reports an
-un-onboarded repo — with its fix: from the base repo, run `setup:configs` with
-the member's flag (`--<member>`). Report as **drift** too a
-`.config/vwf-membership.yaml` left in a member whose `repo.home` resolves —
-the format 26 back-link, which nothing reads any more; on consent, doctor
-deletes it and commits the deletion in that member through `/vwf:git-workflow`.
-A **missing `url`** on a member is blocking: the absent-member clone offer has
-nothing to clone from without it, and that only surfaces on the day someone
-needs the repo. `checks.mjs` implements these (its `membership` and
-`member-url` rows; *The checks script* below).
+topology with no `repo.members` at all. Report as **drift** a listed `submodule`
+or `sibling` member whose own `repo.home` is `null` — a command run from the
+base works while the same command run inside the member reports an un-onboarded
+repo — with its fix: from the base repo, run `setup:configs` with the member's
+flag (`--<member>`). Report as **drift** too a `.config/vwf-membership.yaml`
+left in a member whose `repo.home` resolves — the format 26 back-link, which
+nothing reads any more; on consent, doctor deletes it and commits the deletion
+in that member, per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`: ask the user
+for a worktree first, then declare the answer and the branch name. A **missing
+`url`** on a member is blocking: the absent-member clone offer has nothing to
+clone from without it, and that only surfaces on the day someone needs the repo.
+`checks.mjs` implements these (its `membership` and `member-url` rows; *The
+checks script* below).
 
 **Presence is not a finding.** Detect which members are cloned here and say so
 plainly in the report, but never as drift: a twenty-repo product with three
@@ -244,7 +245,7 @@ optional, and no reference restates a rule that lives above.
 
 | Sections                                                   | Reference                                                 | Covers                                                                                            |
 | ------------------------------------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| **3–5** — languages, manifests, repo tooling               | [Stack checks](references/stack-checks.md)                | the LSP servers through `code:lsp:check`, the toolchain per linked language tool, each bundle tool selected and linked, a project no language tool links, a registry project with no bootstrap folder entry, framework/dependency drift per manifest, the six stack axes, a lockfile row of a retired pack kind, the Declared MCP servers check (each lockfile's `required_mcp_servers` against `claude mcp list`, drift only, never blocking), a declared backing capability with no provider, the `iac` own-repo rule, `mise`, `repo.stack`, each package-manager tool's lockfile at the repo root, the recommended forge CLI, the vwf plugin at any scope (`claude plugin list --json`, blocking when installed at no scope) and the base's `virajp-plugins` tool (`bootstrap describe --json`, drift when missing; a note when the catalog lacks it), and the repo shape against its baseline, evaluated **per repo** — the adapter lockfile's pack and tool versions, the registry ids behind the task groups, the bootstrap contract check (blocking when it fails), whether the repo is shaped by the contract's shaped test (blocking when it refuses), `bootstrap check --json` and `bootstrap sync --json --dry-run` showing a finding or a change as drift (stated below this table), every pack-copied file's content against the hash the lockfile recorded — a mismatch re-tested with every marked position spliced out before it counts — and the forge state — the default branch, each core branch's protection, a stray `develop` in a one-branch repo, the base's backlog project — read from the forge when its CLI answers for the origin host and noted as not checked otherwise. **Blocking findings live here** |
+| **3–5** — languages, manifests, repo tooling               | [Stack checks](references/stack-checks.md)                | the LSP servers through `code:lsp:check`, the toolchain per linked language tool, each bundle tool selected and linked, a project no language tool links, a registry project with no bootstrap folder entry, framework/dependency drift per manifest, the six stack axes, a lockfile row of a retired pack kind, the Declared MCP servers check (each lockfile's `required_mcp_servers` against `claude mcp list`, drift only, never blocking), a declared backing capability with no provider, the `iac` own-repo rule, `mise`, `repo.stack`, each package-manager tool's lockfile at the repo root, the recommended forge CLI, the finished worktrees (`git:worktree:clean` with `--dry-run`, information only), the vwf plugin at any scope (`claude plugin list --json`, blocking when installed at no scope) and the base's `virajp-plugins` tool (`bootstrap describe --json`, drift when missing; a note when the catalog lacks it), and the repo shape against its baseline, evaluated **per repo** — the adapter lockfile's pack and tool versions, the registry ids behind the task groups, the bootstrap contract check (blocking when it fails), whether the repo is shaped by the contract's shaped test (blocking when it refuses), `bootstrap check --json` and `bootstrap sync --json --dry-run` showing a finding or a change as drift (stated below this table), every pack-copied file's content against the hash the lockfile recorded — a mismatch re-tested with every marked position spliced out before it counts — and the forge state — the default branch, each core branch's protection, a stray `develop` in a one-branch repo, the base's backlog project — read from the forge when its CLI answers for the origin host and noted as not checked otherwise. **Blocking findings live here** |
 | **6–7** — harness & health, memory                         | [Harness & memory](references/harness-and-memory.md)      | Each required capability's task and health paths; the `docs/memory/` store's handoff ignore line |
 | **8** — leftovers                                          | below                                                     | Files, keys and folders of retired tools — drift, never blocking |
 
@@ -344,7 +345,8 @@ stands), **degraded**
 (something optional is absent and a fallback is carrying the work, or the run
 simply costs more — a forge CLI that is absent, unauthenticated or without the
 `project` scope, which leaves `/vwf:backlog` unreadable and predicate (g) of
-the repo-shape check unread (§5)
+the repo-shape check unread (§5), or a base repo with no `git:worktree:clean`
+task (§5)
 — **or** a decision the user has not yet made or has declined on the record: an
 axis reading `unresolved`, whose dependent checks report
 `not checked — no stack resolved` (§§3–5), a project no language tool links or

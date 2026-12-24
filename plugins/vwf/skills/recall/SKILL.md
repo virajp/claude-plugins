@@ -115,8 +115,9 @@ don't silently proceed as if the work vanished — resolve by the branch:
 
 - **Branch merged** into the destination → the work landed; resume from the
   **main checkout**.
-- **Branch still exists, un-merged** → recreate the worktree for it via
-  `/vwf:git-workflow`, then continue there.
+- **Branch still exists, un-merged** → make its worktree again per *Isolate* of
+  `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, with no `--from`, because the
+  branch exists. Then continue there.
 - **Neither** (branch absent, nothing merged) → say so and stop; the work can't
   be located.
 

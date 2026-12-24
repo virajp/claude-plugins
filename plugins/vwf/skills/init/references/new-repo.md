@@ -22,18 +22,19 @@ in each repo that takes it, the base first, then each member.
 Both modes run the existing pipeline's *Missing files* pass, inside the same one
 plan, over `init`'s own hygiene assets: its rows sit in that repo's section of the
 plan beside this pipeline's. The conditional line of SKILL.md's one plan, **if
-bootstrap leaves its sync uncommitted, commit it first**, is in every such
-section.
+bootstrap leaves its sync uncommitted, commit it first**, save in a repo with no
+commit (*The commit step*), is in every such section.
 
 ## 1 — The repository itself
 
 "The repository" is the repo this pass is running in — the base on the base's
 pass, that member on a member's.
 
-Where there is none, run a plain `git init` and stop there. No branch of `init`'s
-naming, no commit, no remote. `bootstrap migrate` needs this repository and
-makes no commit: the commit step below makes the first commit, through
-`/vwf:git-workflow`, on the branch `git init` made.
+Where there is none, run a plain `git init` and stop there. No branch of
+`init`'s naming, no commit, no remote. `bootstrap migrate` needs this repository
+and makes no commit: the commit step below makes the first commit, per
+the exception in *Never* of `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`: in
+place, with no worktree, on the branch `git init` made.
 
 Where a repository already exists, leave it alone here.
 
@@ -271,12 +272,14 @@ for their answers and are placed here.
 
 ## 8 — The commit step
 
-**`init` commits nothing itself.** bootstrap's hook refuses a commit on a
-protected core branch, so `init` could not commit first in any case: it lands
-through `/vwf:git-workflow`, which makes each commit after it isolates the work
-and owns branches, protected core branches, the landing, conflicts, failures
-and reruns. This section writes no branch, merge task, hook bypass or conflict
-rule of its own; every one of those is that skill's.
+**The git rules make the commits.** bootstrap's hook refuses a commit on a
+protected core branch, so `init` lands per
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, which makes each commit after it
+isolates the work — save the first commit of a repo that has none, below — and
+owns branches, protected core branches, the landing, conflicts, failures and
+reruns. This section writes no branch, merge task, hook bypass or conflict rule
+of its own; every one of those is in that file. Its one word of its own is the
+*commit* answer below: no push.
 
 **What bootstrap left, per repo.** Immediately after the bootstrap step, before
 `init` writes anything, read `git status --porcelain` in each repo the gate let
@@ -286,10 +289,13 @@ not run there — and those paths, resolved member paths aside, are that repo's
 first commit. Then everything `init` wrote or deleted in that repo after that
 read is its second: the hygiene files, the `.config/vwf.yaml` stub or
 `kept_files` entry, the `.config/stackgen.yaml` deletion, and the readme rename
-with its caller rewrites.
+with its caller rewrites. A repo with no commit makes one commit of both, below.
 
-**The hand-over.** In each repo, **members before the base**, invoke
-`/vwf:git-workflow`, declaring per that skill's *Caller Preferences*:
+**The hand-over.** Before the first one, ask the user for the worktree: one
+question that covers each repo with something to land, save a repo with no
+commit, below. Then in each such repo, **members before the base**, do the git
+work per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, declaring the answer and
+the branch name per *Declared preferences*, and with them:
 
 1. the commits to make, in order, each with its paths and its message:
 
@@ -301,21 +307,40 @@ with its caller rewrites.
    The first only where bootstrap left a sync. The second only where `init` has
    something of its own there, the gitlinks below included. Hand the two as paths,
    never as a staged index: a path staged early rides the first commit, which is
-   why the readme rename is a `git mv` that skill makes while it stages the second;
-2. the consent's answer, as the post-commit action of that skill's
-   *Step 4 — Post-Commit Action*: **commit** means commit only, with no push;
-   **commit and push** means land and push.
+   why the readme rename is a `git mv` made while the second is staged;
+2. the consent's answer, as what follows the commits. **Commit** declares
+   *commit only*, and as the user's own word **no push of a commit**, also
+   under the `pr` landing. There `git:worktree:create` pushes the new branch
+   when it makes it, so the branch can be on `origin` without these commits:
+   say so in the report. **Commit and push** declares *land and clean without a
+   question*, which lands and pushes.
+
+**A repo with no commit.** Where `git rev-parse -q --verify HEAD` fails, no
+worktree can be cut. That repo is left out of the worktree question. It makes
+**one first commit** of bootstrap's sync and `init`'s own files together, with the
+message `ops: shape the repo with its hygiene files`, in place, on the branch
+`git init` made: the one exception that *Never* of
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` names. The `no-commit-to-branch`
+hook would refuse it, so for this one commit alone `init` skips that one hook:
+`SKIP=no-commit-to-branch mise x -- git commit`. Every other hook still runs.
+When one of them refuses the commit, `init` stops that repo and reports the
+hook's output; it never passes `--no-verify`.
+
+After **commit**, nothing is pushed. After **commit and push**, where `origin`
+exists, push that branch with `git push --set-upstream origin <branch>`, never a
+force push; with no `origin`, report `not pushed: no remote`.
 
 A repo with neither commit has **nothing to land** and gets no hand-over. There
 is no commit spanning two repos, because there is no such thing.
 
-**The base's gitlinks.** Its second commit stages `init`'s own files **plus** the
-gitlinks those member commits moved, and these are the one thing `init` hands over
-that it did not write: a superproject records which commit of each member it is
-pinned to, and leaving the moved pointers out would leave the base half-committed
-— a report saying the product is shaped over a tree that still says it is not.
-Because the members go first, the base commits with each member at the commit this
-run just gave it. The report keeps the `Gitlinks staged` line.
+**The base's gitlinks.** Its second commit — its one first commit, where the base
+had none — stages `init`'s own files **plus** the gitlinks those member commits
+moved, and these are the one thing `init` hands over that it did not write: a
+superproject records which commit of each member it is pinned to, and leaving the
+moved pointers out would leave the base half-committed — a report
+saying the product is shaped over a tree that still says it is not. Because the
+members go first, the base commits with each member at the commit this run just
+gave it. The report keeps the `Gitlinks staged` line.
 
 **Where each repo stands, before any of it.** In each resolved repo that has
 commits, `git symbolic-ref -q HEAD` names the branch checked out. A repo that
@@ -329,9 +354,9 @@ row's wording are [existing repo](existing-repo.md)'s. A member that was absent
 and whose clone was declined never ran the pipeline: it is **skipped** here, and
 its line says that rather than printing it as a repo that committed nothing.
 
-**What `/vwf:git-workflow` does not land.** A repo it refuses, or that stops on a
-failure or a conflict, is reported with that skill's reason and is `pending` on
-its `Forge` line. `init` does not retry it, and it continues with the next repo.
+**What does not land.** A repo whose landing is refused, or stops on a failure
+or a conflict, is reported with its reason and is `pending` on its `Forge` line.
+`init` does not retry it, and it continues with the next repo.
 
 ## 9 — The forge pass
 
@@ -342,16 +367,17 @@ project**. Everything else the forge holds — who may push, who reviews,
 required checks, the repo's description, its visibility — is nobody's here.
 The pass never creates a remote and never pushes.
 
-**Eligibility.** A repo takes the pass where `/vwf:git-workflow` landed it with a
-push this run — `direct-merge` or `direct-commit` pushed the core branch, or
-`pr` opened the pull request — or where it had **nothing to land** and its core
-branches already exist on
-`origin`. Any other repo — the answer was **commit**, it has no remote, that skill
-did not land it, or the bootstrap step stopped it — is listed as `pending` on its
-`Forge` line with that reason, and nothing is set for it: a default branch on a
-forge that does not have the branch yet is a setting the next push has to undo.
-When the stopped repo is the base, the pass does not run at all, and a run with no
-eligible repo skips the whole step in one line.
+**Eligibility.** A repo takes the pass where its landing pushed this run —
+`direct-merge` or `direct-commit` pushed the core branch, `pr` opened the pull
+request, or the first commit of a repo that had none was pushed on its
+integration branch — or where it had **nothing to land** and its core branches
+already exist on `origin`. Any other repo — the answer was **commit**, it has no
+remote, its landing failed, its first commit was pushed on a branch that is not
+its integration branch, or the bootstrap step stopped it — is listed as
+`pending` on its `Forge` line with that reason, and nothing is set for it: a
+default branch on a forge that does not have the branch yet is a setting the next
+push has to undo. When the stopped repo is the base, the pass does
+not run at all, and a run with no eligible repo skips the whole step in one line.
 
 **The precondition, per repo**, is the same shape the backlog skill's is
 (`${CLAUDE_PLUGIN_ROOT}/skills/backlog/references/github.md` §Precondition),
@@ -398,13 +424,15 @@ built from these reads, in this order:
 - **The core branches**, per repo, from
   `bootstrap config get repo.core_branches --json`, the value being the
   envelope's `data.value`: `develop` and `main`, or one of them.
-- **The default branch.** One row per repo: its **integration branch** —
-  `develop` where `develop` is a core branch, else `main`. With two core
-  branches work flows into `develop` and from there into `main`; with one, each
-  feature lands on it. A forge opens pull requests, shows a landing page and
-  clones against its default, and the integration branch is where that traffic
-  belongs. Nothing in the tree records the setting: the forge is the record,
-  and doctor's Forge state predicate reads it back from there.
+- **The default branch.** One row per repo: its **integration branch**, per *The
+  integration branch* of `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`:
+  `repo.default_branch` where it has a value, else `develop` where `develop` is
+  a core branch, else `main`. With two core branches work flows into `develop`
+  and from there into `main`; with one, each feature lands on it. A forge opens
+  pull requests, shows a landing page and clones against its default, and the
+  integration branch is where that traffic belongs. Nothing in the tree records
+  the setting: the forge is the record, and doctor's Forge state predicate reads
+  it back from there.
 - **The protection, each core branch, always**: no force-push and no deletion.
   Then **per branch, from that branch's own landing** —
   `bootstrap config get repo.branches.<b>.landing --json`, the value being the
@@ -521,12 +549,12 @@ repo's report carries whatever the borrowed pass did on the same lines the
 existing pipeline prints them on.
 
 The git section is **one line per repo**, in the order the repos ran — the members,
-then the base: the commits, what `/vwf:git-workflow` did, or its reason where it
+then the base: the commits, what the landing did, or the reason where the repo
 did not land, and what the forge pass set. A member refused for standing detached
 takes its *Deferred* line instead, naming the branch to check out. A repo the
 bootstrap step stopped is named with its reason and, where it left files
 uncommitted, the `git status --short` and the remedy SKILL.md gives. A repo that
 kept `.config/stackgen.yaml` because it did not read green is named with the
 reason, drift or drift unknown. Then one `Gitlinks staged <n>` line for the base,
-counting the member pointers its second commit carried, which reads `none` in a
+counting the member pointers the base's commit carried, which reads `none` in a
 product with no members, and one `Backlog project` line, the base's alone.

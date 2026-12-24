@@ -212,8 +212,10 @@ to `docs/memory/gaps/`, incidents to `docs/memory/problems/`, readings and
 routing decisions — a shape change's among them — to `docs/memory/decisions/`.
 The doc edits from step 2 stay the contract-level record.
 
-Commit any doc edits via `/vwf:git-workflow` (a bare `docs:` message). If the
-user accepted a fixing command, hand off to it now.
+Commit any doc edits per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` (a bare
+`docs:` message). In the main checkout, ask the user for a worktree first, then
+declare the answer and the branch name. If the user accepted a fixing command,
+hand off to it now.
 
 ## Metric readings appendix (product.md)
 

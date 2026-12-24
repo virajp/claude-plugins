@@ -72,8 +72,8 @@ request:
 - The repo's commit convention: `.config/git-conventional-commits.yaml` where
   the repo has one, else whatever its commit-message gate reads. Every unit
   file's `## Commit` line then carries a type, and a scope, that gate accepts. A
-  repo with no convention file takes git-workflow's common types: `feat`, `fix`,
-  `perf`, `refactor`, `revert`, `test`, `ops`, `docs`, `merge`, `wip`.
+  repo with no convention file takes these types: `feat`, `fix`, `perf`,
+  `refactor`, `revert`, `test`, `ops`, `docs`, `merge` and `wip`.
 - When the request retires or renames a name, the name itself, grepped across
   every tree the repo has: `.claude/`, `installer/`, `site/src/content/docs/`,
   `plugins/`, the root docs. Every hit is a passage the change falsifies, and

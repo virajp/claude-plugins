@@ -89,5 +89,6 @@ design with no contract:
 
 ## 5. Record the pin
 
-When a pin changed, write it to `.config/vwf.yaml` and commit through
-`/vwf:git-workflow`: `docs: design <flow>`. No pin changed → no commit.
+When a pin changed, write it to `.config/vwf.yaml` and commit per
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, as the *Output* of `SKILL.md` says:
+`docs: design <flow>`. No pin changed → no commit.

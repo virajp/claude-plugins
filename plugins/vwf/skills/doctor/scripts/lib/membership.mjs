@@ -73,7 +73,7 @@ export function membershipRows({ base, topology, members }) {
           null,
           name,
           `member ${name} still carries .config/vwf-membership.yaml, which nothing reads since its repo.home resolves`,
-          "on consent, doctor deletes it and commits the deletion in the member through /vwf:git-workflow",
+          "on consent, doctor deletes it and commits the deletion in the member",
         ),
       );
     }
