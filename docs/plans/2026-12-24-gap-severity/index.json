@@ -1,0 +1,624 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "Gap categories, review rounds and accepted gaps",
+  "requires": [
+    "docs/plans/2026-12-24-git-workflow-to-bootstrap"
+  ],
+  "source": [
+    "B110"
+  ],
+  "backlog": [
+    "B110"
+  ],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-25 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all",
+      "mise x -- mise run p:plugins:check",
+      "mise x -- pnpm vitest run"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "mise x -- pnpm vitest run",
+      "claude plugin test plugins/vwf"
+    ],
+    "keeps": []
+  },
+  "after_landing": [],
+  "release_levels": [
+    {
+      "id": "vwf",
+      "level": "NONE",
+      "reason": "The last plan of the four records the level (D29)."
+    },
+    {
+      "id": "stackgen",
+      "level": "NONE",
+      "reason": "The last plan of the four records the level (D29)."
+    },
+    {
+      "id": "installer",
+      "level": "NONE",
+      "reason": "No installer file changes."
+    },
+    {
+      "id": "site",
+      "level": "NONE",
+      "reason": "The manual changes in the last plan of the four."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The gap format, the scripts and the shared rules",
+      "wave": 1,
+      "file": "01-gap-format.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/assets/gap-severity.md",
+        "plugins/vwf/assets/templates/plan-folder.md",
+        "plugins/vwf/skills/plan-management/scripts/plan.mjs",
+        "plugins/vwf/skills/plan-management/scripts/lib/schema.mjs",
+        "plugins/vwf/skills/execute/scripts/log.mjs",
+        "plugins/vwf/skills/execute/references/action-log.md",
+        "scripts/src/plan-script.test.ts",
+        "scripts/src/execute-log.test.ts",
+        "scripts/src/fixtures/plan-script/**"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "The review loops of a run",
+      "wave": 1,
+      "file": "02-review-loops.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/agents/execute-acceptance-verifier.md",
+        "plugins/vwf/agents/execute-code-reviewer.md",
+        "plugins/vwf/agents/execute-coder.md",
+        "plugins/vwf/agents/execute-engine.md",
+        "plugins/vwf/agents/execute-runner.md",
+        "plugins/vwf/agents/execute-security-reviewer.md",
+        "plugins/vwf/agents/execute-ux-reviewer.md",
+        "plugins/vwf/assets/execute-stages.md",
+        "plugins/vwf/assets/vwf-config.md",
+        "plugins/vwf/skills/execute/SKILL.md",
+        "plugins/vwf/skills/execute/references/acceptance-and-ux.md",
+        "plugins/vwf/skills/execute/references/blocking.md",
+        "plugins/vwf/skills/execute/references/code-unit.md",
+        "plugins/vwf/skills/execute/references/edit-unit.md",
+        "plugins/vwf/skills/execute/references/final-report.md",
+        "plugins/vwf/skills/execute/references/land.md",
+        "plugins/vwf/skills/execute/references/pause.md",
+        "plugins/vwf/skills/execute/references/plan-files.md",
+        "plugins/vwf/skills/execute/references/preflight.md",
+        "plugins/vwf/skills/execute/references/questions.md",
+        "plugins/vwf/skills/execute/references/reconcile.md",
+        "plugins/vwf/skills/execute/references/review-unit.md",
+        "plugins/vwf/skills/execute/references/rules.md",
+        "plugins/vwf/skills/execute/references/setup.md",
+        "plugins/vwf/skills/execute/references/update.md",
+        "plugins/vwf/skills/execute/references/waves.md",
+        "plugins/vwf/skills/execute/workflows/**",
+        "plugins/stackgen/skills/stackgen-stack-template/references/generator.md",
+        "scripts/src/fixtures/plan-queue/yaml/vwf.yaml"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "The planners and the rulings review",
+      "wave": 1,
+      "file": "03-planners.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/agents/plan-rulings-reviewer.md",
+        "plugins/vwf/assets/plan-interview.md",
+        "plugins/vwf/skills/change-plan/**",
+        "plugins/vwf/skills/plan/**"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "The archive, the plan index and the memory rule",
+      "wave": 1,
+      "file": "04-archive-and-memory.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/assets/memory.md",
+        "plugins/vwf/skills/plan-management/SKILL.md",
+        "plugins/vwf/skills/plan-management/references/plan-index.md",
+        "plugins/vwf/skills/recall/SKILL.md",
+        "plugins/vwf/skills/verify/SKILL.md",
+        "plugins/vwf/skills/blueprint/SKILL.md",
+        "plugins/vwf/skills/feedback/SKILL.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "Review: the scripts",
+      "wave": 2,
+      "file": "05-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U6",
+      "title": "The list of owed documents",
+      "wave": 3,
+      "file": "06-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/plans/2026-12-24-gap-severity/docs-owed.md",
+        "docs/memory/decisions/2026-12-24-gap-severity.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U7",
+      "title": "Gates",
+      "wave": 4,
+      "file": "07-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/stackgen/stacks/inventory.md"
+      ],
+      "depends_on": [
+        "U6"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "plugins/vwf/assets/gap-severity.md",
+      "why": "U2, U3 and U4 cite its headings, which 01-gap-format.md fixes",
+      "owner": "U1"
+    },
+    {
+      "id": "S2",
+      "file": "plugins/vwf/skills/execute/references/action-log.md",
+      "why": "it is in the execute skill, but it documents the script of U1",
+      "owner": "U1"
+    },
+    {
+      "id": "S3",
+      "file": "CLAUDE.md, readme.md, .claude/docs/**, .claude/skills/vwf-plugin/**, site/src/content/docs/**",
+      "why": "each unit changes a behaviour that these docs describe; nobody edits them in this plan (D28), and U6 lists them",
+      "owner": "U6"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "The categories of a gap",
+      "ruling": "Four: critical, high, medium, small. critical: data loss, a security hole, or the plan does not reach its goal. high: wrong behaviour in normal use, or a ruling that is not obeyed. medium: wrong behaviour in an edge case, or a document that misleads. small: no wrong behaviour, only wording, names or style. When two fit, the higher one holds. The word low of an engine or of an older report reads as small. A blocking gap is an open gap that is critical, high or medium. The one text of these rules is plugins/vwf/assets/gap-severity.md.",
+      "rejected": "The words critical, high, medium, low of the security reviewer (the user named small).",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "When a review loop ends",
+      "ruling": "Rounds continue until the last round leaves no blocking gap, and no security or [breaking-api] gap of any category. There is no round cap. This replaces the two rounds of the wave review, the four rounds of the review row, of the acceptance and UX stages and of the rulings review, and the closing pass. The convergence guard stays only as the test for a stalled round (D3).",
+      "rejected": "A round cap: it ends a loop with a large gap still open.",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "What a loop does when it does not converge",
+      "ruling": "It tries a few times with fresh agents, then asks. A round is stalled when its number of blocking gaps is not smaller than in the round before, or when a gap that an earlier round resolved is back. A security or [breaking-api] gap of any category counts as blocking in this test. After a stalled round, the next fix is a fresh attempt: a new agent that gets the unit file, its owned paths and the open finding lines, reads the current files, and gets no text of an earlier attempt, no earlier report and no message history. When three fresh attempts of one loop have each ended in a stalled round, consecutive or not, the run asks the user about each gap still blocking, one at a time: fix it in a direction the user gives, or accept it. A fix answer runs one fix by a fresh agent with that direction, and each later prompt for that gap holds the direction, because it is a ruling and not stale context. It sets the count of attempts to zero, and the rounds continue. A round that makes progress does not reset the count, and the fix after it is a normal one. A resume starts each loop with a count of zero. In a teams wave, a normal fix goes to the live agent that made the last fix of that unit. Where the executor starts a new agent for each fix today, it still does. There, the prompt of a normal fix can hold earlier reports, and the prompt of a fresh attempt cannot. The number k in the name of a fresh agent only goes up in a run. The contract review and the re-run of a row that it causes have one count between them. The user: try it a few times before asking, and make sure that the attempts are fresh without stale context.",
+      "rejected": "Ask at the first stalled round; never stop.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "Security and breaking-API gaps of category small",
+      "ruling": "They are always fixed: the loop continues while one is open, whatever its category. Only the user can accept one, and only as the answer to the question of D3. When no one can answer, the open entry is at least high, so the run does not land, and its resume asks the question. The text of such an entry holds the mark [security] or [breaking-api], after a QUESTION prefix when there is one. The accept verb and the archive refuse an open entry with a mark, and name that resume.",
+      "rejected": "The same rule as for other gaps.",
+      "units": [
+        "U1",
+        "U2",
+        "U4"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "What happens to small gaps",
+      "ruling": "A round that has a blocking gap to fix also fixes its small gaps, in the same dispatch. When a round has only small gaps, the loop ends and no fix is made. Each small gap that is left becomes one open entry of the folder's gaps list. Its log event has the class GAP. A finding that is already an open entry, by file and rule, makes no second entry, and the entry closes when a later round answers RESOLVED for it. A small gap never asks the user a question during a run.",
+      "rejected": "Fix every small gap; drop them from the record.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "The rulings review of a written plan",
+      "ruling": "It uses the same categories, and rounds with a fresh reviewer continue until only small gaps or none are left. The planner asks the user about each critical, high and medium gap, one at a time. It settles each small gap itself and writes the ruling and its rejected alternative into decisions, and lists them at the hand-off. When three rounds in a row do not reduce the number of blocking gaps, the planner shows the list and asks once: continue, or accept the gaps that are open. After a continue it asks again only when three more rounds in a row bring no reduction. An accepted gap is a decisions entry and an accepted record (D8), which the planner writes at hand-off, in the worktree of the approval commit, so both land together. Until then only the decisions entry exists.",
+      "rejected": "Ask about each small gap; leave small gaps open for the run.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "Which open gaps of a landed plan stop a new plan",
+      "ruling": "Only blocking gaps: critical, high and medium. A row with open small gaps alone gives one line, with the folder and the count, and the planner continues. A plan that takes the gaps of a folder with gaps_of takes every open gap of it, small included.",
+      "rejected": "Every open gap; none.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "How a gap is accepted",
+      "ruling": "The state of an entry in gaps is open, closed or accepted. The user can accept a gap of any category: during a run as the answer of D3, at an archive, or on request later. Accepting sets the state to accepted, ends the text with the user's reason, or with `accepted, no reason given`, and writes one record docs/memory/gaps/<date>-<slug>-accepted.md. The slug is two to five words on the subject; when the name is taken, a number goes before the suffix: <slug>-2-accepted.md. The record opens with the GAP line of memory.md, then has these lines: Category; Repo (the folder name of the repo that holds the files); Paths (each file the gap names, relative to that repo, or none); Subject (the acceptance criterion and its flow, the missing harness, or the rule that the gap breaks); Source plan; Reason. A run writes the record in its worktree, as it writes a decision record. This is the one gaps record that a run writes. Outside a run, the plan-management verb accept writes it, in the protected-branch write's worktree of the base repo: a second exception to the main-checkout rule of memory.md. An accepted gap is not open: it blocks nothing and is not counted.",
+      "rejected": "A closed gap plus a decisions entry only; a record in docs/memory/decisions/.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "The archive with open gaps",
+      "ruling": "Outside a run, archive shows the count for each category and then asks about each open gap, the highest category first: accept it, or fix it in a new plan. When small gaps are open, one more answer accepts all small gaps at once. The folder moves only when no gap is open. A gap that the user wants to fix stays open, the folder stays live, and the report prints the planner command that takes the gaps. A folder whose row has a non-empty moved_to and an open of 0 has had its gaps taken by a later plan: they are not asked about, and the archive goes on. --force does not skip these questions. Under do not ask, archive moves nothing over an open gap, as today.",
+      "rejected": "One yes for all gaps; an archive with open gaps.",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "The landing with open gaps",
+      "ruling": "The landing asks nothing. An open critical or high gap stops the landing: that is what land.md calls a blocking gap at a landing, and the text there says critical or high. An open entry whose text starts with QUESTION or STOPPED stops it too, whatever its category. The one exception is an entry of an update conflict (update.md): it is medium and does not stop the landing, because the merge of the landing meets the same conflict. With any other open medium or small gap the run lands, the folder stays live and the report shows the count for each category and the archive request. An implementation stamp of a covers doc is held back by an open critical, high or medium gap that names it, not by a small one.",
+      "rejected": "Ask at the landing.",
+      "units": [
+        "U2",
+        "U4"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "Where the counts are",
+      "ruling": "In a row of docs/plans/index.json: gaps is null or {open, critical, high, medium, small, moved_to}, open the sum of the four. The four keys are optional in the schema, but validate wants all four or none, and refuses a sum that is not open. complete, accept and a standalone archive write them; add writes all as 0 with moved_to.",
+      "rejected": "Count the gaps of each folder at each read.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Gaps with no category",
+      "ruling": "severity is an optional key of an entry, so older folders stay valid. An entry without it reads as medium, and a row with open above 0 and no counts reads as that many medium gaps. plan.mjs append refuses a new entry of gaps with no severity.",
+      "rejected": "A new format number with a migration.",
+      "units": [
+        "U1",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "The key pipeline.review_round_cap",
+      "ruling": "It is retired. vwf reads it nowhere and documents it no more. A repo that still has it stays valid: the key is ignored, with no format bump, no migration and no report by doctor.",
+      "rejected": "Keep it as an upper limit.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "The category of an entry that is not a review finding",
+      "ruling": "The orchestrator gives it by D1, with these floors. An unanswered QUESTION and a STOPPED entry are at least medium. The entry of a dead agent is medium. That entry and a STOPPED entry close when the work they name passes on a resume: the unit or the stage is green, or the gate of the wave is. No harness, no capture and a coverage short of target are facts of the run: each is an open medium entry, no loop counts it, and the run does not ask about it. An acceptance FAIL is high and a NOT-COVERED is medium. A CONTRACT or RULINGS line of the wave review is high. A UX finding that breaks WCAG A is high. A closed entry keeps the category that it had.",
+      "rejected": "One fixed category for all of them.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "A gap that was accepted before",
+      "ruling": "A reviewer does not report it again. Before each review the orchestrator finds the accepted records whose Repo is the repo under review and whose Paths line names a file of the review's range, or whose Subject names an acceptance criterion, a flow or a missing harness that the stage examines, and gives the reviewer their paths. The reviewer reads them as data. It reports the gap again only when the code changed so that the recorded reason is no longer true, and it then names the record. The acceptance verifier is the exception: it returns the real result of each criterion, and the orchestrator and verify read a FAIL or NOT-COVERED with an accepted record as passed. The rulings reviewer reads the accepted records itself, by file name first.",
+      "rejected": "Reviewers do not know about accepted gaps.",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Which reviews change",
+      "ruling": "The reviews of a plan: rulings, wave, code, security, acceptance and UX. The reviews of the blueprint, the coherence, the product, the design system and stackgen keep their own rules.",
+      "rejected": "All reviewers of vwf at once.",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "A review unit",
+      "ruling": "One, security only, because U1 changes shipped scripts.",
+      "rejected": "No review unit.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "The execution mode",
+      "ruling": "teams, the default. No technical reason forces solo.",
+      "rejected": "solo.",
+      "units": []
+    },
+    {
+      "id": "D19",
+      "decision": "The order",
+      "ruling": "This plan requires 2026-12-24-git-workflow-to-bootstrap, which rewrites the same files. So each unit file names a section by its heading, never by a line number.",
+      "rejected": "Before that plan; on top of its branch.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "How a later round proves that a fix worked",
+      "ruling": "Each round after the first gives the reviewers the open findings of the round before, beside the fix delta. They answer RESOLVED or OPEN for each, then report what the fix delta adds. A finding that is still OPEN keeps its category. When a fix changed no file, no engine and no reviewer runs: the findings stay open and the round is stalled.",
+      "rejected": "A narrow closing check at the end only.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "A finding on a file that no unit committed",
+      "ruling": "When it is blocking, or is security or [breaking-api], the run asks the user at once, with the question of D3. For a fix, the unit whose owns already covers the file gets it, else the orchestrator adds the file to the owns of the first unit, by id, that the review covers. From then on it is an ordinary fix of that unit, with its unit file, its commit and its attempts. When it is small, it becomes an open entry with an empty unit. A documentation finding of the wave review that goes to the docs unit today still goes there: it is no blocking gap of the wave loop, and nobody is asked.",
+      "rejected": "Record it with no fix.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "An acceptance criterion that the user accepts",
+      "ruling": "The user: an acceptance counts as a pass. The criterion reads as passed for the stage and for the implementation stamp, so the stage can be green and the flow complete. The final report and the record name it as accepted. verify also counts an accepted criterion as passed: it writes no new record for it, does not hold the release, and names it in its report. An accepted gap of a missing harness counts so for each criterion that the harness runs, and an accepted gap that names a covers doc no longer holds its stamp. When accept or archive accepts such a gap after the landing, the same edit sets the implementation stamp of each covers doc that the gap names, or whose criterion it names, to complete, if the folder has no other open blocking gap for that doc: each criterion that is not passed has an entry, so the entries are the record. This is the one edit of a blueprint doc that plan-management makes.",
+      "rejected": "The flow stays partial until the criterion passes.",
+      "units": [
+        "U1",
+        "U2",
+        "U4"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "The commit that carries an accepted record of a run",
+      "ruling": "The next commit that the orchestrator makes on the run branch, the docs commit of the landing at the latest. Like the plan folder, the record needs no unit whose owned paths name it, and the commit is made whatever the kinds of the units are. For a sibling member, the record goes to the base checkout, and the orchestrator commits it there with the run records of Reconcile, or in one commit of its own at the landing when that step does not run or already ran.",
+      "rejected": "Only the memory step of Reconcile, which runs for code units alone.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D24",
+      "decision": "Where accept works and where it refuses",
+      "ruling": "A folder landed when its index.json at the tip of the integration branch has at least one unit green: a run writes that only on its own branch, so its code is merged. accept works on a landed folder, also while the worktree of the finished run still exists. An open entry that is accepted changes in place: no second entry is made, also when a resume brings the answer. For a plan folder in a member repo, the entry changes in the member first, then the record, the row and the stamp in the base. When the second step fails, the report says so, and the same accept command does only the missing part. It refuses a folder that did not land, and names the resume of its run, which asks there. It refuses an archived folder. It refuses a folder whose row has a non-empty moved_to: that later plan has the gaps, and the row stays at 0 with its moved_to at every later write.",
+      "rejected": "Edit the copy in the worktree of the run.",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "The answer to fix a gap in a new plan, for a folder that did not land through a run",
+      "ruling": "A branch that a person merged by hand: archive first sets the row COMPLETE with the counts and the live path, so a later plan can take the gaps with gaps_of. A folder that did not land by the test of D24: archive refuses while a worktree of its run exists, and names the resume. With no worktree, it asks one question: close all open gaps because the plan did not land, or stop. A yes closes every open entry, a marked one included, with that text. All else that archive does for such a folder, its warnings and its backlog step included, stays as it is.",
+      "rejected": "Let gaps_of take the gaps of a plan that did not land.",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "Skills that read the gap records as open work",
+      "ruling": "verify, blueprint, feedback, both planners and the recall step of a code unit skip a record whose name ends in -accepted: it is a settled decision, not a hole to close.",
+      "rejected": "The rule in memory.md alone.",
+      "units": [
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D27",
+      "decision": "The backlog item B110",
+      "ruling": "This plan finishes it. Its aim is a loop that ends by a rule and does not wait for the user. D1 to D5 give that rule, and the user's later ruling in D3 keeps one question for a gap that three fresh attempts did not close.",
+      "rejected": "Record it as a piece.",
+      "units": []
+    },
+    {
+      "id": "D28",
+      "decision": "Where the documents of this rework are corrected",
+      "ruling": "In the last of the four plans, the monitor plan, for all four at once. This plan edits no document of the repo. Its docs unit writes docs-owed.md in the plan folder: each passage that the change makes untrue, with the correction in one line. The user: in case of multiple plans, move docs and common edits to the last plan. No release until that plan lands. This suspends the rule of CLAUDE.md that docs ship with the change.",
+      "rejected": "Each plan corrects its own documents.",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D29",
+      "decision": "The release levels",
+      "ruling": "The last of the four plans records them for all four, vwf at MINOR or higher. This plan records NONE for each project and names the owed levels in docs-owed.md: vwf MINOR, stackgen PATCH, site PATCH. A release before the last plan would publish documents that are not correct.",
+      "rejected": "This plan raises vwf to MINOR at its own landing.",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D30",
+      "decision": "The last list of the rulings review",
+      "ruling": "The user accepted the nine answers to the fourth review round together, on 2026-12-25. They are in D3, D6, D15, D21 to D25 and D28.",
+      "rejected": "A fifth review round.",
+      "units": []
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
