@@ -41,8 +41,8 @@
     },
     {
       "id": "stackgen",
-      "level": "NONE",
-      "reason": "No stackgen file changes."
+      "level": "PATCH",
+      "reason": "materializer.md no longer names the deleted git-workflow skill of vwf (D25)."
     },
     {
       "id": "installer",
@@ -182,6 +182,7 @@
       "model": "opus",
       "owns": [
         ".claude-plugin/marketplace.json",
+        "plugins/stackgen/skills/stackgen-stack-template/references/materializer.md",
         "plugins/vwf/.claude-plugin/plugin.json",
         "plugins/vwf/skills/git-workflow/**",
         "scripts/src/git-land.test.ts"
@@ -193,11 +194,11 @@
         "U4"
       ],
       "waits": "A commit hook refuses a path that does not exist, so the callers must be committed before the skill goes (D15).",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T18:32:49.443Z",
+      "ended": "2026-12-24T20:13:42.965Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U6",
@@ -287,8 +288,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-24T18:32:49.396Z",
       "ended": ""
     },
     {
@@ -581,6 +582,15 @@
         "U1",
         "U4"
       ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q8: Must this plan correct the stackgen line that names the vwf git-workflow skill?",
+      "ruling": "Correct it here: remove the word vwf from materializer.md, so the line names the user-level skill. The release level of stackgen changes from NONE to PATCH.",
+      "rejected": "Leave it as a gap: stackgen stays unchanged and not released.",
+      "units": [
+        "U5"
+      ]
     }
   ],
   "stages": {
@@ -615,6 +625,13 @@
       "unit": "U4",
       "stage": "",
       "text": "The answer D22 falsifies the Uncommitted sync plan line of init/references/existing-repo.md, which no unit owned · the Owns of U4 widened to that file under decision D22",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U5",
+      "stage": "",
+      "text": "The wave review found that materializer.md of stackgen names the deleted vwf skill, and no unit owned it · the Owns of U5 widened to that file under decision D25, stackgen NONE to PATCH",
       "state": "closed"
     }
   ],

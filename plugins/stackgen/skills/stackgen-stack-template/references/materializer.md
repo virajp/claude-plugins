@@ -289,10 +289,10 @@ once.
    stay, and the plan names the tools that are absent. The template
    entry's [tool conventions](#tool-conventions) list is derived after
    that bootstrap step. Update the lockfile, then commit as **one commit**
-   via the repo's git workflow (the vwf
-   git-workflow skill when present; plain `git add <paths>` + a conventional
-   commit otherwise — never `git add -A`). The commit is what makes the
-   output repo-owned: collaborators pull files, not a plugin obligation.
+   via the repo's git workflow (the git-workflow skill when present;
+   plain `git add <paths>` + a conventional commit otherwise — never
+   `git add -A`). The commit is what makes the output repo-owned:
+   collaborators pull files, not a plugin obligation.
 
    **The commit is made in the target repo, and in no other.** Where that
    repo is a submodule of the caller's base repo, the gitlink the commit
