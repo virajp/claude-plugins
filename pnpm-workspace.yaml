@@ -29,6 +29,11 @@ overrides:
   # first fixed version.
   "css-what": "8.1.0"
 
+  # GHSA-42h4-gpjh-8xhf, GHSA-5pwf-qwq7-cwxj, GHSA-67qx-9g9r-35qr, GHSA-f3vc-4w2g-4762,
+  # GHSA-pvqx-4ghw-x6gp, GHSA-qx47-vpjg-465w — via astro → svgo → css-select (site); first fixed
+  # version. A major step for css-select 6, but svgo gives it an adapter of its own.
+  "domutils": "4.1.0"
+
   # GHSA-g7r4-m6w7-qqqr — via tsup and vitest; first fixed version.
   # Not a newer release: minimumReleaseAge exists to keep one that fresh out.
   "esbuild": "0.28.1"
