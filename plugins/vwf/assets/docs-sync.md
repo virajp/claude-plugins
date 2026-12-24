@@ -29,4 +29,4 @@ and the mandatory report line — which docs were synced, or the explicit
 `docs: nothing contradicted`, never a silent skip. A calling run passes its own
 change set and lands the edits in its own commit flow; a standalone invocation
 (the same skill, run by the user after ad-hoc work) scopes itself and commits
-`docs:` via /vwf:git-workflow.
+`docs:` per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`.

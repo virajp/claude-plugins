@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-24 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-24 16:48 in .worktrees/git-workflow-to-bootstrap"
   },
   "consent": {
     "merge": false,
@@ -73,11 +73,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T11:18:43.366Z",
+      "ended": "2026-12-24T18:27:41.396Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U2",
@@ -98,11 +98,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T11:18:43.445Z",
+      "ended": "2026-12-24T17:19:59.722Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U3",
@@ -124,11 +124,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T11:18:43.523Z",
+      "ended": "2026-12-24T17:19:59.830Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -153,6 +153,7 @@
         "plugins/vwf/skills/feedback/SKILL.md",
         "plugins/vwf/skills/handoff/SKILL.md",
         "plugins/vwf/skills/init/SKILL.md",
+        "plugins/vwf/skills/init/references/existing-repo.md",
         "plugins/vwf/skills/init/references/new-repo.md",
         "plugins/vwf/skills/plan/SKILL.md",
         "plugins/vwf/skills/plan/references/delta-checks.md",
@@ -166,11 +167,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T11:18:43.600Z",
+      "ended": "2026-12-24T18:27:41.475Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -280,8 +281,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-24T11:18:43.055Z",
       "ended": ""
     },
     {
@@ -514,6 +515,72 @@
       "units": [
         "U3"
       ]
+    },
+    {
+      "id": "D18",
+      "decision": "Q1: Must the wave reviewer also read the uncommitted edits of the wave?",
+      "ruling": "Add uncommitted: the files of git status --porcelain and git diff HEAD go into the wave list, so the review sees the edit units.",
+      "rejected": "Keep the text of the plan: the prompt names only committed files.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "Q2: What does the run do when a failed update at Setup must mark the folder BLOCKED and the shared worktree lacks that folder?",
+      "ruling": "Stop, write nothing: write no status, stop, and report the reason and the resume command.",
+      "rejected": "Write BLOCKED in the main checkout: it leaves an uncommitted change on the integration branch.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "Q3: Does a moved submodule pointer in the outer worktree count as an uncommitted edit that skips the update between waves?",
+      "ruling": "Ignore pointers: the run ignores moved pointers in its own test, so the update can run. The same test of the bootstrap task is compared with its docs/sync/vwf.md before the merge of this branch.",
+      "rejected": "Commit the moved pointers before each update; leave it, so each later update is skipped with a warning.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "Q4: How does /vwf:init make the first commit in a repo that has no commit yet?",
+      "ruling": "Add one exception: when the repo has no commit, init asks for no worktree and makes the first commit in place, on the branch that git init made. The Never section of git-rules.md names this one exception.",
+      "rejected": "Record it as a gap outside this plan.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "Q5: In a repo with no commit, how does /vwf:init make its second commit, after the sync of bootstrap?",
+      "ruling": "One first commit: both sets of files go into one first commit, and the exception of D21 stays as decided.",
+      "rejected": "Both commits in place; the second in a worktree.",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "Q6: After commit and push in a repo that had no commit, there is no work branch to land. What does /vwf:init do?",
+      "ruling": "Push that branch: when origin exists, push the branch that git init made; if not, report not pushed: no remote. The forge pass can then run.",
+      "rejected": "Never push it: the user pushes by hand, and Forge reads pending.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D24",
+      "decision": "Q7: The no-commit-to-branch hook refuses the first commit in place on a protected branch. How does /vwf:init make that commit?",
+      "ruling": "Skip that one hook: for that one commit only, init runs SKIP=no-commit-to-branch mise x -- git commit. Every other hook still runs. The exception in git-rules.md names it.",
+      "rejected": "Stop that repo and report the output of the hook; the first commit on an unprotected branch name.",
+      "units": [
+        "U1",
+        "U4"
+      ]
     }
   ],
   "stages": {
@@ -542,7 +609,15 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U4",
+      "stage": "",
+      "text": "The answer D22 falsifies the Uncommitted sync plan line of init/references/existing-repo.md, which no unit owned · the Owns of U4 widened to that file under decision D22",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/git-workflow-to-bootstrap",

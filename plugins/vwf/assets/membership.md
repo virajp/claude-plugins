@@ -58,15 +58,16 @@ acts as a base. A **`folder`** member gets no `[home]` either: it is a folder of
 the base repo's own tree, not a separate repo, and its base is its git top
 level. The format 26 back-link file, `.config/vwf-membership.yaml`, is gone; one
 left in a member whose `repo.home` resolves is drift that `/vwf:doctor`
-reports, and on consent deletes and commits through /vwf:git-workflow.
+reports, and on consent deletes and commits per
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`.
 
 ## Why both directions
 
 A `submodule` member can always find its product structurally:
-`git rev-parse --show-superproject-working-tree` walks up, and
-/vwf:git-workflow already relies on exactly this. **A `sibling` member has no
-such mechanism** — it is an ordinary repo that happens to sit next to some
-others.
+`git rev-parse --show-superproject-working-tree` walks up, and *Isolate* in
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` relies on exactly this. **A `sibling`
+member has no such mechanism** — it is an ordinary repo that happens to sit next
+to some others.
 
 Without the back-link, membership would be one-directional: the base knows its
 members, no member knows the base. That breaks the ordinary way of working,
@@ -117,9 +118,10 @@ drifts. A `submodule` or `sibling` member the base lists whose own `repo.home`
 is null is reported with its fix: from the base repo, run `setup:configs` with
 the member's flag, `--<member>`. A leftover format 26 back-link file in a
 member whose `repo.home` resolves is reported too, and on consent doctor
-deletes it and commits the deletion through git-workflow. A member with no
-`.config/bootstrap/` at all is /vwf:setup's report, at its 26 to 27 step: run
-`bootstrap init` in the member, then `setup:configs --<member>` from the base.
+deletes it and commits the deletion per
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`. A member with no `.config/bootstrap/`
+at all is /vwf:setup's report, at its 26 to 27 step: run `bootstrap init` in the
+member, then `setup:configs --<member>` from the base.
 Neither drift errors on its own — a one-directional link simply makes one of
 the two entry paths silently wrong, which is the failure this whole contract
 exists to prevent.
