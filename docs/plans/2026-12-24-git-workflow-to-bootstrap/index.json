@@ -544,5 +544,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/git-workflow-to-bootstrap",
+    "log": "~/Library/Caches/vwf/claude-plugins/2026-12-24-git-workflow-to-bootstrap.jsonl"
+  }
 }
