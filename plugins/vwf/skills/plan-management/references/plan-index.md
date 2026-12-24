@@ -95,7 +95,7 @@ The three statuses:
 | ---------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `add`      | `/vwf:plan`, `/vwf:change-plan` | appends the row, `APPROVED`, `gaps` `null`, and sets the `gaps` of each row its `gaps_of` names to `{"open": 0, "moved_to": [… <basename>]}`, in the planner's hand-off commit                                                                                                                                                        |
 | `claim`    | `/vwf:execute`                  | sets `RUNNING` — before the worktree is cut — and the folder's `run` to the run's worktree and log paths; the commit `docs: plan queue — <folder> running`                                                                                                                                                                            |
-| `unclaim`  | a session, on the user's word   | sets `APPROVED` back from `RUNNING` and the folder's `run` back to `{}` — the one reverse edit, in a protected-branch write, once the run's worktree is gone and the user consents; invoked by a session on the user's word, never by `/vwf:execute`; the commit `docs: plan queue — <folder> unclaimed`                                     |
+| `unclaim`  | a session, on the user's word   | sets `APPROVED` back from `RUNNING` and the folder's `run` back to `{}` — the one reverse edit, in a core-branch write, once the run's worktree is gone and the user consents; invoked by a session on the user's word, never by `/vwf:execute`; the commit `docs: plan queue — <folder> unclaimed`                                     |
 | `complete` | `/vwf:execute`                  | sets `COMPLETE` and the `gaps` count after the merge lands, re-pointing `folder` under `archived/` when the landing archived the folder (an empty gap list and no completion warning from `archive`) and leaving it at the live path otherwise — `archive` re-points it later — then runs the **sweep**; the commit `docs: plan queue — <folder> complete` |
 | `archive`  | a session, on the user's word   | applies the landing edit to one folder's row, in the commit of the session that asked; a folder with no row gets none; after a move, prunes the action logs of archived plans older than 30 days                                                                                                                                      |
 
@@ -113,15 +113,15 @@ waits on leaves the queue once its folder is archived; that folder is the
 record. A `COMPLETE` row whose `folder` is a live path is never swept — it is
 how the `archive` verb finds the folder it has yet to move.
 
-**Every edit lands on the integration branch through `vwf:git-workflow`'s
-protected-branch write** (`git-workflow/references/protected-branch.md`): its
-own worktree and local branch, cut from the integration branch's tip, one
-commit there, merged into the integration branch, the worktree and branch
-removed — never a direct commit. The run branch never touches this file, so two
-parallel landings cannot conflict on it. The claim and the unclaim also carry
-one edit of the folder's own `index.json` — its `run` key, set to the run's
-worktree and log paths at the claim and back to `{}` at the unclaim. The
-three commit messages:
+**Every edit lands on the integration branch through a core-branch write**, the
+`git:land:*` tasks (*A write to a core branch* of
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`): its own worktree and local
+branch, cut from the integration branch's tip, one commit there, merged into
+the integration branch, the worktree and branch removed — never a direct
+commit. The run branch never touches this file, so two parallel landings cannot
+conflict on it. The claim and the unclaim also carry one edit of the folder's
+own `index.json` — its `run` key, set to the run's worktree and log paths at
+the claim and back to `{}` at the unclaim. The three commit messages:
 
 - the claim: `docs: plan queue — <folder> running`
 - the unclaim: `docs: plan queue — <folder> unclaimed`
@@ -129,7 +129,7 @@ three commit messages:
 
 `/vwf:plan`'s and `/vwf:change-plan`'s rows ride their own approval commits,
 and the `archive` verb's edit rides the commit of the session that asked —
-each one a protected-branch write too, never a direct commit.
+each one a core-branch write too, never a direct commit.
 
 ## Resolution
 
@@ -191,14 +191,15 @@ below, which stay the rule they implement. Each takes `--branch <integration>`,
 necessary, and `--member-branch <integration>` for the member repos, necessary
 only when it reads a member; neither has a default. The unclaim and the completion stay
 procedures the model follows step by step. Every write is started from the
-**main checkout of the base repo**, and made in the protected-branch write's
+**main checkout of the base repo**, and made in the core-branch write's
 own worktree (*Writing a row*), never in a run's worktree. The index is the base
 repo's, as the backlog project is — a run started in a member repo addresses
 the base's file, resolved the way `${CLAUDE_PLUGIN_ROOT}/assets/membership.md`
-resolves it. `<integration>` below is the branch `vwf:git-workflow` resolves
-as the integration branch; this contract never assumes its name. A repo with no
-`origin` remote is supported: its tip is the local `<integration>` branch, and
-every fetch, pull and push below is skipped there — the claim is a local commit.
+resolves it. `<integration>` below is the branch that *The integration branch*
+of `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` resolves; this contract never
+assumes its name. A repo with no `origin` remote is supported: its tip is the
+local `<integration>` branch, and every fetch, pull and push below is skipped
+there — the claim is a local commit.
 
 Both run after `plan-management`'s format test, which reads the local
 checkout: a repo still in the old format stops there, before either begins.
@@ -253,23 +254,25 @@ what each row status means for a named run.
 ### Writing a row — the claim, and the completion
 
 The claim, the unclaim and the completion each land one commit on the
-integration branch, and each takes the same path: `vwf:git-workflow`'s
-protected-branch write, `scripts/land.mjs`
-(`${CLAUDE_PLUGIN_ROOT}/skills/git-workflow/references/protected-branch.md`) —
-never a direct commit. `plan.mjs claim` calls that script's library itself;
-the unclaim and the completion run its verbs. The edits are made **in the
-write's worktree**, never in the main checkout, so the main checkout's own
-changes are never swept into the commit.
+integration branch, and each takes the same path: a core-branch write, the
+`git:land:*` tasks (*A write to a core branch* of
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`) — never a direct commit.
+`plan.mjs claim` starts those tasks itself, through `scripts/lib/land.mjs` of
+this skill; the unclaim and the completion run them step by step, each command
+in the main checkout of `<base>`. The edits are made **in the write's
+worktree**, never in the main checkout, so the main checkout's own changes are
+never swept into the commit.
 
-1. `land.mjs open <base> --into <integration> --name <name>`, `<name>`
-   `vwf-claim-<plan name>`, `vwf-unclaim-<plan name>` or
-   `vwf-complete-<plan name>`. It cuts the worktree from the tip, so the row
-   read there is the tip's row, and sets it up; print a `warning` it returns
-   and go on.
+1. `mise x -- mise run git:land:open -- <name> --into <integration>`, run in
+   the main checkout of `<base>`, `<name>` `vwf-claim-<plan name>`,
+   `vwf-unclaim-<plan name>` or `vwf-complete-<plan name>`. It cuts the
+   worktree from the tip, so the row read there is the tip's row, and sets it
+   up; its JSON gives the `worktree`. Print a `warning` it returns and go on.
+   Exit 2 is a refusal: report the end of stderr.
 2. In that worktree, re-read the row and edit it, each change one
    `plan.mjs set` on `docs/plans/index.json`:
    - **Claim** — the row must still read `APPROVED`, else the claim is lost
-     (`land.mjs abandon`); `plans.<basename>.status` to `RUNNING`, then
+     (`git:land:abandon`); `plans.<basename>.status` to `RUNNING`, then
      `set <folder>/index.json run --json` with the worktree and log paths, as
      `plan-management`'s `claim` derives them.
    - **Unclaim** — the row must still read `RUNNING`, else `abandon` and
@@ -297,18 +300,19 @@ changes are never swept into the commit.
    file: `/vwf:execute` sets the levels in `.config/bootstrap/releases.toml`
    through `bootstrap config` in the same worktree, and deletes a
    `.config/releases.yaml` it moved there, per its release-levels write.
-3. `land.mjs close <worktree> --into <integration> --message <message>`:
+3. `mise x -- mise run git:land:close -- <name> --into <integration> --message "<message>"`,
+   run in the main checkout of `<base>`, never in the write's worktree:
    `docs: plan queue — <folder> running` for a claim, `… — <folder> unclaimed`
    for an unclaim, `… — <folder> complete` for a completion. `<folder>` is the
-   basename. It commits, rebases the branch on the tip in its own worktree,
-   and runs the `git:merge:<integration>` task from there, which merges and
-   pushes under a direct landing model, or opens a pull request under `pr`.
-   The main checkout's uncommitted changes are never part of the merge.
+   basename. It commits, brings the branch up to date with the tip in its own
+   worktree, then merges and pushes under a direct landing model, or opens a
+   pull request under `pr`. The main checkout's uncommitted changes are never
+   part of the merge.
 4. By its result:
    - `landed: true` → done.
-   - `kind: "conflict"` on `docs/plans/index.json` → the rebase met another
-     session's change to the same row. `land.mjs abandon <worktree>`, then by
-     kind of edit:
+   - `kind: "conflict"` on `docs/plans/index.json` → the landing met another
+     session's change to the same row.
+     `mise x -- mise run git:land:abandon -- <name>`, then by kind of edit:
      - A **completion** starts again at step 1 — a completion never re-picks;
        it repeats until it lands.
      - A **claim** is lost: for `next`, a re-pick through *Reading the
@@ -318,36 +322,41 @@ changes are never swept into the commit.
        or another session released it — so the verb reports that and the
        user asks again after reading the queue.
    - `kind: "pr"` → the landing model is `pr`, and a pull request is open.
-     The write waits on it, per *Waiting on a pull request* in
-     `protected-branch.md`; on `MERGED`, `land.mjs finish`, then go on as on
-     `landed: true`. A claim waiting so reports `pending`
+     The write waits on it, per *Waiting on a pull request* of the same section
+     of `git-rules.md`; on `MERGED`,
+     `mise x -- mise run git:land:finish -- <name> --into <integration>`, then
+     go on as on `landed: true`. A claim waiting so reports `pending`
      (`/vwf:execute`'s `references/claim.md`).
-   - `kind: "failed"`, or a conflict on another file → `land.mjs abandon`,
+   - `kind: "failed"`, or a conflict on another file → `git:land:abandon`,
      and the write is refused with the reason, never retried. A `failed`
      that the task's hook pass gave, or a conflict of the task in the main
-     checkout, is reported as `land.mjs` words it; the main checkout is left
+     checkout, is reported as the task words it; the main checkout is left
      mid-merge for the user. With `unpushed: true` the merge commit stays on
      the local integration branch, and the reason gives
      `git push origin <integration>`: the write stops and reports it, and is
      never retried, since a retry would conflict with that commit.
+   - exit 2, with no JSON → the write is refused: report the end of stderr,
+     which names each item that stays, and read the tip before anything else.
 
 When the folder lives in a member repo, the claim's base write comes first —
 the row in the base is the claim — and then the folder's `run` is a second
-write in the member repo, the same steps with `--into` the member's
-integration branch. If that write does not land, the claim puts the base row
-back to `APPROVED` with a write of its own, `vwf-unclaim-<plan name>`, and
-returns `{claimed: false, kind: failed, reason}`. Only when that write does not
-land either, it returns `kind: member-failed`, the reason naming both failures
-and the `plan-management unclaim <folder>` request, because the row still reads
-`RUNNING`. The base stays first, although a failure then costs one more landing:
-the row is the lock, and a member landed first would carry the `run` of a
-session that can still lose the claim. A landed write can carry a `warning` from `land.mjs`, which the
-caller prints. This reverses the older rule that the row was the one edit the
-run made there (approved 2026-10-24): a reader of the folder now finds a
-running plan's worktree and action log without searching.
+write in the member repo, the same steps run in that repo's main checkout, with
+`--into` the member's integration branch. If that write does not land, the
+claim puts the base row back to `APPROVED` with a write of its own,
+`vwf-unclaim-<plan name>`, and returns
+`{claimed: false, kind: failed, reason}`. Only when that write does not land
+either, it returns `kind: member-failed`, the reason naming both failures and
+the `plan-management unclaim <folder>` request, because the row still reads
+`RUNNING`. The base stays first, although a failure then costs one more
+landing: the row is the lock, and a member landed first would carry the `run`
+of a session that can still lose the claim. A landed write can carry a
+`warning` from the tasks, which the caller prints. This reverses the older rule
+that the row was the one edit the run made there (approved 2026-10-24): a
+reader of the folder now finds a running plan's worktree and action log without
+searching.
 
 Every command is one plain call; none of them is `--force`, `reset --hard` or
-`--no-verify`, which `vwf:git-workflow` forbids everywhere. The write carries
+`--no-verify`, which `git-rules.md` forbids everywhere. The write carries
 no plan-folder edit save the claim's and the unclaim's `run` key, and no run
 branch commit: the run branch never touches `docs/plans/index.json`, which is
 what lets two sessions land in parallel without a conflict on it.

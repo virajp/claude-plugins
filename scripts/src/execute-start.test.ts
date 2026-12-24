@@ -50,79 +50,100 @@ let other: string;
 let logs: string;
 let env: NodeJS.ProcessEnv;
 
-/** The main checkout: the parent of the git common dir, or its core.worktree (a submodule). */
-const MAIN = `common=$(git rev-parse --path-format=absolute --git-common-dir)
-tree=$(git config --file "$common/config" core.worktree)
-if [ -n "$tree" ]; then main=$(cd "$common" && cd "$tree" && pwd -P); else main=$(dirname "$common"); fi`;
+/** The git:land tasks a test repo has. */
+const VERBS = ["open", "close", "abandon"];
 
-/** Each stub logs its arguments to stub-tasks.log in the git common dir. */
-const LOG = `echo "$0 $*" >> "$(git rev-parse --path-format=absolute --git-common-dir)/stub-tasks.log"`;
-
-/** git:merge:<b>: the hook pass (the .stub-hook-fail marker), then a merge and a push, or a pull request. */
-const MERGE = `#!/bin/sh
-${LOG}
-into=$(basename "$0")
-branch=$1
-if [ -f .stub-hook-fail ]; then echo "- A hook failed without changing anything, so it needs a fix by hand." >&2; exit 1; fi
-${MAIN}
-origin=
-if git remote get-url origin >/dev/null 2>&1; then origin=1; fi
-if [ "$STUB_LANDING" = pr ]; then
-  git push -q -u origin "$branch" || exit 1
-  if command -v gh >/dev/null 2>&1; then gh pr create --base "$into" --head "$branch" --fill || exit 1; fi
-  exit 0
-fi
-restore=$(git -C "$main" symbolic-ref --short -q HEAD)
-cd "$main" || exit 1
-git checkout -q "$into" || exit 1
-if [ -n "$origin" ] && ! git pull -q --no-rebase origin "$into"; then
-  if [ -n "$restore" ]; then git checkout -q "$restore"; fi
-  exit 1
-fi
-if ! git merge -q --no-ff --no-edit "$branch"; then echo "FAILED to merge $branch into $into; the tree is left mid-merge" >&2; exit 1; fi
-if [ -n "$origin" ] && ! git push -q origin "$into"; then echo "FAILED to push $into branch to origin!" >&2; exit 1; fi
-if [ -n "$restore" ] && [ "$restore" != "$into" ]; then git checkout -q "$restore" || exit 1; fi
-exit 0
-`;
-
-/** git:worktree:create: a new branch from --from; fails after the add on a .stub-create-fail marker. */
-const CREATE = `#!/bin/sh
-${LOG}
-${MAIN}
-name=$1; shift; from=
-while [ "$#" -gt 0 ]; do case "$1" in --from) from=$2; shift 2 ;; *) shift ;; esac; done
-dir=.worktrees
-if [ ! -e "$main/.worktrees" ] && [ -d "$main/worktrees" ]; then dir=worktrees; fi
-git worktree add --quiet -b "$name" "$main/$dir/$name" "$from" || exit 1
-if [ -f "$main/.stub-create-fail" ]; then echo "mise trust failed." >&2; exit 1; fi
-exit 0
-`;
-
-/** git:worktree:delete: remove the worktree, then the branch only when a core branch has it. */
-const DELETE = `#!/bin/sh
-${LOG}
-branch=$1
-wt=$(git worktree list --porcelain | awk -v b="branch refs/heads/$branch" '/^worktree /{p=substr($0,10)} $0==b{print p; exit}')
-if [ -z "$wt" ]; then echo "no worktree has the branch '$branch'." >&2; exit 1; fi
-git worktree remove "$wt" || { echo "git worktree remove failed." >&2; exit 1; }
-for core in develop main; do
-  ref=
-  if git show-ref --verify --quiet "refs/heads/$core"; then ref="refs/heads/$core"
-  elif git show-ref --verify --quiet "refs/remotes/origin/$core"; then ref="refs/remotes/origin/$core"; fi
-  if [ -n "$ref" ] && git merge-base --is-ancestor "refs/heads/$branch" "$ref"; then git branch -D -q "$branch"; exit 0; fi
-done
-echo "no core branch has each commit of '$branch', so the branch stays." >&2
-echo "- delete it anyway: git branch -D $branch" >&2
-exit 1
+/**
+ * bootstrap's git:land:<verb> of the contract, run in the repo: the JSON alone
+ * on stdout, and noise on stderr that reads like a landing. A file
+ * stub-<verb>.json of the git dir (see `canned`) with an exit is the whole
+ * answer, for the branch name it gives or each; one with a warning adds that to
+ * a real result. $RACE is a script that runs once at the start of $RACE_AT, or
+ * of close. $STUB_LANDING pr opens a pull request.
+ */
+const LAND = `#!${process.execPath}
+const { spawnSync } = require("node:child_process");
+const { appendFileSync, existsSync, readFileSync, rmSync } = require("node:fs");
+const { basename, join } = require("node:path");
+const verb = basename(process.argv[1]);
+const [name, ...flags] = process.argv.slice(2);
+const flag = (f) => flags[flags.indexOf(f) + 1];
+const into = flag("--into");
+const repo = process.cwd();
+const wt = join(repo, ".worktrees", name);
+process.stderr.write('noise {"landed": true, "commit": "noise"}\\n');
+const git = (cwd, ...args) => {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  process.stderr.write(r.stderr);
+  return { ok: r.status === 0, out: r.stdout.trim() };
+};
+const stop = (text) => {
+  process.stderr.write(text + "\\n");
+  process.exit(2);
+};
+const must = (cwd, ...args) => {
+  const r = git(cwd, ...args);
+  return r.ok ? r.out : stop("git " + args.join(" ") + " failed");
+};
+appendFileSync(join(repo, ".git", "stub-tasks.log"), JSON.stringify([verb, name, ...flags]) + "\\n");
+if (process.env.RACE && existsSync(process.env.RACE) && (process.env.RACE_AT || "close") === verb) {
+  spawnSync("sh", [process.env.RACE]);
+  rmSync(process.env.RACE);
+}
+const file = join(repo, ".git", "stub-" + verb + ".json");
+const canned = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+if (canned.exit !== undefined && (canned.name === undefined || canned.name === name)) {
+  process.stderr.write(canned.err || "");
+  process.stdout.write(canned.out || "");
+  process.exit(canned.exit);
+}
+const print = (code, value) => {
+  const out = code === 0 && canned.warning ? { ...value, warning: canned.warning } : value;
+  process.stdout.write(JSON.stringify(out) + "\\n");
+  process.exit(code);
+};
+const remote = git(repo, "remote", "get-url", "origin").ok;
+const tip = remote ? "origin/" + into : into;
+if (remote) must(repo, "fetch", "-q", "origin");
+if (verb === "open") {
+  if (git(repo, "rev-parse", "-q", "--verify", "refs/heads/" + name).ok) stop("the branch " + name + " already exists");
+  must(repo, "worktree", "add", "-q", "--no-track", "-b", name, wt, tip);
+  must(repo, "worktree", "lock", "--reason", "git:land: " + name, wt);
+  print(0, { worktree: wt, branch: name, into, base: tip });
+}
+if (verb === "abandon") {
+  must(repo, "worktree", "remove", "--force", "--force", wt);
+  must(repo, "branch", "-D", name);
+  print(0, { abandoned: true, branch: name });
+}
+if (existsSync(join(wt, ".stub-hook-fail"))) {
+  print(1, { landed: false, kind: "failed", reason: "git:merge:" + into + " failed: A hook failed" });
+}
+must(wt, "add", "-A");
+must(wt, "commit", "-q", "-m", flag("--message"));
+if (process.env.STUB_LANDING === "pr") {
+  must(wt, "push", "-q", "origin", name);
+  must(repo, "worktree", "remove", "--force", "--force", wt);
+  print(1, { landed: false, kind: "pr", url: "https://example.com/pr/7", branch: name });
+}
+if (!git(wt, "rebase", "-q", tip).ok) {
+  const files = must(wt, "diff", "--name-only", "--diff-filter=U").split("\\n");
+  must(wt, "rebase", "--abort");
+  print(1, { landed: false, kind: "conflict", files, reason: "the rebase conflicts on " + files.join(", ") });
+}
+if (remote) must(repo, "pull", "-q", "--no-rebase", "origin", into);
+must(repo, "merge", "-q", "--no-ff", "--no-edit", name);
+if (remote) must(repo, "push", "-q", "origin", into);
+must(repo, "worktree", "remove", "--force", "--force", wt);
+must(repo, "branch", "-D", name);
+print(0, { landed: true, commit: must(repo, "rev-parse", "refs/heads/" + into) });
 `;
 
 /**
- * A `mise` that runs `run git:<x> -- <args>` as the stub file
- * .config/mise/tasks/git/<x> of the main checkout; every other call runs what
- * follows `--`, then the race script once, if any. `tasks ls --json --hidden`
- * lists code:lsp:check, and `run code:lsp:check` passes, $MISE_FAIL or not
- * (lsp-check D22); $STUB_LSP_ABSENT lists no task, and $STUB_LSP is the
- * output of a check that fails with exit 1.
+ * A `mise` that runs `run git:land:<verb> -- <args>` as that stub file of its
+ * cwd. `tasks ls --json --hidden` lists code:lsp:check, and `run
+ * code:lsp:check` passes (lsp-check D22); $STUB_LSP_ABSENT lists no task, and
+ * $STUB_LSP is the output of a check that fails with exit 1.
  */
 const MISE = `#!/bin/sh
 if [ "$*" = "tasks ls --json --hidden" ]; then
@@ -136,18 +157,12 @@ fi
 if [ "$1" = run ]; then
   name=$2; shift 2
   if [ "$1" = -- ]; then shift; fi
-  ${MAIN}
-  stub="$main/.config/mise/tasks/$(echo "$name" | tr ':' '/')"
-  if [ ! -f "$stub" ]; then echo "mise ERROR no task $name found" >&2; exit 1; fi
-  exec sh "$stub" "$@"
+  stub=".config/mise/tasks/$(echo "$name" | tr ':' '/')"
+  if [ ! -x "$stub" ]; then echo "mise ERROR no task $name found" >&2; exit 1; fi
+  exec "$stub" "$@"
 fi
-if [ -n "$MISE_FAIL" ]; then echo "mise stub: failing on purpose" >&2; exit 1; fi
-while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done
-shift
-"$@"
-status=$?
-if [ -n "$RACE" ] && [ -f "$RACE" ]; then sh "$RACE" >/dev/null 2>&1; rm -f "$RACE"; fi
-exit $status
+echo "mise stub: unexpected call: $*" >&2
+exit 1
 `;
 
 /**
@@ -293,30 +308,20 @@ function facts(dir: string, value: Json = {}) {
   appendFileSync(join(dir, ".git", "info", "exclude"), "/.bootstrap-stub.json\n");
 }
 
-/** The stub git:* tasks in `dir`'s .config/mise/tasks/git/, and empty bootstrap facts, kept out of git status. */
+/** The stub git:land tasks in `dir`'s .config/mise/tasks/git/land/, and empty bootstrap facts, kept out of git status. */
 function stubTasks(dir: string) {
-  const tasks = join(dir, ".config", "mise", "tasks", "git");
-  const files: [string, string][] = [
-    ["merge/develop", MERGE],
-    ["merge/main", MERGE],
-    ["worktree/create", CREATE],
-    ["worktree/delete", DELETE],
-  ];
-  for (const [path, text] of files) {
-    write(join(tasks, path), text);
+  for (const verb of VERBS) {
+    const file = join(dir, ".config", "mise", "tasks", "git", "land", verb);
+    write(file, LAND);
+    chmodSync(file, 0o755);
   }
   appendFileSync(join(dir, ".git", "info", "exclude"), "/.config/mise/tasks/git/\n");
   facts(dir);
 }
 
-/** A `gh` stub that opens a pull request and reports its URL. */
-function ghStub() {
-  const gh = join(root, "bin", "gh");
-  writeFileSync(
-    gh,
-    `#!/bin/sh\ncase "$1 $2" in "pr view") printf '{"url":"%s"}\\n' https://example.com/pr/7 ;; *) echo https://example.com/pr/7 ;; esac\n`,
-  );
-  chmodSync(gh, 0o755);
+/** The answer of `dir`'s git:land:<verb> stub. */
+function canned(dir: string, verb: string, value: { exit: number; out: string }) {
+  writeFileSync(join(dir, ".git", `stub-${verb}.json`), JSON.stringify(value));
 }
 
 function atOrigin(path: string): Json {
@@ -369,7 +374,7 @@ beforeEach(() => {
     CLAUDE_CODE_SESSION_ID: SESSION,
   };
   delete env.RACE;
-  delete env.MISE_FAIL;
+  delete env.RACE_AT;
   delete env.STUB_LANDING;
   delete env.STUB_LSP;
   delete env.STUB_LSP_ABSENT;
@@ -466,7 +471,9 @@ describe("the refusals", () => {
   it("refuses a folder that is not on develop", () => {
     seed({ rows: [row(A)], skip: [A] });
     folder(base, `docs/plans/${A}`);
-    expect(start([`docs/plans/${A}`]).json.message).toMatch(/is not on develop/);
+    expect(start([`docs/plans/${A}`]).json.message).toMatch(
+      /is not on develop: .*land it by hand with the git:land tasks/,
+    );
   });
 
   it("refuses a plan whose required change plan has not run", () => {
@@ -570,7 +577,7 @@ describe("a fresh run", () => {
     expect(rowAtOrigin(A).status).toBe("RUNNING");
   });
 
-  it("stops when the merge task's hook pass fails, the log closed claim-failed", () => {
+  it("stops when git:land:close fails, the log closed claim-failed", () => {
     seed({ rows: [row(A)], build: (s) => write(join(s, ".stub-hook-fail"), "") });
     const r = start([`docs/plans/${A}`]);
     expect(r.status).toBe(1);
@@ -580,21 +587,30 @@ describe("a fresh run", () => {
     expect(rowAtOrigin(A).status).toBe("APPROVED");
   });
 
-  it("stops on a conflict of the merge task, the main checkout left mid-merge", () => {
+  it("never reads a close with no result as claimed", () => {
     seed({ rows: [row(A)] });
-    const file = join(base, "docs", "plans", "index.json");
-    writeFileSync(file, readFileSync(file, "utf8").replace("\"status\": \"APPROVED\"", "\"status\": \"DRAFT\""));
-    git(base, "commit", "-q", "-am", "mine, unpushed");
+    canned(base, "close", { exit: 0, out: "landed" });
     const r = start([`docs/plans/${A}`]);
     expect(r.status).toBe(1);
     expect(r.json).toMatchObject({ result: "refused", claim: { claimed: false, kind: "failed" } });
-    expect(r.json.claim.reason).toMatch(/mid-merge/);
-    expect(rowAtOrigin(A).status).toBe("APPROVED");
+    expect(events(A).at(-1)).toMatchObject({ event: "run.end", outcome: "claim-failed" });
+  });
+
+  it("gives the reason of an unpushed merge commit, never a retry", () => {
+    seed({ rows: [row(A)] });
+    const reason = "not pushed: run git push origin develop";
+    canned(base, "close", {
+      exit: 1,
+      out: JSON.stringify({ landed: false, kind: "failed", reason, unpushed: true }),
+    });
+    const r = start([`docs/plans/${A}`]);
+    expect(r.status).toBe(1);
+    expect(r.json).toMatchObject({ result: "refused", claim: { kind: "failed", unpushed: true } });
+    expect(r.json.message).toMatch(/run git push origin develop; the merge commit is not pushed .* never retry/);
   });
 
   it("is pending when develop lands through a pull request, the log left open", () => {
     seed({ rows: [row(A)] });
-    ghStub();
     const r = start([`docs/plans/${A}`], { STUB_LANDING: "pr" });
     expect(r.status).toBe(1);
     expect(r.json).toMatchObject({ result: "pending", mode: "fresh" });
@@ -715,15 +731,6 @@ describe("a fresh run", () => {
     const r = start([`docs/plans/${A}`]);
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/bootstrap describe failed/);
-    expect(rowAtOrigin(A).status).toBe("APPROVED");
-  });
-
-  it("refuses a failed claim commit and closes the log claim-failed", () => {
-    seed({ rows: [row(A)] });
-    const r = start([`docs/plans/${A}`], { MISE_FAIL: "1" });
-    expect(r.status).toBe(1);
-    expect(r.json).toMatchObject({ result: "refused", claim: { claimed: false, kind: "failed" } });
-    expect(events(A).at(-1)).toMatchObject({ event: "run.end", outcome: "claim-failed" });
     expect(rowAtOrigin(A).status).toBe("APPROVED");
   });
 
