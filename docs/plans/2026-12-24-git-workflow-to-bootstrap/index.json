@@ -1,0 +1,548 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "vwf uses bootstrap's git workflow",
+  "requires": [],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-24 by the user"
+  },
+  "consent": {
+    "merge": false,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all",
+      "mise x -- mise run p:plugins:check",
+      "mise x -- pnpm vitest run"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "mise x -- pnpm vitest run",
+      "mise x -- mise run p:site:check"
+    ],
+    "keeps": []
+  },
+  "after_landing": [],
+  "release_levels": [
+    {
+      "id": "vwf",
+      "level": "MAJOR",
+      "reason": "The skill /vwf:git-workflow and its land.mjs go away, and a repo needs the new git tasks of bootstrap."
+    },
+    {
+      "id": "stackgen",
+      "level": "NONE",
+      "reason": "No stackgen file changes."
+    },
+    {
+      "id": "installer",
+      "level": "NONE",
+      "reason": "No installer file changes."
+    },
+    {
+      "id": "site",
+      "level": "PATCH",
+      "reason": "The manual describes the changed git behaviour."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The git rules and the contract",
+      "wave": 1,
+      "file": "01-rules-and-contract.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/assets/git-rules.md",
+        "plugins/vwf/assets/bootstrap-contract.md",
+        "plugins/vwf/assets/docs-sync.md",
+        "plugins/vwf/assets/membership.md",
+        "plugins/vwf/assets/vwf-config.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "The plan queue on the git:land tasks",
+      "wave": 1,
+      "file": "02-plan-queue.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/skills/plan-management/SKILL.md",
+        "plugins/vwf/skills/plan-management/references/plan-index.md",
+        "plugins/vwf/skills/plan-management/scripts/plan.mjs",
+        "plugins/vwf/skills/plan-management/scripts/lib/land.mjs",
+        "plugins/vwf/skills/plan-management/scripts/lib/queue.mjs",
+        "plugins/vwf/skills/execute/scripts/start.mjs",
+        "scripts/src/plan-queue.test.ts",
+        "scripts/src/execute-start.test.ts"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "The run: lock, update, review range, landing and cleanup",
+      "wave": 1,
+      "file": "03-execute.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/assets/plan-interview.md",
+        "plugins/vwf/agents/execute-code-reviewer.md",
+        "plugins/vwf/agents/execute-security-reviewer.md",
+        "plugins/vwf/assets/templates/plan-folder.md",
+        "plugins/vwf/agents/execute-runner.md",
+        "plugins/vwf/assets/execute-stages.md",
+        "plugins/vwf/skills/execute/SKILL.md",
+        "plugins/vwf/skills/execute/references/**",
+        "plugins/vwf/skills/execute/workflows/**"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "The other callers",
+      "wave": 1,
+      "file": "04-callers.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/skills/architecture/SKILL.md",
+        "plugins/vwf/skills/blueprint/SKILL.md",
+        "plugins/vwf/skills/change-plan/SKILL.md",
+        "plugins/vwf/skills/change-plan/references/hand-off.md",
+        "plugins/vwf/skills/change-plan/references/recall-survey.md",
+        "plugins/vwf/skills/design/SKILL.md",
+        "plugins/vwf/skills/design/references/flow.md",
+        "plugins/vwf/skills/design/references/system.md",
+        "plugins/vwf/skills/docs-sync/SKILL.md",
+        "plugins/vwf/skills/doctor/SKILL.md",
+        "plugins/vwf/skills/doctor/references/stack-checks.md",
+        "plugins/vwf/skills/doctor/scripts/lib/membership.mjs",
+        "plugins/vwf/skills/feedback/SKILL.md",
+        "plugins/vwf/skills/handoff/SKILL.md",
+        "plugins/vwf/skills/init/SKILL.md",
+        "plugins/vwf/skills/init/references/new-repo.md",
+        "plugins/vwf/skills/plan/SKILL.md",
+        "plugins/vwf/skills/plan/references/delta-checks.md",
+        "plugins/vwf/skills/product/SKILL.md",
+        "plugins/vwf/skills/recall/SKILL.md",
+        "plugins/vwf/skills/setup/SKILL.md",
+        "plugins/vwf/skills/setup/references/migrate-pipeline.md",
+        "plugins/vwf/skills/setup/references/migration-and-consent.md",
+        "plugins/vwf/skills/verify/SKILL.md",
+        "scripts/src/doctor-checks.test.ts"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "Delete the old skill",
+      "wave": 2,
+      "file": "05-delete-skill.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        ".claude-plugin/marketplace.json",
+        "plugins/vwf/.claude-plugin/plugin.json",
+        "plugins/vwf/skills/git-workflow/**",
+        "scripts/src/git-land.test.ts"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "waits": "A commit hook refuses a path that does not exist, so the callers must be committed before the skill goes (D15).",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U6",
+      "title": "Review: the queue scripts, the run and the callers",
+      "wave": 3,
+      "file": "06-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U7",
+      "title": "Docs",
+      "wave": 4,
+      "file": "07-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "CLAUDE.md",
+        "readme.md",
+        ".claude/docs/**",
+        ".claude/skills/plugin-authoring/**",
+        ".claude/skills/skill-kit/references/standard.md",
+        ".claude/skills/vwf-plugin/**",
+        "docs/memory/decisions/2026-12-24-git-workflow-leaves-vwf.md",
+        "site/src/content/docs/**"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U8",
+      "title": "Gates",
+      "wave": 5,
+      "file": "08-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/stackgen/stacks/inventory.md"
+      ],
+      "depends_on": [
+        "U7"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": ".claude-plugin/marketplace.json",
+      "why": "generated from the plugin manifests",
+      "owner": "U5"
+    },
+    {
+      "id": "S2",
+      "file": "CLAUDE.md, readme.md, .claude/docs/**, .claude/skills/**, site/src/content/docs/**",
+      "why": "each unit changes a behaviour that these docs describe",
+      "owner": "U7"
+    },
+    {
+      "id": "S3",
+      "file": "plugins/vwf/skills/execute/scripts/start.mjs",
+      "why": "it is in the execute skill, but its tests and the queue library are U2's",
+      "owner": "U2"
+    },
+    {
+      "id": "S4",
+      "file": "plugins/vwf/assets/git-rules.md",
+      "why": "U2, U3 and U4 cite its headings, which 01-rules-and-contract.md fixes",
+      "owner": "U1"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Who owns the git workflow",
+      "ruling": "bootstrap owns it: the user-level skill git-workflow and the git:* tasks. vwf deletes its skill /vwf:git-workflow, with its references and land.mjs.",
+      "rejected": "A copy in vwf: the two copies can become different.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U7"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "What vwf does with and without the skill",
+      "ruling": "When the session's skill list holds git-workflow, vwf calls it with declared preferences. When it does not, vwf follows plugins/vwf/assets/git-rules.md. Both paths run the same git:* tasks. vwf works whether or not the skill is available, and never asks for it. On each call vwf declares that it updates the work branch itself. A caller that isolates without a question today declares that and its branch name. Each other caller asks the user for the worktree as today, before the call, and declares the answer. So the skill makes no direct commit on a core branch unless the user refused the worktree.",
+      "rejected": "vwf never calls the skill (the user: vwf must call the skill when present); vwf requires the skill.",
+      "units": [
+        "U1",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "How a change reaches a core branch outside a run's own landing",
+      "ruling": "Through git:land:open, git:land:close, git:land:abandon and git:land:finish, never a direct commit. The queue scripts call them through one small library, plan-management/scripts/lib/land.mjs, which only starts the task and reads its JSON.",
+      "rejected": "Keep land.mjs in vwf.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "How the cleanup knows that a run uses a worktree",
+      "ruling": "A run locks its worktree with git worktree lock and the reason `vwf: <branch>` as soon as it exists. The lock stays until the landing is green: the merge runs with the worktree locked, and only the removal after it unlocks. A paused, blocked or stopped run, and a run that does not merge, keeps the lock.",
+      "rejected": "The cleanup reads vwf's plan index: a lower layer never names a higher one.",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "How a long run stays current with the core branch",
+      "ruling": "After each wave closes, except the last, the run calls git:worktree:update in its worktree. It merges the core branch, so every recorded commit id stays correct. When a repository moved, the run runs gates.wave once before the next wave. Before each update the run commits the open edits of its plan folder. When other uncommitted edits are in the tree, for example those of a unit that died, it runs no update until they are committed. A run with no commit of its own can get a fast-forward: the base of its commit range is then the new HEAD.",
+      "rejected": "A rebase: each commit gets a new id, and the records of the plan become wrong. An update in the middle of a wave: units edit at that time.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "A conflict in an update",
+      "ruling": "The run dispatches one agent that makes the merge by hand with the ref that the task names, and resolves each conflict whose intent is clear on both sides. When the intent is not clear, the run asks the user. With no answer, it aborts that merge, records an open gap and goes on without the update. An agent that fails two times, or whose merge a hook refuses and it cannot correct, counts as no answer: no merge stays open. The run closes the gap when a later update merges the same files. A pause, or a resume that finds that merge open, aborts it first; the next update finds the conflict again.",
+      "rejected": "A stop at each conflict; a resolution by guess.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "What a review covers when the run branch holds merges of the core branch",
+      "ruling": "Only the run's own commits on the first-parent line, and each file that a merge commit resolved differently from both its parents. The changes of the core branch are not the run's. A conflict resolution, or a fix after an update, that lands after the last review row that covers its unit starts a late re-run of that row, as a late loop-back does. A resume finds that owed re-run from git: a merge commit after the row's recorded end that resolved a file of a covered unit. When it is not clear that the re-run was done, it runs again. In a plan with no review row, the wave review of the next wave examines a conflict resolution.",
+      "rejected": "git diff <from>..<to>: it also shows the changes of the core branch.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "When the cleanup runs",
+      "ruling": "git:worktree:clean runs after a green landing, at the exit of /vwf:execute all, and in /vwf:handoff, with no question. The report names each item removed, and each item kept with its reason. /vwf:doctor runs it with --dry-run only and shows the rows as information. The exit of all runs it at each outcome, also after a stop or a no: a locked worktree always stays.",
+      "rejected": "A question before each removal; a check at the start of each run.",
+      "units": [
+        "U1",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "How vwf knows that a repo has the new tasks",
+      "ruling": "By the ports of bootstrap describe --json, as for the present git tasks. The minimum bootstrap version stays 7.0.0, because the tasks come with the catalog and not with the engine. A missing git:land:* port stops the step with the hint of the contract. A missing git:worktree:update or git:worktree:clean port prints that hint once, and the run goes on without that step.",
+      "rejected": "A higher minimum version: the engine version does not show which tasks a repo has.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "The push of a run branch",
+      "ruling": "The landing of the integration branch in repo.toml decides. Under pr, git:worktree:create pushes the branch and each commit is pushed after it is made. Under direct-merge or direct-commit the branch stays local until its landing. This replaces the rule that vwf never pushes a run branch before the landing. vwf still never merges before the landing. The rule holds for each vwf skill that works in a worktree, not only for a run. A push that fails is a warning: the next commit pushes again, and the landing pushes the branch itself. In /vwf:init the user's answer wins: after the answer commit, init pushes no commit, also under pr.",
+      "rejected": "Never push before the landing: under pr, git:worktree:create already pushed the branch, so the pushed branch would become old.",
+      "units": [
+        "U1",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "The worktree after a landing",
+      "ruling": "The run always lands with the worktree kept, on both paths, and then removes it itself. Under a direct landing, it unlocks the worktree and removes it at once with git:worktree:delete. Under pr, it unlocks the worktree and leaves it for review corrections, and the cleanup removes it after the pull request merges. A refused removal is a warning.",
+      "rejected": "Remove it at once under pr.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "When this plan lands",
+      "ruling": "The run does not merge. The branch waits until bootstrap's git-workflow change is on its main branch and adopted on this Mac and in this repo. The list Before the merge in index.md is done first. The release waits too, and the user is asked before it. Run this plan by its folder, not with all: under all, one landing question covers every held plan on the shared branch, so its answer must be no until the adoption.",
+      "rejected": "Merge first and hold only the release: a landing on develop runs p:plugins:local, which gives this Mac a vwf that calls tasks that do not exist.",
+      "units": [
+        "U8"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "Which contract the units use",
+      "ruling": "The section The contract of bootstrap in index.md. It is the JSON contract of bootstrap's plan 2026-12-24-git-workflow, approved on 2026-12-24. When a unit finds a field that the section does not give, it returns a QUESTION and does not guess.",
+      "rejected": "Read the bootstrap repo during the run.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Which branch is the integration branch",
+      "ruling": "repo.default_branch when it has a value, else develop when repo.core_branches has it, else main. It is the rule that the git tasks use, so an update, a push and a landing always name the same branch. (Decided by the planner.)",
+      "rejected": "The present rule without default_branch: git:worktree:update could merge a different branch than the run lands on.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "When the old skill goes away",
+      "ruling": "In a wave of its own, after U1 to U4 are committed, together with its test, its keyword and the generated keyword line. A commit hook refuses a path that does not exist, so an earlier deletion stops the commits of the callers. (Decided by the planner.)",
+      "rejected": "U2 deletes it in wave 1.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "What the review row examines",
+      "ruling": "Security only, because all units are edit units. The correctness of the scripts is proved by the tests of U2 and judged by the wave review against each unit file. (Decided by the planner.)",
+      "rejected": "U2 as a code unit: the approved shape has edit units, and the scripts have no coverage gate.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "A red gate after an update at Setup",
+      "ruling": "At Setup, the update of a reused worktree runs no gate of its own. The preflight that follows is its gate, and a red line stops the run by the preflight rule. An unclear conflict there with no answer keeps the present rule: abort the merge, keep the worktree, set the folder BLOCKED and stop, because no work of that plan is lost. When the task is absent there, the present plain git merge of the integration branch stays. When it gives failed or exit 2, the folder is BLOCKED and the run stops, because the worktree can lack the plan. (Decided by the planner.)",
+      "rejected": "A unit is dispatched again: no unit has run yet.",
+      "units": [
+        "U3"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
