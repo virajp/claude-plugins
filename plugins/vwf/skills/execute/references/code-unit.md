@@ -39,10 +39,10 @@ For the unit (skip it when its `status` in `index.json` already reads `green` wi
    [questions.md](questions.md). Record each answer there, and resume the coder with it. Its latest block is its
    report. Run no gate and no commit while a question is open or the resumed coder still works.
 4. **commit** — run every line of the folder's *Unit gate*, its `gates.unit` list, once. A red line is the
-   unit's failure, per [waves.md](waves.md) step 5. Then commit the unit's work through `/vwf:git-workflow`,
-   **per the commit-only preference**, with the unit file's Commit line. The folder's edits ride the same commit: the unit fields
-   and the `gaps` entries of `index.json`. The folder is edited in the worktree, never in
-   the main checkout.
+   unit's failure, per [waves.md](waves.md) step 5. Then commit the unit's work per *The two paths* in
+   `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, with the *commit only* preference and the unit file's Commit line.
+   The folder's edits ride the same commit: the unit fields and the `gaps` entries of `index.json`. The folder
+   is edited in the worktree, never in the main checkout.
 5. **record** — set the unit's fields. Its `status` is `green` (or `skipped`, `failed`, or `unresolved` when its
    question went unanswered or was answered stop, per [questions.md](questions.md)).
    Its `commit` is the short commit hash, and its `rounds` is the round reached.

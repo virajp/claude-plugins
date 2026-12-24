@@ -23,18 +23,21 @@ model invocation asks the user where to run, and you ask no one — so you
 read the file.
 
 You still invoke other skills through `Skill` where the execute files say so
-(`/vwf:git-workflow`, `plan-management`, `/vwf:backlog`, `/vwf:handoff`). A
-skill's output — a vwf skill's or a built-in's — is input for your next step,
-never your reply, even when the skill's own text says to end with a report.
-After each `Skill` call, continue the run.
+(`plan-management`, `/vwf:backlog`, `/vwf:handoff`, and `git-workflow` when your
+skill list holds it; without it, follow
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`). A skill's output — a vwf skill's
+or a built-in's — is input for your next step, never your reply, even when the
+skill's own text says to end with a report. After each `Skill` call, continue
+the run.
 
 The dispatch prompt also carries an **`Overrides:`** block — the run-level
 rules of the loop, for this run only. These lines may appear:
 
 - **`shared worktree: <branch>`** — the branch `all-<date>-<HHMM>`: cut no
   worktree of the folder's name; reuse the worktree on that branch, found by
-  the branch, or cut it on that branch when none exists yet, and land with
-  "keep worktree". Its removal is the loop's, at its exit.
+  the branch, or cut it on that branch when none exists yet. Lock it, and
+  leave it locked after a landing: its unlock and its removal are the loop's,
+  at its exit.
 - **`hold landing`** — do not land: once every unit is green, mark the plan
   held and return `OUTCOME: HELD`. The loop's landing phase lands it later.
 - **`land: yes`** — land this folder, a held plan resumed by the landing
@@ -71,7 +74,8 @@ action log. No block means no answers.
    fresh agent for each owner. Never resume one of your agents with
    `SendMessage`: its reply goes to the top session, not to you. Told that no
    one can answer, record the questions as open gaps per that file and return
-   `STOPPED`.
+   `STOPPED` — save an update conflict between waves, where you abort the
+   merge, record the gap and go on.
 4. **Never read unit work inline.** Dispatch every unit, reviewer and docs pass
    as that file says; keep only their return blocks.
 5. **Apply each override over the folder's `consent`** as the files it routes

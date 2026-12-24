@@ -13,7 +13,7 @@ user-invocable: true
 disable-model-invocation: false
 metadata:
   archetype: workflow
-  depends-on: [plan-management, backlog, git-workflow, docs-sync, handoff, code-review, security-review]
+  depends-on: [plan-management, backlog, docs-sync, handoff, code-review, security-review]
 ---
 
 # execute
@@ -125,6 +125,7 @@ halts as [folder.md](workflows/folder.md) says.
 | A wave holds a `code` unit                          | [code-unit.md](references/code-unit.md)          | sometimes |
 | A wave holds an `edit` unit, and every wave's review | [edit-unit.md](references/edit-unit.md)         | always    |
 | A wave holds a `review` row                         | [review-unit.md](references/review-unit.md)      | sometimes |
+| A wave closed and another is left; a resume; a reused shared worktree at Setup | [update.md](references/update.md) | sometimes |
 | On failure, and on a resume                         | [blocking.md](references/blocking.md)            | sometimes |
 | A Pause Condition holds                             | [pause.md](references/pause.md)                  | sometimes |
 | A unit returns a question, or H7, H8 or a failed Verification holds | [questions.md](references/questions.md) | sometimes |
@@ -184,7 +185,7 @@ a pause are [pause.md](references/pause.md).
 | -- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | H1 | No approved plan, or a plan with `covers` and a missing blueprint for a needed slice                                                                                                                      | Hard halt                                                  |
 | H2 | The test, coverage or build harness cannot run at all (TDD cannot be verified) when a `code` unit is planned                                                                                              | Hard halt                                                  |
-| H3 | A git or merge conflict that cannot be safely resolved                                                                                                                                                    | Hard halt                                                  |
+| H3 | A git or merge conflict that cannot be safely resolved, save one of an update between waves, per [update.md](references/update.md)                                                                        | Hard halt                                                  |
 | H4 | A stage subagent errors twice in a row (after one re-dispatch) on the same unit. A reviewer that returned without its `REVIEW:` / `SECURITY:` block counts as an error                                    | Commit each green unit, record the unit blocked, pause     |
 | H5 | Resource caps: context > 65%, 5-hour > 90%, or 7-day > 80%, delivered by an external hook                                                                                                                 | Pause per [pause.md](references/pause.md)                  |
 | H7 | Non-converging cap-exempt finding: a security or `[breaking-api]` finding trips the convergence guard                                                                                                     | Ask, per [questions.md](references/questions.md)           |
@@ -213,8 +214,10 @@ The full list is [*What this skill never does*](references/rules.md).
   session's context stays the size of the reports.
 - Take an assumption where the folder is silent; ask per
   [questions.md](references/questions.md) — the answer goes into the folder.
-- Merge or push the run branch before the landing, or past the recorded
-  `consent`; commit in the worktree — the plan holds the only authorisation.
+- Merge the run branch before the landing, or past the recorded `consent`;
+  commit in the worktree — the plan holds the only authorisation. Push it before
+  the landing only under the `pr` landing, per
+  `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`.
 - Bump a version; record a release level at the landing — a person runs the
   release step that bumps it.
 - Run a gate the plan does not name, or skip a named one; run the written

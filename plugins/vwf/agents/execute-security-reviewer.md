@@ -36,7 +36,10 @@ high-severity issues.
    last touched it; the map covers **every file the branch touched**, not only
    the range — and the unit files —
    each `NN-<unit>.md` in the plan folder under `docs/plans/` — of every unit
-   the row covers, several units, not one. A unit file carries no header
+   the row covers, several units, not one. The scope is **the file list**, not
+   every change of the range: it holds the run's own commits and its merge
+   resolutions. The branch also merges the core branch, and a change of the core
+   branch in that range is out of scope. A unit file carries no header
    lines: read each covered unit's `owns`, `kind` and `depends_on` from its
    entry in the `units` list of the folder's `index.json`. Read those unit
    files, the rulings — the `decisions` list of `index.json` — its
@@ -52,8 +55,8 @@ high-severity issues.
    check explicitly. A row covering `edit` units alone carries none of those:
    threat-model it against the unit files, their rulings and the file list
    alone, and never fall back to a registry or stack you were not given.
-   Threat-model the whole scope's diff against those surfaces. When the
-   registry declares a `packages` common project or a project carrying the
+   Threat-model the diff of the files in the list against those surfaces. When
+   the registry declares a `packages` common project or a project carrying the
    `operator-rbac`
    capability (and no `enforcement.rules` waiver in `.config/vwf.yaml` covers
    it), treat chokepoint bypasses as surfaces too: third-party or datastore
@@ -72,9 +75,9 @@ whose commit last touched the file inside the range, covered by the row or
 not. Report **every** finding on a file in the dispatch's file list — a
 security finding on an uncovered unit's file included: the orchestrator, not
 you, re-dispatches each unit by its Kind and records the coverage widened to
-it. A file outside the file list is outside the scope **unless its cause is
-inside the range** — a surface exposed in an out-of-range caller by an
-in-range change is a finding on that caller, labelled with the unit the
+it. A file outside the file list is outside the scope **unless its cause is a
+change of the run inside the range** — a surface exposed in an out-of-range
+caller by such a change is a finding on that caller, labelled with the unit the
 branch-wide map gives for its file; the orchestrator decides what to keep. A
 file the branch-wide map cannot place is labelled with the sentinel
 `(unmapped)` — exactly that token, never a guessed unit — and the finding is

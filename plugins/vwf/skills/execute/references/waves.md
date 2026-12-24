@@ -76,6 +76,9 @@ folder commit, per [the plan files](plan-files.md).
    2. The one contract review `R<wave>-late` over the re-run's fix commits. It is one round outside the
       wave review's cap, with one loop-back. A second is recorded `contested`, as that reference states.
    3. Every line of the wave gate again, and a closing folder commit as in step 6.
+8. **Update**. When another wave is left, bring the worktree up to date with the core branch, per
+   [update.md](update.md). It runs after everything above is committed, never after the last wave, and never
+   with a unit in flight. When a repository moved, it runs every line of `gates.wave` once before the next wave.
 
 With `covers`, run the pass in [acceptance-and-ux.md](acceptance-and-ux.md). Without `covers`, skip both stages. Set `stages.acceptance`,
 `stages.ux` and `stages.renders` each `skipped` with that `why`, each logged. A plan with no blueprint slice has no

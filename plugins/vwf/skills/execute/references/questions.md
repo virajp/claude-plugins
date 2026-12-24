@@ -179,12 +179,21 @@ assumption. For each open question:
    - **`renders`, `acceptance`, `ux` or `reconcile`**: set that stage `failed`.
 4. Stop at the final report, with the resume command.
 
+**An update conflict is an exception.** For a conflict of the update between waves, whose owner is `W<n>`, first
+abort that merge, per [update.md](update.md). Then append the gap as step 1 says and log it, skip no unit, and go
+on: steps 3 and 4 do not apply. The same conflict at Setup, whose owner is `setup`, is the hard halt of
+[setup.md](setup.md) step 1.
+
 A resource-cap pause (H5) with a question still open records it the same way, before the handoff.
 
 **On a resume**, before any unit re-runs, ask each of these once, under its own id:
 
 - every `open` gap whose `text` starts `QUESTION Q<n>: `;
 - every `question` event in the plan's action log with no `answer` event of the same id.
+
+Do not ask a question of an update conflict with a `W<n>` owner here. The first update of the resume decides: with
+the same conflict, ask it again under its own id; when that update merged or read `current`, close the gap, per
+*After an update* in [update.md](update.md).
 
 Re-ask from the event's `text`, `options` and `why`, and fill `rejected` from its `options`. Write the
 `answer` event, and the `decisions` entry, per *Recording*. Then close the gap: `gaps.G<n>.state` to

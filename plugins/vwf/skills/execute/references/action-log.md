@@ -74,6 +74,10 @@ Each item is one point in the run and the call made there. Fill the names in ang
 - **Every gate line:** `run --tier <tier> --unit <id> --wave <n> -- <the gate line>`, the tier one of `unit`, `wave`,
   `plan`, `preflight`. Drop a key that does not apply.
 - **Every commit on a unit's behalf:** `run --event commit --unit <id> -- <the commit command>`.
+- **Each update between waves:** `run --event update --wave <n> -- mise x -- mise run git:worktree:update`, whose stdout passes
+  unchanged, per [update.md](update.md). Drop `--wave` at Setup. Then, for each repository whose `result` is not `current`,
+  `event update.result --path <path> --result <result> --before <sha> --after <sha> --reason "<why>"`, each key only when the
+  entry has it.
 - **Each `review` row round, as it returns:** `event review.round --row <id> --loop <loop id> --round <n>` plus
   `--from <sha> --to <sha> --files <n> --review <n> --security <n> --routed <n>`, the last the count of findings routed to
   an uncovered unit.

@@ -205,7 +205,8 @@ blueprint-bound and never fires on a plan without one.
   re-dispatches that unit by its Kind — a `code` unit's coder with the
   finding lines labelled with its own unit id, the plan folder path and that
   id, so it fixes only those findings; an `edit` unit per its own loop-back,
-  the finding lines appended — re-commits via `/vwf:git-workflow`, then runs
+  the finding lines appended — re-commits per *The two paths* in
+  `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, then runs
   the row's next round over those fix commits alone — engines first, then both
   reviewers. Send **both** reviewers' findings
   in a single `code`

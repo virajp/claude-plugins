@@ -434,7 +434,9 @@ The rules for each key — JSON has no comments, so they sit here:
     `/security-review` followed by the two reviewers — one loop per unit,
     under the review round cap — over the **branch delta since the previous
     `review` unit**, or since the branch base when it is the first, and each
-    later round over the fix commits of the round before it alone. The
+    later round over the fix commits of the round before it alone. The delta
+    is the run's own commits and its merge resolutions; a change of the core
+    branch that an update merged into the range is out of scope. The
     executor records the delta of each round in the unit's `range`
     (`from`, `to`). A review unit that covers `edit` units alone runs the
     security half only — `/security-review` and the security reviewer —
@@ -700,7 +702,8 @@ restates none of it.
 ## Scope
 
 <the units this review covers, and the branch delta it reviews — since the
-previous review unit, or since the branch base when it is the first. When the
+previous review unit, or since the branch base when it is the first: the run's
+own commits and its merge resolutions, never a change of the core branch. When the
 review sits earlier than the last code unit, the reason, as its entry in
 `decisions` records it — e.g. a boundary later units build on.>
 ```

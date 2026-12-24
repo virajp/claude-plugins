@@ -17,13 +17,14 @@ can stop in the middle of a claim.
 
 `<folder|next>` is the argument: a folder or its `index.json`, or `next`. A runner
 under `all` passes the folder it was handed. `--branch` is necessary: the base
-repo's integration branch, as `vwf:git-workflow` resolves it — the script never
-assumes a name. `--member-branch` is the member repos' integration branch,
-necessary only when the run reads a member — a folder whose row names a
-`target_repo`, or a `requires` entry found only in a member; without it that read
-is refused. `--worktree` sets the folder's
-`run.worktree` in place of the default `<dir>/<plan name>`; a runner under an `all`
-override passes the shared worktree's path ([all.md](../workflows/all.md)).
+repo's integration branch, per *The integration branch* in
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` — the script never assumes a name.
+`--member-branch` is the member repos' integration branch, necessary only when
+the run reads a member — a folder whose row names a `target_repo`, or a `requires`
+entry found only in a member; without it that read is refused. `--worktree` sets
+the folder's `run.worktree` in place of the default `<dir>/<plan name>`; a runner
+under an `all` override passes the shared worktree's path
+([all.md](../workflows/all.md)).
 
 In order, it:
 
@@ -90,8 +91,9 @@ Hold `mode`, `folder`, `has_code_unit` and `has_covers` for every gate below.
   own worktree. On a resume with a non-empty
   `open_questions`, ask each per [questions.md](questions.md) before Setup —
   each gap id and each event under its own id, once, per *No one to answer*
-  there — unless its `stopped_outside` is `true`: the user stopped the last
-  run, so ask nothing, per step 3 of *Resume* in [blocking.md](blocking.md).
+  there, which leaves an update conflict to the first update — unless its
+  `stopped_outside` is `true`: the user stopped the last run, so ask nothing, per
+  step 3 of *Resume* in [blocking.md](blocking.md).
 - **`pending`** → print `message`, wait for the claim's pull request, then go on
   as *The claim* below says: to Setup on `MERGED`, a stop on `CLOSED`.
 - **`refused`** → print `message` and stop. It names the refusal and its fix, in
@@ -126,15 +128,14 @@ set `RUNNING`, and the folder's `run`, set to
 `{"worktree": "<dir>/<branch>", "log": "~/Library/Caches/vwf/<repo>/<folder basename>.jsonl"}`
 — the worktree this run will use and its log, the `~` literal. One commit,
 `docs: plan queue — <folder> running`, and **never a direct commit**: the claim is
-a protected-branch write of `vwf:git-workflow`
-(`${CLAUDE_PLUGIN_ROOT}/skills/git-workflow/references/protected-branch.md`) — its
-own worktree and local branch `vwf-claim-<plan name>`, the commit there, landed
-on the integration branch with its `git:merge:<integration>` task, pushed when
-the repo has an `origin` remote, the worktree and branch removed. When the
-folder lives in a member repo, its `run` edit is a second such write on that
-repo's integration branch, with the same message, after the base's; its `<repo>`
-and worktree are that repo's. They land on the integration branch, before the
-run's worktree exists, on purpose:
+made with the `git:land:*` tasks, per *A write to a core branch* in
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` — its own worktree and local branch
+`vwf-claim-<plan name>`, the commit there, landed on the integration branch with
+its `git:merge:<integration>` task, pushed when the repo has an `origin` remote,
+the worktree and branch removed. When the folder lives in a member repo, its
+`run` edit is a second such write on that repo's integration branch, with the
+same message, after the base's; its `<repo>` and worktree are that repo's. They
+land on the integration branch, before the run's worktree exists, on purpose:
 
 - The pushed row is what another session's `next` reads, so a claim that lived only
   on the run branch would claim nothing.
@@ -147,20 +148,19 @@ A claim on an integration branch whose landing model is `pr`
 returns `result` `pending`, exit 1, with `claim`
 `{claimed: false, kind: "pr", url, branch, repo, reason}`: the task pushed the
 claim branch and opened a pull request. A landing the hooks refuse is `failed`,
-never a pull request. The log stays open. Wait for the pull request per *Waiting
-on a pull request* in `protected-branch.md` — one background watch, the URL told
-to the user in one line:
+never a pull request. The log stays open. Wait for the pull request per *A write to
+a core branch* in `git-rules.md` — one background watch, the URL told to the user
+in one line:
 
-- `MERGED` → `node ${CLAUDE_PLUGIN_ROOT}/skills/git-workflow/scripts/land.mjs finish
-  <claim.repo> --branch <claim.branch> --into <integration>`, then go on to Setup as
-  on `ready`. The row is `RUNNING` at the tip. A
-  `{finished: false, reason, command}` result keeps the branch: print its
-  `command` for the user, and go on.
+- `MERGED` → `mise x -- mise run git:land:finish -- <claim.branch> --into <integration>`
+  in `<claim.repo>`, then go on to Setup as on `ready`. The row is `RUNNING` at
+  the tip. A `{finished: false, reason, command}` result keeps the branch: print
+  its `command` for the user, and go on.
 - `CLOSED` → the claim did not land: log `event stop --reason "claim pull request
   closed"` and `end --outcome claim-failed`, report it, and stop.
 
 A runner under `all` cannot be notified, so it waits with the watch in the
-foreground, as `protected-branch.md` says for a subagent.
+foreground, as `git-rules.md` says for a subagent.
 
 A claim that does not land otherwise is one of two outcomes, and `start.mjs` closes
 the log for each with an `event stop` and an `end`:
