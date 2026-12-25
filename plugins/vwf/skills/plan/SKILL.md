@@ -332,11 +332,12 @@ or, in an old-format folder with an `index.md` and no `index.json`, the "Gaps
 surfaced during execution" section of its `index.md` — and per
 `${CLAUDE_PLUGIN_ROOT}/assets/memory.md` read `docs/memory/gaps/` for the
 slice. Take the `open` entries alone, and skip a record whose name ends in
-`-accepted`: an accepted gap is a settled decision, not a hole to close. When
-this plan is a reconcile loop-back from `/vwf:execute`, closing those plan holes
-is the point of the pass — fold each into the units (against the now-updated
-blueprint) rather than re-deriving blind. Skip the recall silently if the folder
-is absent.
+`-accepted`: an accepted gap is a settled decision, not a hole to close, unless
+its text holds the user's contrary decision with no later acceptance: that gap
+is open. When this plan is a reconcile loop-back from `/vwf:execute`, closing
+those plan holes is the point of the pass — fold each into the units (against
+the now-updated blueprint) rather than re-deriving blind. Skip the recall
+silently if the folder is absent.
 
 **A landed plan's gaps close first.** Read the rows of the base repo's
 `docs/plans/index.json`. When a row has blocking gaps — critical, high or

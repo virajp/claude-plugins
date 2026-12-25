@@ -48,7 +48,8 @@ Before asking anything, read what is already decided:
 - The `docs/memory/decisions/` and `docs/memory/gaps/` folders, by the recall
   rule of `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`. Skip silently when a folder
   is absent. Skip a `gaps/` record whose name ends in `-accepted`: it is a
-  settled decision, not a hole to close.
+  settled decision, not a hole to close, unless its text holds the user's
+  contrary decision with no later acceptance: that gap is open.
 
 A standing decision the request contradicts is a **reversal**. Name it as one in
 the interview, never as a fresh choice.
