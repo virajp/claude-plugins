@@ -78,6 +78,7 @@ read-only: instruct it to edit nothing. Its prompt carries:
   The reviewer reads those edits with `git diff HEAD`, and reads an untracked file whole, because that diff does not show it.
   An update between waves does not move that start, so each file that conflicted is in the review of the next wave;
 - the `decisions` and `shared_files` lists of `index.json`;
+- each record that *A record of the run branch* in [waves.md](waves.md) tested, marked as passed or failed;
 - the paths of the accepted records that *The accepted records* in [waves.md](waves.md) finds, and the rules of *Accepted before* in
   `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`;
 - the table of *The categories* in that file, which gives each finding its category;
@@ -104,7 +105,8 @@ the unit it names, or `W<n>` when it names none. A `CONTRACT:` or `RULINGS:` lin
 
 The rules it reviews against, in order:
 
-1. **Scope** — every changed path is in exactly one unit's `owns` list, save the plan folder and the record of an accepted gap.
+1. **Scope** — every changed path is in exactly one unit's `owns` list, save the plan folder and an accepted record marked as passed.
+   Any other new, changed or deleted `docs/memory/gaps/*-accepted.md` outside `owns` is a finding on the unit that wrote it.
 2. **Rulings** — each unit's edit matches its quoted ruling, not a paraphrase of it.
 3. **Completeness** — every numbered edit in the unit file landed, and nothing the unit file did not name was added.
 4. **Tree traps** — five checks:

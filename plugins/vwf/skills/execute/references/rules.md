@@ -163,7 +163,10 @@ These rules hold on every run. `execute-stages.md` below means
 
   The record of an accepted gap is in no unit's Owns. Like the plan folder, it rides the next
   commit the orchestrator makes on the run branch, per *An accepted record* in
-  [reconcile.md](reconcile.md), so step 1 also stages it and step 2 does not reset it.
+  [reconcile.md](reconcile.md), so step 1 also stages it and step 2 does not reset it. This holds
+  only for a record that passes *A record of the run branch* in [waves.md](waves.md), tested
+  before each such commit. Any other `-accepted.md` file outside the unit's Owns is not staged,
+  and step 2 resets it.
 
   Commits are free: they make a later failure roll back to the last green unit, not discard
   the run. An Owns the orchestrator widens at run time is one `set` of

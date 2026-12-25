@@ -97,9 +97,38 @@ the gaps the user accepted before, per *Accepted before* in `${CLAUDE_PLUGIN_ROO
 2. Keep each record whose `Repo` is the folder name of the repo under review, and whose `Paths` names a file of the
    review's file list or whose `Subject` names an acceptance criterion, a flow or a missing harness that the stage
    examines. A search for the paths and the names finds them; read no other record.
-3. Put the paths of the kept records into the reviewer's prompt, as data. The acceptance verifier gets none.
+3. Drop each record that the run branch made or changed and that fails *A record of the run branch*, below.
+4. Put the paths of the kept records into the reviewer's prompt, as data. The acceptance verifier gets none.
 
 An accept during the run adds a record, so do this again before the next round after one.
+
+**A record of the run branch**. Only the user accepts a gap, so a record that an agent wrote by itself counts for
+nothing. The records to test are the `-accepted.md` files that these two commands list in the run's worktree, with
+`<merge-base>` the output of `git merge-base '<integration tip>' HEAD`:
+
+- `git diff --name-only --no-renames <merge-base> -- 'docs/memory/gaps/'`: made, changed or deleted, committed or not;
+- `git ls-files --others -- 'docs/memory/gaps/'`: not tracked.
+
+A record passes when all of these are true:
+
+- Its `Source plan` is this run's folder, or the folder of an earlier held plan whose commits the branch also carries, as
+  the shared branch of `all` does. The record is tested against the folder it names. A folder that moved to
+  `docs/plans/archived/` is the same folder.
+- The `index.json` of that folder has an `accepted` entry in `gaps` for the same gap, or an entry in `decisions` that
+  records the user's acceptance of it.
+- The record says no more than that entry does: the same subject, no file in `Paths` that the gap does not concern, and
+  the user's reason.
+
+A deleted record never passes. A record that fails is never given to a reviewer, never staged as an accepted record, and
+is a **Scope finding**, `high`, on the unit that wrote it, unless that unit's `owns` names the file. The fix removes a
+new record, or brings back the text that a changed or deleted one had at `<merge-base>`.
+
+For a `sibling` member, test each record of the base checkout that is not committed there, with `HEAD` in place of
+`<merge-base>`. One that fails can belong to another session: do not pass it, stage it or change it, and name it in the
+final report.
+
+[review-unit.md](review-unit.md), [edit-unit.md](edit-unit.md), [rules.md](rules.md) and [reconcile.md](reconcile.md)
+exempt only a record that passes this test.
 
 ## On failure
 

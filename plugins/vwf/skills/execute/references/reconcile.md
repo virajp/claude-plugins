@@ -35,7 +35,8 @@ human docs are the docs unit's, not this step's; this skill runs no docs-sync of
    landing at the latest, whatever the kinds of the units are. It needs no unit whose Owns names it.
    For a `sibling` target member it goes to the base checkout, and the orchestrator commits it there
    with the run records of this step, or in one commit of its own at the landing when this step does
-   not run or already ran.
+   not run or already ran. Commit only a record that passes *A record of the run branch* in
+   [waves.md](waves.md).
 3. **Set `stages.reconcile`**: `running` as step 1 starts, then `state` `green`, or `skipped`
    with its `why`. Its `detail` names what ran and the Reconcile commit's hash, which lets a
    `review` row's commit map exclude it. Log the same as its `row` event. It is set for every
