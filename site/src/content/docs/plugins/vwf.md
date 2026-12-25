@@ -318,8 +318,9 @@ each resolves its own mode and reports what it did. The one arrow back into
 `setup` is `architecture`'s own: having recorded the stack pins and materialized
 nothing, it invokes setup in-session so
 [the materialize pass](#the-materialize-pass) lands them. Blue marks who prompts
-them. Fully internal machinery never appears in the flow: `/vwf:git-workflow` is
-invoked by the other commands for every git action, `/vwf:docs-sync` closes
+them. Fully internal machinery never appears in the flow: the
+[git work](#git-work) of every command runs through bootstrap's `git:*` tasks,
+`/vwf:docs-sync` closes
 every run that changes reality (and is yours to run after ad-hoc work), the six
 execute subagents and the reviewer subagents run inside their commands, and
 `handoff`/`recall` are session utilities you reach for only when a session runs
@@ -858,27 +859,26 @@ record.
 
 ## Commands
 
-| Command                                                       | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/vwf:init`                                                   | Internal — shape the base repo **and every member repo** (config layout, task library, gates, hygiene files, a licence on a public repo, the forge's default branch and branch protection), each in the mode its tree decides — `blank`, `source`, `shaped` or `old layout`; the shape comes from bootstrap, through `bootstrap migrate`; reached only through `/vwf:setup`                                                                                                                                                                                                                                                                                                                                                  |
-| `/vwf:setup [reshape]`                                        | Onboard/migrate a repo into vwf's format; `reshape` runs the repo-shape pass alone, across every member (re-runnable)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `/vwf:product [note]`                                         | The Phase −1 outcome contract — problem, users, goals, slice priority; an optional feedback note seeds the update questions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `/vwf:architecture`                                           | Bootstrap or update the system shape + Project Registry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `/vwf:design <system \| flow>`                                | Build or sync the design in Claude Design, outside the chain — `system` the Design System artifact, `<flow>` one flow's screens; item by item, one preview, one consent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `/vwf:blueprint [flow]`                                       | Sweep the full-product blueprint flow by flow to complete, coherent coverage                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `/vwf:plan [slice]`                                           | Write a reviewable cycle-plan folder — a diff of blueprint vs code, deps chained as plans; interviews, records consent, commits and pushes it at hand-off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `/vwf:execute <folder>`                                       | Run an approved plan folder of either kind in a fresh context, asking only what the plan missed — TDD per `code` unit, code + security review at each `review` row, waves and review per `edit` unit, E2E + UX when the plan covers a slice, then land per the plan's consent; `next` picks the queue's runnable plan; `all` runs every runnable plan, each in its own runner, until one stops                                                                                                                                                                                                                                                                                                                               |
-| `/vwf:plan-management`                                        | Internal — the one writer of the plan queue: the index rows, every folder's status, the archive move, all through its `plan.mjs` script; called by the planners and `execute`, or when you ask to archive or list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `/vwf:doctor [project ... \| baseline] [prefer: report only]` | Check the repo against `.config/vwf.yaml` — LSP servers (through `code:lsp:check`), toolchains, bundle tools, manifests, harness, dependency audit, the `docs/memory/` store, leftovers of retired tools, the vwf plugin at any scope (blocking when installed at none) and the base's `virajp-plugins` tool (drift when missing), the repo shape of every member, stamps. A full run's Bootstrap drift check is `bootstrap check --json` and `bootstrap sync --json --dry-run`; a missing bootstrap contract (7.0.0 or newer) is blocking; `baseline` runs the local repo-shape predicates alone, so it does not report config drift; a trailing `prefer: report only` reports the findings, offers no fix and asks nothing |
-| `/vwf:verify [env]`                                           | Post-deploy: health-check + re-run acceptance criteria against the environment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `/vwf:feedback [input]`                                       | Route production feedback to the doc/command that fixes it (`canvas` harvests the open comments on the Claude Design canvases and the Design System artifact)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `/vwf:backlog [verb]`                                         | The prioritised list of work that cannot be picked up now — a GitHub Project named for the base repo, and this is its only writer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `/vwf:change-plan [what]`                                     | Plan an ad-hoc change — work with no blueprint slice behind it — into the same folder shape, for `/vwf:execute` to run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `/vwf:handoff [name] [prefer: …]`                             | Capture the session so work resumes in a fresh one — no name writes the reserved `next`; a trailing `prefer: the one thread is <text>` names the thread, so the skill does not ask for it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `/vwf:recall [name]`                                          | Resume from a handoff in a fresh session — no name resumes `next` and runs its continuation; prints shape-drift lines, from file reads only, when a repo has fallen behind                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `/vwf:readme`                                                 | Scan a repo and write or update its README against eight required sections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `/vwf:docs-sync [range]`                                      | Reconcile the repo's human docs with a change that landed — README, CLAUDE.md, guides, app changelog                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `/vwf:git-workflow`                                           | Internal — worktree isolation, commits, merges                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Command                                                       | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/vwf:init`                                                   | Internal — shape the base repo **and every member repo** (config layout, task library, gates, hygiene files, a licence on a public repo, the forge's default branch and branch protection), each in the mode its tree decides — `blank`, `source`, `shaped` or `old layout`; the shape comes from bootstrap, through `bootstrap migrate`; reached only through `/vwf:setup`                                                                                                                                                                                                                                                                                                                                                                                             |
+| `/vwf:setup [reshape]`                                        | Onboard/migrate a repo into vwf's format; `reshape` runs the repo-shape pass alone, across every member (re-runnable)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `/vwf:product [note]`                                         | The Phase −1 outcome contract — problem, users, goals, slice priority; an optional feedback note seeds the update questions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `/vwf:architecture`                                           | Bootstrap or update the system shape + Project Registry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `/vwf:design <system \| flow>`                                | Build or sync the design in Claude Design, outside the chain — `system` the Design System artifact, `<flow>` one flow's screens; item by item, one preview, one consent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `/vwf:blueprint [flow]`                                       | Sweep the full-product blueprint flow by flow to complete, coherent coverage                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `/vwf:plan [slice]`                                           | Write a reviewable cycle-plan folder — a diff of blueprint vs code, deps chained as plans; interviews, records consent, commits and pushes it at hand-off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `/vwf:execute <folder>`                                       | Run an approved plan folder of either kind in a fresh context, asking only what the plan missed — TDD per `code` unit, code + security review at each `review` row, waves and review per `edit` unit, E2E + UX when the plan covers a slice, then land per the plan's consent; `next` picks the queue's runnable plan; `all` runs every runnable plan, each in its own runner, until one stops                                                                                                                                                                                                                                                                                                                                                                          |
+| `/vwf:plan-management`                                        | Internal — the one writer of the plan queue: the index rows, every folder's status, the archive move, all through its `plan.mjs` script; called by the planners and `execute`, or when you ask to archive or list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `/vwf:doctor [project ... \| baseline] [prefer: report only]` | Check the repo against `.config/vwf.yaml` — LSP servers (through `code:lsp:check`), toolchains, bundle tools, manifests, harness, dependency audit, the `docs/memory/` store, leftovers of retired tools, the finished worktrees (information only), the vwf plugin at any scope (blocking when installed at none) and the base's `virajp-plugins` tool (drift when missing), the repo shape of every member, stamps. A full run's Bootstrap drift check is `bootstrap check --json` and `bootstrap sync --json --dry-run`; a missing bootstrap contract (7.0.0 or newer) is blocking; `baseline` runs the local repo-shape predicates alone, so it does not report config drift; a trailing `prefer: report only` reports the findings, offers no fix and asks nothing |
+| `/vwf:verify [env]`                                           | Post-deploy: health-check + re-run acceptance criteria against the environment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `/vwf:feedback [input]`                                       | Route production feedback to the doc/command that fixes it (`canvas` harvests the open comments on the Claude Design canvases and the Design System artifact)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `/vwf:backlog [verb]`                                         | The prioritised list of work that cannot be picked up now — a GitHub Project named for the base repo, and this is its only writer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `/vwf:change-plan [what]`                                     | Plan an ad-hoc change — work with no blueprint slice behind it — into the same folder shape, for `/vwf:execute` to run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `/vwf:handoff [name] [prefer: …]`                             | Capture the session so work resumes in a fresh one — no name writes the reserved `next`; a trailing `prefer: the one thread is <text>` names the thread, so the skill does not ask for it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `/vwf:recall [name]`                                          | Resume from a handoff in a fresh session — no name resumes `next` and runs its continuation; prints shape-drift lines, from file reads only, when a repo has fallen behind                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `/vwf:readme`                                                 | Scan a repo and write or update its README against eight required sections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `/vwf:docs-sync [range]`                                      | Reconcile the repo's human docs with a change that landed — README, CLAUDE.md, guides, app changelog                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 **Two are user-only** — `verify` and `recall` carry
 `disable-model-invocation: true`, so the model never fires them on its own; you
@@ -894,8 +894,8 @@ it. It was user-only from 2026-09-16 until 2026-11-03. Its partners `plan` and
 `change-plan` stay model-invocable, and that seam is live: a `/vwf:feedback`
 intake routes into one or the other by name. The rest stay model-invocable
 because the workflow **delegates to them by name** — `recall` resumes a paused
-pass *through* `blueprint`/`plan`, every skill commits *through* `git-workflow`,
-`setup` runs `doctor` inside its own spine, `architecture` hands off to `setup`
+pass *through* `blueprint`/`plan`, `setup` runs `doctor` inside its own spine,
+`architecture` hands off to `setup`
 once its commit lands, `stackgen-sync` runs `setup reshape` on drift, and
 `feedback` and `plan` route work into `product`/`architecture`/`blueprint`.
 Marking one of those
@@ -1092,8 +1092,11 @@ clone row where it is absent, the bootstrap step, each hygiene file it would
 create, a line deleting `.config/stackgen.yaml` if the repo reads green, and a
 line
 saying that a sync bootstrap leaves uncommitted is committed first. It asks one
-question: **commit**, which commits with no push, or **commit and push**, which
-lands and pushes. Before answering you may strike any create row, which
+question: **commit**, which commits and pushes nothing, or **commit and
+push**, which lands and pushes. Where a repo's landing is `pr`, making the
+worktree already pushes the new branch, so after *commit* that branch can be on
+`origin` without these commits, and `init` says so with the question. Before
+answering you may strike any create row, which
 re-prints
 the plan with that row kept and records the decision under
 `enforcement.kept_files` in the **base's** `.config/vwf.yaml`; a member's keep
@@ -1125,13 +1128,12 @@ only where there is no readme at all, and the stub is exactly two lines: the H1
 and
 the one-line brief, or the H1 alone when the brief is empty.
 
-**The landing is `/vwf:git-workflow`'s.** `init` commits nothing itself and has
-no
-branch, merge, push or conflict rule of its own: in each repo, members before
-the
-base, it hands that skill the commits to make and the consent's answer. A repo
-where bootstrap left its sync uncommitted makes two commits, the sync and then
-`init`'s own files; the base's second commit also stages the gitlinks those
+**The landing follows the [git work](#git-work) rules.** `init` has no branch,
+merge, push or conflict rule of its own, save that your *commit* answer means no
+push. It asks once for the worktree, for every repo with something to land, then
+makes the commits in each repo, members before the base. A repo where bootstrap
+left its sync uncommitted makes two commits, the sync and then `init`'s own
+files; the base's second commit also stages the gitlinks those
 member
 commits moved, so its record of where each member points is not left a commit
 behind. A member standing on **no branch** — a detached HEAD, which is how a
@@ -1148,6 +1150,15 @@ diverged
 and deferred. History is never rewritten, nothing is force-pushed, and no
 verification-skipping flag is ever passed.
 
+**A repo with no commit is the one exception.** No worktree can be cut from it,
+so it is left out of the worktree question and makes **one first commit** — the
+sync and `init`'s own files together — in place, on the branch `git init` made.
+bootstrap's `no-commit-to-branch` hook would refuse that commit, so for it alone
+`init` skips that one hook, with `SKIP=no-commit-to-branch`; every other hook
+runs, and one that refuses the commit stops that repo with the hook's output.
+After *commit and push*, `init` pushes that branch when `origin` exists, and
+reports `not pushed: no remote` when it does not.
+
 **After the base lands comes the forge pass**, the one step that writes to the
 forge, run **once for the product** and on **one further consent**. It sets
 three
@@ -1157,9 +1168,9 @@ project**.
 Everything else the forge holds — who may push, who reviews, required checks,
 the
 description, the visibility — is nobody's here. The pass never creates a remote
-and never pushes: a repo takes it where `/vwf:git-workflow` landed it with a
-push
-this run, or where it had nothing to land and its core branches are already on
+and never pushes: a repo takes it where its landing pushed this run, where the
+first commit of a repo that had none was pushed on its integration branch, or
+where it had nothing to land and its core branches are already on
 `origin`. Any other repo is listed `pending` on its `Forge` line, and gets its
 pass
 on the run where its push finally happens.
@@ -1172,7 +1183,8 @@ in
 which case the same table is printed as the by-hand list and the run continues
 to
 the report. The default branch is one row per repo: its **integration branch** —
-`develop` when it is a core branch, else `main`. Nothing in the tree records the
+`repo.default_branch` when it has a value, else `develop` when it is a core
+branch, else `main`. Nothing in the tree records the
 answer — the forge is the
 record,
 and `/vwf:doctor`'s Forge state predicate reads it back from there. The
@@ -1292,6 +1304,13 @@ does not list it, vwf's `.gitignore` lines are missing — one **drift** row,
 whose remedy is `/vwf:setup reshape`, and the memory check does not report the
 handoff ignore line a second time. Where bootstrap's catalog has no such tool,
 it is a note; where the base is not shaped, the row is skipped.
+
+Full mode also counts the **finished worktrees**. It runs bootstrap's
+`git:worktree:clean` with `--dry-run`, never without it, and prints one
+**information** row: how many items the task would remove, each item it only
+reports, and the command that removes the finished ones. The row is never
+blocking and never drift. In a base with no such task the row is **degraded**
+and names `bootstrap migrate`.
 
 Nobody has to remember that schedule. Four commands bring you to the door
 themselves, each **offering** a remedy and saying nothing when the check is
@@ -1784,8 +1803,8 @@ brief, no mockup, no render and no hash of the design.
 
 **A pin that does not resolve** — an old tool's id, a deleted artifact, one
 you cannot open — is named, and the run asks the build-or-adopt question again
-and replaces the pin with your answer. A changed pin is committed through
-`/vwf:git-workflow`.
+and replaces the pin with your answer. A changed pin is committed per the
+[git work](#git-work) rules.
 
 ### /vwf:blueprint
 
@@ -2122,12 +2141,11 @@ repo's `docs/plans/index.json` — the folder, `kind` `cycle`, the title, the
 target repo, the derived priority, `APPROVED`, the basenames it requires, the
 backlog ids; the backlog ids are marked `planned`, an edit to the project and
 nothing in the tree; and the folder plus the index **land on the integration
-branch** through [`/vwf:git-workflow`](#vwfgit-workflow)'s protected-branch
-write — never a direct commit: a worktree and a local branch of their own, one
-commit there, landed on the integration branch with bootstrap's
-`git:merge:<integration>` task and pushed, the worktree and branch removed, or
-a pull request when that branch's landing is `pr` — because
-the fresh session's worktree is cut from the integration branch and can see the
+branch** through bootstrap's `git:land:*` tasks ([Git work](#git-work)) — never
+a direct commit: a worktree and a local branch of their own, one commit there,
+landed on the integration branch and pushed, the worktree and branch removed, or
+a pull request when that branch's landing is `pr` — because the fresh session's
+worktree is cut from the integration branch and can see the
 folder only once it lands there. Under `multi-repo` the folder lands in the
 member whose code it changes and the row in the base — two writes. Only then
 does it **check
@@ -2212,9 +2230,9 @@ goes through `plan.mjs set`, `append`, `remove` or `rewave`, one field or one
 list entry for each write, except `rewave`, which moves units and rebuilds
 `waves` in one write, and reads through `plan.mjs get`. The planner adds the row
 at hand-off; this skill
-flips it; every edit lands on the integration branch through
-`/vwf:git-workflow`'s protected-branch write, never as a direct commit and
-never on a run branch, so the run branch never carries the file and two plans
+flips it; every edit lands on the integration branch through bootstrap's
+`git:land:*` tasks ([Git work](#git-work)), never as a direct commit and never
+on a run branch, so the run branch never carries the file and two plans
 landing in parallel cannot conflict on it.
 
 `next` reads that index, at the integration branch's tip, with **no `kind`
@@ -2255,8 +2273,10 @@ report nothing runnable.
 cover the run of several plans, which no single folder can answer:
 
 - **One shared worktree** — every plan runs in one worktree on branch
-  `all-<date>-<HHMM>`; the exit removes it once every plan landed, and keeps it
-  when the run ends on a `STOPPED` plan, whose resume runs there.
+  `all-<date>-<HHMM>`, locked for the whole run. Once every plan landed, the
+  exit unlocks and removes it; where the integration branch lands by `pr`, it
+  only unlocks it, for review corrections. It stays, locked, when the run ends
+  on a `STOPPED` plan, whose resume runs there.
 - **Land at the end** — a runner does not land its plan: it **holds** it, green
   and committed on the shared branch, its row still `RUNNING`. The loop's
   **landing phase** lands every held plan, in order, once at the end — and
@@ -2288,14 +2308,17 @@ unit the runner dispatched is back: the loop asks you each one, one at a time,
 resumes the runner with the answers — or, if that resume fails, dispatches a
 fresh runner on the folder with an `Answers:` block — and the runner records
 them and dispatches a fresh agent for each owner. With no one to answer, the
-runner records the questions as open gaps and returns `STOPPED`. Runners never
+runner records the questions as open gaps and returns `STOPPED` — save an
+[update conflict](#git-work) between waves, where it aborts that merge, records
+the gap and goes on. Runners never
 run in parallel, and nothing is skipped past: the loop ends at the first
 `STOPPED`; after a plan whose `consent.end_all_run` is `true`, because it edited
 a plugin the loop's session has loaded and the next plan must start in a
 restarted one; once a resource-cap directive has reached the session; or when
 nothing is runnable. On a normal end it runs the landing phase, then prints one
 table, a row per plan, the stop reason, a line per after-landing step, and the
-one command that continues. A stop lands nothing by itself: the held plans stay
+one command that continues. At every exit, also after a stop or a no, it runs
+the [cleanup](#git-work). A stop lands nothing by itself: the held plans stay
 on the shared branch under the stopped plan's commits, and the loop prints the
 recommended next steps — resume the stopped plan with its
 `/vwf:execute <folder>`, whose landing merges the held plans' commits too, then
@@ -2329,17 +2352,16 @@ Then the script **claims the row**: the folder's row is set `RUNNING`, and the
 folder's `run` to the
 worktree and [action log](#the-action-log) paths the run will use, in one
 commit — `docs: plan queue — <folder> running` — landed on the integration
-branch before any worktree exists. The claim is never a direct commit: it is a
-protected-branch write of [`/vwf:git-workflow`](#vwfgit-workflow) — its own
+branch before any worktree exists. The claim is never a direct commit: it goes
+through bootstrap's `git:land:*` tasks ([Git work](#git-work)) — its own
 worktree and local branch, the commit there, landed on the integration branch
-with bootstrap's `git:merge:<integration>` task and pushed, the worktree and
-branch removed. When the integration branch's landing
+and pushed, the worktree and branch removed. When the integration branch's
+landing
 (`repo.branches.<b>.landing`) is `pr`, the task pushes the claim branch and
 opens a pull request instead; the script returns `pending`, and the session
-waits for the pull request to merge before it goes on — then deletes the claim
-branch, locally and on `origin`, only when `gh` or `glab` reports the request
-merged with a head that is the local tip or contains it, and otherwise keeps it
-and prints the delete command for you. A landing the task's whole-tree hook pass
+waits for the pull request to merge before it goes on — then runs
+`git:land:finish`, which removes the claim's worktree and branch, or gives the
+command to run when it cannot. A landing the task's whole-tree hook pass
 refuses is `failed`,
 never a pull request; a merge commit whose push failed stays on the local
 integration branch, and the result gives the `git push` to run. The session
@@ -2355,7 +2377,7 @@ A folder that `plan.mjs validate` rejects, a `DRAFT` folder, a `COMPLETE` one,
 an unsatisfied `requires`, a folder with no row, one whose row another session
 holds, and a folder not committed on the integration branch (the planner lands
 it at hand-off, so the answer is to run that again on it, or to land it by hand
-with `/vwf:git-workflow`'s `land.mjs`, then re-launch) are each refused with the
+with the `git:land:*` tasks, then re-launch) are each refused with the
 reason;
 `BLOCKED` or `RUNNING` is a resume, which reads each unit's `status` and
 `commit` in the folder's `index.json` and picks up at the first unit that is not
@@ -2417,7 +2439,9 @@ stage to its commit. Each stage is a fresh purpose-built subagent:
 | ux         | once, with `covers` | opus   | Renders changed screens, judges them against the design system, axe a11y scan; keeps no render after the run |
 
 Then, for every wave of either kind, a **wave review**: one reviewer subagent
-over the wave's diff against the unit files, scoped to the contract — rulings
+over the wave's diff — the edits its `edit` units have not committed yet, and
+each file that conflicted in an [update](#git-work), included — against the unit
+files, scoped to the contract — rulings
 honoured, owned paths respected, cross-unit drift, docs falsified — never a
 `code` unit's code quality or security, which the review row that covers it
 checks. Findings loop back to the owning unit for at most two rounds under the
@@ -2431,17 +2455,21 @@ per green unit, each staging **exactly** that unit's owned paths — anything el
 that reached the index is unstaged before the commit, so no unit's work rides
 another's; a `code` unit was committed inside its pipeline on the same
 discipline. Units delete with plain `rm` and stage nothing, which is the other
-half of the same guarantee.
+half of the same guarantee. When another wave is left, the run then
+[updates its worktree](#git-work) from the core branch.
 
 What it does, by rule:
 
 - **One plan, one worktree.** Isolates all work in a dedicated git worktree and
-  commits every unit itself — the run state it writes to the folder's
+  commits every unit itself. The run **locks** the worktree as soon as it
+  exists, and the lock stays until the landing is green, so no
+  [cleanup](#git-work) removes it. The run state it writes to the folder's
   `index.json` (each unit's `status`, `commit` and `rounds`, the `gaps` list)
   rides the same commits. It merges only at the landing, per the
-  plan's consent. No unit gets a worktree of its own. Under `/vwf:execute all`
-  with the shared worktree answered yes, the plans share one instead, each
-  landing in turn.
+  plan's consent; where the integration branch lands by `pr`, the run branch is
+  pushed when it is made and after each commit, and otherwise it stays local. No
+  unit gets a worktree of its own. Under `/vwf:execute all` the plans share one
+  instead, and land together at the end.
 - **Chain order enforced.** A plan whose `requires` prerequisites haven't
   landed — a cycle plan's covered docs stamped `implementation: complete`, a
   change plan's row `COMPLETE` or its folder archived — halts with the plan to
@@ -2499,8 +2527,12 @@ What it does, by rule:
   dispatches one `execute-engine` agent per engine, `/code-review` and
   `/security-review`, in one message; each writes its engine's report to the
   round's log and returns one `ENGINE:` line, so the engine's closing report
-  ends only that agent's turn. The orchestrator filters each log to the range
-  and hands each reviewer its engine's output. Every finding names a
+  ends only that agent's turn. The row's **file list** is the run's own work:
+  the files of its commits, those a merge resolved differently from both sides,
+  and each file that conflicted in an [update](#git-work), also one taken whole
+  from one side. Any other change of the core branch in the range is not
+  reviewed. The orchestrator filters each log to that list and hands each
+  reviewer its engine's output. Every finding names a
   file; the run maps it to the unit whose **commit** last touched that file on
   the branch — never read from owned paths — and re-dispatches that unit by its
   `kind`: a `code` unit's coder in fix-first mode, an `edit` unit through the
@@ -2525,7 +2557,8 @@ What it does, by rule:
   units fixed. A fix that lands after the last row covering its unit — from a
   wave review, the acceptance or UX pass, or a fix-first loop-back at the report
   — re-runs that row over the fix commits as a new loop with its own round
-  count. A plan with `code` units that no review row covers is refused at
+  count; so does an update conflict that lands after it, however it was
+  resolved. A plan with `code` units that no review row covers is refused at
   preflight — the run infers no row — and so is a review row whose `depends_on`
   names no unit: a row that covers nothing has no range to review. With
   `covers`, after **all** unit waves, one `acceptance + ux` pass runs (E2E
@@ -2605,11 +2638,15 @@ no one to answer — a headless `claude -p` run, where `AskUserQuestion` is
 unavailable or fails — takes no assumption either: it records each question as
 an `open` gap whose text starts `QUESTION Q<n>:`, marks the asking unit
 `unresolved` and its dependents skipped, carries on with the rest, and stops at
-the final report; the resume asks every such question first, under its own id.
+the final report; the resume asks every such question first, under its own id. A
+question of an update conflict between waves is the exception: the run aborts
+that merge, records the gap and skips no unit, and the resume's first update
+decides whether to ask it again.
 It **stops** mid-run only on: a hard halt (no plan, a missing blueprint for a
 covered slice, a missing target repo — named with its clone command — a test
 harness that can't run when a `code` unit is planned, an unresolvable git
-conflict); a stage subagent dying twice on the same unit; a **resource cap** —
+conflict, save one of an [update](#git-work) between waves); a stage subagent
+dying twice on the same unit; a **resource cap** —
 context > 65%, 5-hour > 90%, or 7-day > 80% — where it writes the pending run
 state to `index.json`, commits what is green, sets the status to
 `RUNNING — paused at unit <n> for context`, hands off and stops with the launch
@@ -2643,7 +2680,7 @@ flowchart TD
     R --> AX["with covers — acceptance (E2E) + ux (rendered)<br/>once, after all unit waves; then the blueprint reconcile"]
     AX --> F["fixed final waves — the docs unit (docs-sync),<br/>the gates unit"]
     F --> G{"final report — rendered from the run state in index.json,<br/>read against its consent"}
-    G -->|consent yes, all green| M["merge + push (git-workflow), folder archived<br/>when no gap is open, row COMPLETE, after-landing steps run"]
+    G -->|consent yes, all green| M["merge + push (bootstrap's git tasks), folder archived<br/>when no gap is open, row COMPLETE, after-landing steps run"]
     G -->|red gate, unanswered question, or no| S["stops at the report — what failed<br/>and the resume command; worktree left intact"]
 ```
 
@@ -2652,8 +2689,10 @@ asked with the answer recorded, every gap still open — a recorded fact of the
 run, a question no one could answer, or a `STOPPED:` answer — every owned-path
 widening and the finding that caused it, the review findings that survived the
 cap, model downgrades, the gate results, the release levels recorded, the
-worktree path and the [action log](#the-action-log)'s path with its summary —
-and with `covers`, the coverage, the acceptance and ux results, the
+updates between waves that moved or failed, each failed push or refused removal,
+what the cleanup removed and kept, the worktree path and whether it is still
+locked, and the [action log](#the-action-log)'s path with its summary — and with
+`covers`, the coverage, the acceptance and ux results, the
 implementation stamps
 written, and the consolidated gap list marked by cap or guard. It **reads this
 back out of the run state in the folder's `index.json`** — each unit's `status`,
@@ -2674,9 +2713,10 @@ or a recollection.
 no gap blocks: the ids the folder's `backlog` names are marked `done`, and those
 its `backlog_pieces` names `partial`, through [`/vwf:backlog`](#vwfbacklog) — an
 edit to the forge project, nothing in the tree — the folder's status is set
-`COMPLETE`, the branch is merged and pushed through
-[`/vwf:git-workflow`](#vwfgit-workflow) without a further prompt, and one more
-integration-branch commit — `docs: plan queue — <folder> complete` — sets the
+`COMPLETE`, the branch is merged and pushed per the [git work](#git-work) rules
+without a further prompt, the run's worktree is unlocked and removed — under
+`pr` only unlocked, for review corrections — and one more integration-branch
+commit — `docs: plan queue — <folder> complete` — sets the
 row `COMPLETE` and **sweeps**: every `COMPLETE` row already under `archived/`
 that no `APPROVED` or `RUNNING` row still requires leaves the index, its
 archived folder being the record. The same commit carries the **release
@@ -2693,8 +2733,9 @@ stays in `.config/releases.yaml`, which then keeps only the keys not moved.
 Before the merge, it reads each key once with
 `bootstrap config get`, so a broken bootstrap stops the run before anything
 merges; a write that fails after the merge stops with the exact
-`bootstrap config set` lines to run by hand. The file is written in the
-completion's protected-branch write after the merge, never on the run branch, so
+`bootstrap config set` lines to run by hand. After the completion lands, the run
+[cleans up](#git-work) finished worktrees. The file is written in the
+completion's core-branch write after the merge, never on the run branch, so
 two runs landing at once do not conflict on it. **Where the folder ends up
 depends on the gap list.** Each entry of the folder's `gaps` list carries a
 `state`, `open` or `closed`. The run writes `closed` only for what it settled
@@ -2715,7 +2756,8 @@ warning, the folder stays live, the row still goes `COMPLETE`, and the report
 names the warning and the archive request to make once it is settled. When any
 condition fails, or consent said `no`, it **stops at the report** with what
 failed and the resume command — a stop, not a question: the worktree stays
-intact and nothing merges. A fix goes into the folder — a ruling into the unit
+intact and locked, and nothing merges. A fix goes into the folder — a ruling
+into the unit
 file or the `decisions` list, a finding appended to the unit — and you re-run
 `/vwf:execute <folder>`, whose resume loops the affected units back through
 their pipeline (a `code` unit's coder re-dispatched with the finding and the
@@ -2795,7 +2837,9 @@ start, each phase from the start checks to the after-landing steps, each
 which `start.mjs` writes on every start, every gate
 line — run
 through the script, so its duration and exit code are measured rather than
-reported — every commit, each review round with its range and finding counts,
+reported — every commit, each update between waves with the result of each
+repository it did not leave as it was, each review round with its range and
+finding counts,
 each change to a unit's or a stage's status, commit, rounds or range, each gap
 with its source, each question before it is asked — its plan-wide id from
 `log.mjs next-question`, its owner, text, options and why — each answer once it
@@ -3038,7 +3082,7 @@ wave from `W1` to `W<n>` that no unit sits in, and a plan whose `status.state`
 is not `DRAFT` or `APPROVED`. The plan index has no waves: `rewave` on it is a
 usage error, exit 2, with nothing written.
 It changes no `waits`, so a unit moving above wave 1 first gets its reason with
-`plan.mjs set <file> units.<id>.waits "<reason>"`, then the `rewave` call. It is
+`plan.mjs set <file> units.<id>.waits '<reason>'`, then the `rewave` call. It is
 a planner write — `/vwf:plan` and `/vwf:change-plan` use it after the first
 green validate — and never an executor one: a run never renumbers waves.
 
@@ -3063,18 +3107,18 @@ the same stop [`/vwf:execute`](#vwfexecute) makes. `add` also refuses while
 `docs/plans/index.md` exists, so two plan indexes never sit side by side. There
 is no old-format copy of this skill or of `execute`.
 
-| Verb                               | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Called by                                                                                       |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `add <folder>`                     | The hand-off: `plan.mjs validate` green, status `APPROVED`, the priority derived, the row appended to the `plans` list (`kind` from the folder's `type`, `started` and `ended` empty, `gaps` `null`), and each `gaps_of` row's `gaps` set to `open` `0` with this folder added to `moved_to`                                                                                                                                                                                                                                                                                                                 | `plan`, `change-plan`                                                                           |
-| `claim <folder>`                   | In a protected-branch write, landed on the integration branch: the row `APPROVED` → `RUNNING`, and the folder's `run` set to the worktree and action-log paths in the same commit; a row already `RUNNING`, or absent, is refused                                                                                                                                                                                                                                                                                                                                                                            | `execute`, before the worktree is cut                                                           |
-| `unclaim <folder>`                 | Releases a stale claim: refuses while the worktree the folder names still exists (naming `git worktree remove <path>` as your proof the run is gone), asks once, then resets the row and the folder's status to `APPROVED`, and the folder's `run` to `{}`, in the main checkout and reports the commit — `docs: plan queue — <folder> unclaimed` — and the stale branch, which it never deletes                                                                                                                                                                                                             | a session, on your word — `execute`'s resume report names the request when the worktree is gone |
-| `status <folder> <state> [detail]` | The folder's status alone — `status.state` `RUNNING`, `BLOCKED`, `COMPLETE` or `APPROVED`, and `status.detail`; never mirrored to the row                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `execute`, at start, pause, block and landing                                                   |
-| `complete <folder>`                | After the merge: the row `COMPLETE` and its `gaps` count, its `folder` re-pointed under `archived/` when the folder was moved, then the sweep                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `execute`, in the main checkout                                                                 |
-| `archive [folder] [--force]`       | The completion check (every warning asks — or, under the *do not ask* preference `execute` declares, is returned and nothing moves; the one refusal is a backlog list that contradicts itself, which `--force` overrides), the whole-folder move, the status set `ARCHIVED <date> — not run; was <previous status>` unless it already reads `COMPLETE`, the row edit and sweep when run in the main checkout, `/vwf:backlog done` for any `backlog` id still open and `/vwf:backlog partial` for every `backlog_pieces` id, then, after a move, the action logs of archived plans older than 30 days deleted | `execute`, on a green landing with no open gap, declaring *do not ask*; a session, on your word |
-| `next`                             | The pick: every `APPROVED` row whose `requires` are all satisfied, lowest `priority`, then date, then name; a `RUNNING` row is never taken                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `execute next`                                                                                  |
-| `resolve <folder>`                 | The `requires` list by kind — a change requirement is a `COMPLETE` row or an archived folder, a cycle requirement every `covers` doc stamped `implementation: complete`; an archived folder with no `index.json` satisfies either kind; an entry matching nothing is named, never re-pointed                                                                                                                                                                                                                                                                                                                 | the planners at self-review; `execute` at preflight                                             |
-| `priority <folder \| requires…>`   | `10 + max` over the `priority` of every unarchived plan the `requires` list names, or `10` — from the folder, or from the entries themselves before the folder exists                                                                                                                                                                                                                                                                                                                                                                                                                                        | the planners at their gate                                                                      |
-| `list`                             | The rows by priority, `RUNNING` rows marked in flight, `COMPLETE` rows still at a live path marked awaiting archive, then any folder on disk with no row                                                                                                                                                                                                                                                                                                                                                                                                                                                     | a session, on your word                                                                         |
+| Verb                               | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Called by                                                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `add <folder>`                     | The hand-off: `plan.mjs validate` green, status `APPROVED`, the priority derived, the row appended to the `plans` list (`kind` from the folder's `type`, `started` and `ended` empty, `gaps` `null`), and each `gaps_of` row's `gaps` set to `open` `0` with this folder added to `moved_to`                                                                                                                                                                                                                                                                                                          | `plan`, `change-plan`                                                                           |
+| `claim <folder>`                   | In a core-branch write, landed on the integration branch: the row `APPROVED` → `RUNNING`, and the folder's `run` set to the worktree and action-log paths in the same commit; a row already `RUNNING`, or absent, is refused                                                                                                                                                                                                                                                                                                                                                                          | `execute`, before the worktree is cut                                                           |
+| `unclaim <folder>`                 | Releases a stale claim: refuses while the worktree the folder names still exists (naming the unlock, then `git:worktree:delete`, as your proof the run is gone), asks once, then resets the row and the folder's status to `APPROVED`, and the folder's `run` to `{}`, in a core-branch write, and reports the commit — `docs: plan queue — <folder> unclaimed` — and the stale branch, which it never deletes                                                                                                                                                                                        | a session, on your word — `execute`'s resume report names the request when the worktree is gone |
+| `status <folder> <state> [detail]` | The folder's status alone — `status.state` `RUNNING`, `BLOCKED`, `COMPLETE` or `APPROVED`, and `status.detail`; never mirrored to the row                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `execute`, at start, pause, block and landing                                                   |
+| `complete <folder>`                | After the merge: the row `COMPLETE` and its `gaps` count, its `folder` re-pointed under `archived/` when the folder was moved, then the sweep                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `execute`, in a core-branch write                                                               |
+| `archive [folder] [--force]`       | The completion check (every warning asks — or, under the *do not ask* preference `execute` declares, is returned and nothing moves; the one refusal is a backlog list that contradicts itself, which `--force` overrides), the whole-folder move, the status set `ARCHIVED <date> — not run; was <previous status>` unless it already reads `COMPLETE`, the row edit and sweep when run outside a run, `/vwf:backlog done` for any `backlog` id still open and `/vwf:backlog partial` for every `backlog_pieces` id, then, after a move, the action logs of archived plans older than 30 days deleted | `execute`, on a green landing with no open gap, declaring *do not ask*; a session, on your word |
+| `next`                             | The pick: every `APPROVED` row whose `requires` are all satisfied, lowest `priority`, then date, then name; a `RUNNING` row is never taken                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `execute next`                                                                                  |
+| `resolve <folder>`                 | The `requires` list by kind — a change requirement is a `COMPLETE` row or an archived folder, a cycle requirement every `covers` doc stamped `implementation: complete`; an archived folder with no `index.json` satisfies either kind; an entry matching nothing is named, never re-pointed                                                                                                                                                                                                                                                                                                          | the planners at self-review; `execute` at preflight                                             |
+| `priority <folder \| requires…>`   | `10 + max` over the `priority` of every unarchived plan the `requires` list names, or `10` — from the folder, or from the entries themselves before the folder exists                                                                                                                                                                                                                                                                                                                                                                                                                                 | the planners at their gate                                                                      |
+| `list`                             | The rows by priority, `RUNNING` rows marked in flight, `COMPLETE` rows still at a live path marked awaiting archive, then any folder on disk with no row                                                                                                                                                                                                                                                                                                                                                                                                                                              | a session, on your word                                                                         |
 
 **Archiving is asked for, not typed.** A landing whose gap list is empty
 archives its own folder. A folder the landing left live — a gap still open, a
@@ -3082,13 +3126,15 @@ hand merge, a plan you decided not to run — is retired by asking: *archive
 `docs/plans/<date>-<name>`*, or just *archive a plan* to be shown the
 candidates, each with its `kind` — every `APPROVED` row, a `RUNNING` row shown
 as in flight and left out, a `COMPLETE` row while its `folder` is still live,
-plus any folder on disk with no row. The session invokes the verb in the main
-checkout, which moves the folder whole (`index.json`, `index.md` and unit files
+plus any folder on disk with no row. The session invokes the verb in the
+worktree of a core-branch write, which moves the folder whole (`index.json`,
+`index.md` and unit files
 together, never changing repo, never overwriting an existing destination), gives
 its row the same `COMPLETE`-and-sweep edit a landing makes, marks the backlog
 items, prunes the [action logs](#the-action-log) of archived plans older than
-30 days, and reports the commit — `docs: archive plan <name>` — for
-[`/vwf:git-workflow`](#vwfgit-workflow). Finished is the usual case, not a
+30 days, and reports the commit — `docs: archive plan <name>` — which lands
+through the `git:land:*` tasks ([Git work](#git-work)). Finished is the usual
+case, not a
 requirement: an unrun plan is a warning you answer, not a refusal. The one
 refusal is a folder whose backlog lists contradict themselves — an id on both
 `backlog` and `backlog_pieces`, or an id on `backlog` with `- Bnn:` lines under
@@ -3103,12 +3149,14 @@ and no line is ever re-pointed.
 — the window closed, the machine rebooted — is never stolen: `next` skips it and
 `claim` refuses it. You release it by asking: *unclaim
 `docs/plans/<date>-<name>`*. The verb proves the run is gone by the worktree's
-absence — while it still exists it refuses and names
-`git worktree remove <path>`, which git itself refuses on a dirty tree, so
-nothing uncommitted is lost silently — shows what it found, asks once, resets
-the row and the folder to `APPROVED`, empties the folder's `run` — the action
-log stays, and the next run appends to it — and reports the commit. The run's
-branch is reported with the `git branch -D` line, never deleted: a fresh
+absence. While it still exists the verb refuses, shows the reason of its lock,
+and names the lines you run, in order: `git worktree unlock <path>` when it is
+locked, then `mise x -- mise run git:worktree:delete -- <branch>`, which refuses
+a dirty tree, so nothing uncommitted is lost silently. Then the verb shows what
+it found, asks once, resets the row and the folder to `APPROVED`, empties the
+folder's `run` — the action log stays, and the next run appends to it — and
+reports the commit. The task keeps a branch whose commits did not land, so such
+a branch is reported with the `git branch -D` line, never deleted: a fresh
 `/vwf:execute` refuses to cut a worktree over it until it is gone, and whether
 its committed units are worth keeping is your call.
 [`/vwf:execute`](#vwfexecute)'s resume path names the same request in its report
@@ -3119,7 +3167,7 @@ rides: the planner's approval commit for `add`, `execute`'s two
 `docs: plan queue — <folder> …` commits for `claim` and `complete`, the
 same-shaped `… unclaimed` commit of whoever asked for `unclaim`, its final
 `docs:` commit in the worktree for the landing's `status` and `archive`, and the
-git-workflow commit of the session that asked for a standalone archive. Nothing
+core-branch write of the session that asked for a standalone archive. Nothing
 here deletes a folder, walks the members for plans, edits a unit file, removes a
 worktree or deletes a branch.
 
@@ -3561,17 +3609,17 @@ the `backlog` and `backlog_pieces` ids — the one edit this skill ever makes to
 that file; [`/vwf:backlog planned`](#vwfbacklog) marks the ids both lists name,
 adding the folder to their `Planned in:` list — an edit to the forge project,
 nothing in the tree; the folder plus its `docs/plans/index.json` row **land on
-the integration branch** through [`/vwf:git-workflow`](#vwfgit-workflow)'s
-protected-branch write — never a direct commit: `land.mjs` opens a worktree and
-branch of its own, the folder and the row move into it and leave the main
-checkout, one commit there is landed with bootstrap's
-`git:merge:<integration>` task and pushed, or a pull request is opened when
+the integration branch** through bootstrap's `git:land:*` tasks
+([Git work](#git-work)) — never a direct commit: `git:land:open` makes a
+worktree and branch of its own, the folder and the row move into it and leave
+the main checkout, `git:land:close` commits there, lands the commit and pushes
+it, or a pull request is opened when
 that branch's landing is `pr`; and only then the check that nothing is left to
 plan, which decides how it ends. The landing is not an extra: the fresh
 session's worktree is cut from the integration branch, so it can see the folder
 only once the folder lands there. The index row rides the same commit for the
-same reason. The approval you gave is the explicit request the push rule wants,
-so it is not asked again. A `conflict` or `failed` result is reported with the
+same reason. The approval you gave is your consent to this merge and push, so it
+is not asked again. A `conflict` or `failed` result is reported with the
 worktree path and stops the hand-off: the folder is not on the integration
 branch yet.
 
@@ -3611,8 +3659,12 @@ capture the session so a fresh one can continue:
 
 `handoff` first **tidies the tree** — it checkpoints pending work everywhere
 (the outer repo and any submodules) as `wip:` commits, updates any submodule
-pointers in the outer repo, and removes only fully-merged worktrees (never one
-with unmerged work). It does not push. Then it writes a structured handoff
+pointers in the outer repo, and runs the [cleanup](#git-work) without a
+question, which removes finished worktrees and never one with unmerged work; a
+kept worktree that holds this session's work is an open item of the handoff. It
+does not push, save where the integration branch lands by `pr`: there each
+commit in a worktree is pushed after it is made. Then it writes a structured
+handoff
 document — goal, current state, key decisions, open next steps, and (when
 there's a clear next action) a ready-to-paste **next prompt** — and writes it to
 `docs/memory/handoff/<name>.md` (gitignored: a handoff is your session state,
@@ -3758,67 +3810,105 @@ An **empty scope** ends the run, as does one touching only `docs/blueprint/` or
 `docs/plans/`. Either way it says so: the run ends with which docs were synced,
 or the explicit `docs: nothing contradicted` — never a silent skip. Called by a
 run, the edits land in that run's worktree and commit flow; standalone, it
-commits `docs:` through `/vwf:git-workflow`.
+commits `docs:` per the [git work](#git-work) rules.
 
-### /vwf:git-workflow
+### Git work
 
-Internal — you rarely invoke it directly. The other commands route **all** git
-actions through it: it isolates work in a git worktree (always the outermost
-superproject, never a submodule), cut with bootstrap's `git:worktree:create`
-task from the integration branch and removed with `git:worktree:delete` —
-never with a Claude Code worktree tool, which branches from origin's default
-branch and leaves a session that refuses `git` — initializes it with the repo's
-`git:worktree:setup` (or `setup`) mise task, run under `MISE_ENV=dev`, commits
-with conventional
-messages, and ends a worktree with full coverage — landing the branch (plus any
-submodule work and pointer updates), then removing it. It never pushes without
-your explicit request.
+vwf has no git command of its own. The git workflow is
+[bootstrap](https://github.com/virajp/bootstrap)'s: its user-level skill
+`git-workflow`, and the `git:*` tasks it gives each repo. Every vwf command does
+its git work on one of **two paths**:
 
-Two details follow the task contract [`/vwf:init`](#vwfinit) lays down. The
-pre-commit gate runs **before staging**, running every hook over every file git
-tracks, with no flag — a new file is checked once it is `git add`-ed, or by the
-commit hook at commit — so a fixup folds into the same commit instead of needing
-one of its own — the
-sequence is `code:precommit`, then stage, then commit. And landing runs through
-bootstrap's `git:merge:<b>` task, `<b>` the destination, which obeys the
-repo's landing model **per destination** — `repo.branches.<b>.landing`, read
-through `bootstrap config`, in `.config/bootstrap/repo.toml`: under
-`direct-merge` (the default) or `direct-commit` it merges locally and pushes,
-under `pr` it pushes the branch and opens a pull request and nothing merges
-locally; `direct-commit` also allows a commit made on `<b>` itself. The skill
-reads the value for the destination it is about to land on before it offers
-the landing options. It checks the branch name first: a name with a `.` or a
-`/` gets no read and no landing option, and the report names the branch. So the
-two choices read "Merge & push" on one repo and
-"Push & open PR" on another — it still names no forge; the task does. The
-integration branch comes from `repo.core_branches`: `develop` when it is one,
-else `main`. The main checkout's uncommitted changes stay uncommitted and are
-never part of a merge; a landing stops when git refuses the checkout or the
-merge, or when the task's whole-tree hook pass fails. A conflict leaves the
-main checkout mid-merge for you to resolve and commit, or abort. A repo with no
-such task stops with the hint `bootstrap migrate`: there is no manual fallback.
+- **The session has the `git-workflow` skill** — vwf calls it, and declares what
+  it wants: work in a worktree without a question, the branch name, commit only,
+  or land.
+- **It does not** — vwf follows its own short rules file, `assets/git-rules.md`.
 
-The protected-branch write the planners and `execute` use is the skill's
-`land.mjs` script. It sets its worktree up with `git:worktree:setup` first,
-because the landing runs every hook there and a hook can need the installed
-dependencies; a file the setup changed never reaches the commit. A setup that
-fails is a warning, repeated in the reason when the landing then fails. Before
-the merge it rebases its own branch on the
-integration branch in its own worktree — on `origin`'s copy after a fetch, when
-there is a remote — so a write that lost the race (another session changed the
-same `docs/plans/index.json` row first) is a clean `conflict` with the rebase
-aborted, and the main checkout is never left mid-merge by it. The merge commit
-takes git's default subject; the message `land.mjs` is given is the subject of
-the change commit. When a landing fails after that commit, for example on a
-hook, correct the cause and run the same `close` step again: it goes on from
-the commit it made. When only the push failed, push first, as the reason says.
-Because the worktree has its dependencies, a type check that was skipped there
-before can now run; in a monorepo it can fail on a shared package that no setup
-task built, and the repo's own setup must build it. Its `abandon` step keeps an
-unmerged branch and its worktree
-and reports them, unless both are `land.mjs`'s own scratch (every commit after
-the recorded base carries its `Vwf-Land: close` trailer), which it discards so
-a retry can open the same name again.
+Both paths run the same tasks, and vwf works on either: it never stops because
+the skill is absent, and never asks you to install it. A repo that lacks a task
+a step needs stops there with the hint to run `bootstrap migrate`. Two tasks are
+softer: without `git:worktree:update` or `git:worktree:clean`, vwf prints that
+hint once and goes on without the step.
+
+**Isolation.** Work happens in a git worktree of the outermost superproject,
+never of a submodule. `git:worktree:create` cuts it from the integration branch
+and `git:worktree:setup` (or `setup`) prepares it, under `MISE_ENV=dev`. It is
+never a Claude Code worktree tool, whose session refuses `git`. In the main
+checkout vwf asks you for the worktree first; `/vwf:execute` does not ask. The
+**integration branch** is `repo.default_branch` when it has a value, else
+`develop` when it is one of `repo.core_branches`, else `main`.
+
+**Commits.** `code:precommit` runs before staging, over every file git tracks,
+so a fixup folds into the same commit; a new file is checked once it is staged.
+Then vwf stages explicit paths and writes a conventional message. It never
+commits on a core branch directly, except when you refused the worktree and that
+branch's landing is `direct-commit`, or for the first commit of a repo that has
+none, which [`/vwf:init`](#vwfinit) makes in place.
+
+**The push of a work branch** follows the landing of the integration branch.
+Under `pr`, `git:worktree:create` pushes the new branch and each commit is
+pushed after it is made; a push that fails is a warning, and the next commit
+pushes again. Under `direct-merge` or `direct-commit` the branch stays local
+until its landing. After the answer *commit*, `/vwf:init` pushes no commit under
+any landing. vwf merges nothing before the landing.
+
+**The landing** runs through `git:merge:<b>`, `<b>` the destination, which obeys
+`repo.branches.<b>.landing` in `.config/bootstrap/repo.toml`: `direct-merge`
+(the default) and `direct-commit` merge locally and push; `pr` pushes the branch
+and opens a pull request, and nothing merges locally. Changed submodules land
+first, then the outer repo with their moved pointers. vwf reads the value before
+it offers the landing options; a branch name with a `.` or a `/` gets no read,
+and the report names it. The main checkout's uncommitted changes are never part
+of a merge. A conflict leaves the main checkout mid-merge for you to resolve and
+commit, or abort. After a direct landing the worktree is removed; under `pr` it
+stays for review corrections. There is no manual fallback.
+
+**A write to a core branch** outside a branch's own landing — a claim, a
+completion, an approved plan folder — goes through four tasks. `git:land:open`
+makes a locked worktree, `git:land:close` commits there and lands it,
+`git:land:abandon` drops it, and `git:land:finish` cleans up after its pull
+request merged. Another session that changed the same `docs/plans/index.json`
+row first gives a `conflict`, which is the only result vwf tries again. After a
+`failed` result, correct the cause and run the same `close` again. When only the
+push failed, run the `git push` that vwf reports first.
+
+**The lock.** `/vwf:execute` locks its worktree as soon as it exists, with the
+reason `vwf: <branch>`. The lock stays through a pause, a block, a stop and a
+run that does not merge, and is lifted only after a green landing. After a merge
+by hand, run the `git worktree unlock` line that the report prints.
+
+**The update between waves.** After each wave but the last, and before the first
+wave of a resume, the run merges the core branch into its worktree with
+`git:worktree:update`. It never rebases, so every commit id the plan records
+stays correct. When something moved or was merged by hand, the wave gate runs
+once before the next wave.
+
+- With uncommitted edits outside the plan folder, the update is skipped with a
+  warning, and the next wave tries again. A moved submodule pointer does not
+  count as such an edit.
+- On a **conflict**, one agent merges by hand and resolves each file whose
+  intent is clear on both sides; you are asked about the rest. With no answer,
+  or when the agent fails twice, the run aborts that merge, records an open gap
+  and goes on without the update. No merge stays open.
+- Each file that conflicted is reviewed, also one taken whole from one side,
+  since a resolution can lose a fix.
+- A plan that reuses the shared worktree of `/vwf:execute all` updates it at the
+  start. There, an update that fails or a conflict that stays stops the run and
+  marks the folder `BLOCKED`. When the worktree does not hold that folder yet,
+  the run writes no status, and reports the reason and the resume command.
+
+**The cleanup.** `git:worktree:clean` removes the finished worktrees and local
+branches of the repo and its members, with no question: after a green landing,
+at every exit of `/vwf:execute all`, and in `/vwf:handoff`. It keeps a worktree
+that is locked, that was used in the last 24 hours, that a process uses, or that
+holds unmerged or uncommitted work, and it never deletes a branch on `origin`.
+The report names each item removed, and each item kept with its reason.
+[`/vwf:doctor`](#commands) only counts them.
+
+**Values in a command.** A branch name, a path or a message can come from a
+cloned repo, so vwf checks each branch name before its first use and passes each
+value in single quotes, in the commands it prints for you too. A bad name is a
+stop that names the config key it came from.
 
 ## How it asks questions
 

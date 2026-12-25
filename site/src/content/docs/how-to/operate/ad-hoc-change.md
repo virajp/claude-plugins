@@ -207,7 +207,7 @@ marked `planned` with this folder added to its `Planned in:` list — an edit to
 the project on the forge, nothing in the tree — and the folder and the index
 **land on the integration branch**: never a direct commit, but a worktree and a
 local branch of their own, one commit there, landed with bootstrap's
-`git:merge:<integration>` task and pushed, then removed (a pull request
+`git:land:*` tasks and pushed, then removed (a pull request
 instead, when the integration branch's landing is `pr`). That is not
 housekeeping: the next step runs in a worktree cut from the integration branch,
 and it can only see a folder that is already committed there. Only then does it
@@ -276,7 +276,9 @@ the current one — only you can promise a clean window.
 
 It refuses a folder that is not committed on the integration branch, which after
 a normal approval it always is. If you wrote or moved one by hand, land it
-first with `/vwf:git-workflow`'s `land.mjs` — or re-run `/vwf:change-plan` on
+first with bootstrap's
+[`git:land:*` tasks](../../plugins/vwf.md#git-work) — or re-run
+`/vwf:change-plan` on
 it — then re-launch. It also
 stops, before it changes anything, on a repo still in the old markdown plan
 format — a `docs/plans/index.md` — and points you to the
@@ -295,7 +297,7 @@ plan**: the row in
 worktree and [action log](../../plugins/vwf.md#the-action-log) paths the run
 will use, in one commit landed on the integration branch before any worktree
 exists — through its own short-lived worktree and branch, landed with
-bootstrap's `git:merge:<integration>` task, never a direct commit. When the
+bootstrap's `git:land:*` tasks, never a direct commit. When the
 integration branch's landing is `pr`, a pull request opens instead, and the
 session waits for it to merge before it goes on; a landing the task's hook pass
 refuses stops the run. Your main checkout's uncommitted changes stay
@@ -317,7 +319,11 @@ reuses the run's), runs the plan's unit gate and wave gate once as a preflight
 than fixing it), then works wave by wave: every unit in a wave — all `edit`
 units, in a change plan — dispatched at once as its own subagent, a reviewer
 over the wave's diff with at most two rounds of findings, the unit gate for each
-unit and the wave gate, each line once, and one commit per green unit. The plan
+unit and the wave gate, each line once, and one commit per green unit. Before
+the next wave it [merges the core branch](../../plugins/vwf.md#git-work) into
+its
+worktree, so a long run stays current; a conflict it cannot settle is put to you
+as a question. The plan
 gate runs once, at the end. Each of those commits stages only what that unit
 owns, and unstages anything else that reached the index first, so one unit's
 work never rides another's commit. The two-round loop has one exception: a docs
@@ -353,7 +359,8 @@ asked you with the answer it recorded, every gap still open — a recorded fact 
 the run, such as a coverage short of target, a question no one could answer, or
 a `STOPPED:` answer — and every unit whose owned paths the run widened, with the
 finding that widened them (read these) — the review findings that survived the
-cap, the gate results, and the worktree path.
+cap, the gate results, the updates from the core branch that moved or failed,
+and the worktree path.
 
 If everything is green it marks every backlog item the plan finishes `done` and
 every item it landed a piece of `Partially done` — the item stays open, with a
@@ -396,9 +403,10 @@ status set to `RUNNING — paused at wave <n> for context`, and the launch line 
 re-run. Nothing that has landed is redone.
 
 A **merge conflict at the landing** is the one hard halt: the worktree is kept,
-the status goes to `BLOCKED`, and the conflicting files are named. Resolve it
-and land through [`/vwf:git-workflow`](../../plugins/vwf.md#vwfgit-workflow)
-yourself.
+the status goes to `BLOCKED`, and the conflicting files are named. Your main
+checkout is left in the middle of that merge: resolve it and commit it there, or
+abort it. The run's worktree stays locked, so no
+[cleanup](../../plugins/vwf.md#git-work) removes it.
 
 A plan you decide **not** to run at all is retired the same way a completed one
 is: ask for it to be archived, and the session invokes

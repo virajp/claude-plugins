@@ -58,6 +58,26 @@ removed; `markdown` was **absorbed**, and `context7` was too until it left vwf's
 manifest, became a stackgen `addon` pack, and was removed on 2026-11-09 — the
 user installs it. The reasoning is [`dependencies.md`][de].
 
+## Git work
+
+vwf ships no git workflow since 2026-12-24: bootstrap owns it, as the user-level
+skill `git-workflow` and the `git:*` tasks. `assets/git-rules.md` is the one
+owner of how a vwf skill does git work: the test for the skill, the preferences
+a call declares (*the caller updates the work branch itself* on every call), and
+the rules to follow without it. vwf works on either path and never asks for the
+skill. The ports and the JSON they print are *The git ports* of
+`assets/bootstrap-contract.md`; a repo has a task when
+`bootstrap describe --json` lists the port. Point a skill at a section of these
+files; never restate the rules, and never write raw git in place of a task.
+
+`skills/plan-management/scripts/lib/land.mjs` is only the queue library: it
+starts a `git:land:*` task and reads its JSON, and `queue.mjs` is its one
+caller. A run's lock, its update between waves and the cleanup are
+`git-rules.md` too, with the steps of the update in
+`skills/execute/references/update.md`. Every branch name, path and message in a
+command follows *Values in a command* there, and free text in a `plan.mjs` or
+`log.mjs` call goes in single quotes.
+
 ## Foundations & ordering
 
 The workflow is
@@ -91,11 +111,12 @@ and hands each pick to an `execute-runner` subagent, one at a time, until one
 stops — starts with one script call in the main checkout, `start.mjs` (the
 format test, the pick or resolve, `checks.mjs`'s blocking checks, the log start
 and the claim, no doctor skill), which claims it `RUNNING` through
-git-workflow's `land.mjs` (its own worktree and branch, landed with the
-`git:merge:<integration>` task, never a direct commit; a pull request only when
-that branch's `repo.branches.<b>.landing` is `pr`) before cutting
-a worktree — the same commit writing the folder's `run`, the worktree and
-action-log paths — runs each unit by its `kind` (a `code` unit through TDD and
+bootstrap's `git:land:*` tasks (their own worktree and branch, never a direct
+commit; a pull request only when that branch's `repo.branches.<b>.landing` is
+`pr`) before cutting
+a worktree, which it locks — the same commit writing the folder's `run`, the
+worktree and action-log paths — runs each unit by its `kind` (a `code` unit
+through TDD and
 the coverage gate, a `review` row through the two engines, each in its own
 `execute-engine` agent, plus the code and security reviewers over the branch
 delta since the last row — each later round over the last round's fix commits
@@ -103,7 +124,9 @@ alone, the security half alone on a row covering `edit` units alone — the `edi
 units of a wave concurrently under the wave review, the acceptance and UX pass
 and the blueprint reconcile only when the plan has `covers`), runs the folder's
 unit gate before each unit commit, its wave gate after each wave and its plan
-gate once at the end, and sets the row `COMPLETE` after the merge lands — moving
+gate once at the end, merges the core branch into its worktree between waves
+with `git:worktree:update` (`references/update.md`), and sets the row `COMPLETE`
+after the merge lands — moving
 the folder to `archived/` and re-pointing the row when no gap is open, leaving
 it live when one is, for the `archive` verb once the user asks in prose, raising
 the folder's `release_levels` in `.config/bootstrap/releases.toml` through
@@ -182,9 +205,13 @@ answers for and `private` otherwise, written nowhere in the tree; and its two
 dependent parts, 2a the licence, rows for `public` repos only, and 2b the
 security contact. There is **one plan with a section per repo and one consent**,
 answered **commit** or **commit and push**, a tree that is not clean stopping
-the run before anything is written. Landing is `/vwf:git-workflow`'s, members
+the run before anything is written. Landing follows `assets/git-rules.md`,
+members
 before the base with the moved **gitlinks** staged: bootstrap's sync, where it
-left one uncommitted, is the first commit, `init`'s own files the second, and a
+left one uncommitted, is the first commit, `init`'s own files the second — a
+repo
+with no commit makes one first commit of both, in place, with
+`SKIP=no-commit-to-branch` for that commit alone — and a
 member on no branch is a **refused** row naming the branch to check out. **After
 the base lands comes the forge pass**, on one further consent for the whole
 product: it sets each eligible repo's default branch on the forge, protects each

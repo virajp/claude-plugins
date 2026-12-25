@@ -252,11 +252,11 @@
         "U6"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T06:06:05.060Z",
+      "ended": "2026-12-25T06:18:59.421Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U8",
@@ -300,8 +300,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-25T06:06:05.008Z",
       "ended": ""
     },
     {
@@ -604,28 +604,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T06:06:04.260Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T06:06:04.397Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T06:06:04.538Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T06:06:04.722Z"
     }
   },
   "gaps": [

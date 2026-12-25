@@ -44,7 +44,7 @@ disable-model-invocation: true
 metadata:
   archetype: workflow
   subtype: cloud-service
-  depends-on: [ plan-management, git-workflow ]
+  depends-on: [ plan-management, docs-sync ]
   implements: stackgen/ux-gate@1
   deprecated: true
 ```

@@ -84,16 +84,21 @@ gates and hooks, the ignore files and the issue forms, recording the answers in
 Relay's `.config/bootstrap/` folder. `init` then lands its hygiene files, the
 licence Relay chose among them.
 
-It closes with the commit step, through `/vwf:git-workflow`: `init` asks once
-whether to **commit** or **commit and push**, and hands that skill bootstrap's
-sync
-and its own files as separate commits. If you chose *commit and push*, the
-**forge
-pass** follows on one more consent: it
-shows what it will set on the forge — the default branch (the integration
-branch: `develop` when it is a core branch, else `main`), protection on each
-core branch (no force-push, no deletion, and a pull request required on each
-whose landing you set to `pr`), and the
+It closes with the commit step: `init` asks once whether to **commit** or
+**commit and push**. Relay's repo has no commit yet, so bootstrap's sync and
+`init`'s own files go into **one first commit**, made in place on the branch
+`git init` made; a repo that already has a commit gets them as separate commits,
+[in a worktree](../../plugins/vwf.md#git-work).
+
+If you chose *commit and push*, the **forge pass** can follow, on one more
+consent. Relay takes it only when that first commit was pushed on its
+integration branch: `repo.default_branch` when it has a value, else `develop`
+when it is a core branch, else `main`. With no `origin`, or with the commit
+pushed on another branch, the report lists Relay's `Forge` line as `pending`
+with the reason, and the pass is skipped. When it runs, it shows what it will
+set on the forge — the default branch (the integration branch), protection on
+each core branch (no force-push, no deletion, and a pull request required on
+each whose landing you set to `pr`), and the
 backlog project it hands you the browser to create — and applies it through the
 forge CLI, leaving any protection already there untouched. Without the CLI, or
 on a forge it has none for, it prints the same list for you to apply by hand —
@@ -321,11 +326,13 @@ assignee leaves the team. The run asks rather than guesses, and records the
 answer in the folder's `decisions`.
 
 Both folders recorded consent to merge on green, so each run lands itself —
-merge and push through `/vwf:git-workflow`, the index row set `COMPLETE`; a rule
+merge and push per the [git work](../../plugins/vwf.md#git-work) rules, the
+finished
+worktree removed, the index row set `COMPLETE`; a rule
 the blueprint should hold still belongs in `/vwf:blueprint`, which Relay then
 runs. A red gate, a question no one answered or an answer that said stop, or a
 `no` in the consent block would have stopped at the report instead, with the
-worktree left intact. The stage table and the resource caps:
+worktree left intact and locked. The stage table and the resource caps:
 [`/vwf:execute`](../../plugins/vwf.md#vwfexecute).
 
 A long run can pause on a resource cap and hand off instead of finishing, which
