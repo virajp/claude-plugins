@@ -132,7 +132,7 @@
       "status": "green",
       "started": "2026-12-25T14:20:12.788Z",
       "ended": "2026-12-25T14:55:18.768Z",
-      "commit": "3a495a2e",
+      "commit": "93a9079b",
       "rounds": 2
     },
     {
@@ -198,7 +198,7 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-25T14:39:27.768Z",
-      "ended": "2026-12-25T14:49:00.815Z",
+      "ended": "2026-12-25T14:55:43.933Z",
       "commit": "",
       "rounds": 2,
       "range": {
