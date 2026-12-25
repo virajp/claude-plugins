@@ -26,8 +26,9 @@ The log is the run's real-time feed, for debugging and timing statistics. It ans
 
 The start and end of each unit, wave and stage, and of the plan, live in `index.json` and the plan's row. The script
 `plan.mjs` stamps them ([the plan files](plan-files.md)). The progress pane takes those from the JSON. From the log it takes
-only each unit's agent, whether it is live, and how recent the last line is. The `row` and `gap` events stay, for
-`log.mjs summary` and a later reader.
+each unit's agent, whether it is live, how recent the last line is, the open questions, and the session of each `run.start`:
+the last one is the session that the plan runs in. While the plan runs in a live session, only that session shows the
+details; else each session can open them. The `row` and `gap` events stay, for `log.mjs summary` and a later reader.
 
 Two writers append to it:
 

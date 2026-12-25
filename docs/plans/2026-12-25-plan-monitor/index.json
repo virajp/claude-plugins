@@ -107,11 +107,11 @@
         "U1"
       ],
       "waits": "It draws the types and calls the functions of U1.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T22:44:51.916Z",
+      "ended": "2026-12-25T23:00:58.259Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U3",
@@ -219,8 +219,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-25T22:44:51.811Z",
       "ended": ""
     },
     {

@@ -574,8 +574,8 @@ the `gaps` list and `git log` — the file is committed and survives a lost
 machine. `/vwf:execute` also appends each of those facts, as an event, to the
 plan's action log at `run.log` — one append-only file per plan, the real-time
 feed for debugging and timing statistics. The progress pane takes the states
-and the times from `index.json`, and from the log only each unit's agent and
-whether the run is still writing.
+and the times from `index.json`, and from the log each unit's agent, whether the
+run is still writing, the open questions, and the session that runs the plan.
 
 ## index.md
 

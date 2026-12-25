@@ -6,15 +6,30 @@ import type {
 import type {
   AgentRun,
   Block,
+  GapCounts,
+  GapSeverity,
+  Graph,
+  GraphNode,
   Identity,
   LiveChip,
+  PlanGap,
   PlanRun,
-  QueueRow,
+  PlanState,
+  PlanSummary,
   ReplayUnit,
+  RunChip,
 } from "../../types";
 import {
+  callOf,
+  gapCounts,
   nameOf,
+  openerOf,
+  resumeOf,
+  sessionLine,
+  SEVERITIES,
+  shortName,
   time,
+  whoOf,
 } from "./plan";
 import { withoutPrivateUse } from "./project";
 
@@ -108,9 +123,9 @@ function rect(
   }" ry="${Math.min(3, height / 2)}" fill="${fill}"${opacity}/>`;
 }
 
-/** A drawing that fills its slot's width at a fixed height. */
-function svgOf(height: number, shapes: string[]): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SVG_WIDTH}" height="${height}" viewBox="0 0 ${SVG_WIDTH} ${height}" preserveAspectRatio="none">${
+/** A drawing that fills its slot's width at a fixed height, or one of a width of its own. */
+function svgOf(height: number, shapes: string[], width = SVG_WIDTH): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">${
     shapes.join("")
   }</svg>`;
 }
@@ -183,7 +198,8 @@ export type Timeline = {
   isMainView: boolean;
   close: () => unknown;
   back: () => unknown;
-  plans: () => unknown;
+  /** Back to the graph, when it was open before. */
+  graph?: (() => unknown) | undefined;
   toggleQuiet: () => unknown;
   show: (label: string, agent: AgentRun | undefined) => unknown;
   openUnit?: string | undefined;
@@ -278,7 +294,7 @@ function sourceOf(plan: PlanRun): string {
 /** The desktop, VS Code and mobile view of one plan: the approved timeline. */
 export function drawTimeline(ui: GraphicUi, p: Timeline) {
   const { Box, Text, Button, Svg } = ui;
-  const { plan, now, shown, gapCounts } = p;
+  const { plan, now, shown } = p;
   const state = plan.replay;
   const name = nameOf(plan.folder);
   const units = state.units;
@@ -368,7 +384,7 @@ export function drawTimeline(ui: GraphicUi, p: Timeline) {
   const unitRow = (unit: ReplayUnit) => {
     const i = units.indexOf(unit);
     const one = shown[i] ?? "pending";
-    const gaps = gapCounts[i] ?? 0;
+    const gaps = p.gapCounts[i] ?? 0;
     const took = duration(unit.started, one === "running" ? "" : unit.ended);
 
     const isOpen = p.openUnit === unit.id;
@@ -439,8 +455,8 @@ export function drawTimeline(ui: GraphicUi, p: Timeline) {
     : undefined;
   const activity = state.lastTool;
   const activityAge = activity?.at === undefined ? undefined : now - activity.at;
-  const isResumable = state.state === "BLOCKED" || plan.phase === "paused";
-  const resume = `/vwf:execute ${plan.folder}`;
+  const resume = state.state === "BLOCKED" || plan.phase === "paused" ? resumeOf(plan.folder) : undefined;
+  const counts = gapCounts(plan.row, [...state.gaps, ...state.accepted]);
   const isWaveReview = (key: string, wave: number) => key === `R${wave}` || key === `R${wave}-late`;
   const card = (key: string, children: RenderChildren, color: string) => (
     <Box
@@ -479,7 +495,7 @@ export function drawTimeline(ui: GraphicUi, p: Timeline) {
         </Box>
         <Box width="100%" overflow="hidden">
           <Svg
-            source={segmentsSvg(units.map((_, i) => fillOf(shown[i] ?? "pending", gapCounts[i] ?? 0)))}
+            source={segmentsSvg(units.map((_, i) => fillOf(shown[i] ?? "pending", p.gapCounts[i] ?? 0)))}
             alt={`${done} of ${units.length} units finished`}
             height={BAR_HEIGHT}
           />
@@ -615,39 +631,46 @@ export function drawTimeline(ui: GraphicUi, p: Timeline) {
         )}
       </Box>
 
-      {state.gaps.length > 0 && (
-        <Box flexDirection="column" gap="xs">
+      <Box flexDirection="column" gap="xs">
+        <Box flexDirection="row" gap="sm" alignItems="center">
           <Text size="caption" weight="medium">Open gaps</Text>
-          {state.gaps.map((gap) => (
-            <Box key={`gap-${gap.id}`} flexDirection="column">
-              <Box flexDirection="row" gap="xs" alignItems="center">
-                <Button
-                  key={`gap-toggle-${gap.id}`}
-                  plain
-                  label={`${p.openGaps.includes(gap.id) ? "▾" : "▸"} ${gap.id}`}
-                  onPress={() => p.toggleGap(gap.id)}
-                />
-                {(gap.unit || gap.stage) !== "" && (
-                  <Box flexShrink={0}>
-                    <Text mono dimColor size="caption">{gap.unit || gap.stage}</Text>
-                  </Box>
-                )}
-                {!p.openGaps.includes(gap.id) && (
-                  <Box flexShrink={1} overflow="hidden">
-                    <Text size="footnote" wrap="truncate">{gap.text}</Text>
-                  </Box>
-                )}
-              </Box>
-              {p.openGaps.includes(gap.id) && <Text size="footnote">{gap.text}</Text>}
-            </Box>
-          ))}
+          {countsOf(ui, "gap-counts", counts)}
+          {counts.accepted > 0 && <Text size="caption" dimColor>{`${counts.accepted} accepted`}</Text>}
         </Box>
-      )}
+        {gapGroups(state.gaps).map(({ severity, gaps }) => (
+          <Box key={`gaps-${severity}`} flexDirection="column" gap="xs">
+            <Text size="caption" color={hueOf(severity)}>{severity}</Text>
+            {gaps.map((gap) => (
+              <Box key={`gap-${gap.id}`} flexDirection="column">
+                <Box flexDirection="row" gap="xs" alignItems="center">
+                  <Button
+                    key={`gap-toggle-${gap.id}`}
+                    plain
+                    label={`${p.openGaps.includes(gap.id) ? "▾" : "▸"} ${gap.id}`}
+                    onPress={() => p.toggleGap(gap.id)}
+                  />
+                  {(gap.unit || gap.stage) !== "" && (
+                    <Box flexShrink={0}>
+                      <Text mono dimColor size="caption">{gap.unit || gap.stage}</Text>
+                    </Box>
+                  )}
+                  {!p.openGaps.includes(gap.id) && (
+                    <Box flexShrink={1} overflow="hidden">
+                      <Text size="footnote" wrap="truncate">{gap.text}</Text>
+                    </Box>
+                  )}
+                </Box>
+                {p.openGaps.includes(gap.id) && <Text size="footnote">{gap.text}</Text>}
+              </Box>
+            ))}
+          </Box>
+        ))}
+      </Box>
 
       {state.partial && <Text dimColor size="caption">The log is over 4 MiB: the pane read its tail only.</Text>}
       {p.problem !== undefined && <Text size="footnote" color={FILL["red"]!}>{p.problem}</Text>}
 
-      {isResumable && (
+      {resume !== undefined && (
         <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap="sm">
           <Box flexShrink={1} overflow="hidden">
             <Text mono dimColor size="caption">{resume}</Text>
@@ -669,7 +692,7 @@ export function drawTimeline(ui: GraphicUi, p: Timeline) {
           </Text>
         </Box>
         <Box flexDirection="row" flexShrink={0} gap="xs">
-          <Button key="plans" label="Plans" onPress={p.plans} />
+          {p.graph !== undefined && <Button key="graph" label="Graph" onPress={p.graph} />}
           {!p.isMainView && <Button key="back" label="Main transcript" onPress={p.back} />}
           {p.isLive && (
             <Button
@@ -685,7 +708,13 @@ export function drawTimeline(ui: GraphicUi, p: Timeline) {
   );
 }
 
-/** What the chip shows of a plan: the live one, or the last one to be live. */
+/** The open gaps by category, the highest first; a category with none is left out. */
+export const gapGroups = (gaps: PlanGap[]) =>
+  SEVERITIES
+    .map((severity) => ({ severity, gaps: gaps.filter((gap) => gap.severity === severity) }))
+    .filter((one) => one.gaps.length > 0);
+
+/** What the chip shows of the plan of this session. */
 export function chipProps(plan: PlanRun, now: number): LiveChip {
   const state = plan.replay;
   const units = state.units;
@@ -708,6 +737,7 @@ export function chipProps(plan: PlanRun, now: number): LiveChip {
   const startedAt = time(plan.row.started);
 
   return {
+    kind: "plan",
     glyphs: units.map((unit, i) => {
       const one = shown[i] ?? "pending";
       const gaps = state.gaps.filter((gap) => gap.unit === unit.id).length;
@@ -715,12 +745,12 @@ export function chipProps(plan: PlanRun, now: number): LiveChip {
       return one === "pending" ? null : fillOf(one, gaps);
     }),
     folder: nameOf(plan.folder),
-    name: nameOf(plan.folder).replace(/^\d{4}-\d{2}-\d{2}(-\d{4})?-/, ""),
+    name: shortName(nameOf(plan.folder)),
     count: `${done}/${units.length}`,
     word,
     color: FILL[badgeOf(plan, false).color]!,
     took: span(startedAt, time(plan.row.ended) ?? (isEnded ? undefined : now)),
-    gaps: state.gaps.length,
+    gaps: gapCounts(plan.row, [...state.gaps, ...state.accepted]),
   };
 }
 
@@ -785,9 +815,21 @@ function drawBlocks(ui: Ui, isTerminal: boolean, identity: Identity) {
   ];
 }
 
+/** The counts of the run, for the row above the prompt of its parent. */
+function runParts(chip: RunChip): { key: string; text: string; color?: string }[] {
+  return [
+    { key: "running", text: `${chip.running} running` },
+    { key: "waiting", text: `${chip.waiting} waiting` },
+    { key: "done", text: `${chip.done} done` },
+    ...(chip.failed > 0 ? [{ key: "failed", text: `${chip.failed} failed`, color: FILL["red"]! }] : []),
+    ...(chip.needYou > 0 ? [{ key: "need-you", text: `${chip.needYou} need you`, color: FILL["purple"]! }] : []),
+  ];
+}
+
 /**
- * The row above the prompt: the project and worktree blocks, then the live
- * plan in colored text, if there is one, and a Monitor button on the right.
+ * The row above the prompt: the project and worktree blocks; then, in the
+ * session of a plan, the plan in colored text, in the parent of a run the
+ * counts of its plans, and for both a Monitor button on the right.
  * The glyphs sit outside the Button, since a desktop Button draws one plain
  * label.
  */
@@ -795,10 +837,14 @@ export function drawChip(
   ui: Ui,
   isTerminal: boolean,
   identity: Identity,
-  chip: LiveChip | null,
+  shown: LiveChip | RunChip | null,
   open: () => unknown,
 ) {
   const { Box, Text, Button } = ui;
+  // A value that an older version stored has no kind: it shows nothing.
+  const chip = shown?.kind === "plan" ? shown : null;
+  const counts = shown?.kind === "run" ? shown : null;
+  const hasPlan = chip !== null || counts !== null;
 
   return (
     <Box
@@ -809,7 +855,17 @@ export function drawChip(
     >
       <Box flexDirection="row" alignItems="center" gap="xs" flexShrink={1} overflow="hidden">
         {drawBlocks(ui, isTerminal, identity)}
-        {!isTerminal && chip !== null && <Text dimColor>·</Text>}
+        {!isTerminal && hasPlan && <Text dimColor>·</Text>}
+        {counts !== null && (
+          <Box flexShrink={1} overflow="hidden">
+            <Text wrap="truncate">
+              {runParts(counts).flatMap(({ key, text, color }, i) => [
+                ...(i === 0 ? [] : [<Text key={`dot-${key}`} dimColor>{" · "}</Text>]),
+                <Text key={key} {...(color === undefined ? {} : { color })}>{text}</Text>,
+              ])}
+            </Text>
+          </Box>
+        )}
         {chip !== null && (
           <Box flexDirection="row" alignItems="center" gap="xs" flexShrink={1} overflow="hidden">
             <Box flexShrink={0}>
@@ -828,96 +884,72 @@ export function drawChip(
               <Text>
                 <Text key="count" dimColor>{`${chip.count} `}</Text>
                 <Text key="word" color={chip.color}>{chip.word}</Text>
-                {chip.gaps > 0 && (
-                  <Text key="gaps" color={FILL["yellow"]}>{` · ${chip.gaps} gap${chip.gaps === 1 ? "" : "s"}`}</Text>
-                )}
+                {countsOf(ui, "gaps", chip.gaps, { isShort: true, lead: " · " })}
                 <Text key="took" dimColor>{` ${chip.took}`}</Text>
               </Text>
             </Box>
           </Box>
         )}
       </Box>
-      <Box flexShrink={0}>
-        <Button key="vwf-chip" label="Monitor" onPress={open} />
-      </Box>
+      {hasPlan && (
+        <Box flexShrink={0}>
+          <Button key="vwf-chip" label="Monitor" onPress={open} />
+        </Box>
+      )}
     </Box>
   );
 }
 
-export type PlanList = {
-  queue: QueueRow[];
-  archived: string[];
-  isArchivedOpen: boolean;
-  isWaiting: boolean;
-  mode: string;
-  problem?: string | undefined;
-  readAt?: number | undefined;
-  hasPlan: boolean;
+/** One line of a text from a plan file. */
+const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+
+const LETTERS: Record<GapSeverity, string> = { critical: "C", high: "H", medium: "M", small: "S" };
+const HUES: Record<GapSeverity, string> = { critical: "red", high: "yellow", medium: "blue", small: "gray" };
+
+/** The color of a category of gaps. */
+export const hueOf = (severity: GapSeverity) => FILL[HUES[severity]]!;
+
+/** The open gaps as four counts, `C 0 · H 1 · M 0 · S 2`; without those at 0 for the row above the prompt. */
+export function countsOf(ui: Ui, key: string, gaps: GapCounts, options: { isShort?: boolean; lead?: string } = {}) {
+  const { Text } = ui;
+  const shown = SEVERITIES.filter((one) => options.isShort !== true || gaps[one] > 0);
+  if (shown.length === 0) {
+    return false;
+  }
+
+  return (
+    <Text key={key} size="caption" wrap="truncate">
+      {options.lead !== undefined && <Text key="lead" dimColor>{options.lead}</Text>}
+      {shown.flatMap((one, i) => [
+        ...(i === 0 ? [] : [<Text key={`dot-${one}`} dimColor>{" · "}</Text>]),
+        gaps[one] === 0
+          ? <Text key={one} dimColor>{`${LETTERS[one]} 0`}</Text>
+          : <Text key={one} color={hueOf(one)}>{`${LETTERS[one]} ${gaps[one]}`}</Text>,
+      ])}
+    </Text>
+  );
+}
+
+export type LineView = {
+  text: string;
+  isProblem: boolean;
   isTerminal: boolean;
   width: number;
   close: () => unknown;
-  back: () => unknown;
-  pick: (folder: string) => unknown;
-  toggleArchived: () => unknown;
+  /** Back to the graph, when it was open before. */
+  graph?: (() => unknown) | undefined;
 };
 
-const LABELS: Record<string, string> = {
-  RUNNING: "Running",
-  APPROVED: "Not run",
-  COMPLETE: "Complete",
-};
-
-/** What a row's second line says of it. */
-function reasonOf(row: QueueRow): string {
-  if (row.group === "ready") {
-    return "ready to run";
-  }
-  if (row.group === "waiting") {
-    return `waits for ${row.waitsFor.join(", ")}`;
-  }
-  const ended = time(row.ended);
-  if (ended !== undefined) {
-    return `ended ${new Date(ended).toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${
-      clock(ended)
-    }`;
-  }
-
-  return `started ${clock(time(row.started))}`;
-}
-
-const lapOf = (row: QueueRow, now: number | undefined) =>
-  span(time(row.started), time(row.ended) ?? (row.status === "RUNNING" ? now : undefined));
-
-/** The units bar of one list row. */
-function unitsSvg(row: QueueRow): string {
-  const share = row.total ? (row.done ?? 0) / row.total : 0;
-  const fill = row.status === "RUNNING" ? FILL["blue"]! : FILL["green"]!;
-
-  return svgOf(BAR_HEIGHT, [
-    rect(0, SVG_WIDTH, BAR_HEIGHT, PENDING, { rx: 40, opacity: 0.2 }),
-    ...(share > 0 ? [rect(0, share * SVG_WIDTH, BAR_HEIGHT, fill, { rx: 40 })] : []),
-  ]);
-}
-
-/** The plan list: every surface, the terminal as text rows. */
-export function drawList(ui: Ui, p: PlanList) {
+/** The Graph and Close buttons of the line, the details and the graph. */
+function controlsOf(ui: Ui, p: { isTerminal: boolean; close: () => unknown; graph?: (() => unknown) | undefined }) {
   const { Box, Text, Button } = ui;
-  const notice = p.isWaiting
-    ? `/vwf:execute ${p.mode} has started. The pane will change to the plan details at the claim.`
-    : undefined;
-  const controls = (
-    <Box flexDirection="row" flexShrink={0} gap="xs">
-      {p.hasPlan && (
-        <Button
-          key="back-plan"
-          label="Back to plan"
-          {...(p.isTerminal
-            ? { hotkey: "b" }
-            : {})}
-          onPress={p.back}
-        />
+
+  return (
+    <Box key="controls" flexDirection="row" flexShrink={0} gap="xs">
+      {p.graph !== undefined && (
+        <Button key="graph" label="Graph" {...(p.isTerminal ? { hotkey: "g" } : {})} onPress={p.graph} />
       )}
-      {p.isTerminal && <Text>{" "}</Text>}
+      {p.isTerminal && p.graph !== undefined && <Text>{" "}</Text>}
       <Button
         key="close"
         label="Close"
@@ -926,167 +958,458 @@ export function drawList(ui: Ui, p: PlanList) {
       />
     </Box>
   );
-  const archivedRow = p.archived.length > 0 && (
-    <Button
-      key="archived"
-      plain
-      label={`${p.isArchivedOpen ? "▾" : "▸"} Archived plans (${p.archived.length})`}
-      onPress={p.toggleArchived}
-    />
-  );
-  const archivedRows = p.isArchivedOpen
-    ? p.archived.map((name) => (
-      <Button
-        key={`archived-${name}`}
-        plain
-        label={name}
-        onPress={() => p.pick(`docs/plans/archived/${name}`)}
-      />
-    ))
-    : [];
-  const empty = p.queue.length === 0 && <Text dimColor>docs/plans/index.json has no plans.</Text>;
+}
 
-  if (p.isTerminal) {
-    return (
-      <Box flexDirection="column">
-        {controls}
-        <Text bold>Plans</Text>
-        {notice !== undefined && <Text color="blue">{fit(notice, p.width)}</Text>}
-        {p.problem !== undefined && <Text color="red">{fit(p.problem, p.width)}</Text>}
-        {empty}
-        {p.queue.map((row) => (
-          <Button
-            key={`plan-${nameOf(row.folder)}`}
-            plain
-            onPress={() => p.pick(row.folder)}
-          >
-            {fit(row.number === undefined ? "—" : String(row.number), 3)}
-            {fit(row.title, Math.max(20, p.width - 30))}
-            {fit(LABELS[row.status] ?? row.status, 10)}
-            {fit(row.total === undefined ? "—" : `${row.done}/${row.total}`, 7)}
-            {lapOf(row, p.readAt)}
-          </Button>
-        ))}
-        {archivedRow}
-        {archivedRows}
-      </Box>
-    );
-  }
+/** The pane with one line: a wait, a problem, or what runs in another session. */
+export function drawLine(ui: Ui, p: LineView) {
+  const { Box, Text } = ui;
 
-  const { Svg } = ui as GraphicUi;
-  const COLUMNS = ["5%", "53%", "18%", "14%", "10%"];
-  const cell = (size: string, key: string, child: RenderChildren) => (
-    <Box key={key} width={size} flexShrink={0} overflow="hidden">
-      {child}
+  return (
+    <Box flexDirection="column" gap="xs">
+      {controlsOf(ui, p)}
+      <Text {...(p.isProblem ? { color: FILL["red"]! } : {})}>{flat(p.text)}</Text>
     </Box>
   );
-  const statusColor = (row: QueueRow) => colorName(row.status) ?? "yellow";
+}
+
+const SIGNS: Record<PlanState, { sign: string; word: string; color?: string }> = {
+  "done": { sign: "✓", word: "done", color: "green" },
+  "needs-you": { sign: "?", word: "needs you", color: "purple" },
+  "failed": { sign: "✗", word: "failed", color: "red" },
+  "paused": { sign: "‖", word: "paused", color: "yellow" },
+  "running": { sign: "▶", word: "running", color: "blue" },
+  "starting": { sign: "…", word: "starting", color: "blue" },
+  "ready": { sign: "○", word: "ready" },
+  "waits": { sign: "·", word: "waits" },
+};
+/** The states in which a box has the wave and the units. */
+const GOING: PlanState[] = ["needs-you", "paused", "running"];
+
+export type GraphView = {
+  graph: Graph;
+  summaries: Record<string, PlanSummary>;
+  openSummary?: string | undefined;
+  isMoreOpen: boolean;
+  /** The run ended: the graph keeps its last state. */
+  isFrozen: boolean;
+  problem?: string | undefined;
+  readAt?: number | undefined;
+  isTerminal: boolean;
+  /** The characters of a line of the pane. */
+  width: number;
+  close: () => unknown;
+  toggleSummary: (id: string) => unknown;
+  toggleMore: () => unknown;
+  /** Opens the details of a complete plan that is not in the columns. */
+  pick: (id: string) => unknown;
+  copyOpener: (id: string, surface: string) => unknown;
+};
+
+/** The least characters of text in a column; with less, the graph is a list. */
+const COLUMN_MIN = 22;
+/** The most columns of a desktop. */
+const COLUMNS_MAX = 6;
+/** A terminal box: its frame and four lines; a line of the graph meets it at the state. */
+const BOX_ROWS = 6;
+const BOX_MAX = 40;
+const TURNS_MAX = 4;
+/** A desktop place and strip, in CSS pixels: a spacer of this height holds each place, so the lines meet the boxes. */
+const PLACE_HEIGHT = 104;
+const STRIP_WIDTH = 40;
+/** What a strip takes of a desktop line, in characters. */
+const STRIP_COLUMNS = 6;
+/** An Svg has a largest size: a strip draws no more lines. */
+const LINES_MAX = 800;
+
+/** One part of a line, between two columns. */
+type Leg = { from: string; at: number; to: number };
+
+/** The parts of the lines between each two columns; lines that share a part draw it once. */
+function legsOf(graph: Graph): Leg[][] {
+  const column = new Map(graph.nodes.map((node) => [node.id, node.column]));
+  const strips = graph.columns.slice(1).map(() => new Map<string, Leg>());
+  for (const edge of graph.edges) {
+    const first = column.get(edge.from) ?? 0;
+    for (let i = 0; i + 1 < edge.places.length; i++) {
+      const leg = { from: edge.from, at: edge.places[i]!, to: edge.places[i + 1]! };
+      strips[first + i]?.set(`${leg.at} ${leg.to}`, leg);
+    }
+  }
+
+  return strips.map((one) => [...one.values()]);
+}
+
+// A cell of a terminal strip by where its lines go: up 1, down 2, left 4, right 8.
+const CORNERS = " │││─┘┐┤─└┌├─┴┬┼";
+
+/** One strip between two terminal columns, as rows of box-drawing characters. */
+export function stripRows(legs: Leg[], places: number): string[] {
+  const turning = [...new Set(legs.filter((leg) => leg.at !== leg.to).map((leg) => leg.from))];
+  const turns = Math.min(TURNS_MAX, Math.max(1, turning.length));
+  const width = turns + 2;
+  const cells = Array.from({ length: places * BOX_ROWS }, () => new Array<number>(width).fill(0));
+  const mark = (row: number, x: number, bits: number) => {
+    const line = cells[row];
+    if (line !== undefined) {
+      line[x] = (line[x] ?? 0) | bits;
+    }
+  };
+  const rowOf = (place: number) => place * BOX_ROWS + 2;
+  for (const leg of legs) {
+    const from = rowOf(leg.at);
+    const to = rowOf(leg.to);
+    const turn = from === to ? width : 1 + turning.indexOf(leg.from) % turns;
+    for (let x = 0; x < width; x++) {
+      if (x < turn) {
+        mark(from, x, 12);
+      } else if (x > turn) {
+        mark(to, x, 12);
+      }
+    }
+    if (from !== to) {
+      const isDown = to > from;
+      mark(from, turn, 4 | (isDown ? 2 : 1));
+      mark(to, turn, 8 | (isDown ? 1 : 2));
+      for (let row = Math.min(from, to) + 1; row < Math.max(from, to); row++) {
+        mark(row, turn, 3);
+      }
+    }
+  }
+
+  return cells.map((line) => line.map((bits) => CORNERS[bits] ?? " ").join(""));
+}
+
+/** One strip between two desktop columns. */
+function stripSvg(legs: Leg[], places: number): string {
+  const middle = (place: number) => place * PLACE_HEIGHT + PLACE_HEIGHT / 2;
+  const half = STRIP_WIDTH / 2;
+
+  return svgOf(
+    places * PLACE_HEIGHT,
+    legs.slice(0, LINES_MAX).map(({ at, to }) =>
+      `<path d="M0 ${middle(at)}C${half} ${middle(at)} ${half} ${middle(to)} ${STRIP_WIDTH} ${
+        middle(to)
+      }" fill="none" stroke="${PENDING}" stroke-width="1.5"/>`
+    ),
+    STRIP_WIDTH,
+  );
+}
+
+/** What a box says of a plan: the state line and the parts of the line below it. */
+function wordsOf(node: GraphNode, summary: PlanSummary) {
+  const { sign, word, color } = SIGNS[summary.state];
+  const isGoing = GOING.includes(summary.state);
+  const state = summary.state === "waits" ? `waits for ${node.openParents.length}` : word;
+
+  return {
+    sign,
+    color: color === undefined ? undefined : FILL[color],
+    state: isGoing && summary.wave !== undefined
+      ? `${state} · wave ${summary.wave.at} of ${summary.wave.of}`
+      : state,
+    units: isGoing && summary.units !== undefined ? `${summary.units.done}/${summary.units.of} units` : "",
+    problem: flat(node.problem ?? ""),
+    member: flat(node.member ?? ""),
+  };
+}
+
+/** The graph of all plans: columns with lines, or a list where they do not fit. */
+export function drawGraph(ui: Ui, p: GraphView) {
+  const { Box, Text, Button } = ui;
+  const { graph, isTerminal } = p;
+  const drawn = graph.nodes.flatMap((node) => {
+    const summary = p.summaries[node.id];
+
+    return summary === undefined ? [] : [{ node, summary, words: wordsOf(node, summary) }];
+  });
+  const byId = new Map(drawn.map((one) => [one.node.id, one]));
+  const legs = legsOf(graph);
+  const count = Math.max(1, graph.columns.length);
+  const places = Math.max(0, ...graph.columns.map((slots) => slots.length));
+  const strips = isTerminal ? legs.map((some) => stripRows(some, places)) : [];
+  const stripsWidth = isTerminal
+    ? strips.reduce((sum, rows) => sum + (rows[0]?.length ?? 0), 0)
+    : STRIP_COLUMNS * legs.length;
+  // Two characters of a column are its frame.
+  const size = Math.min(BOX_MAX, Math.floor((p.width - stripsWidth) / count));
+  const isList = size - 2 < COLUMN_MIN || (!isTerminal && graph.columns.length > COLUMNS_MAX);
+
+  const nameButton = ({ node, words }: (typeof drawn)[number], room: number) => {
+    const text = flat(node.name);
+    const onPress = () => p.toggleSummary(node.id);
+
+    // A desktop Button draws one plain label.
+    return isTerminal
+      ? (
+        <Button key={`plan-${node.id}`} plain onPress={onPress}>
+          <Text {...(words.color === undefined ? {} : { color: words.color })}>{words.sign}</Text>
+          {` ${fit(text, room)}`}
+        </Button>
+      )
+      : <Button key={`plan-${node.id}`} plain label={`${words.sign} ${text}`} onPress={onPress} />;
+  };
+  const stateText = ({ words }: (typeof drawn)[number]) => (
+    <Text
+      key="state"
+      size="caption"
+      wrap="truncate"
+      {...(words.color === undefined ? { dimColor: true } : { color: words.color })}
+    >
+      {words.state}
+    </Text>
+  );
+  // The units, the red problem and the member share one line: each box has the same height.
+  const moreText = ({ words }: (typeof drawn)[number], after = "") => {
+    const parts = [
+      { key: "units", text: words.units },
+      { key: "problem", text: words.problem },
+      { key: "member", text: words.member },
+      { key: "after", text: after },
+    ]
+      .filter(({ text }) => text !== "");
+
+    return (
+      <Text key="more" size="caption" wrap="truncate">
+        {parts.length === 0 && " "}
+        {parts.flatMap(({ key, text }, i) => [
+          ...(i === 0 ? [] : [<Text key={`dot-${key}`} dimColor>{" · "}</Text>]),
+          key === "problem"
+            ? <Text key={key} color={FILL["red"]!}>{text}</Text>
+            : <Text key={key} dimColor>{text}</Text>,
+        ])}
+      </Text>
+    );
+  };
+  const borderOf = ({ node, words }: (typeof drawn)[number]) => {
+    const hue = node.problem === undefined ? words.color ?? PENDING : FILL["red"]!;
+
+    return p.openSummary === node.id || isTerminal ? hue : `${hue}80`;
+  };
+  const boxLines = (one: (typeof drawn)[number]) => [
+    nameButton(one, size - 4),
+    stateText(one),
+    moreText(one),
+    countsOf(ui, "gaps", one.summary.gaps),
+  ];
+
+  const list = () =>
+    drawn.map((one) => {
+      const indent = Math.min(12, 2 * one.node.column);
+      const parents = one.node.parents.map(shortName).map(flat).join(", ");
+
+      return (
+        <Box key={`item-${one.node.id}`} flexDirection="column" paddingLeft={indent}>
+          <Box flexDirection="row" gap={1} alignItems="center">
+            {nameButton(one, Math.min(flat(one.node.name).length, Math.max(8, p.width - indent - 26)))}
+            {stateText(one)}
+          </Box>
+          <Box flexDirection="row" gap={1} paddingLeft={2}>
+            <Box flexShrink={0}>{countsOf(ui, "gaps", one.summary.gaps)}</Box>
+            <Box flexShrink={1} overflow="hidden">
+              {moreText(one, parents === "" ? "" : `after ${parents}`)}
+            </Box>
+          </Box>
+        </Box>
+      );
+    });
+
+  const terminalColumns = () => (
+    <Box key="columns" flexDirection="row">
+      {graph.columns.flatMap((slots, i) => [
+        <Box key={`column-${i}`} flexDirection="column" width={size} flexShrink={0}>
+          {slots.map((slot, place) => {
+            const one = slot.kind === "plan" ? byId.get(slot.id) : undefined;
+
+            return one === undefined
+              ? (
+                <Box key={`lane-${place}`} height={BOX_ROWS} paddingTop={2}>
+                  {slot.kind === "lane" && <Text dimColor>{"─".repeat(size)}</Text>}
+                </Box>
+              )
+              : (
+                <Box
+                  key={`box-${one.node.id}`}
+                  flexDirection="column"
+                  height={BOX_ROWS}
+                  borderStyle={p.openSummary === one.node.id ? "bold" : "round"}
+                  borderColor={borderOf(one)}
+                  overflow="hidden"
+                >
+                  {boxLines(one)}
+                </Box>
+              );
+          })}
+        </Box>,
+        ...(strips[i] === undefined ? [] : [
+          <Box key={`strip-${i}`} flexDirection="column" flexShrink={0}>
+            {strips[i].map((row, at) => <Text key={`row-${at}`} dimColor>{row}</Text>)}
+          </Box>,
+        ]),
+      ])}
+    </Box>
+  );
+
+  const desktopColumns = () => {
+    const { Svg } = ui as GraphicUi;
+    const spacer = <Svg key="spacer" source={svgOf(PLACE_HEIGHT, [], 1)} alt=" " width={1} height={PLACE_HEIGHT} />;
+
+    return (
+      <Box key="columns" flexDirection="row" alignItems="flex-start">
+        {graph.columns.flatMap((slots, i) => [
+          <Box
+            key={`column-${i}`}
+            flexDirection="column"
+            width={`${Math.floor(100 / count)}%`}
+            flexShrink={1}
+            minWidth={0}
+            overflow="hidden"
+          >
+            {slots.map((slot, place) => {
+              const one = slot.kind === "plan" ? byId.get(slot.id) : undefined;
+
+              return one === undefined
+                ? (
+                  <Box key={`lane-${place}`} overflow="hidden">
+                    <Svg
+                      source={svgOf(
+                        PLACE_HEIGHT,
+                        slot.kind === "lane"
+                          ? [`<path d="M0 ${PLACE_HEIGHT / 2}H${SVG_WIDTH}" stroke="${PENDING}" stroke-width="1.5"/>`]
+                          : [],
+                      )}
+                      alt="a line that passes"
+                      height={PLACE_HEIGHT}
+                    />
+                  </Box>
+                )
+                : (
+                  <Box key={`place-${one.node.id}`} flexDirection="row" alignItems="stretch" overflow="hidden">
+                    {spacer}
+                    <Box
+                      key={`box-${one.node.id}`}
+                      flexDirection="column"
+                      flexGrow={1}
+                      flexShrink={1}
+                      minWidth={0}
+                      justifyContent="center"
+                      borderStyle="round"
+                      borderColor={borderOf(one)}
+                      paddingX="xs"
+                      marginY="xs"
+                      overflow="hidden"
+                    >
+                      {boxLines(one)}
+                    </Box>
+                  </Box>
+                );
+            })}
+          </Box>,
+          ...(legs[i] === undefined ? [] : [
+            <Box key={`strip-${i}`} flexShrink={0}>
+              <Svg
+                source={stripSvg(legs[i], places)}
+                alt="the lines from the parents"
+                width={STRIP_WIDTH}
+                height={places * PLACE_HEIGHT}
+              />
+            </Box>,
+          ]),
+        ])}
+      </Box>
+    );
+  };
+
+  const open = p.openSummary === undefined ? undefined : byId.get(p.openSummary);
+  const more = graph.more.length;
 
   return (
     <Box flexDirection="column" gap="sm">
-      <Box flexDirection="row" justifyContent="space-between" gap="sm">
-        <Box flexDirection="column" flexShrink={1}>
-          <Text size="heading" weight="medium">Plans</Text>
-          <Text mono dimColor size="caption">
-            {`docs/plans/index.json · ${p.queue.length} rows`}
-          </Text>
-        </Box>
-        {p.isWaiting && pill(ui, "waiting", "Waiting for the claim", "blue")}
+      <Box key="head" flexDirection="row" justifyContent="space-between" gap="sm">
+        <Text size="heading" weight="medium">Plans</Text>
+        {controlsOf(ui, { isTerminal, close: p.close })}
       </Box>
-      {notice !== undefined && (
-        <Box
-          flexDirection="column"
-          borderStyle="round"
-          borderColor={FILL["blue"]!}
-          backgroundColor={TINT(FILL["blue"]!)}
-          paddingX="sm"
-          paddingY="xs"
-        >
-          <Text size="footnote">{notice}</Text>
+      {p.problem !== undefined && <Text key="problem" color={FILL["red"]!}>{flat(p.problem)}</Text>}
+      {drawn.length === 0 && <Text key="empty" dimColor>No plan is open.</Text>}
+      {drawn.length > 0 && (isList
+        ? <Box key="list" flexDirection="column" gap={isTerminal ? 0 : "xs"}>{list()}</Box>
+        : isTerminal
+        ? terminalColumns()
+        : desktopColumns())}
+      {open !== undefined && drawSummary(ui, p, open.node, open.summary)}
+      {more > 0 && (
+        <Button
+          key="more"
+          plain
+          label={`${p.isMoreOpen ? "▾" : "▸"} ${more} more complete plan${more === 1 ? "" : "s"}`}
+          onPress={p.toggleMore}
+        />
+      )}
+      {p.isMoreOpen && more > 0 && (
+        <Box key="more-names" flexDirection="column">
+          {graph.more.map((id) => <Button key={`more-${id}`} plain label={flat(id)} onPress={() => p.pick(id)} />)}
         </Box>
       )}
-      {p.problem !== undefined && <Text size="footnote" color={FILL["red"]!}>{p.problem}</Text>}
-      {empty}
-      <Box flexDirection="column" gap="xs">
-        {p.queue.length > 0 && (
-          <Box flexDirection="row">
-            {["#", "Plan", "Status", "Units", "Time"].map((head, i) =>
-              cell(COLUMNS[i]!, `head-${head}`, <Text dimColor size="caption">{head}</Text>)
-            )}
-          </Box>
-        )}
-        {p.queue.map((row) => {
-          const name = nameOf(row.folder);
+      <Text key="read" mono dimColor size="caption" wrap="truncate">
+        {`${p.isFrozen ? "The run ended · read" : "Read"} ${readTime(p.readAt)}`}
+      </Text>
+    </Box>
+  );
+}
 
-          return (
-            <Box
-              key={`row-${name}`}
-              flexDirection="row"
-              alignItems="center"
-              hover={{ backgroundColor: TINT(PENDING) }}
-            >
-              {cell(
-                COLUMNS[0]!,
-                "number",
-                <Text mono dimColor size="caption">
-                  {row.number === undefined ? "—" : String(row.number)}
-                </Text>,
-              )}
-              {cell(
-                COLUMNS[1]!,
-                "plan",
-                <Box flexDirection="column" flexShrink={1} alignItems="flex-start">
-                  <Button
-                    key={`plan-${name}`}
-                    plain
-                    label={row.title}
-                    onPress={() => p.pick(row.folder)}
-                  />
-                  <Text wrap="truncate" dimColor size="caption">
-                    {`${row.kind} · ${reasonOf(row)}`}
-                  </Text>
-                </Box>,
-              )}
-              {cell(
-                COLUMNS[2]!,
-                "status",
-                <Box flexDirection="row">
-                  {pill(ui, `status-${name}`, LABELS[row.status] ?? row.status, statusColor(row))}
-                </Box>,
-              )}
-              {cell(
-                COLUMNS[3]!,
-                "units",
-                <Box flexDirection="column" width="90%" gap="xs">
-                  {row.total !== undefined && row.total > 0 && (
-                    <Svg
-                      source={unitsSvg(row)}
-                      alt={`${row.done} of ${row.total} units finished`}
-                      height={BAR_HEIGHT}
-                    />
-                  )}
-                  <Text mono dimColor size="caption">
-                    {row.total === undefined ? "—" : `${row.done} / ${row.total}`}
-                  </Text>
-                </Box>,
-              )}
-              {cell(
-                COLUMNS[4]!,
-                "time",
-                <Text dimColor size="footnote" tabular>{lapOf(row, p.readAt)}</Text>,
-              )}
-            </Box>
-          );
-        })}
+/** The summary of one plan, under the graph (D7). */
+function drawSummary(ui: Ui, p: GraphView, node: GraphNode, summary: PlanSummary) {
+  const { Box, Text, Button } = ui;
+  const { session } = summary;
+  const who = session === undefined ? undefined : whoOf(session);
+  const line = (key: string, text: string) => <Text key={key} size="footnote">{flat(text)}</Text>;
+  const words = wordsOf(node, summary);
+  const from = time(summary.started);
+  const to = time(summary.ended);
+  const parents = node.parents.map(shortName).join(", ");
+  const lines = () => [
+    <Text key="title" weight="medium">{flat(summary.title || node.name)}</Text>,
+    line("state", [words.state, summary.detail].filter((one) => one !== "").join(" — ")),
+    node.problem !== undefined
+    && <Text key="problem" size="footnote" color={FILL["red"]!}>{flat(node.problem)}</Text>,
+    line("parents", parents === "" ? "Parents: none" : `Parents: ${parents}`),
+    summary.wave !== undefined && line("wave", `Wave ${summary.wave.at} of ${summary.wave.of}`),
+    summary.units !== undefined && line("units", `${summary.units.done} of ${summary.units.of} units`),
+    from !== undefined
+    && line(
+      "time",
+      `Started ${clock(from)} · Elapsed ${span(from, to ?? p.readAt)}${
+        to === undefined ? "" : ` · Ended ${clock(to)}`
+      }`,
+    ),
+    countsOf(ui, "gaps", summary.gaps),
+    summary.gaps.accepted > 0 && line("accepted", `${summary.gaps.accepted} accepted`),
+    session !== undefined && who !== undefined && line(
+      "session",
+      session.entry === undefined
+        ? `started by hand · session ${session.id.slice(0, 8)}`
+        : `Session ${callOf(who)} · ${session.entry.host}`,
+    ),
+    session?.entry !== undefined && openerOf(session.entry) !== undefined && (
+      <Box key="open-row" flexDirection="row">
+        <Button
+          key="copy-opener"
+          label={session.entry.host === "cli" ? "Copy attach command" : "Copy session link"}
+          onPress={(press) => p.copyOpener(node.id, press.surface)}
+        />
       </Box>
-      {archivedRow}
-      {archivedRows}
-      <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap="sm">
-        <Box flexShrink={1} overflow="hidden">
-          <Text mono dimColor size="caption" wrap="truncate">{`index.json read ${readTime(p.readAt)}`}</Text>
-        </Box>
-        {controls}
-      </Box>
+    ),
+  ];
+
+  return (
+    <Box
+      key="summary"
+      flexDirection="column"
+      borderStyle="round"
+      borderColor={words.color ?? PENDING}
+      paddingX={p.isTerminal ? 1 : "sm"}
+      paddingY={p.isTerminal ? 0 : "xs"}
+    >
+      {summary.isHidden ? line("session", sessionLine(node.name, who)) : lines()}
     </Box>
   );
 }

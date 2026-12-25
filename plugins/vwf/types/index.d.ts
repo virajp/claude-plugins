@@ -25,8 +25,9 @@ export type PlanRun = {
   phase: RunPhase;
 };
 
-/** The live plan, or the last one to be live, as the row above the prompt shows it. */
+/** The plan of this session, as the row above the prompt shows it. */
 export type LiveChip = {
+  kind: "plan";
   /** One glyph for each unit: its color, or null while it is pending. */
   glyphs: (string | null)[];
   /** The plan's folder name. */
@@ -37,9 +38,22 @@ export type LiveChip = {
   word: string;
   color: string;
   took: string;
-  /** The folder's open gaps; the row shows the count when it is above 0. */
-  gaps: number;
+  /** The open gaps; the row leaves out a category with none. */
+  gaps: GapCounts;
 };
+
+/** How many plans of the run are in each state; `running` has the paused and the starting ones too. */
+export type RunCounts = {
+  running: number;
+  /** The ready ones too. */
+  waiting: number;
+  done: number;
+  failed: number;
+  needYou: number;
+};
+
+/** The run of `/vwf:execute all`, as the row above the prompt of its parent shows it. */
+export type RunChip = RunCounts & { kind: "run" };
 
 /** One block of the row above the prompt: its glyph, its text, and its colors as `#rrggbb`. */
 export type Block = { glyph: string; text: string; fg: string; bg: string; bold: boolean };
@@ -66,34 +80,31 @@ export type Run = {
   endedAt?: number;
   /** The folder name the opening named, until that plan has shown and gone. */
   named?: string;
-  /** What the pane waits for: the named plan's claim, or an `all` run's next plan. */
-  waiting?: "claim" | "next";
+  /** The pane waits for the claim of the named plan, or of the one `next` picks. */
+  waiting?: "claim";
   waitStartedAt?: number;
   plan?: PlanRun;
-  /** An opening by /vwf:execute next or all: the claim changes the pane to its plan. */
+  /** An opening by /vwf:execute next: the claim changes the pane to its plan. */
   isQueue?: boolean;
-  /** The folders that read RUNNING before this run claimed: no claim of this run. */
-  baseline?: string[];
-  /** The plan list shows, over the plan if there is one. */
-  isListOpen?: boolean;
-  /** The plan list's rows, read while the list shows. */
-  queue?: QueueRow[];
-  /** The archived folder names, the latest first, read while the list shows. */
-  archived?: string[];
-  isArchivedOpen?: boolean;
-  /** The graph of all plans, read while it is open or under a line. */
+  /** The graph of all plans, read while it is open. */
   graph?: Graph;
   /** The summary of each plan in `graph`, by its id. */
   summaries?: Record<string, PlanSummary>;
   isGraphOpen?: boolean;
   /** The graph was open before the details or the line: they have a button back. */
   hasGraphBefore?: boolean;
+  /** The graph shows, or showed before the details, the run of which this session is the parent. */
+  isParent?: boolean;
+  /** That run ended: the graph keeps its last state, and nothing is read. */
+  isFrozen?: boolean;
+  /** That last state, while the details or a line show in its place: the button back gives it. */
+  frozen?: Run;
   /** The id of the plan whose summary shows under the graph. */
   openSummary?: string;
   /** The names of the other complete plans show. */
   isMoreOpen?: boolean;
   /** The one line that shows in place of the graph and the details. */
-  line?: string;
+  line?: PaneLine;
   /** The unit whose details show on the timeline. */
   openUnit?: string;
   /** The gaps whose full text shows on the timeline. */
@@ -105,6 +116,12 @@ export type Run = {
   /** Why the last read failed, if it did. */
   problem?: string;
 };
+
+/**
+ * The one line of the pane: the wait for a claim, a problem, or a plan or a run
+ * in another live session. The last one stays until a new opening.
+ */
+export type PaneLine = { kind: "wait" | "problem" | "session"; text: string };
 
 /**
  * A row of docs/plans/index.json. A time is an ISO-8601 UTC string,
@@ -253,8 +270,10 @@ export type PlanSummary = {
   started: string;
   ended: string;
   gaps: GapCounts;
-  /** The session that runs or ran the plan. */
+  /** The session that runs or ran the plan, or the entry of a refused start. */
   session?: PlanSession;
+  /** It runs in another session, and this one is not its parent: only its session shows. */
+  isHidden: boolean;
 };
 
 /** The session of a plan. */
@@ -263,24 +282,6 @@ export type PlanSession = {
   id: string;
   /** Its entry in all.json; absent for a plan that a user started by hand. */
   entry?: RunSession;
-};
-
-/** One row of the plan list. */
-export type QueueRow = {
-  folder: string;
-  title: string;
-  kind: string;
-  status: string;
-  started: string;
-  ended: string;
-  group: "running" | "ready" | "waiting" | "complete";
-  /** The place in the pick order, on a ready row. */
-  number?: number;
-  /** The required plans that did not land. */
-  waitsFor: string[];
-  /** The units finished and all units, when the folder was read. */
-  done?: number;
-  total?: number;
 };
 
 /** One unit of a plan folder's index.json. */
@@ -335,6 +336,8 @@ export type PlanFolder = {
   waves: PlanWave[];
   stages: PlanStage[];
   gaps: PlanGap[];
+  /** `consent.end_all_run`: `all` starts nothing after this plan. */
+  endsAllRun: boolean;
   run: { worktree?: string; log?: string };
 };
 
@@ -417,8 +420,8 @@ declare module "claude-code" {
       monitorRun: Run | null;
       monitorQuiet: boolean;
       monitorViewing: string | null;
-      /** The live plan, whoever runs it, else the last one, until it is archived or a /clear. */
-      monitorLive: LiveChip | null;
+      /** The plan of this session, or the run of which it is the parent; null for neither. */
+      monitorLive: LiveChip | RunChip | null;
       /** The project and worktree blocks of the session's folder; null outside a git repository. */
       monitorIdentity: Identity | null;
     };

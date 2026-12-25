@@ -11,20 +11,23 @@ import {
   homeOf,
   indexRows,
   joinPath,
-  latestRow,
   layout,
   memberPaths,
+  openerOf,
   phaseOf,
   planSession,
-  queueRows,
   readFolder,
   readRunFile,
   replay,
   resolveBase,
+  resumeOf,
   reviewName,
   roleOf,
   rowFromFolder,
+  runCounts,
   runningRows,
+  runPlans,
+  sessionLine,
   sessionOf,
   shortName,
   stateOf,
@@ -223,64 +226,7 @@ test("strips control characters from a malformed JSON's problem", async () => {
   expect(control.test(folder)).toBe(false);
 });
 
-test("orders the queue as the plan index picks", async () => {
-  const row = (name: string, status: string, extra = {}) => ({
-    id: name,
-    folder: `docs/plans/${name}`,
-    kind: "change",
-    title: name,
-    status,
-    started: "",
-    ended: "",
-    target_repo: null,
-    requires: [] as string[],
-    ...extra,
-  });
-  const out = queueRows([
-    row("2026-01-01-done", "COMPLETE", { ended: "2026-01-02T00:00:00.000Z" }),
-    row("2026-01-03-later", "COMPLETE", { ended: "2026-01-04T00:00:00.000Z" }),
-    row("2026-01-05-b", "APPROVED"),
-    row("2026-01-05-a", "APPROVED"),
-    row("2026-01-04-first", "APPROVED"),
-    row("2026-01-07-wait", "APPROVED", { requires: ["2026-01-08-run"] }),
-    row("2026-01-09-gone", "APPROVED", { requires: ["2025-01-01-archived"] }),
-    row("2026-01-08-run", "RUNNING"),
-  ]);
-  expect(out.map((one) => one.folder.slice(11))).toEqual([
-    "2026-01-08-run",
-    "2026-01-04-first",
-    "2026-01-05-a",
-    "2026-01-05-b",
-    "2026-01-09-gone",
-    "2026-01-07-wait",
-    "2026-01-03-later",
-    "2026-01-01-done",
-  ]);
-  expect(out.map((one) => one.number ?? 0)).toEqual([0, 1, 2, 3, 4, 0, 0, 0]);
-  expect(out[5]?.waitsFor).toEqual(["2026-01-08-run"]);
-});
-
-test("the latest row, and a row made from a folder", async () => {
-  const row = (name: string, started: string, ended: string) => ({
-    id: name,
-    folder: name,
-    kind: "",
-    title: name,
-    status: "",
-    started,
-    ended,
-    target_repo: null,
-    requires: [],
-  });
-  expect(latestRow([row("a", "", "")])).toBe(undefined);
-  expect(
-    latestRow([
-      row("a", "2026-01-01T00:00:00.000Z", "2026-01-03T00:00:00.000Z"),
-      row("b", "2026-01-02T00:00:00.000Z", ""),
-    ])
-      ?.folder,
-  )
-    .toBe("a");
+test("a row made from a folder", async () => {
   const folder = readFolder(JSON.stringify({
     title: "T",
     status: { state: "COMPLETE", detail: "" },
@@ -1103,4 +1049,93 @@ test("D6: 60 plans in one chain", async () => {
   const graph = layout(rows.reverse());
   expect(graph.columns.map((slots) => slots.length)).toEqual(Array.from({ length: 60 }, () => 1));
   expect(graph.edges.length).toBe(59);
+});
+
+test("D2: the plans of a run, and their counts", async () => {
+  const row = (id: string, status: string, requires: string[] = []) => ({
+    id,
+    folder: `docs/plans/${id}`,
+    kind: "",
+    title: id,
+    status,
+    started: "",
+    ended: "",
+    target_repo: null,
+    requires,
+    gaps: null,
+  });
+  const entry = (plan: string) => ({
+    plan,
+    session: "",
+    ref: "",
+    name: "",
+    host: "cli",
+    state: "running",
+    detail: "",
+    started: "",
+    ended: "",
+  });
+  const run = {
+    root: "/r",
+    started: "",
+    ended: "",
+    parent: { session: "p", ref: "", name: "", host: "cli" },
+    sessions: [entry("a"), entry("f")],
+  };
+  const rows = [
+    row("done", "COMPLETE"),
+    row("a", "RUNNING", ["done"]),
+    row("b", "APPROVED", ["a"]),
+    row("c", "APPROVED", ["b"]),
+    row("f", "RUNNING"),
+    row("after-failed", "APPROVED", ["f"]),
+    row("then", "APPROVED", ["after-failed"]),
+    row("by-hand", "RUNNING"),
+    row("after-hand", "APPROVED", ["by-hand"]),
+    row("unknown", "APPROVED", ["nothing"]),
+    row("loop-1", "APPROVED", ["loop-2"]),
+    row("loop-2", "APPROVED", ["loop-1"]),
+  ];
+  const facts = { complete: new Set(["done"]), failed: new Set(["f"]) };
+  expect(runPlans(rows, run, { ...facts, isClosed: false })).toEqual(["a", "f", "b", "c"]);
+  expect(runPlans(rows, run, { ...facts, isClosed: true })).toEqual(["a", "f"]);
+  // A chain that is longer than a call stack stops nothing.
+  const chain = Array.from({ length: 300 }, (_, i) => row(`n${i}`, "APPROVED", i === 0 ? [] : [`n${i - 1}`])).reverse();
+  expect(runPlans(chain, run, { complete: new Set(), failed: new Set(), isClosed: false }).length).toBe(302);
+  expect(runCounts(["running", "paused", "starting", "ready", "waits", "done", "failed", "needs-you"]))
+    .toEqual({ running: 3, waiting: 2, done: 1, failed: 1, needYou: 1 });
+});
+
+test("D7: only an id of a known form gets into a copied text", async () => {
+  const entry = (host: string, ref: string) => ({
+    plan: "a",
+    session: "",
+    ref,
+    name: "x",
+    host,
+    state: "",
+    detail: "",
+    started: "",
+    ended: "",
+  });
+  const app = "local_0775f602-d71d-4fff-9f43-fe44ea8e76c1";
+  expect(openerOf(entry("cli", "0a1b2c3d"))).toBe("claude attach 0a1b2c3d");
+  expect(openerOf(entry("desktop", app))).toBe(`claude://claude.ai/epitaxy/${app}`);
+  for (const ref of ["", "0a1b2c3", "0a1b2c3d; rm -rf ~", "0a1b2c3d\n", "$(id)abcd", app]) {
+    expect(openerOf(entry("cli", ref))).toBe(undefined);
+  }
+  for (const ref of ["0a1b2c3d", `${app}/..`, `${app}\n`, "local_x"]) {
+    expect(openerOf(entry("desktop", ref))).toBe(undefined);
+  }
+  expect(openerOf(entry("other", "0a1b2c3d"))).toBe(undefined);
+  expect(resumeOf("docs/plans/2026-01-01-a")).toBe("/vwf:execute docs/plans/2026-01-01-a");
+  expect(resumeOf("docs/plans/a\n/clear")).toBe(undefined);
+  expect(resumeOf("docs/plans/../../x")).toBe(undefined);
+});
+
+test("D4: the line for a plan of another session", async () => {
+  expect(sessionLine("a", { session: "0a1b2c3d-4", name: "vwf a" })).toBe("a runs in the session vwf a");
+  expect(sessionLine("a", { session: "0a1b2c3d-4" })).toBe("a runs in the session 0a1b2c3d");
+  expect(sessionLine("a", undefined)).toBe("a runs in a session with no known name");
+  expect(sessionLine("a", { session: "0a1b2c3d-4" }, false)).toContain("could not test");
 });

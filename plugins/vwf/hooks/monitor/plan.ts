@@ -13,13 +13,13 @@ import type {
   PlanState,
   PlanUnit,
   PlanWave,
-  QueueRow,
   Replay,
   ReplayAgent,
   ReplayQuestion,
   ReplayUnit,
   Role,
   RowGaps,
+  RunCounts,
   RunFile,
   RunParent,
   RunPhase,
@@ -416,74 +416,6 @@ export function runningRows(
   };
 }
 
-/** The row that started or ended last; undefined when no row has a time. */
-export function latestRow(rows: PlanIndexRow[]): PlanIndexRow | undefined {
-  const at = (row: PlanIndexRow) => Math.max(time(row.ended) ?? -1, time(row.started) ?? -1);
-  const sorted = rows
-    .filter((row) => at(row) >= 0)
-    .sort((a, b) => at(b) - at(a));
-
-  return sorted[0];
-}
-
-/**
- * The plan list: RUNNING rows; ready rows, numbered, in the order of the plan
- * index's `next` (the folder's date prefix, then its name);
- * rows that wait for a required plan, in that order; other rows, the latest
- * first. A requirement is satisfied when its row reads COMPLETE or the index
- * has no row for it: an archived plan has none.
- */
-export function queueRows(rows: PlanIndexRow[]): QueueRow[] {
-  const status = new Map(rows.map((row) => [nameOf(row.folder), row.status]));
-  const waitsFor = (row: PlanIndexRow) =>
-    row.requires.filter((one) => {
-      const of = status.get(one);
-
-      return of !== undefined && of !== "COMPLETE";
-    });
-  const order = (a: QueueRow, b: QueueRow) => {
-    const left = nameOf(a.folder);
-    const right = nameOf(b.folder);
-
-    return left.slice(0, 10).localeCompare(right.slice(0, 10))
-      || left.localeCompare(right);
-  };
-  const late = (row: QueueRow) => Math.max(time(row.ended) ?? -1, time(row.started) ?? -1);
-  const out: QueueRow[] = rows.map((row) => {
-    const wait = waitsFor(row);
-
-    return {
-      folder: row.folder,
-      title: row.title,
-      kind: row.kind,
-      status: row.status,
-      started: row.started,
-      ended: row.ended,
-      waitsFor: wait,
-      group: row.status === "RUNNING"
-        ? "running"
-        : row.status !== "APPROVED"
-        ? "complete"
-        : wait.length > 0
-        ? "waiting"
-        : "ready",
-    };
-  });
-  const ready = out.filter((row) => row.group === "ready").sort(order);
-  ready.forEach((row, i) => {
-    row.number = i + 1;
-  });
-
-  return [
-    ...out.filter((row) => row.group === "running").sort(order),
-    ...ready,
-    ...out.filter((row) => row.group === "waiting").sort(order),
-    ...out
-      .filter((row) => row.group === "complete")
-      .sort((a, b) => late(b) - late(a)),
-  ];
-}
-
 /**
  * The row of a plan the index does not hold: status from the folder, started
  * from the earliest start of its units and waves, ended from the latest end.
@@ -583,6 +515,7 @@ export function readFolder(
     waves,
     stages,
     gaps,
+    endsAllRun: isObject(value["consent"]) && value["consent"]["end_all_run"] === true,
     run: {},
   };
   if (str(run["worktree"]) !== "") {
@@ -1010,7 +943,7 @@ const startsAfter = (entry: RunSession, starts: RunStart[]) => {
  * terminal starts the id; that of the desktop does not show in the log, so
  * only a second session is known to be another one.
  */
-function entryOf(run: RunFile | undefined, id: string, starts: RunStart[]): RunSession | undefined {
+export function entryOf(run: RunFile | undefined, id: string, starts: RunStart[]): RunSession | undefined {
   const entry = run?.sessions.find((one) => one.plan === id);
   if (entry === undefined) {
     return undefined;
@@ -1117,6 +1050,90 @@ export function stateOf(
   }
 
   return node.openParents.length === 0 ? "ready" : "waits";
+}
+
+/**
+ * The plans of the run (D2): those in all.json, and those that `all` can start
+ * later: the row reads APPROVED, and each open ancestor is a plan of the run
+ * and not failed. `complete` has the ids of the complete plans. With
+ * `isClosed`, after a plan that ends the run, only those in all.json count.
+ */
+export function runPlans(
+  rows: PlanIndexRow[],
+  run: RunFile,
+  options: { complete: Set<string>; failed: Set<string>; isClosed: boolean },
+): string[] {
+  const inFile = new Set(run.sessions.map((one) => one.plan));
+  // What a later plan can wait for: a loop or an unknown parent never gets in.
+  const good = new Set(options.complete);
+  const open = rows
+    .map((row) => ({ id: nameOf(row.folder), row }))
+    .filter(({ id, row }) =>
+      !good.has(id) && !options.failed.has(id) && (inFile.has(id) || (!options.isClosed && row.status === "APPROVED"))
+    );
+  for (let size = -1; size !== good.size;) {
+    size = good.size;
+    open.filter(({ row }) => row.requires.every((one) => good.has(one))).forEach(({ id }) => good.add(id));
+  }
+
+  return [...new Set([...inFile, ...open.map(({ id }) => id).filter((id) => good.has(id))])];
+}
+
+/** The counts of the row of the parent (D2). */
+export function runCounts(states: PlanState[]): RunCounts {
+  const count = (...some: PlanState[]) => states.filter((one) => some.includes(one)).length;
+
+  return {
+    running: count("running", "paused", "starting"),
+    waiting: count("waits", "ready"),
+    done: count("done"),
+    failed: count("failed"),
+    needYou: count("needs-you"),
+  };
+}
+
+const SHORT_ID = /^[0-9a-f]{8}$/;
+const APP_ID = /^local_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * The text that opens the session of an entry: a command for a terminal, a
+ * link for the app. Undefined for an id of another form: a text of the file
+ * never gets into a command.
+ */
+export function openerOf(entry: RunSession): string | undefined {
+  if (entry.host === "cli") {
+    return SHORT_ID.test(entry.ref) ? `claude attach ${entry.ref}` : undefined;
+  }
+
+  return entry.host === "desktop" && APP_ID.test(entry.ref) ? `claude://claude.ai/epitaxy/${entry.ref}` : undefined;
+}
+
+const PLAN_PATH = /^docs\/plans\/(?:archived\/)?[A-Za-z0-9_][A-Za-z0-9._-]*$/;
+
+/** The command that resumes a plan; undefined when its folder is no plain path. */
+export const resumeOf = (folder: string) => PLAN_PATH.test(folder) ? `/vwf:execute ${folder}` : undefined;
+
+/** What a session is called: its name, else the start of its id; "" for neither. */
+export const callOf = (who: { session: string; name?: string }) => who.name || who.session.slice(0, 8);
+
+/** The name and the id of a plan's session; with neither, what opens it. */
+export const whoOf = ({ id, entry }: PlanSession): { session: string; name?: string } => {
+  const name = entry?.name || (id === "" ? entry?.ref : undefined);
+
+  return { session: id, ...(name ? { name } : {}) };
+};
+
+/** The one line in place of what runs in another session; `isTested` is false when nothing shows that it is live. */
+export function sessionLine(
+  what: string,
+  who: { session: string; name?: string } | undefined,
+  isTested = true,
+): string {
+  const name = who === undefined ? "" : callOf(who);
+
+  return `${what} runs in ${name === "" ? "a session with no known name" : `the session ${name}`}${
+    isTested ? "" : ", but the monitor could not test whether that session is live"
+  }`;
 }
 
 // The graph of the plans.

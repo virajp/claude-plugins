@@ -397,8 +397,9 @@ test(
           status: { state: "RUNNING" },
           units: [{ id: "U1", title: "Old unit", wave: 1, status: "green" }],
           gaps: [],
-          run: {},
+          run: { log: logOf(A) },
         }),
+        [logOf(A)]: line("run.start", { mode: "fresh" }),
       },
     });
     await $.prompt.submit(execute(`docs/plans/${A}`));
@@ -407,8 +408,6 @@ test(
     expect(await ui.find({ type: "Text", text: /Started — · Ended —/ }))
       .toBeDefined();
     expect(await ui.find({ key: "unit-U1", text: /green\s+—\s+—\s+—/ }))
-      .toBeDefined();
-    expect(await ui.find({ type: "Text", text: /no run data yet/ }))
       .toBeDefined();
     await ui.unmount();
   },
@@ -509,54 +508,51 @@ test(
 );
 
 test(
-  "D7: of two RUNNING rows, /vwf:execute next shows the one this session runs; another session's plan does not end the wait",
-  async ($, on) => {
-    mock.clock(on, { now: NOW });
-    world(on, {
-      files: {
-        [`${MAIN}/docs/plans/index.json`]: plans([A, "RUNNING"], [B, "RUNNING"]),
-        [`${MAIN}/docs/plans/${A}/index.json`]: plan(A, ["pending"]),
-        [`${MAIN}/docs/plans/${B}/index.json`]: plan(B, ["pending"]),
-        [logOf(A)]: line("run.start", { mode: "fresh", session: "other" }),
-        [logOf(B)]: line("run.start", { mode: "fresh" }),
-      },
-    });
-    await $.prompt.submit(execute("next"));
-    const ui = await $.ui.mount(PANE);
-    expect(await ui.find({ type: "Text", text: new RegExp(B) }))
-      .toBeDefined();
-    await ui.unmount();
-  },
-);
-
-test(
-  "the plan list shows until the claim, then the claimed plan; the list refreshes on the timer",
+  "D3: /vwf:execute next waits for the claim, and then shows the plan whose last run.start is of this session",
   async ($, on) => {
     const clock = mock.clock(on, { now: NOW });
+    ts = NOW - 60_000;
     const w = world(on, {
       files: {
         [`${MAIN}/docs/plans/index.json`]: plans([A, "RUNNING"], [B, "APPROVED"]),
         [`${MAIN}/docs/plans/${A}/index.json`]: plan(A, ["pending"]),
-        [`${MAIN}/docs/plans/${B}/index.json`]: plan(B, ["pending"], {}),
-        [logOf(A)]: line("run.start", { mode: "fresh", session: "x" }),
+        [`${MAIN}/docs/plans/${B}/index.json`]: plan(B, ["pending"]),
+        [logOf(A)]: line("run.start", { mode: "fresh", session: "other" }),
       },
     });
     await $.prompt.submit(execute("next"));
     const ui = await $.ui.mount(PANE);
-    expect(await ui.find({ key: `plan-${A}` })).toBeDefined();
-    expect(await ui.find({ key: `plan-${B}` })).toBeDefined();
-    // Another session's plan moves: the list stays, with no event here.
-    w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "COMPLETE"], [B, "APPROVED"]);
+    expect(await ui.find({ type: "Text", text: /^Waiting for the claim$/ })).toBeDefined();
+    // A new RUNNING row is not enough.
+    w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "RUNNING"], [B, "RUNNING"]);
+    ts = NOW;
+    w.files[logOf(B)] = line("run.start", { mode: "fresh", session: "third" });
     await clock.advance(3500);
-    expect(await ui.find({ key: `plan-${A}`, text: /Complete/ })).toBeDefined();
-    // The claim.
-    w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "COMPLETE"], [B, "RUNNING"]);
+    expect(await ui.find({ type: "Text", text: /^Waiting for the claim$/ })).toBeDefined();
+    expect(await ui.find({ key: "unit-U1" })).toBe(undefined);
+    w.files[logOf(B)] += line("run.start", { mode: "fresh" });
     await clock.advance(3500);
-    expect(await ui.find({ key: `plan-${B}` })).toBeUndefined();
     expect(await ui.find({ type: "Text", text: new RegExp(B) })).toBeDefined();
+    expect(await ui.find({ key: "unit-U1" })).toBeDefined();
     await ui.unmount();
   },
 );
+
+test("D3: with no claim after ten minutes the line changes, and the pane stays", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, {
+    files: {
+      [`${MAIN}/docs/plans/index.json`]: plans([B, "APPROVED"]),
+      [`${MAIN}/docs/plans/${B}/index.json`]: plan(B, ["pending"], {}),
+    },
+  });
+  await $.prompt.submit(execute("next"));
+  const ui = await $.ui.mount(PANE);
+  await clock.advance(PATIENCE_MS + 3500);
+  expect(await ui.find({ type: "Text", text: /^No plan was claimed$/ })).toBeDefined();
+  expect(w.closed).toEqual([]);
+  await ui.unmount();
+});
 
 test(
   "D8: an unchanged log and state file are read once over two refreshes",
@@ -584,6 +580,7 @@ test(
     const w = world(on, {
       files: running(
         "{\"cut\":\"line\n"
+          + line("run.start", { mode: "resume" })
           + line("row", { unit: "U2", wave: 2, status: "running" }),
         ["green", "running"],
       ),
@@ -623,6 +620,9 @@ test(
     expect(w.closed).toEqual([]);
     // The claim.
     w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "RUNNING"]);
+    w.files[`${MAIN}/docs/plans/${A}/index.json`] = plan(A, ["pending"]);
+    ts = NOW + PATIENCE_MS;
+    w.files[logOf(A)] = line("run.start", { mode: "fresh" });
     await clock.advance(3500);
     expect(await ui.find({ type: "Text", text: /claim in progress/ }))
       .toBeUndefined();
@@ -698,24 +698,34 @@ const BAND = {
 } as const;
 
 test(
-  "the row above the prompt follows the live plan with no opening, and shows the project and Monitor with none",
+  "D2: the row shows the plan of this session, its last status until a /clear, and nothing of another session",
   async ($, on) => {
     const clock = mock.clock(on, { now: NOW });
+    ts = NOW - 60_000;
     on("session.end", () => ({ sessionId: SESSION }));
     const w = world(on, {
       files: {
-        [`${MAIN}/docs/plans/index.json`]: plans([A, "COMPLETE"], [B, "RUNNING"]),
-        [`${MAIN}/docs/plans/${A}/index.json`]: plan(A, ["green"], {}, { state: "COMPLETE", detail: "" }),
+        [`${MAIN}/docs/plans/index.json`]: plans([A, "RUNNING"], [B, "RUNNING"]),
+        [`${MAIN}/docs/plans/${A}/index.json`]: plan(A, ["running"]),
         [`${MAIN}/docs/plans/${B}/index.json`]: plan(B, ["running"]),
-        [logOf(B)]: line("run.start", { mode: "fresh", session: "other" }),
+        [logOf(A)]: line("run.start", { mode: "fresh", session: "other" }),
+        // The last line is of this session, but no run.start is.
+        [logOf(B)]: line("tool.start", { tool: "Bash", tool_use_id: "x", summary: "ls" }),
       },
     });
     await $.session.start({ cwd: MAIN, surface: "desktop", isInteractive: true });
     const band = await $.ui.mount(BAND as unknown as Parameters<typeof $.ui.mount>[0]);
-    // Another session's plan shows, with no /vwf:execute here.
+    expect(await band.find({ type: "Text", text: /^repo$/ })).toBeDefined();
+    expect(await band.find({ type: "Text", text: /plan$/ })).toBe(undefined);
+    expect(await band.find({ type: "Text", text: /^▰$/ })).toBe(undefined);
+    expect(await band.find({ key: "vwf-chip" })).toBe(undefined);
+    // This session starts B.
+    w.files[logOf(B)] += line("run.start", { mode: "fresh" });
+    await clock.advance(5500);
     expect(await band.find({ type: "Text", text: /^b-plan$/ })).toBeDefined();
+    expect(await band.find({ type: "Text", text: /^a-plan$/ })).toBe(undefined);
     // It lands: the row keeps its last status, and the press opens that plan.
-    w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "COMPLETE"], [B, "COMPLETE"]);
+    w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "RUNNING"], [B, "COMPLETE"]);
     w.files[`${MAIN}/docs/plans/${B}/index.json`] = plan(B, ["green"], undefined, {
       state: "COMPLETE",
       detail: "",
@@ -725,19 +735,15 @@ test(
     expect(await band.find({ type: "Text", text: /^Complete$/ })).toBeDefined();
     await band.press({ key: "vwf-chip" });
     expect(w.opened).toEqual(["vwf-monitor"]);
-    // A new live plan takes the row.
-    w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "RUNNING"], [B, "COMPLETE"]);
-    w.files[`${MAIN}/docs/plans/${A}/index.json`] = plan(A, ["running"]);
-    w.files[logOf(A)] = line("run.start", { mode: "fresh", session: "other" });
-    await clock.advance(5500);
-    expect(await band.find({ type: "Text", text: /^a-plan$/ })).toBeDefined();
-    // It lands, then a /clear: Monitor alone.
-    w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "COMPLETE"], [B, "COMPLETE"]);
-    await clock.advance(5500);
+    const ui = await $.ui.mount(PANE);
+    expect(await ui.find({ key: "unit-U1", text: /green/ })).toBeDefined();
+    await ui.unmount();
+    // A /clear: the project alone, also at the next read.
     await $.session.end({ reason: "clear", sessionId: SESSION } as Parameters<typeof $.session.end>[0]);
-    expect(await band.find({ type: "Text", text: /plan$/ })).toBe(undefined);
-    expect(await band.find({ type: "Text", text: /^▰$/ })).toBe(undefined);
-    expect((await band.find({ key: "vwf-chip" }))?.props).toMatchObject({ label: "Monitor" });
+    expect(await band.find({ type: "Text", text: /^b-plan$/ })).toBe(undefined);
+    await clock.advance(5500);
+    expect(await band.find({ type: "Text", text: /^b-plan$/ })).toBe(undefined);
+    expect(await band.find({ key: "vwf-chip" })).toBe(undefined);
     await band.unmount();
   },
 );
@@ -758,7 +764,7 @@ test(
 );
 
 test(
-  "a git repo with no plan index shows its project block and Monitor",
+  "a git repo with no plan index shows its project block alone",
   async ($, on) => {
     mock.clock(on, { now: NOW });
     world(on);
@@ -774,7 +780,7 @@ test(
     const boxes = await band.findAll({ type: "Box" });
     expect(boxes.some((one) => one.props?.backgroundColor !== undefined || one.props?.borderStyle !== undefined))
       .toBe(false);
-    expect((await band.find({ key: "vwf-chip" }))?.props).toMatchObject({ label: "Monitor" });
+    expect(await band.find({ key: "vwf-chip" })).toBe(undefined);
     expect(await band.find({ type: "Text", text: /^▰$/ })).toBe(undefined);
     await band.unmount();
   },
@@ -831,13 +837,13 @@ test(
       files: {
         [`${MAIN}/docs/plans/index.json`]: plans([B, "RUNNING"]),
         [`${MAIN}/docs/plans/${B}/index.json`]: withGap(plan(B, ["running"])),
-        [logOf(B)]: line("run.start", { mode: "fresh", session: "other" }),
+        [logOf(B)]: line("run.start", { mode: "fresh" }),
       },
     });
     await $.session.start({ cwd: MAIN, surface: "desktop", isInteractive: true });
     const band = await $.ui.mount(BAND as unknown as Parameters<typeof $.ui.mount>[0]);
     expect(await band.find({ type: "Text", text: /^b-plan$/ })).toBeDefined();
-    expect(await band.find({ type: "Text", text: /^ · 1 gap$/ })).toBeDefined();
+    expect(await band.find({ type: "Text", text: /^ · M 1$/ })).toBeDefined();
     // It lands with its gap open: the chip stays.
     w.files[`${MAIN}/docs/plans/index.json`] = plans([B, "COMPLETE"]);
     w.files[`${MAIN}/docs/plans/${B}/index.json`] = withGap(plan(B, ["green"], undefined, {
@@ -846,8 +852,8 @@ test(
     }));
     await clock.advance(5500);
     expect(await band.find({ type: "Text", text: /^Complete$/ })).toBeDefined();
-    expect(await band.find({ type: "Text", text: /^ · 1 gap$/ })).toBeDefined();
-    // It is archived: the chip goes, and the project block and Monitor stay.
+    expect(await band.find({ type: "Text", text: /^ · M 1$/ })).toBeDefined();
+    // It is archived: the chip goes, and the project block stays.
     const archived = w.files[`${MAIN}/docs/plans/${B}/index.json`]!;
     delete w.files[`${MAIN}/docs/plans/${B}/index.json`];
     w.files[`${MAIN}/docs/plans/archived/${B}/index.json`] = archived;
@@ -858,34 +864,8 @@ test(
     await clock.advance(5500);
     expect(await band.find({ type: "Text", text: /^b-plan$/ })).toBe(undefined);
     expect(await band.find({ type: "Text", text: /^repo$/ })).toBeDefined();
-    expect((await band.find({ key: "vwf-chip" }))?.props).toMatchObject({ label: "Monitor" });
+    expect(await band.find({ key: "vwf-chip" })).toBe(undefined);
     await band.unmount();
-  },
-);
-
-test(
-  "an `all` run stays on a landed plan, then changes to the next RUNNING plan",
-  async ($, on) => {
-    const clock = mock.clock(on, { now: NOW });
-    const w = world(on, {
-      files: {
-        [`${MAIN}/docs/plans/index.json`]: plans([A, "APPROVED"], [B, "APPROVED"]),
-        [`${MAIN}/docs/plans/${A}/index.json`]: plan(A, ["pending"]),
-        [`${MAIN}/docs/plans/${B}/index.json`]: plan(B, ["pending"]),
-      },
-    });
-    await $.prompt.submit(execute("all"));
-    const ui = await $.ui.mount(PANE);
-    w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "RUNNING"], [B, "APPROVED"]);
-    await clock.advance(3500);
-    expect(await ui.find({ type: "Text", text: new RegExp(A) })).toBeDefined();
-    w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "COMPLETE"], [B, "APPROVED"]);
-    await clock.advance(3500);
-    expect(await ui.find({ type: "Text", text: new RegExp(A) })).toBeDefined();
-    w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "COMPLETE"], [B, "RUNNING"]);
-    await clock.advance(3500);
-    expect(await ui.find({ type: "Text", text: new RegExp(B) })).toBeDefined();
-    await ui.unmount();
   },
 );
 
@@ -941,7 +921,7 @@ test(
     const fourth = await $.ui.mount(PANE);
     expect(await fourth.find({ type: "Text", text: /old format, no details/ }))
       .toBeDefined();
-    expect(await fourth.find({ key: `plan-${A}` })).toBeDefined();
+    expect(await fourth.find({ key: `plan-${A}` })).toBe(undefined);
     await fourth.unmount();
 
     await run("2026-09-09-nothing");
@@ -953,29 +933,17 @@ test(
   },
 );
 
-test(
-  "a bare /vwf-monitor shows the latest plan, and Plans lists every row",
-  async ($, on) => {
-    const clock = mock.clock(on, { now: NOW });
-    world(on, {
-      files: {
-        [`${MAIN}/docs/plans/index.json`]: plans([A, "COMPLETE"], [B, "APPROVED"]),
-        [`${MAIN}/docs/plans/${A}/index.json`]: plan(A, ["green"], {}, { state: "COMPLETE", detail: "" }),
-        [`${MAIN}/docs/plans/${B}/index.json`]: plan(B, ["pending"], {}),
-      },
-    });
-    await $.command.run(monitor("") as Parameters<typeof $.command.run>[0]);
-    const ui = await $.ui.mount(PANE);
-    expect(await ui.find({ type: "Text", text: new RegExp(A) })).toBeDefined();
-    await ui.press({ key: "plans" });
-    await clock.advance(100);
-    expect(await ui.find({ key: `plan-${B}` })).toBeDefined();
-    await ui.press({ key: `plan-${B}` });
-    await clock.advance(100);
-    expect(await ui.find({ type: "Text", text: /not run/ })).toBeDefined();
-    await ui.unmount();
-  },
-);
+test("D4: a bare /vwf-monitor shows the plan of this session", async ($, on) => {
+  mock.clock(on, { now: NOW });
+  ts = NOW - 60_000;
+  world(on, { files: running(line("run.start", { mode: "fresh" })) });
+  await $.command.run(monitor("") as Parameters<typeof $.command.run>[0]);
+  const ui = await $.ui.mount(PANE);
+  expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+  // The graph was not open before: no button goes back to it.
+  expect(await ui.find({ key: "graph" })).toBe(undefined);
+  await ui.unmount();
+});
 
 test(
   "D3: the old format shows its message and closes after 10 s",
@@ -984,7 +952,7 @@ test(
     const w = world(on, {
       files: { [`${MAIN}/docs/plans/index.md`]: "## Plans\n" },
     });
-    await $.prompt.submit(execute("next"));
+    await $.prompt.submit(execute("all"));
     const ui = await $.ui.mount(PANE);
     expect(await ui.find({ type: "Text", text: /old plan format/ }))
       .toBeDefined();
@@ -1006,7 +974,8 @@ test(
         [`${MAIN}/.config/bootstrap/repo.toml`]:
           "topology = \"multi-repo\"\n\n[members.api]\nfolder = \"../api\"\ntype = \"sibling\"\n",
         [`${MAIN}/docs/plans/index.json`]: plans([A, "RUNNING", "api"]),
-        [`/api/docs/plans/${A}/index.json`]: plan("Member plan", ["pending"]),
+        [`/api/docs/plans/${A}/index.json`]: plan("Member plan", ["pending"], { log: logOf(A) }),
+        [logOf(A)]: line("run.start", { mode: "fresh" }),
       },
     });
     await $.prompt.submit(execute(`docs/plans/${A}`));
