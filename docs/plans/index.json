@@ -51,6 +51,25 @@
       ],
       "backlog": [],
       "backlog_pieces": []
+    },
+    {
+      "id": "2026-12-25-parallel-sessions",
+      "folder": "docs/plans/2026-12-25-parallel-sessions",
+      "kind": "change",
+      "title": "Execute all runs one Claude session for each plan",
+      "target_repo": null,
+      "priority": 40,
+      "status": "APPROVED",
+      "started": "",
+      "ended": "",
+      "gaps": null,
+      "requires": [
+        "2026-12-25-plan-graph"
+      ],
+      "backlog": [
+        "B119"
+      ],
+      "backlog_pieces": []
     }
   ]
 }
