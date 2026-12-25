@@ -17,8 +17,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-25 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-26 in .worktrees/all-2026-12-25-1944"
   },
   "consent": {
     "merge": true,
@@ -76,11 +76,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T20:32:08.280Z",
+      "ended": "2026-12-25T20:37:21.401Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U2",
@@ -213,8 +213,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-25T20:32:08.147Z",
       "ended": ""
     },
     {
@@ -413,6 +413,15 @@
       "units": [
         "U3"
       ]
+    },
+    {
+      "id": "D17",
+      "decision": "Q1: What does the plan graph show for a parent and a child that are both in the last column, because of a loop or an unknown parent?",
+      "ruling": "No line inside the last column; a line from an earlier column stays unless drawn lines already cover it. No plan loses its visible link, but one line can be more than the rule asks for.",
+      "rejected": "No line inside the last column, and also no line to a parent that is an ancestor through a plan of the last column.",
+      "units": [
+        "U1"
+      ]
     }
   ],
   "stages": {
@@ -442,7 +451,12 @@
     }
   },
   "gaps": [],
-  "overrides": [],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-12-25-1944; hold landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-12-25-1944",
     "log": "~/Library/Caches/vwf/claude-plugins/2026-12-25-plan-monitor.jsonl"

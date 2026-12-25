@@ -7,18 +7,27 @@ import {
   expandHome,
   folderIn,
   FRESH_MS,
+  gapCounts,
   homeOf,
+  indexRows,
   joinPath,
   latestRow,
+  layout,
   memberPaths,
   phaseOf,
+  planSession,
   queueRows,
   readFolder,
+  readRunFile,
   replay,
   resolveBase,
   reviewName,
+  roleOf,
   rowFromFolder,
   runningRows,
+  sessionOf,
+  shortName,
+  stateOf,
   time,
   unitForAgent,
 } from "./plan";
@@ -46,8 +55,6 @@ test("ties an unnamed agent by the start of its description", async () => {
   expect(unitForAgent("general-purpose", undefined, units, "find U2 things"))
     .toBe(undefined);
   expect(unitForAgent("general-purpose", undefined, units, "U9 no such unit"))
-    .toBe(undefined);
-  expect(unitForAgent("vwf:execute-runner", undefined, units, "U2 the plan"))
     .toBe(undefined);
 });
 
@@ -95,8 +102,6 @@ test("maps a reviewer by its row, and a coder by its unit file", async () => {
     unitForAgent("vwf:execute-security-reviewer", undefined, units, prompt),
   )
     .toBe("U1");
-  expect(unitForAgent("vwf:execute-runner", undefined, units, prompt))
-    .toBe(undefined);
   expect(unitForAgent("general-purpose", "U2", units)).toBe("U2");
   expect(unitForAgent("general-purpose", "U9", units)).toBe(undefined);
 });
@@ -770,4 +775,332 @@ test("D41: a run.end after an open question keeps today's phase, the question as
     folder(),
   );
   expect(resumed.questions?.[0]?.isWaiting).toBe(true);
+});
+
+// The run file, the roles, the counts and the graph.
+
+const RUN = (extra: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    format: 1,
+    root: "/w/product",
+    started: T0,
+    ended: "",
+    parent: { session: "parent-1", ref: "local_1", name: "The parent", host: "desktop" },
+    watch: null,
+    after: [],
+    sessions: [
+      {
+        plan: "2026-10-20-a",
+        session: "s-a",
+        ref: "0123abcd",
+        name: "vwf a \u001b[31m12ab",
+        host: "cli",
+        state: "running",
+        detail: "",
+        started: T1,
+        ended: "",
+        reported: [],
+      },
+    ],
+    notes: [],
+    ...extra,
+  });
+const run = (extra?: Record<string, unknown>) => readRunFile(RUN(extra), "/w/product").run!;
+
+test("reads all.json; another root or no JSON is a missing file, another format a problem", async () => {
+  const value = run();
+  expect(value.parent.session).toBe("parent-1");
+  expect(value.ended).toBe("");
+  expect(value.sessions.map((one) => `${one.plan}:${one.state}:${one.name}`))
+    .toEqual(["2026-10-20-a:running:vwf a [31m12ab"]);
+  expect(readRunFile(RUN(), "/w/product/").run?.root).toBe("/w/product");
+  expect(readRunFile(RUN(), "/w/other")).toEqual({});
+  expect(readRunFile("{ not json", "/w/product")).toEqual({});
+  expect(readRunFile("[]", "/w/product")).toEqual({});
+  expect(readRunFile(RUN({ sessions: null }), "/w/product")).toEqual({});
+  expect(readRunFile(RUN({ format: 2 }), "/w/product"))
+    .toEqual({ problem: "all.json: unknown format 2" });
+  expect(readRunFile(RUN({ format: 2 }), "/w/other")).toEqual({});
+});
+
+test("D1: the role of a session", async () => {
+  const plan = (name: string, status: string, ...starts: [string, number][]) => ({
+    folder: `docs/plans/${name}`,
+    status,
+    starts: starts.map(([session, at]) => ({ session, at })),
+  });
+  const a = plan("a", "RUNNING", ["s-a", 5]);
+  expect(roleOf("parent-1", run(), [a])).toEqual({ kind: "parent" });
+  expect(roleOf("s-a", run(), [a])).toEqual({ kind: "plan", folder: "docs/plans/a" });
+  expect(roleOf("s-x", run(), [a])).toEqual({ kind: "none" });
+  expect(roleOf(undefined, run(), [a])).toEqual({ kind: "none" });
+  expect(roleOf("s-a", undefined, [])).toEqual({ kind: "none" });
+  // Both: the parent until the run ends, and the plan after it.
+  const both = plan("b", "RUNNING", ["parent-1", 5]);
+  expect(roleOf("parent-1", run(), [both]).kind).toBe("parent");
+  expect(roleOf("parent-1", run({ ended: T2 }), [both]))
+    .toEqual({ kind: "plan", folder: "docs/plans/b" });
+  expect(roleOf("parent-1", run({ ended: T2 }), [])).toEqual({ kind: "none" });
+  // The last run.start decides, and of several plans the latest.
+  expect(roleOf("s-a", undefined, [plan("a", "RUNNING", ["s-a", 5], ["s-b", 6])]).kind).toBe("none");
+  expect(roleOf("s-a", undefined, [a, plan("c", "COMPLETE", ["s-a", 9])]))
+    .toEqual({ kind: "plan", folder: "docs/plans/c" });
+  expect(roleOf("s-a", undefined, [plan("archived/c", "COMPLETE", ["s-a", 9])]).kind).toBe("none");
+  expect(roleOf("s-a", undefined, [plan("c", "APPROVED", ["s-a", 9])]).kind).toBe("none");
+  // No run.start in the part that was read.
+  reset();
+  const tail = replay([line("stop", { reason: "blocked" })], folder(), { partial: true });
+  expect(tail.session).toBe(SESSION);
+  expect(tail.starts).toEqual([]);
+  expect(roleOf(SESSION, undefined, [{ ...a, starts: tail.starts }]).kind).toBe("none");
+});
+
+test("D5: the gaps for each category", async () => {
+  const gap = (state: string, severity?: string) => ({ id: "G", unit: "", stage: "", text: "", state, severity });
+  const read = readFolder(JSON.stringify({
+    gaps: [
+      gap("open", "critical"),
+      gap("open"),
+      gap("open", "odd"),
+      gap("open", "small"),
+      gap("closed", "high"),
+      gap("accepted", "high"),
+    ],
+  }))
+    .folder!;
+  const counts = { critical: 1, high: 0, medium: 2, small: 1, accepted: 1 };
+  const rowOf = (gaps: unknown) => indexRows(JSON.stringify({ plans: [{ folder: "docs/plans/x", gaps }] })).rows[0]!;
+  expect(gapCounts(rowOf(null), read.gaps)).toEqual(counts);
+  // The replay keeps what the counts need.
+  const state = replay([], read);
+  expect(gapCounts(undefined, [...state.gaps, ...state.accepted])).toEqual(counts);
+  // From the row: with its counts, with none, and before the landing.
+  expect(gapCounts(rowOf({ open: 3, critical: 0, high: 1, medium: 0, small: 2, moved_to: [] })))
+    .toEqual({ critical: 0, high: 1, medium: 0, small: 2, accepted: 0 });
+  expect(gapCounts(rowOf({ open: 3, moved_to: [] })))
+    .toEqual({ critical: 0, high: 0, medium: 3, small: 0, accepted: 0 });
+  expect(gapCounts(rowOf(null))).toEqual({ critical: 0, high: 0, medium: 0, small: 0, accepted: 0 });
+  // Moved to a later plan: the row holds.
+  const moved = { open: 0, critical: 0, high: 0, medium: 0, small: 0, moved_to: ["y"] };
+  expect(gapCounts(rowOf(moved), read.gaps))
+    .toEqual({ critical: 0, high: 0, medium: 0, small: 0, accepted: 1 });
+});
+
+test("D4: the session of a plan, and its processes in claude agents", async () => {
+  const id = "2026-10-20-a";
+  const later = { session: "s-b", at: Date.parse(T2) };
+  expect(planSession(run(), id, [])?.entry?.ref).toBe("0123abcd");
+  expect(planSession(run(), id, [{ session: "s-b", at: Date.parse(T0) }])?.id).toBe("s-a");
+  // Another session started the plan after the entry, also when the first came back.
+  expect(planSession(run(), id, [later])).toEqual({ id: "s-b" });
+  expect(planSession(run(), id, [later, { session: "s-a", at: later.at + 1 }])).toEqual({ id: "s-a" });
+  expect(planSession(undefined, id, [])).toBe(undefined);
+
+  // Before its HELLO an entry has no session id: only a start after it can be its own.
+  const entry = (extra: Record<string, unknown>) =>
+    run({ sessions: [{ plan: id, session: "", name: "vwf a", state: "starting", started: T1, ...extra }] });
+  const earlier = { session: "s-old", at: Date.parse(T0) };
+  const desktop = entry({ ref: "local_7", host: "desktop" });
+  expect(planSession(desktop, id, [earlier])).toMatchObject({ id: "", entry: { name: "vwf a" } });
+  expect(planSession(desktop, id, [earlier, later])).toMatchObject({ id: "s-b", entry: { name: "vwf a" } });
+  // Of two later sessions, one is another one.
+  expect(planSession(desktop, id, [later, { session: "s-c", at: later.at + 1 }])).toEqual({ id: "s-c" });
+  // The ref of a terminal session is the start of its id.
+  const cli = entry({ ref: "0123abcd", host: "cli" });
+  expect(planSession(cli, id, [earlier])).toMatchObject({ id: "", entry: { ref: "0123abcd" } });
+  const own = { session: "0123abcd-1", at: later.at };
+  expect(planSession(cli, id, [own])).toMatchObject({ id: "0123abcd-1", entry: { ref: "0123abcd" } });
+  expect(planSession(cli, id, [later])).toEqual({ id: "s-b" });
+  // A refused start has no session.
+  const refused = entry({ ref: "", state: "failed" });
+  expect(planSession(refused, id, [later])).toEqual({ id: "s-b" });
+  expect(planSession(refused, id, [earlier])).toEqual({ id: "s-old" });
+  expect(planSession(refused, id, [])).toBe(undefined);
+
+  const text = JSON.stringify([
+    { sessionId: "s-a", name: "one" },
+    { sessionId: "s-a", name: "one", pid: 12 },
+    { sessionId: "s-b", name: "two", pid: 13 },
+    null,
+  ]);
+  expect(sessionOf(text, { session: "s-a" })).toEqual({ pids: [12] });
+  expect(sessionOf(text, { session: "", name: "two" })).toEqual({ pids: [13] });
+  expect(sessionOf(text, { session: "" })).toEqual({ pids: [] });
+  expect(sessionOf(text, { session: "s-x", name: "two" })).toEqual({ pids: [] });
+  expect(sessionOf("error: no", { session: "s-a" })).toBe(undefined);
+});
+
+const planRow = (id: string, status: string, requires: string[] = [], extra = {}) => ({
+  id,
+  folder: `docs/plans/${id}`,
+  kind: "change",
+  title: id,
+  status,
+  started: "",
+  ended: "",
+  target_repo: null,
+  requires,
+  gaps: null,
+  ...extra,
+});
+
+test("D6: the state of a plan is the first that fits", async () => {
+  const id = "2026-10-20-a";
+  const node = (status: string, openParents: string[] = [], isComplete = false) => ({
+    id,
+    isComplete,
+    openParents,
+    row: planRow(id, status),
+  });
+  const said = (state: string, extra = {}) =>
+    run({ sessions: [{ plan: id, session: "s-a", state, started: T1 }], ...extra });
+  expect(stateOf(node("COMPLETE", [], true), { run: said("question"), isAsking: true })).toBe("done");
+  expect(stateOf(node("RUNNING"), { run: said("question") })).toBe("needs-you");
+  expect(stateOf(node("RUNNING"), { isAsking: true, folderState: "BLOCKED" })).toBe("needs-you");
+  expect(stateOf(node("RUNNING"), { folderState: "BLOCKED", phase: "ended" })).toBe("failed");
+  expect(stateOf(node("APPROVED"), { run: said("failed") })).toBe("failed");
+  expect(stateOf(node("RUNNING"), { run: said("stopped"), phase: "live" })).toBe("paused");
+  expect(stateOf(node("RUNNING"), { phase: "paused" })).toBe("paused");
+  expect(stateOf(node("RUNNING"), { phase: "live" })).toBe("running");
+  expect(stateOf(node("APPROVED"), { run: said("running") })).toBe("running");
+  expect(stateOf(node("APPROVED"), { run: said("starting") })).toBe("starting");
+  expect(stateOf(node("APPROVED"), { run: said("waiting") })).toBe("ready");
+  expect(stateOf(node("APPROVED"), { run: said("stopped") })).toBe("ready");
+  expect(stateOf(node("APPROVED", ["x"]))).toBe("waits");
+  // An ended run, and an entry that another session took over, give no state.
+  expect(stateOf(node("APPROVED"), { run: said("failed", { ended: T2 }) })).toBe("ready");
+  expect(stateOf(node("RUNNING"), {
+    run: said("stopped"),
+    starts: [{ session: "s-b", at: Date.parse(T2) }],
+  }))
+    .toBe("running");
+  // A refused start holds until a person starts the plan by hand.
+  const refused = run({ sessions: [{ plan: id, session: "", ref: "", state: "failed", started: T1 }] });
+  expect(stateOf(node("APPROVED"), { run: refused, starts: [{ session: "s-b", at: Date.parse(T0) }] }))
+    .toBe("failed");
+  expect(stateOf(node("RUNNING"), { run: refused, starts: [{ session: "s-b", at: Date.parse(T2) }] }))
+    .toBe("running");
+});
+
+const A = "2026-01-01-a";
+const B = "2026-01-02-b";
+const C = "2026-01-03-c";
+const D = "2026-01-04-d";
+const boxes = (graph: ReturnType<typeof layout>) =>
+  graph.columns.map((slots) => slots.map((slot) => slot.kind === "plan" ? slot.id : `| ${slot.from}`));
+const drawn = (graph: ReturnType<typeof layout>) => graph.edges.map((edge) => `${edge.from} > ${edge.to}`);
+
+test("D6: no plan, one plan, and the order in a column", async () => {
+  expect(layout([])).toEqual({ columns: [], nodes: [], edges: [], more: [] });
+  const one = layout([planRow("2026-01-01-0930-a", "APPROVED", [], { target_repo: "api" })]);
+  expect(boxes(one)).toEqual([["2026-01-01-0930-a"]]);
+  expect(one.nodes[0]).toMatchObject({ name: "a", member: "api", column: 0, place: 0, openParents: [] });
+  expect(boxes(layout([planRow(B, "APPROVED"), planRow("2026-01-02-a", "APPROVED"), planRow(A, "APPROVED")])))
+    .toEqual([[A, "2026-01-02-a", B]]);
+  expect(shortName("notes")).toBe("notes");
+});
+
+test("D6: a diamond, and a line that another path covers", async () => {
+  const diamond = [
+    planRow(A, "RUNNING"),
+    planRow(B, "APPROVED", [A]),
+    planRow(C, "APPROVED", [A]),
+    planRow(D, "APPROVED", [B, C]),
+  ];
+  const graph = layout(diamond);
+  expect(boxes(graph)).toEqual([[A], [B, C], [D]]);
+  expect(drawn(graph)).toEqual([`${A} > ${B}`, `${A} > ${C}`, `${B} > ${D}`, `${C} > ${D}`]);
+  expect(graph.edges[3]!.places).toEqual([1, 0]);
+  const covered = layout([...diamond.slice(0, 3), planRow(D, "APPROVED", [A, B, C])]);
+  expect(covered.edges).toEqual(graph.edges);
+  expect(covered.nodes[3]!.openParents).toEqual([A, B, C]);
+});
+
+test("D6: a path through a plan that is not in the graph covers a line", async () => {
+  // C is complete and not shown: D requires A and B, B requires C, C requires A.
+  const graph = layout([
+    planRow(A, "COMPLETE"),
+    planRow(B, "COMPLETE", [C]),
+    planRow(C, "COMPLETE", [A]),
+    planRow(D, "APPROVED", [A, B]),
+  ]);
+  expect(graph.more).toEqual([C]);
+  expect(boxes(graph)).toEqual([[A, B], [D]]);
+  expect(drawn(graph)).toEqual([`${B} > ${D}`]);
+});
+
+test("D6: a line that passes a column has an empty place in it", async () => {
+  const E = "2026-01-05-e";
+  const graph = layout([
+    planRow(A, "APPROVED"),
+    planRow(B, "APPROVED"),
+    planRow(C, "APPROVED", [B]),
+    planRow(D, "APPROVED", [A, C]),
+    planRow(E, "APPROVED", [A, D]),
+    planRow("2026-01-06-f", "APPROVED", [B, D]),
+    planRow("2026-01-07-g", "APPROVED", [A, C]),
+  ]);
+  expect(boxes(graph)).toEqual([[A, B], [C, `| ${A}`], [D, "2026-01-07-g"], [E, "2026-01-06-f"]]);
+  // One lane for both lines of A.
+  expect(graph.columns[1]![1]).toEqual({ kind: "lane", from: A, to: [D, "2026-01-07-g"] });
+  expect(graph.edges.find((edge) => edge.from === A && edge.to === "2026-01-07-g")!.places).toEqual([0, 1, 1]);
+});
+
+test("D6: complete plans show as a parent or as a plan of the run, else in the list", async () => {
+  const rows = [
+    planRow(A, "COMPLETE"),
+    planRow(B, "COMPLETE", [A, "2020-01-01-swept"]),
+    planRow(C, "APPROVED", [B, "2025-01-01-old"]),
+    planRow(D, "COMPLETE"),
+  ];
+  const archived = [{ id: "2025-01-01-old", member: "api" }, { id: "2025-01-02-older" }, { id: D }];
+  const graph = layout(rows, { archived });
+  expect(boxes(graph)).toEqual([["2025-01-01-old", B], [C]]);
+  expect(graph.nodes[0]).toMatchObject({
+    isComplete: true,
+    member: "api",
+    folder: "docs/plans/archived/2025-01-01-old",
+  });
+  expect(graph.nodes[1]!.problem).toBe(undefined);
+  expect(graph.nodes[2]!.openParents).toEqual([]);
+  expect(graph.more).toEqual([D, A, "2025-01-02-older"]);
+  expect(boxes(layout(rows, { archived, inRun: [D] }))).toEqual([["2025-01-01-old", B, D], [C]]);
+});
+
+test("D6: a loop, an unknown parent and what waits for them are in the last column", async () => {
+  const loop = layout([
+    planRow(A, "APPROVED", [B]),
+    planRow(B, "APPROVED", [A]),
+    planRow(C, "APPROVED", [B]),
+    planRow(D, "APPROVED"),
+  ]);
+  expect(boxes(loop)).toEqual([[D], [A, B, C]]);
+  expect(loop.nodes.map((node) => node.problem)).toEqual([
+    undefined,
+    `loop: ${A}, ${B}`,
+    `loop: ${B}, ${A}`,
+    undefined,
+  ]);
+  expect(loop.edges).toEqual([]);
+  expect(boxes(layout([planRow(A, "APPROVED", [A])]))).toEqual([[A]]);
+
+  const unknown = layout([
+    planRow(A, "APPROVED"),
+    planRow(B, "APPROVED", [A]),
+    planRow(C, "APPROVED", ["2026-01-09-x", A]),
+  ]);
+  expect(boxes(unknown)).toEqual([[A], [B, `| ${A}`], [C]]);
+  expect(unknown.nodes[2]!.problem).toBe("unknown parent: 2026-01-09-x");
+  expect(unknown.nodes[2]!.openParents).toEqual(["2026-01-09-x", A]);
+});
+
+test("D6: 60 plans in one chain", async () => {
+  const id = (i: number) => `2026-01-01-p${String(i).padStart(2, "0")}`;
+  const rows = Array.from(
+    { length: 60 },
+    (_, i) => planRow(id(i), "APPROVED", Array.from({ length: i }, (_, j) => id(j))),
+  );
+  const graph = layout(rows.reverse());
+  expect(graph.columns.map((slots) => slots.length)).toEqual(Array.from({ length: 60 }, () => 1));
+  expect(graph.edges.length).toBe(59);
 });

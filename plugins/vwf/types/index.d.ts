@@ -81,6 +81,19 @@ export type Run = {
   /** The archived folder names, the latest first, read while the list shows. */
   archived?: string[];
   isArchivedOpen?: boolean;
+  /** The graph of all plans, read while it is open or under a line. */
+  graph?: Graph;
+  /** The summary of each plan in `graph`, by its id. */
+  summaries?: Record<string, PlanSummary>;
+  isGraphOpen?: boolean;
+  /** The graph was open before the details or the line: they have a button back. */
+  hasGraphBefore?: boolean;
+  /** The id of the plan whose summary shows under the graph. */
+  openSummary?: string;
+  /** The names of the other complete plans show. */
+  isMoreOpen?: boolean;
+  /** The one line that shows in place of the graph and the details. */
+  line?: string;
   /** The unit whose details show on the timeline. */
   openUnit?: string;
   /** The gaps whose full text shows on the timeline. */
@@ -108,6 +121,148 @@ export type PlanIndexRow = {
   target_repo: string | null;
   /** The folder names of the plans it requires. */
   requires: string[];
+  /** The open gaps of a landed plan; null until it lands. */
+  gaps: RowGaps | null;
+};
+
+/** The categories of a gap, the highest first. */
+export type GapSeverity = "critical" | "high" | "medium" | "small";
+
+/** The `gaps` of a plan index row; a row with no categories has all in `medium`. */
+export type RowGaps = Record<GapSeverity, number> & {
+  /** The later plans that took the gaps. */
+  moved_to: string[];
+};
+
+/** The open gaps of a plan for each category, and beside them the accepted ones. */
+export type GapCounts = Record<GapSeverity, number> & { accepted: number };
+
+/** The parent session of `/vwf:execute all`, in all.json. */
+export type RunParent = {
+  /** The full session id. */
+  session: string;
+  /** What opens the session: a short id with the host cli, else the app's local id. */
+  ref: string;
+  name: string;
+  host: string;
+};
+
+/** The session of one plan, in all.json. */
+export type RunSession = RunParent & {
+  /** The plan's folder name. `session` is "" until the session said HELLO. */
+  plan: string;
+  /** starting, waiting, running, question, landed, failed or stopped. */
+  state: string;
+  detail: string;
+  started: string;
+  ended: string;
+};
+
+/** What the mod reads from all.json, the run file of `/vwf:execute all`. */
+export type RunFile = {
+  /** The main checkout of the base repo. */
+  root: string;
+  started: string;
+  /** "" while the run goes on. */
+  ended: string;
+  parent: RunParent;
+  sessions: RunSession[];
+};
+
+/** What this session is: the parent of the open run, the session of a plan, or neither. */
+export type Role =
+  | { kind: "parent" }
+  /** `folder` is that of the plan's row. */
+  | { kind: "plan"; folder: string }
+  | { kind: "none" };
+
+/** The state of a plan in the graph; `waits` is for its open parents. */
+export type PlanState =
+  | "done"
+  | "needs-you"
+  | "failed"
+  | "paused"
+  | "running"
+  | "starting"
+  | "ready"
+  | "waits";
+
+/** One plan of the graph: a box. */
+export type GraphNode = {
+  /** The folder name: what `requires` names. */
+  id: string;
+  /** The id with its date dropped. */
+  name: string;
+  folder: string;
+  title: string;
+  /** The member repo of the plan, if any. */
+  member?: string;
+  /** Absent for an archived folder with no row. */
+  row?: PlanIndexRow;
+  /** The row reads COMPLETE, or the folder is archived. */
+  isComplete: boolean;
+  /** The ids of all its parents, in the order of `requires`. */
+  parents: string[];
+  /** Those that did not land: what the plan waits for. */
+  openParents: string[];
+  /** A loop or an unknown parent: the text to show in red. */
+  problem?: string;
+  /** The column, from 0. */
+  column: number;
+  /** The index in the column's slots. */
+  place: number;
+};
+
+/** One place of a column: a plan, or an empty place where lines of `from` pass. */
+export type GraphSlot =
+  | { kind: "plan"; id: string }
+  | { kind: "lane"; from: string; to: string[] };
+
+/** A line from a parent, `from`, to a plan in a later column, `to`. */
+export type GraphEdge = {
+  from: string;
+  to: string;
+  /**
+   * The place of the line in each column, from the parent's column to the
+   * plan's: the first and the last are the two boxes, the others are lanes.
+   */
+  places: number[];
+};
+
+/** The graph of the plans, laid out in columns. */
+export type Graph = {
+  columns: GraphSlot[][];
+  /** By column, then by place. */
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  /** The ids of the complete plans that are not in the columns, the latest first. */
+  more: string[];
+};
+
+/** What the graph shows of one plan: its box, and the summary under the graph. */
+export type PlanSummary = {
+  id: string;
+  title: string;
+  state: PlanState;
+  /** The detail of the folder's status, or of the plan's entry in all.json. */
+  detail: string;
+  /** The wave that runs, of all waves. */
+  wave?: { at: number; of: number };
+  /** The units finished, of all units. */
+  units?: { done: number; of: number };
+  started: string;
+  ended: string;
+  gaps: GapCounts;
+  /** The session that runs or ran the plan. */
+  session?: PlanSession;
+};
+
+/** The session of a plan. */
+export type PlanSession = {
+  /** The full id; "" when it is not known. */
+  id: string;
+  /** Its entry in all.json; absent for a plan that a user started by hand. */
+  entry?: RunSession;
 };
 
 /** One row of the plan list. */
@@ -166,6 +321,8 @@ export type PlanGap = {
   stage: string;
   text: string;
   state: string;
+  /** `medium` for an entry with none. */
+  severity: GapSeverity;
 };
 
 /** What the mod reads from a plan folder's index.json. */
@@ -214,6 +371,9 @@ export type ReplayQuestion = {
   isWaiting: boolean;
 };
 
+/** One run.start of the action log. */
+export type RunStart = { session: string; at?: number };
+
 /** The state of a plan: its folder's index.json, replayed with its log. */
 export type Replay = {
   title: string;
@@ -224,8 +384,12 @@ export type Replay = {
   stages: PlanStage[];
   /** The open entries of the folder's `gaps`. */
   gaps: PlanGap[];
+  /** The accepted entries of the folder's `gaps`. */
+  accepted: PlanGap[];
   /** The last run.start's session, else the last line's. */
   session?: string;
+  /** Each run.start of the part of the log that was read, in its order. */
+  starts: RunStart[];
   /** The wave-review agents, by name (`R2`, `R2-late`, `R-late`). */
   reviews: Record<string, ReplayAgent>;
   /** The ids of the agents with an agent.start and no agent.end. */
