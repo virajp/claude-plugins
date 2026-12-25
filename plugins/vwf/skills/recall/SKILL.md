@@ -103,8 +103,9 @@ Then read the recorded decisions and gaps under the root:
 `docs/memory/decisions/` and `docs/memory/gaps/` (each file
 `<date>-<slug>.md`). List each folder's file names; read in full only the files
 whose slug or title matches the handoff's topic, newest first, at most ten per
-folder, and read no file in full that does not match. A missing folder is
-nothing to read, not an error.
+folder, and read no file in full that does not match. A gap record whose name
+ends in `-accepted` is a settled decision: count it with the decisions, and
+never list it as open work. A missing folder is nothing to read, not an error.
 
 Summarize back to the user in a few lines: the goal, current state, the
 decisions and gaps that bear on it, and the open next steps.

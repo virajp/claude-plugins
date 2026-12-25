@@ -249,7 +249,8 @@ decisions, drift, and unreconciled gaps for this flow/entity
 (`docs/memory/decisions/`, `docs/memory/problems/`, `docs/memory/gaps/`) before
 eliciting — build on them and don't re-ask resolved questions. When a gap file
 names a blueprint hole in this unit, treat closing it as a first-class goal of
-this pass. Skip silently if a folder is absent.
+this pass — skip a record whose name ends in `-accepted`: it is a settled
+decision, not a hole to close. Skip silently if a folder is absent.
 
 Adopt the authoring persona and elicit following the **elicitation protocol** in
 `${CLAUDE_PLUGIN_ROOT}/assets/elicitation.md` (explore → scope-check → one

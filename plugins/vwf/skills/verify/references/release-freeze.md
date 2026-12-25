@@ -2,8 +2,8 @@
 
 Read this only when §1 established that this run targets the **release
 environment** and §§2–3 both came back clean. A staging run, or any run with a
-failed probe or a non-`PASS` criterion, skips §5 entirely and goes straight to
-the persist step in `SKILL.md`.
+failed probe or a non-`PASS` criterion that is not accepted per §4, skips §5
+entirely and goes straight to the persist step in `SKILL.md`.
 
 Behind an explicit confirmation — never automatic:
 
