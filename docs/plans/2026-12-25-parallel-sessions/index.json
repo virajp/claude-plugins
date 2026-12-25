@@ -15,8 +15,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-26 01:32 in .worktrees/all-2026-12-25-1944 — landing"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-26 — U1 c99e074a, U2 4de47d59, U3 f15ac2ae, U5 66fa2d6d; 3 small gaps open"
   },
   "consent": {
     "merge": true,
@@ -132,7 +132,7 @@
       "status": "green",
       "started": "2026-12-25T17:17:00.519Z",
       "ended": "2026-12-25T20:10:30.978Z",
-      "commit": "e45abb72",
+      "commit": "f15ac2ae",
       "rounds": 4
     },
     {
@@ -610,6 +610,22 @@
       "unit": "U1",
       "stage": "",
       "text": "all.mjs open tells a live plan session of a run in another root to use a new session, and that session is then refused too, because the other root is live (all.mjs:290); wording only",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G4",
+      "unit": "U2",
+      "stage": "",
+      "text": "workflows/all.md:259 says that in fish a backslash inside single quotes escapes the next character; Passing values says the next quote; wording only, the rule is right",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G5",
+      "unit": "U3",
+      "stage": "",
+      "text": "references/sessions.md:111 says that in fish a backslash inside single quotes escapes the next character; Passing values says the next quote; wording only, the rule is right",
       "severity": "small",
       "state": "open"
     }
