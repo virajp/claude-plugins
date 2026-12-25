@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-25 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-25T21:17 in .worktrees/all-2026-12-25-1944"
   },
   "consent": {
     "merge": true,
@@ -74,11 +74,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T15:48:53.190Z",
+      "ended": "2026-12-25T15:58:29.560Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -95,11 +95,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T15:48:53.266Z",
+      "ended": "2026-12-25T16:04:57.043Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U3",
@@ -121,11 +121,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T15:48:53.342Z",
+      "ended": "2026-12-25T15:58:29.792Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U4",
@@ -141,11 +141,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T15:48:53.413Z",
+      "ended": "2026-12-25T16:04:57.120Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -221,8 +221,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-25T15:48:53.152Z",
       "ended": ""
     },
     {
@@ -450,8 +450,22 @@
       "ended": ""
     }
   },
-  "gaps": [],
-  "overrides": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U4",
+      "stage": "",
+      "text": "R1 round 2, table convention: plugins/vwf/skills/plan-management/SKILL.md:815, the caller table writes graph <folder>, but both planners run the script directly, plan.mjs graph <folder>",
+      "severity": "small",
+      "state": "open"
+    }
+  ],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-12-25-1944; hold landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-12-25-1944",
     "log": "~/Library/Caches/vwf/claude-plugins/2026-12-25-plan-graph.jsonl"

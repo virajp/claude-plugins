@@ -16,6 +16,9 @@
 // Each unit, wave, stage and index row carries `started` and `ended`: "" or a
 // UTC time as `new Date().toISOString()` prints it. `waves` lists exactly
 // W1 … W<n>, in order, where <n> is the highest `wave` of any unit.
+//
+// A loop in the `requires` lists of the plan index is a finding, its rows in
+// order; a write reports only a loop that it makes (graph.mjs).
 
 import {
   existsSync,
@@ -27,6 +30,10 @@ import {
   resolve,
   sep,
 } from "node:path";
+import {
+  loopsOf,
+  loopText,
+} from "./graph.mjs";
 import { isObject } from "./path.mjs";
 
 export const ID_RE = /^[A-Za-z0-9_-]+$/;
@@ -188,7 +195,7 @@ const INDEX = obj({
       kind: str({ enum: ["change", "cycle"] }),
       title: str({ nonEmpty: true }),
       target_repo: str({ nullable: true }),
-      priority: int(),
+      priority: int({ optional: true }), // an older row can have it; nothing reads it
       status: str({ enum: ["APPROVED", "RUNNING", "COMPLETE"] }),
       started: time(),
       ended: time(),
@@ -564,8 +571,11 @@ function countRules(gaps, path, out) {
   }
 }
 
-/** Findings for the plan index, docs/plans/index.json. */
-export function validateIndex(doc) {
+/**
+ * Findings for the plan index, docs/plans/index.json. With `before`, the index
+ * an edit started from, a loop that was already there is not a finding.
+ */
+export function validateIndex(doc, before) {
   const out = [];
   check(doc, INDEX, "", {}, out);
   if (isObject(doc) && Array.isArray(doc.plans)) {
@@ -589,6 +599,9 @@ export function validateIndex(doc) {
         });
       }
     });
+    for (const loop of loopsOf(doc.plans, before?.plans)) {
+      out.push({ path: `plans.${loop[0]}.requires`, message: loopText(loop) });
+    }
   }
   return out;
 }
@@ -599,9 +612,9 @@ export function isPlanIndex(file) {
   return full.endsWith("/docs/plans/index.json");
 }
 
-/** Findings for the file at `file`, holding `doc`. */
-export function validate(file, doc) {
+/** Findings for the file at `file`, holding `doc`; `before` as validateIndex takes it. */
+export function validate(file, doc, before) {
   return isPlanIndex(file)
-    ? validateIndex(doc)
+    ? validateIndex(doc, before)
     : validateFolder(doc, resolve(file, ".."));
 }

@@ -1,4 +1,4 @@
-// The queue verbs of plan.mjs: pick, resolve and claim, over the plan index
+// The queue verbs of plan.mjs: pick, resolve, graph and claim, over the plan index
 // at the tip of the work branch (references/plan-index.md, *Resolution*,
 // *Reading the queue* and *Writing a row — the claim*).
 //
@@ -8,7 +8,8 @@
 // <branch>; a repo without that ref is refused, and a member read with no
 // member branch is refused. Every read of a row, a folder's index.json, an
 // archived folder or a covers doc is `git show` / `git ls-tree` of the tip,
-// never the working copy. Every git call is an argument array, never a shell
+// never the working copy, except the folder that graph names, which can be a
+// DRAFT and is read from the disk. Every git call is an argument array, never a shell
 // string. The claim is never a direct commit on the work branch: it lands
 // through bootstrap's git:land:open, git:land:close and git:land:abandon tasks
 // (lib/land.mjs) — a worktree and local branch, a commit, a merge and a push,
@@ -17,13 +18,17 @@
 // commit unpushed carries unpushed: true and the task's reason. In a repo with
 // no origin there is no fetch and no push.
 //
-// pick    → { pick: { folder, kind, priority } } | { nothing: [{ folder, waits }] }
+// pick    → { pick: { folder, kind } } | { nothing: [{ folder, waits }] }
 // resolve → { runnable, entries: [{ entry, kind, satisfied, reason }] }
+// graph   → { nodes: [{ id, folder, kind, title, status, parents, ready }], loops: [[id]] }
+//         | { parents, loop: [id] | null, overlaps: [{ id, folder, files }], unread: [{ id, reason }] }
 // claim   → { claimed: true, commit[, warning] }
 //         | { claimed: false, kind: pr, url, branch, repo, reason[, warning] }
 //         | { claimed: false, kind: lost|member-failed|failed, reason[, unpushed: true][, warning] }
 // A member landing that fails puts the base row back to APPROVED, kind failed;
 // member-failed means that this failed too, and the row still reads RUNNING.
+// An entry that closes a loop (graph.mjs) is never satisfied: its reason is
+// `loop: <ids>`, so pick takes no row of a loop.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -44,6 +49,16 @@ import {
   readMembers,
 } from "../../../doctor/scripts/lib/bootstrap.mjs";
 import {
+  edgesOf,
+  loopsOf,
+  loopText,
+  loopThrough,
+  overlaps,
+  ownedPaths,
+  parentIds,
+  reach,
+} from "./graph.mjs";
+import {
   abandon,
   close,
   LandError,
@@ -63,6 +78,8 @@ export class QueueError extends Error {
 export const REMOTE = "origin";
 const INDEX = "docs/plans/index.json";
 const PLAN = join(import.meta.dirname, "..", "plan.mjs");
+/** The word of an entry that matches no row and no folder. */
+const UNKNOWN = "unresolvable";
 
 function git(cwd, args) {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -380,13 +397,31 @@ function resolveEntry(product, rows, raw) {
     entry,
     kind: null,
     satisfied: false,
-    reason: `${entry}: unresolvable — no row and no folder in the base or any cloned member; fix the entry by hand`,
+    reason: `${entry}: ${UNKNOWN} — no row and no folder in the base or any cloned member; fix the entry by hand`,
   };
 }
 
+/** Each requires entry of a row, one that closes a loop never satisfied. */
 function entriesOf(product, rows, row) {
+  const edges = edgesOf(rows);
   const requires = Array.isArray(row.requires) ? row.requires : [];
-  return requires.map((r) => resolveEntry(product, rows, r));
+  return requires.map((r) => {
+    const entry = basename(r);
+    const loop = edges.has(entry) ? loopThrough(edges, row.id, entry) : null;
+    return loop === null
+      ? resolveEntry(product, rows, r)
+      : {
+        entry,
+        kind: rows.find((x) => x?.id === entry).kind,
+        satisfied: false,
+        reason: loopText(loop),
+      };
+  });
+}
+
+/** The order between plans: the folder's date prefix, then its name, both in the id. */
+function byDate(a, b) {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
 /** The D17 resolve result for one named folder. */
@@ -426,14 +461,117 @@ export function pick({ base, branches }) {
   if (runnable.length === 0) {
     return { nothing };
   }
-  const date = (r) => r.id.slice(0, 10);
-  runnable.sort((a, b) =>
-    a.priority - b.priority
-    || (date(a) < date(b) ? -1 : date(a) > date(b) ? 1 : 0)
-    || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-  );
-  const p = runnable[0];
-  return { pick: { folder: p.folder, kind: p.kind, priority: p.priority } };
+  const p = runnable.sort(byDate)[0];
+  return { pick: { folder: p.folder, kind: p.kind } };
+}
+
+/** The plan graph: every row, or one folder against the rows. Reads only. */
+export function graph({ base, folder, cwd, branches }) {
+  const product = new Product(base, branches);
+  const plans = product.index()?.plans;
+  const rows = (Array.isArray(plans) ? plans : []).filter((r) => r && typeof r.id === "string").sort(byDate);
+  if (folder !== undefined) {
+    return folderGraph(product, rows, folder, cwd);
+  }
+  const nodes = rows.map((row) => {
+    const entries = entriesOf(product, rows, row);
+    return {
+      id: row.id,
+      folder: row.folder,
+      kind: row.kind,
+      title: row.title,
+      status: row.status,
+      parents: entries.map((e) => ({ id: e.entry, satisfied: e.satisfied, reason: e.reason })),
+      ready: row.status === "APPROVED" && entries.every((e) => e.satisfied),
+    };
+  });
+  return { nodes, loops: loopsOf(rows) };
+}
+
+/** The folder graph names, on the disk: from the cwd, its git top level, or the base. */
+function folderOnDisk(base, folder, cwd) {
+  const top = git(cwd, ["rev-parse", "--show-toplevel"]);
+  const dir = [cwd, ...(top.ok ? [top.out] : []), base]
+    .map((d) => resolvePath(d, folder))
+    .find((d) => existsSync(join(d, "index.json")));
+  if (dir === undefined) {
+    throw new QueueError(`${folder} has no index.json on the disk`);
+  }
+  let doc;
+  try {
+    doc = JSON.parse(readFileSync(join(dir, "index.json"), "utf8"));
+  } catch (e) {
+    throw new QueueError(`${join(dir, "index.json")} cannot be read (${e.message})`);
+  }
+  return { dir, doc };
+}
+
+/** The main checkout, the base's or a member's, of the repo that holds `dir`. */
+function holderOf(product, dir) {
+  const common = (d) => must(d, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  const mine = common(dir);
+  if (mine === common(product.base)) {
+    return product.base;
+  }
+  const holder = product.clonedMembers().find((d) => common(d) === mine);
+  if (holder === undefined) {
+    throw new QueueError(`${dir} is in no repo of the product at ${product.base}`);
+  }
+  return holder;
+}
+
+function folderGraph(product, rows, folder, cwd) {
+  const { dir, doc } = folderOnDisk(product.base, folder, cwd);
+  const id = basename(dir);
+  const repo = holderOf(product, dir);
+  // The folder on the disk stands in for its row, which it can lack.
+  const row = { ...rows.find((r) => r.id === id), id, requires: doc?.requires };
+  const all = [...rows.filter((r) => r.id !== id), row];
+  const edges = edgesOf(all);
+  const parents = entriesOf(product, all, row).map((e) => ({
+    id: e.entry,
+    known: !e.reason.startsWith(`${e.entry}: ${UNKNOWN}`),
+    satisfied: e.satisfied,
+    reason: e.reason,
+  }));
+  const loop = edges.get(id).map((p) => loopThrough(edges, id, p)).find((l) => l !== null) ?? null;
+
+  const ancestors = reach([id], (n) => edges.get(n) ?? []);
+  const descendants = reach([id], (n) => all.filter((r) => parentIds(r.requires).includes(n)).map((r) => r.id));
+  const mine = ownedPaths(doc);
+  const found = [];
+  const unread = [];
+  for (const other of rows) {
+    if (
+      other.id === id
+      || ancestors.has(other.id)
+      || descendants.has(other.id)
+      || (other.status !== "APPROVED" && other.status !== "RUNNING")
+    ) {
+      continue;
+    }
+    const at = product.repoOf(other);
+    if (at.dir !== repo) {
+      // A member the product does not list could be a folder of the base; an
+      // absent one is a repo of its own.
+      if (at.dir === undefined && repo === product.base && !product.members.some((m) => m.name === other.target_repo)) {
+        unread.push({ id: other.id, reason: `${other.id}: ${at.reason}` });
+      }
+      continue;
+    }
+    const theirs = readJson(product.tip(repo).show(`${other.folder}/index.json`) ?? "");
+    if (!Array.isArray(theirs?.units)) {
+      const why = `${other.folder}/index.json is not a plan file at ${product.tip(repo).ref} of ${repo}`;
+      unread.push({ id: other.id, reason: `${other.id}: ${why}` });
+      continue;
+    }
+    const owned = ownedPaths(theirs);
+    const files = mine.flatMap((m) => owned.filter((t) => overlaps(m, t)).map((t) => ({ mine: m, theirs: t })));
+    if (files.length > 0) {
+      found.push({ id: other.id, folder: other.folder, files });
+    }
+  }
+  return { parents, loop, overlaps: found, unread };
 }
 
 /** The plan's name: the <name> of <date>-<name>, the <slice> of <date>-<HHMM>-<slice>. */

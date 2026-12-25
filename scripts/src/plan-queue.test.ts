@@ -1,5 +1,5 @@
 /**
- * vwf's plan.mjs queue verbs — pick, resolve and claim — run for real over
+ * vwf's plan.mjs queue verbs — pick, resolve, graph and claim — run for real over
  * temp repos with a bare `origin`: the base's main checkout, and a second
  * clone standing in for another session. Every fixture name is invented.
  */
@@ -188,7 +188,7 @@ function git(cwd: string, ...args: string[]) {
 
 /** Runs plan.mjs; a queue verb with no --branch gets --branch develop. */
 function plan(cwd: string, args: string[], extra: NodeJS.ProcessEnv = {}) {
-  const queue = ["pick", "resolve", "claim"].includes(args[0] ?? "") && !args.includes("--branch");
+  const queue = ["pick", "resolve", "graph", "claim"].includes(args[0] ?? "") && !args.includes("--branch");
   return planRaw(cwd, queue ? [...args, "--branch", "develop"] : args, extra);
 }
 
@@ -219,7 +219,6 @@ function row(id: string, over: Json = {}): Json {
     kind: "change",
     title: `Plan ${id}`,
     target_repo: null,
-    priority: 10,
     status: "APPROVED",
     started: "",
     ended: "",
@@ -351,24 +350,23 @@ afterEach(() => {
 });
 
 describe("pick", () => {
-  it("orders by priority, then date prefix, then name", () => {
+  it("orders by date prefix, then name, and reads no priority", () => {
     seed([
-      row("2026-11-01-early", { priority: 20 }),
-      row("2026-11-03-late"),
+      row("2026-11-03-late", { priority: 1 }),
       row("2026-11-02-beta"),
       row("2026-11-02-alpha"),
     ]);
     const r = plan(base, ["pick"]);
     expect(r.status).toBe(0);
     expect(r.json).toEqual({
-      pick: { folder: "docs/plans/2026-11-02-alpha", kind: "change", priority: 10 },
+      pick: { folder: "docs/plans/2026-11-02-alpha", kind: "change" },
     });
   });
 
   it("never picks a RUNNING row", () => {
     seed([
       row("2026-11-01-running", { status: "RUNNING", started: NOW }),
-      row("2026-11-05-waiting", { priority: 20 }),
+      row("2026-11-05-waiting"),
     ]);
     const r = plan(base, ["pick"]);
     expect(r.status).toBe(0);
@@ -378,7 +376,7 @@ describe("pick", () => {
   it("lists what each APPROVED row waits on when nothing is runnable", () => {
     seed([
       row("2026-11-01-running", { status: "RUNNING", started: NOW }),
-      row("2026-11-02-next", { priority: 20, requires: ["docs/plans/2026-11-01-running"] }),
+      row("2026-11-02-next", { requires: ["docs/plans/2026-11-01-running"] }),
       row("2026-11-03-lost", { requires: ["docs/plans/2026-01-01-nowhere"] }),
     ]);
     const r = plan(base, ["pick"]);
@@ -386,6 +384,22 @@ describe("pick", () => {
     expect(r.json.nothing).toEqual([
       { folder: "docs/plans/2026-11-02-next", waits: ["2026-11-01-running: row is RUNNING"] },
       { folder: "docs/plans/2026-11-03-lost", waits: [expect.stringMatching(/unresolvable/)] },
+    ]);
+  });
+
+  it("never takes a row in a loop, and names the loop", () => {
+    const [a, b] = ["2026-11-01-a", "2026-11-02-b"];
+    const loop = [row(a, { requires: [`docs/plans/${b}`] }), row(b, { requires: [`docs/plans/${a}`] })];
+    seed([...loop, row("2026-11-03-free")]);
+    expect(plan(base, ["pick"]).json.pick.folder).toBe("docs/plans/2026-11-03-free");
+    write(join(base, "docs", "plans", "index.json"), JSON.stringify({ format: 1, plans: loop }));
+    git(base, "commit", "-q", "-a", "-m", "the loop alone");
+    git(base, "push", "-q", "origin", "develop");
+    const r = plan(base, ["pick"]);
+    expect(r.status).toBe(1);
+    expect(r.json.nothing).toEqual([
+      { folder: `docs/plans/${a}`, waits: [`loop: ${a}, ${b}`] },
+      { folder: `docs/plans/${b}`, waits: [`loop: ${b}, ${a}`] },
     ]);
   });
 
@@ -560,11 +574,303 @@ describe("resolve", () => {
     expect(r.stderr).toMatch(/no \.config\/bootstrap\/ here: run bootstrap migrate/);
   });
 
+  it("is not runnable in a loop, also when the parent is COMPLETE", () => {
+    seed([
+      row("2026-11-01-done", { status: "COMPLETE", started: NOW, ended: NOW, requires: [`docs/plans/${ID}`] }),
+      row(ID, { requires: ["docs/plans/2026-11-01-done"] }),
+    ]);
+    const r = plan(base, ["resolve", ID]);
+    expect(r.status).toBe(1);
+    expect(r.json).toEqual({
+      runnable: false,
+      entries: [{
+        entry: "2026-11-01-done",
+        kind: "change",
+        satisfied: false,
+        reason: `loop: ${ID}, 2026-11-01-done`,
+      }],
+    });
+  });
+
   it("exits 2 on a folder with no row", () => {
     seed([row(ID)]);
     const r = plan(base, ["resolve", "docs/plans/2026-01-01-absent"]);
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/no row for 2026-01-01-absent/);
+  });
+});
+
+describe("graph", () => {
+  const A = "2026-11-01-a";
+  const B = "2026-11-02-b";
+  const C = "2026-11-03-c";
+  const NEW = "2026-11-20-new";
+  const path = (id: string) => `docs/plans/${id}`;
+  const on = (...ids: string[]) => ({ requires: ids.map(path) });
+  const DONE = { status: "COMPLETE", started: NOW, ended: NOW };
+
+  /** The change fixture at `repo`/docs/plans/`id`, its first unit owning `owns`. */
+  function owning(repo: string, id: string, owns: string[], over: (doc: Json) => void = () => {}) {
+    changeFolder(repo, path(id));
+    const file = join(repo, path(id), "index.json");
+    const doc = JSON.parse(readFileSync(file, "utf8"));
+    doc.units[0].owns = owns;
+    doc.units[1].owns = [];
+    over(doc);
+    writeFileSync(file, `${JSON.stringify(doc, null, 2)}\n`);
+  }
+
+  /** A DRAFT folder with no row, on the base's disk alone. */
+  function draft(owns: string[], requires: string[] = [], repo = base) {
+    owning(repo, NEW, owns, (d) => {
+      d.status.state = "DRAFT";
+      d.requires = requires.map(path);
+    });
+  }
+
+  describe("of every row", () => {
+    it("is empty with no row", () => {
+      seed([]);
+      const r = plan(base, ["graph"]);
+      expect(r.status).toBe(0);
+      expect(r.json).toEqual({ nodes: [], loops: [] });
+    });
+
+    it("gives a root as ready, with every key of a node", () => {
+      seed([row(A)]);
+      expect(plan(base, ["graph"]).json).toEqual({
+        nodes: [{
+          id: A,
+          folder: path(A),
+          kind: "change",
+          title: `Plan ${A}`,
+          status: "APPROVED",
+          parents: [],
+          ready: true,
+        }],
+        loops: [],
+      });
+    });
+
+    it("gives a node its two parents, ready only when both are satisfied", () => {
+      seed([row(C, on(A, B)), row(B), row(A, DONE)]);
+      const { nodes } = plan(base, ["graph"]).json;
+      expect(nodes.map((n: Json) => [n.id, n.ready])).toEqual([[A, false], [B, true], [C, false]]);
+      expect(nodes[2].parents).toEqual([
+        { id: A, satisfied: true, reason: `${A}: row is COMPLETE` },
+        { id: B, satisfied: false, reason: `${B}: row is APPROVED` },
+      ]);
+    });
+
+    it.each([
+      ["one", { [A]: [A] }, [A]],
+      ["two", { [A]: [B], [B]: [A] }, [A, B]],
+      ["three", { [A]: [C], [B]: [A], [C]: [B] }, [A, C, B]],
+    ])("lists a loop of %s, exit 0, no row of it ready", (_, plans, loop) => {
+      seed(Object.entries(plans).map(([id, requires]) => row(id, on(...requires))));
+      const r = plan(base, ["graph"]);
+      expect(r.status).toBe(0);
+      expect(r.json.loops).toEqual([loop]);
+      expect(r.json.nodes.some((n: Json) => n.ready)).toBe(false);
+      expect(r.json.nodes[0].parents[0]).toMatchObject({ satisfied: false, reason: `loop: ${loop.join(", ")}` });
+    });
+
+    it("exits 0 with an unknown parent, and satisfies an archived one", () => {
+      seed([row(B, on("2026-01-01-nowhere")), row(C, on(A))], (s) => changeFolder(s, `docs/plans/archived/${A}`));
+      const r = plan(base, ["graph"]);
+      expect(r.status).toBe(0);
+      expect(r.json.nodes[0].parents[0]).toMatchObject({ id: "2026-01-01-nowhere", satisfied: false });
+      expect(r.json.nodes[1]).toMatchObject({ ready: true, parents: [{ id: A, satisfied: true }] });
+    });
+
+    it("does not satisfy a parent in a member that is not cloned", () => {
+      seed([row(A, { kind: "cycle", target_repo: "example-api" }), row(B, on(A))]);
+      facts(base, { "repo.members": { "example-api": { folder: "../example-api", type: "sibling" } } });
+      const r = plan(base, ["graph"]);
+      expect(r.status).toBe(0);
+      expect(r.json.nodes[1].parents[0].reason).toMatch(/member example-api is not cloned/);
+    });
+  });
+
+  describe("of one folder", () => {
+    it("takes a DRAFT with no row: its parents, known and unknown", () => {
+      seed([row(A), row(B, DONE)], (s) => changeFolder(s, `docs/plans/archived/${C}`));
+      draft(["src/new.ts"], [A, B, C, "2026-01-01-nowhere"]);
+      const r = plan(base, ["graph", path(NEW)]);
+      expect(r.stderr).toBe("");
+      expect(r.status).toBe(0);
+      expect(r.json).toEqual({
+        parents: [
+          { id: A, known: true, satisfied: false, reason: `${A}: row is APPROVED` },
+          { id: B, known: true, satisfied: true, reason: `${B}: row is COMPLETE` },
+          { id: C, known: true, satisfied: true, reason: `${C}: archived, its row swept` },
+          {
+            id: "2026-01-01-nowhere",
+            known: false,
+            satisfied: false,
+            reason: expect.stringMatching(/unresolvable/),
+          },
+        ],
+        loop: null,
+        overlaps: [],
+        unread: [],
+      });
+    });
+
+    it.each([
+      ["itself", [], [NEW], [NEW]],
+      ["a row that waits for it", [row(A, on(NEW))], [A], [NEW, A]],
+      ["a longer way back", [row(A, on(B)), row(B, on(NEW))], [A], [NEW, A, B]],
+    ])("gives the loop through %s", (_, rows, requires, loop) => {
+      seed(rows);
+      draft([], requires);
+      const r = plan(base, ["graph", path(NEW)]);
+      expect(r.status).toBe(0);
+      expect(r.json.loop).toEqual(loop);
+      expect(r.json.parents[0]).toMatchObject({ known: true, satisfied: false, reason: `loop: ${loop.join(", ")}` });
+    });
+
+    it("reads its own requires from the disk, not from its row", () => {
+      seed([row(A), row(NEW, on("2026-01-01-nowhere"))]);
+      draft([], [A]);
+      expect(plan(base, ["graph", path(NEW)]).json.parents.map((p: Json) => p.id)).toEqual([A]);
+    });
+
+    it.each([
+      ["two equal paths", "a/b.md", "a/b.md", true],
+      ["a path in a wildcard", "a/b/c.md", "a/**", true],
+      ["two wildcards, one in the other", "a/**", "a/b/*.md", true],
+      ["a wildcard inside a name", "a/b-*.md", "a/b-c.md", true],
+      ["an entry that is only a wildcard", "**", "x/y.md", true],
+      ["a folder and a file below it", "a/b", "a/b/c.md", true],
+      ["a folder with a last slash and a file below it", "a/b/", "a/b/c.md", true],
+      ["two files in one folder", "a/b.md", "a/c.md", false],
+      ["a sibling with the same start of its name", "a/bc", "a/b/**", false],
+      ["two wildcards in two folders", "a/b/**", "a/c/**", false],
+    ])("compares %s, in both directions", (_, x, y, hit) => {
+      seed([row(A)], (s) => owning(s, A, [y]));
+      const files = () => plan(base, ["graph", path(NEW)]).json.overlaps;
+      draft([x]);
+      expect(files()).toEqual(hit ? [{ id: A, folder: path(A), files: [{ mine: x, theirs: y }] }] : []);
+      seedOwns(A, [x]);
+      draft([y]);
+      expect(files()).toEqual(hit ? [{ id: A, folder: path(A), files: [{ mine: y, theirs: x }] }] : []);
+    });
+
+    /** A row's folder at the tip owns `owns` from now on. */
+    function seedOwns(id: string, owns: string[]) {
+      owning(other, id, owns);
+      git(other, "commit", "-q", "-a", "--allow-empty", "-m", "other owns");
+      git(other, "push", "-q", "origin", "develop");
+    }
+
+    it("compares APPROVED and RUNNING rows, and leaves its own and a COMPLETE one out", () => {
+      const all = [A, B, C, NEW];
+      seed(
+        [row(A), row(B, { status: "RUNNING", started: NOW }), row(C, DONE), row(NEW)],
+        (s) => all.forEach((id) => owning(s, id, ["src/x.ts"])),
+      );
+      expect(plan(base, ["graph", path(NEW)]).json.overlaps.map((o: Json) => o.id)).toEqual([A, B]);
+    });
+
+    it("leaves its parents, its ancestors and its descendants out", () => {
+      const [D, E, F] = ["2026-11-04-d", "2026-11-05-e", "2026-11-06-f"];
+      seed(
+        [row(A), row(B, on(A)), row(C, on(NEW)), row(D, on(C)), row(E), row(F, on(A))],
+        (s) => [A, B, C, D, E, F].forEach((id) => owning(s, id, ["src/x.ts"])),
+      );
+      draft(["src/**"], [B]);
+      expect(plan(base, ["graph", path(NEW)]).json.overlaps.map((o: Json) => o.id)).toEqual([E, F]);
+    });
+
+    it("leaves the docs and the gates units out, on both sides", () => {
+      const shared = (d: Json) => {
+        d.units[3].owns = ["readme.md"];
+        d.units[4].owns = ["lock.json"];
+      };
+      seed([row(A)], (s) => owning(s, A, ["src/a.ts"], shared));
+      owning(base, NEW, ["src/b.ts"], shared);
+      expect(plan(base, ["graph", path(NEW)]).json.overlaps).toEqual([]);
+      owning(base, NEW, ["readme.md", "lock.json"]);
+      expect(plan(base, ["graph", path(NEW)]).json.overlaps).toEqual([]);
+    });
+
+    it("leaves a row of another repo out, and takes one of a folder member", () => {
+      seed(
+        [row(A, { target_repo: "example-api" }), row(B, { target_repo: "example-yard" })],
+        (s) => [A, B].forEach((id) => owning(s, id, ["src/x.ts"])),
+      );
+      facts(base, {
+        "repo.members": {
+          "example-api": { folder: "../example-api", type: "sibling" },
+          "example-yard": { folder: "yard", type: "folder" },
+        },
+      });
+      draft(["src/x.ts"]);
+      const { overlaps, unread } = plan(base, ["graph", path(NEW)]).json;
+      expect(overlaps.map((o: Json) => o.id)).toEqual([B]);
+      expect(unread).toEqual([]);
+    });
+
+    it("compares a member's folder with the rows of that member alone", () => {
+      const member = join(root, "example-api");
+      seed([row(A, { target_repo: "example-api" }), row(B)], (s) => owning(s, B, ["src/x.ts"]));
+      git(root, "init", "-q", "-b", "trunk", member);
+      owning(member, A, ["src/x.ts"]);
+      git(member, "add", "-A");
+      git(member, "commit", "-q", "-m", "the folder");
+      facts(base, { "repo.members": { "example-api": { folder: "../example-api", type: "sibling" } } });
+      facts(member, { "repo.home": { folder: "../base", type: "sibling" } });
+      draft(["src/x.ts"], [], member);
+      const args = ["graph", path(NEW), "--branch", "develop"];
+      const r = planRaw(member, [...args, "--member-branch", "trunk"]);
+      expect(r.stderr).toBe("");
+      expect(r.json.overlaps.map((o: Json) => o.id)).toEqual([A]);
+      const without = planRaw(member, args);
+      expect(without.status).toBe(2);
+      expect(without.stderr).toMatch(/pass --member-branch <name>/);
+    });
+
+    it("lists a folder it cannot read at the tip as unread", () => {
+      seed([row(A), row(B, { target_repo: "example-lost" })]);
+      git(other, "rm", "-q", "-r", path(A));
+      git(other, "commit", "-q", "-m", "the folder is gone");
+      git(other, "push", "-q", "origin", "develop");
+      draft(["src/x.ts"]);
+      const r = plan(base, ["graph", path(NEW)]);
+      expect(r.status).toBe(0);
+      expect(r.json.unread).toEqual([
+        { id: A, reason: expect.stringMatching(/not a plan file at origin\/develop/) },
+        { id: B, reason: expect.stringMatching(/example-lost is not listed/) },
+      ]);
+    });
+
+    it("reads the folder of a linked worktree, as the base's", () => {
+      seed([row(A)], (s) => owning(s, A, ["src/x.ts"]));
+      const wt = join(base, ".worktrees", "new");
+      git(base, "worktree", "add", "-q", "-b", "new", wt);
+      draft(["src/x.ts"], [], wt);
+      expect(plan(wt, ["graph", path(NEW)]).json.overlaps.map((o: Json) => o.id)).toEqual([A]);
+      expect(plan(base, ["graph", join(wt, path(NEW))]).json.overlaps).toHaveLength(1);
+    });
+
+    it("exits 2 on a folder that is not on the disk, or not JSON", () => {
+      seed([]);
+      expect(plan(base, ["graph", path(NEW)]).stderr).toMatch(/has no index\.json on the disk/);
+      write(join(base, path(NEW), "index.json"), "{");
+      const r = plan(base, ["graph", path(NEW)]);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toMatch(/cannot be read/);
+    });
+  });
+
+  it("exits 2 on two folders, on --worktree and on a missing branch", () => {
+    seed([]);
+    expect(plan(base, ["graph", "x", "y"]).stderr).toMatch(/graph takes at most one folder/);
+    expect(plan(base, ["graph", "--worktree", "x"]).status).toBe(2);
+    const r = plan(base, ["graph", "--branch", "nowhere"]);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/nowhere does not exist/);
   });
 });
 
@@ -903,6 +1209,7 @@ describe("the branch flags", () => {
   it.each([
     ["pick", ["pick"]],
     ["resolve", ["resolve", FOLDER]],
+    ["graph", ["graph"]],
     ["claim", ["claim", FOLDER]],
   ])("refuses %s with no --branch as a usage error", (_, args) => {
     seed([row(ID)]);
@@ -929,7 +1236,7 @@ describe("the branch flags", () => {
     git(root, "clone", "-q", "-b", "main", origin, base);
     stubTasks(base);
     expect(plan(base, ["pick", "--branch", "main"]).json).toEqual({
-      pick: { folder: FOLDER, kind: "change", priority: 10 },
+      pick: { folder: FOLDER, kind: "change" },
     });
     const r = plan(base, ["claim", FOLDER, "--branch", "main"]);
     expect(r.status).toBe(0);
@@ -939,7 +1246,7 @@ describe("the branch flags", () => {
   it("reads and claims on the local branch in a repo with no origin", () => {
     local(base, "main", [row(ID)]);
     expect(plan(base, ["pick", "--branch", "main"]).json).toEqual({
-      pick: { folder: FOLDER, kind: "change", priority: 10 },
+      pick: { folder: FOLDER, kind: "change" },
     });
     const r = plan(base, ["claim", FOLDER, "--branch", "main"]);
     expect(r.stderr).toBe("");
@@ -1046,7 +1353,7 @@ describe("the branch flags", () => {
     local(base, "main", [row(ID)]);
     facts(base, { "repo.members": { "example-api": { folder: "../example-api", type: "sibling" } } });
     expect(plan(member, ["pick", "--branch", "main"]).json).toEqual({
-      pick: { folder: FOLDER, kind: "change", priority: 10 },
+      pick: { folder: FOLDER, kind: "change" },
     });
   });
 
@@ -1067,7 +1374,7 @@ describe("the branch flags", () => {
     const member = submodule();
     writeFileSync(join(member, ".bootstrap-stub.json"), JSON.stringify({ "repo.home": null }));
     expect(plan(member, ["pick", "--branch", "main"]).json).toEqual({
-      pick: { folder: FOLDER, kind: "change", priority: 10 },
+      pick: { folder: FOLDER, kind: "change" },
     });
   });
 
@@ -1075,7 +1382,7 @@ describe("the branch flags", () => {
     local(base, "main", [row(ID)]);
     const member = submodule();
     expect(plan(member, ["pick", "--branch", "main"]).json).toEqual({
-      pick: { folder: FOLDER, kind: "change", priority: 10 },
+      pick: { folder: FOLDER, kind: "change" },
     });
   });
 });

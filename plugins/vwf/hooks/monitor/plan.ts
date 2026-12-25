@@ -363,7 +363,6 @@ export function indexRows(
       target_repo: typeof row["target_repo"] === "string"
         ? str(row["target_repo"])
         : null,
-      priority: num(row["priority"]),
       requires: (Array.isArray(row["requires"]) ? row["requires"] : [])
         .map((one) => nameOf(str(one)))
         .filter((one) => one !== ""),
@@ -397,7 +396,7 @@ export function latestRow(rows: PlanIndexRow[]): PlanIndexRow | undefined {
 
 /**
  * The plan list: RUNNING rows; ready rows, numbered, in the order of the plan
- * index's `next` (priority, then the folder's date prefix, then its name);
+ * index's `next` (the folder's date prefix, then its name);
  * rows that wait for a required plan, in that order; other rows, the latest
  * first. A requirement is satisfied when its row reads COMPLETE or the index
  * has no row for it: an archived plan has none.
@@ -414,8 +413,7 @@ export function queueRows(rows: PlanIndexRow[]): QueueRow[] {
     const left = nameOf(a.folder);
     const right = nameOf(b.folder);
 
-    return a.priority - b.priority
-      || left.slice(0, 10).localeCompare(right.slice(0, 10))
+    return left.slice(0, 10).localeCompare(right.slice(0, 10))
       || left.localeCompare(right);
   };
   const late = (row: QueueRow) => Math.max(time(row.ended) ?? -1, time(row.started) ?? -1);
@@ -426,7 +424,6 @@ export function queueRows(rows: PlanIndexRow[]): QueueRow[] {
       folder: row.folder,
       title: row.title,
       kind: row.kind,
-      priority: row.priority,
       status: row.status,
       started: row.started,
       ended: row.ended,
@@ -482,7 +479,6 @@ export function rowFromFolder(
     started: starts[0] ?? "",
     ended: ends[ends.length - 1] ?? "",
     target_repo: null,
-    priority: 0,
     requires: [],
   };
 }

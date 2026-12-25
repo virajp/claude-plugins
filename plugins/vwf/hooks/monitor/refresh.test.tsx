@@ -18,7 +18,6 @@ const index = JSON.stringify({
     kind: "change",
     title: "A plan",
     target_repo: null,
-    priority: 1,
     status: "RUNNING",
     gaps: null,
     requires: [],

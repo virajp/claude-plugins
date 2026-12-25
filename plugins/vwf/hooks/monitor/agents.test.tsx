@@ -31,13 +31,12 @@ const hhmm = (time: string) => {
 const plans = (...rows: [string, string, string?][]) =>
   JSON.stringify({
     format: 1,
-    plans: rows.map(([folder, status, target], i) => ({
+    plans: rows.map(([folder, status, target]) => ({
       id: folder,
       folder: `docs/plans/${folder}`,
       kind: target === undefined ? "change" : "cycle",
       title: folder,
       target_repo: target ?? null,
-      priority: i,
       status,
       gaps: null,
       requires: [],
