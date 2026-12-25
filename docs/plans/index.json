@@ -80,8 +80,8 @@
       "title": "The monitor shows the plan graph, and the documents of the plan system",
       "target_repo": null,
       "priority": 50,
-      "status": "APPROVED",
-      "started": "",
+      "status": "RUNNING",
+      "started": "2026-12-25T20:26:08.243Z",
       "ended": "",
       "gaps": null,
       "requires": [
