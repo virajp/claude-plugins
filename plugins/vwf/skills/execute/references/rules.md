@@ -165,7 +165,7 @@ These rules hold on every run. `execute-stages.md` below means
 
   Commits are free: they make a later failure roll back to the last green unit, not discard
   the run. An Owns the orchestrator widens at run time is one `set` of
-  `units.<id>.owns --json '<the whole widened list>'`, recorded as a `closed` gap naming the
+  `units.<id>.owns '<the whole widened list>' --json`, recorded as a `closed` gap naming the
   finding that caused it.
 
 ## Memory and the record
