@@ -194,7 +194,7 @@
       "status": "green",
       "started": "2026-12-25T16:38:49.171Z",
       "ended": "2026-12-25T16:48:43.474Z",
-      "commit": "",
+      "commit": "b3d5053b",
       "rounds": 2
     },
     {
@@ -233,9 +233,9 @@
     },
     {
       "id": "W3",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-25T16:38:49.093Z",
-      "ended": ""
+      "ended": "2026-12-25T16:51:27.117Z"
     },
     {
       "id": "W4",
