@@ -823,6 +823,19 @@ export function replay(
   return state;
 }
 
+// By the lines and the folder that each one was made from.
+const replays = new WeakMap<string[], WeakMap<PlanFolder, Replay>>();
+
+/** The replay of a log, made again only when the log or the folder was read again. */
+export function replayOf(log: { lines: string[]; partial: boolean }, folder: PlanFolder): Replay {
+  const byFolder = replays.get(log.lines) ?? new WeakMap<PlanFolder, Replay>();
+  replays.set(log.lines, byFolder);
+  const made = byFolder.get(folder) ?? replay(log.lines, folder, { partial: log.partial });
+  byFolder.set(folder, made);
+
+  return made;
+}
+
 /**
  * The gaps of a plan for each category: from the `gaps` of its folder (the
  * open and the accepted ones are enough), else from its row. A row whose gaps

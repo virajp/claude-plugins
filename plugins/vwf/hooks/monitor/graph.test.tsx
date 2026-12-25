@@ -6,6 +6,7 @@ import {
   test,
 } from "claude-code/testing";
 
+import type { Run } from "../../types";
 import { stripRows } from "./view";
 
 type Engine = Parameters<TestBody>[0];
@@ -118,6 +119,8 @@ type World = {
   cwd: string;
   /** The rows of `claude agents`; undefined when the command fails. */
   agents?: { sessionId: string; name?: string; pid?: number }[];
+  /** `claude agents` gives its answer when this settles. */
+  gate?: Promise<unknown>;
   /** The processes that exist. */
   pids: number[];
   ran: string[][];
@@ -144,11 +147,12 @@ function world(on: On, init: Partial<World> = {}): World {
   mock.env(on, { HOME });
   on("session.cwd", () => ({ value: w.cwd }));
   on("session.id", () => ({ value: ME }));
-  on("process.run", (_, e) => {
+  on("process.run", async (_, e) => {
     if (e.argv[0] !== "git") {
       w.ran.push([...e.argv]);
     }
     if (e.argv.includes("agents")) {
+      await w.gate;
       return w.agents === undefined ? ok("", 1) : ok(JSON.stringify(w.agents));
     }
     if (e.argv[0] === "ps") {
@@ -362,8 +366,88 @@ test("D8: the lines of a strip, with a place that they pass", async () => {
   expect(rows[5]).toBe(" │ ");
   expect(rows[8]).toBe(" └─");
   expect(stripRows([{ from: "a", at: 0, to: 0 }, { from: "b", at: 1, to: 0 }], 2)[2]).toBe("─┬─");
-  // Two parents that turn have a column each.
-  expect(stripRows([{ from: "a", at: 0, to: 1 }, { from: "b", at: 1, to: 0 }], 2)[5]).toBe(" ││ ");
+});
+
+/**
+ * The places that a line leads to, from its place on the left: to the right,
+ * up and down, as a reader follows it. A cell that is not open to the left is
+ * a break, and the line goes on behind it.
+ */
+function reached(rows: string[], place: number): number[] {
+  const arms = " │││─┘┐┤─└┌├─┴┬┼";
+  const bitsOf = (row: number, x: number) => {
+    const one = rows[row]?.[x] ?? " ";
+
+    return one === "│" ? 3 : one === "─" ? 12 : Math.max(0, arms.indexOf(one));
+  };
+  const width = rows[0]!.length;
+  const out = new Set<number>();
+  const seen = new Set<string>();
+  const go = (row: number, x: number, by: "right" | "up" | "down") => {
+    if (x === width) {
+      out.add((row - 2) / 6);
+      return;
+    }
+    if (seen.has(`${row} ${x} ${by}`)) {
+      return;
+    }
+    seen.add(`${row} ${x} ${by}`);
+    const bits = bitsOf(row, x);
+    if (by === "right" && (bits & 4) === 0) {
+      // Only a line up or down can be in front of it.
+      expect(bits & 3).not.toBe(0);
+      go(row, x + 1, "right");
+      return;
+    }
+    if ((bits & 8) !== 0) {
+      go(row, x + 1, "right");
+    }
+    if ((bits & 1) !== 0 && by !== "down") {
+      go(row - 1, x, "up");
+    }
+    if ((bits & 2) !== 0 && by !== "up") {
+      go(row + 1, x, "down");
+    }
+  };
+  go(place * 6 + 2, 0, "right");
+
+  return [...out].sort((a, b) => a - b);
+}
+
+test("D8: two parents whose lines change places have no piece of a line in common", async () => {
+  const rows = stripRows([{ from: "p", at: 0, to: 1 }, { from: "q", at: 1, to: 0 }], 2);
+  expect(rows[2]).toBe("─┐┌──");
+  expect(rows[5]).toBe(" └│┐ ");
+  expect(rows[8]).toBe("──┘└─");
+  // Two lines that only cross: the horizontal one has the break.
+  const crossed = stripRows([{ from: "p", at: 0, to: 2 }, { from: "q", at: 1, to: 1 }], 3);
+  expect(crossed[2]).toBe("─┐ ");
+  expect(crossed[8]).toBe("─│─");
+  expect(crossed[14]).toBe(" └─");
+});
+
+test("D8: each line of a strip leads to the plans of its parent and to no other", async () => {
+  let seed = 7;
+  const random = (below: number) => {
+    seed = (seed * 48271) % 2147483647;
+
+    return seed % below;
+  };
+  for (let i = 0; i < 4000; i++) {
+    const places = 2 + random(7);
+    const share = 2 + random(6);
+    const legs = Array
+      .from({ length: places * places }, (_, one) => ({
+        from: `p${Math.floor(one / places)}`,
+        at: Math.floor(one / places),
+        to: one % places,
+      }))
+      .filter(() => random(share) === 0);
+    const rows = stripRows(legs, places);
+    const wanted = Array.from({ length: places }, (_, at) => legs.filter((leg) => leg.at === at).map((leg) => leg.to));
+    const got = wanted.map((some, at) => some.length === 0 ? [] : reached(rows, at));
+    expect({ legs, got }).toEqual({ legs, got: wanted });
+  }
 });
 
 test("D4: a plan of another live session gives one line, in each role and on each surface", async ($, on) => {
@@ -907,4 +991,171 @@ test("D11: the button back gives the live graph of a new run, not the last state
   await isLiveGraph();
   await isNewEnd();
   await ui.unmount();
+});
+
+/** A promise that the test settles. */
+function gated() {
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+
+  return { gate, open };
+}
+
+test("D4: a slow `claude agents` holds no prompt and no skill, and no detail shows meanwhile", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { agents: [{ sessionId: OTHER, pid: 71 }] });
+  on("tool.call", () => ({ result: "ok" }) as never);
+  for (const run of [execute, skill]) {
+    const { gate, open } = gated();
+    w.gate = gate;
+    w.ran = [];
+    // With the gate closed, a hook that waits for the test never ends.
+    await run($, `docs/plans/${ALPHA}`);
+    const ui = await pane($);
+    const isLine = async () => {
+      expect(await ui.find({ type: "Text", text: new RegExp(`^${ALPHA} runs in the session bbbbbbbb$`) }))
+        .toBeDefined();
+      expect(await drawn(ui)).not.toContain("ecret");
+    };
+    await isLine();
+    await clock.advance(7000);
+    await isLine();
+    // The process of that session is gone: the details open.
+    open();
+    await gate;
+    await clock.advance(100);
+    expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+    expect(w.ran.filter((argv) => argv.includes("agents")).length).toBe(1);
+    await ui.unmount();
+    await monitor($, "close");
+    await monitor($);
+  }
+});
+
+test("D4: the answer for an earlier opening changes nothing", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { agents: [{ sessionId: OTHER, pid: 71 }] });
+  const first = gated();
+  w.gate = first.gate;
+  await execute($, `docs/plans/${ALPHA}`);
+  const second = gated();
+  w.gate = second.gate;
+  await execute($, `docs/plans/${ALPHA}`);
+  const ui = await pane($);
+  first.open();
+  await clock.advance(100);
+  expect(await ui.find({ type: "Text", text: /runs in the session bbbbbbbb$/ })).toBeDefined();
+  second.open();
+  await clock.advance(100);
+  expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+  await ui.unmount();
+});
+
+const API = "2026-10-02-api";
+const API_TWO = "2026-10-03-api-two";
+/** Two archived plans of a member, with no row. */
+const member = () =>
+  files({
+    [`${MAIN}/.config/vwf.yaml`]: "config_format: 27\n",
+    [`${MAIN}/.config/bootstrap/repo.toml`]:
+      "topology = \"multi-repo\"\n\n[members.api]\nfolder = \"../api\"\ntype = \"sibling\"\n",
+    [`/api/docs/plans/archived/${API}/index.json`]: folder(API, "COMPLETE", { run: {} }),
+    [`/api/docs/plans/archived/${API_TWO}/index.json`]: folder(API_TWO, "COMPLETE", { run: {} }),
+  });
+
+test("D6: the name of an archived plan of a member opens its details", async ($, on) => {
+  mock.clock(on, { now: NOW });
+  world(on, { files: member() });
+  await monitor($);
+  const ui = await pane($);
+  await ui.press({ key: "more" });
+  await ui.press({ key: `more-${API}` });
+  expect(await ui.find({ type: "Text", text: new RegExp(`Title of ${API}`) })).toBeDefined();
+  expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+  await ui.unmount();
+});
+
+test("the next plan opens with no unit and no gap of the last one expanded", async ($, on) => {
+  mock.clock(on, { now: NOW });
+  world(on, { files: member() });
+  await monitor($);
+  const ui = await pane($, "desktop");
+  await ui.press({ key: "more" });
+  await ui.press({ key: `more-${API}` });
+  await ui.press({ key: "unit-U1" });
+  await ui.press({ key: "gap-toggle-G1" });
+  expect(await ui.find({ key: "details-U1" })).toBeDefined();
+  expect((await ui.find({ key: "gap-toggle-G1" }))?.props).toMatchObject({ label: "▾ G1" });
+  await ui.press({ key: "graph" });
+  await ui.press({ key: `more-${API_TWO}` });
+  expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+  expect(await ui.find({ key: "details-U1" })).toBe(undefined);
+  expect((await ui.find({ key: "gap-toggle-G1" }))?.props).toMatchObject({ label: "▸ G1" });
+  await ui.unmount();
+});
+
+test(
+  "D3: a second next through the skill waits for its claim, and the skill of a typed one does not",
+  async ($, on) => {
+    const clock = mock.clock(on, { now: NOW });
+    const w = world(on);
+    on("tool.call", () => ({ result: "ok" }) as never);
+    await $.session.start({ cwd: MAIN, surface: "terminal", isInteractive: true });
+    await skill($, "next");
+    const ui = await pane($);
+    const waits = () => ui.find({ type: "Text", text: /^Waiting for the claim$/ });
+    expect(await waits()).toBeDefined();
+    const claim = async (status: string) => {
+      w.files[`${MAIN}/docs/plans/index.json`] = index([{ id: GAMMA, status }]);
+      w.files[`${MAIN}/docs/plans/${GAMMA}/index.json`] = folder(GAMMA, status);
+      await clock.advance(3500);
+    };
+    w.files[`${CACHE}/${GAMMA}.jsonl`] = start(ME, 0);
+    await claim("RUNNING");
+    expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+    // The same run: nothing starts over.
+    await skill($, "next");
+    expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+    await claim("COMPLETE");
+    expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+    await skill($, "next");
+    expect(await waits()).toBeDefined();
+    await ui.unmount();
+  },
+);
+
+test("a run that an older version stored is dropped, and draws nothing before that", async ($, on) => {
+  mock.clock(on, { now: NOW });
+  world(on);
+  let isOld = false;
+  const dropped: unknown[] = [];
+  on("state.get", async (_, e, next) => {
+    const got = await next(e);
+    const { value } = got as { value: { value: Run | null } };
+    if (e.key !== "monitorRun" || !isOld || !value.value?.plan) {
+      return got;
+    }
+    const { accepted: _accepted, starts: _starts, ...replay } = value.value.plan.replay;
+    const plan = { ...value.value.plan, replay };
+
+    return { value: { ...value, value: { ...value.value, plan } } } as never;
+  });
+  on("state.set", (_, e, next) => {
+    if (isOld && e.key === "monitorRun") {
+      dropped.push(e.value);
+    }
+
+    return next(e);
+  });
+  await monitor($, OLD);
+  isOld = true;
+  for (const surface of ["terminal", "desktop"] as const) {
+    const ui = await pane($, surface);
+    expect(await ui.find({ type: "Text", text: /^No plan is open/ })).toBeDefined();
+    await ui.unmount();
+  }
+  await $.session.start({ cwd: MAIN, surface: "desktop", isInteractive: true });
+  expect(dropped).toEqual([null]);
 });

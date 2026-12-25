@@ -19,6 +19,7 @@ import {
   readFolder,
   readRunFile,
   replay,
+  replayOf,
   resolveBase,
   resumeOf,
   reviewName,
@@ -1138,4 +1139,15 @@ test("D4: the line for a plan of another session", async () => {
   expect(sessionLine("a", { session: "0a1b2c3d-4" })).toBe("a runs in the session 0a1b2c3d");
   expect(sessionLine("a", undefined)).toBe("a runs in a session with no known name");
   expect(sessionLine("a", { session: "0a1b2c3d-4" }, false)).toContain("could not test");
+});
+
+test("a log is replayed again only when its lines or its folder were read again", () => {
+  const text = JSON.stringify({ title: "A plan", status: { state: "RUNNING", detail: "" }, units: [], gaps: [] });
+  const folder = readFolder(text).folder!;
+  const log = { lines: [JSON.stringify({ session: "s", event: "run.start" })], partial: true };
+  const made = replayOf(log, folder);
+  expect(made).toEqual(replay(log.lines, folder, { partial: true }));
+  expect(replayOf(log, folder)).toBe(made);
+  expect(replayOf(log, readFolder(text).folder!)).not.toBe(made);
+  expect(replayOf({ ...log, lines: [...log.lines] }, folder)).not.toBe(made);
 });

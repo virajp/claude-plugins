@@ -43,6 +43,7 @@ import {
   readFolder,
   readRunFile,
   replay,
+  replayOf,
   resolveBase,
   resumeOf,
   roleOf,
@@ -81,6 +82,20 @@ const live = atom({ plugin: "vwf", key: "monitorLive" } as const, null);
 const identity = atom({ plugin: "vwf", key: "monitorIdentity" } as const, null);
 
 type $ = EngineInterface;
+
+/** True for a run that an older version of the plugin stored: its replay has no `accepted` or no `starts`. */
+function isOutdated(r: Run | null): boolean {
+  const old: Partial<Replay> | undefined = r?.plan?.replay;
+
+  return old !== undefined && (old.accepted === undefined || old.starts === undefined);
+}
+
+/** The run that the pane shows. An outdated one counts as none, also in a render before session.start drops it. */
+async function current($: $): Promise<Run | null> {
+  const r = await read($, run);
+
+  return isOutdated(r) ? null : r;
+}
 
 function clock(ms: number | undefined): string {
   if (ms === undefined) {
@@ -143,16 +158,17 @@ async function isRunGoing($: $): Promise<boolean> {
 /** A press on Monitor: the pane shows what the row does, as /vwf-monitor with no name. */
 async function openFromChip($: $) {
   const chip = await read($, live);
-  const r = await read($, run);
+  const r = await current($);
   const isShown = chip?.kind === "run"
     ? r?.isGraphOpen === true && !r.isFrozen
     : chip?.kind === "plan" && r?.plan !== undefined && nameOf(r.plan.folder) === chip.folder;
   // The person closed the pane: the last state of an ended run went with it.
   if (!isShown || (!isOpen && r?.frozen !== undefined)) {
     await start($, "attached", false);
+  } else {
+    await open($);
   }
-  await open($);
-  if (needsRefresh(await read($, run))) {
+  if (needsRefresh(await current($))) {
     startTimer($);
   }
   await poke($, true);
@@ -323,11 +339,17 @@ const ended = new Map<string, RunStart[]>();
 // The last /clear: a plan that was complete before it is not this session's.
 let clearedAt = -Infinity;
 // Which sessions are live, tested at an opening only: one that is not known
-// here started later, and counts as live.
+// here started later, or its test still runs, and counts as live.
 type Liveness = "live" | "ended" | "unknown";
+type Who = { session: string; name?: string };
 const verdicts = new Map<string, Liveness>();
-let agentsText: Promise<string | undefined> | undefined;
+// The sessions that the read of an opening asked for: `canTest` is true for that read only.
+const asked = new Map<string, Who>();
 let canTest = false;
+// The test of the last opening; the answer of an earlier one is dropped.
+let testing = 0;
+// The answer came: the next read looks again at a line for another session.
+let isAnswered = false;
 
 /** True while the pane waits for a claim or follows a run that did not end. */
 function isLive(r: Run | null): boolean {
@@ -389,10 +411,12 @@ function bareName(token: string): string | undefined {
  * Starts following. /vwf:execute <folder> waits for that plan's claim, and
  * /vwf:execute next for the claim of the plan it picks; /vwf:execute all opens
  * the graph; /vwf-monitor shows the named plan, else what the role gives.
+ * The pane opens before the first read, and no caller waits for the test of a
+ * session: that one can take as long as `claude agents` does.
  */
-async function start($: $, args: string, isExecute: boolean) {
+async function start($: $, args: string, isExecute: boolean, openPane: () => unknown = () => open($)) {
   const wasOpen = isOpen;
-  // Each caller opens the pane: the first read must not stop the timer.
+  // The pane opens below: the first read must not stop the timer.
   isOpen = true;
   const now = await $.clock.now();
   const cwd = await $.session.cwd();
@@ -406,7 +430,8 @@ async function start($: $, args: string, isExecute: boolean) {
   logs.clear();
   texts.clear();
   verdicts.clear();
-  agentsText = undefined;
+  asked.clear();
+  testing++;
   opening++;
   const isAll = isExecute && named === undefined && mode === "all";
   await update($, run, (before) => {
@@ -443,12 +468,14 @@ async function start($: $, args: string, isExecute: boolean) {
     return value;
   });
   startTimer($);
+  await openPane();
   canTest = true;
   try {
     await poke($, true);
   } finally {
     canTest = false;
   }
+  void testAsked($);
 }
 
 /** Shows one message, then closes the pane after CLOSE_MS. */
@@ -735,7 +762,7 @@ async function lookAt($: $, base: string): Promise<Scene> {
   };
 }
 
-/** The text of `claude agents`, read once for an opening; undefined when no claude gives a list. */
+/** The text of `claude agents`; undefined when no claude gives a list. */
 async function readAgents($: $): Promise<string | undefined> {
   const home = await $.env.get("HOME");
   for (const claude of ["claude", "/opt/homebrew/bin/claude", ...(home ? [`${home}/.local/bin/claude`] : [])]) {
@@ -751,34 +778,60 @@ async function readAgents($: $): Promise<string | undefined> {
   return undefined;
 }
 
-/**
- * Whether a session is live: a process of one of its rows exists. It runs a
- * program at an opening only. `unknown` is no proof of an end.
- */
-async function livenessOf($: $, who: { session: string; name?: string }): Promise<Liveness> {
+/** Whether a session is live, by the last test. At an opening it asks for the test of one that is not known. */
+function livenessOf(who: Who): Liveness {
   const key = who.session === "" ? `name ${who.name ?? ""}` : who.session;
   const known = verdicts.get(key);
-  if (known !== undefined || !canTest) {
-    return known ?? "live";
+  if (known === undefined && canTest) {
+    asked.set(key, who);
   }
-  agentsText ??= readAgents($);
-  const text = await agentsText;
-  const found = text === undefined ? undefined : sessionOf(text, who);
-  let verdict: Liveness = found === undefined ? "unknown" : "ended";
-  for (const pid of found?.pids ?? []) {
-    const out = await $.process.run(["ps", "-p", String(pid)]).catch(() => undefined);
-    if (out === undefined || out.exitCode === 0) {
-      verdict = "live";
-      break;
-    }
-  }
-  verdicts.set(key, verdict);
 
-  return verdict;
+  return known ?? "live";
+}
+
+/**
+ * Tests the sessions that an opening asked for, then reads the pane again when
+ * one of them is not live: a process of one of its rows exists. `unknown` is
+ * no proof of an end. Nothing waits for it.
+ */
+async function testAsked($: $) {
+  if (asked.size === 0) {
+    return;
+  }
+  const mine = testing;
+  const some = [...asked];
+  asked.clear();
+  const text = await readAgents($);
+  const found = new Map<string, Liveness>();
+  for (const [key, who] of some) {
+    const row = text === undefined ? undefined : sessionOf(text, who);
+    let verdict: Liveness = row === undefined ? "unknown" : "ended";
+    for (const pid of row?.pids ?? []) {
+      const out = await $.process.run(["ps", "-p", String(pid)]).catch(() => undefined);
+      if (out === undefined || out.exitCode === 0) {
+        verdict = "live";
+        break;
+      }
+    }
+    found.set(key, verdict);
+  }
+  if (mine !== testing) {
+    return;
+  }
+  found.forEach((verdict, key) => verdicts.set(key, verdict));
+  if ([...found.values()].every((one) => one === "live")) {
+    return;
+  }
+  isAnswered = true;
+  try {
+    await poke($, true);
+  } finally {
+    isAnswered = false;
+  }
 }
 
 /** The line for a plan that runs in another live session; undefined when its details can show (D4). */
-async function elsewhere($: $, scene: Scene, plan: PlanRun): Promise<string | undefined> {
+function elsewhere(scene: Scene, plan: PlanRun): string | undefined {
   const id = nameOf(plan.folder);
   if (plan.row.status !== "RUNNING" || (scene.own !== undefined && nameOf(scene.own.folder) === id)) {
     return undefined;
@@ -790,7 +843,7 @@ async function elsewhere($: $, scene: Scene, plan: PlanRun): Promise<string | un
   if (session.id !== "" && session.id === scene.session) {
     return undefined;
   }
-  const verdict = await livenessOf($, { session: session.id, name: session.entry?.name });
+  const verdict = livenessOf({ session: session.id, name: session.entry?.name });
 
   return verdict === "ended" ? undefined : sessionLine(id, whoOf(session), verdict === "live");
 }
@@ -852,7 +905,7 @@ async function loadPlan(
     row,
     repo: main.repo,
     statePath,
-    replay: replay(log.lines, folder, { partial: log.partial }),
+    replay: replayOf(log, folder),
     phase: "live",
   }, await $.clock.now());
   if (logPath !== undefined) {
@@ -905,7 +958,10 @@ async function loadNamed(
         ? undefined
         : await readState($, `${path}/index.json`);
       if (read?.folder !== undefined) {
-        return loadPlan($, base, rowFromFolder(`${parent}/${folder}`, read.folder));
+        return loadPlan($, base, {
+          ...rowFromFolder(`${parent}/${folder}`, read.folder),
+          target_repo: repo === base ? null : nameOf(repo),
+        });
       }
       if ((await stat($, `${path}/index.md`)) !== undefined) {
         return { kind: "problem", problem: `${folder}: old format, no details.` };
@@ -1122,6 +1178,8 @@ function cleared(r: Run): Run {
   delete next.summaries;
   delete next.isGraphOpen;
   delete next.isFrozen;
+  delete next.openUnit;
+  delete next.openGaps;
 
   return next;
 }
@@ -1138,8 +1196,8 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
   }
 
   if (canTest && next.hasGraphBefore && open !== undefined && role.kind !== "parent") {
-    // The button back to the graph starts no program: test its parent now.
-    await livenessOf($, open.parent);
+    // The button back to the graph tests nothing: ask for its parent now.
+    livenessOf(open.parent);
   }
 
   // /vwf:execute next: the plan whose last run.start names this session.
@@ -1162,12 +1220,12 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
     }
   }
 
-  // A line for another session stays, but for this session's own plan or run.
+  // A line for another session stays, but for this session's own plan or run, or the answer of its test.
   if (next.line?.kind === "session") {
     const isOwn = next.named === undefined
       ? role.kind === "parent"
       : own !== undefined && nameOf(own.folder) === next.named;
-    if (!isOwn) {
+    if (!isOwn && !isAnswered) {
       if (next.waiting !== undefined && now - (next.waitStartedAt ?? now) >= PATIENCE_MS) {
         delete next.waiting;
       }
@@ -1175,7 +1233,7 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
       return next;
     }
     delete next.line;
-    if (next.named === undefined) {
+    if (isOwn && next.named === undefined) {
       next.isGraphOpen = true;
     }
   }
@@ -1192,7 +1250,7 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
   if (next.isGraphOpen) {
     // Only the parent has the graph while its run goes on (D1).
     if (open !== undefined && role.kind !== "parent") {
-      const verdict = await livenessOf($, open.parent);
+      const verdict = livenessOf(open.parent);
       if (verdict !== "ended") {
         delete next.isParent;
         if (next.frozen === undefined) {
@@ -1235,7 +1293,7 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
   if (found.kind === "problem") {
     return { ...cleared(next), line: { kind: "problem", text: found.problem } };
   }
-  const line = await elsewhere($, scene, found.plan);
+  const line = elsewhere(scene, found.plan);
   if (
     line !== undefined
     && next.waiting !== undefined
@@ -1270,7 +1328,7 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
 
 /** Reads the plan files again, and shows what they give for this session. */
 async function refresh($: $) {
-  const r = await read($, run);
+  const r = await current($);
   if (!r || r.endedAt !== undefined || r.isFrozen) {
     return;
   }
@@ -1324,7 +1382,7 @@ async function refresh($: $) {
     $.ui.status(undefined);
   }
   await refreshLive($);
-  const after = await read($, run);
+  const after = await current($);
   if (needsRefresh(after)) {
     if (timer === undefined) {
       startTimer($);
@@ -1338,7 +1396,7 @@ async function refresh($: $) {
 async function show($: $, change: (value: Run) => Run) {
   opening++;
   await update($, run, (value) => value ? change(value) : value);
-  if ((await read($, run))?.isFrozen) {
+  if ((await current($))?.isFrozen) {
     stopTimer();
 
     return;
@@ -1353,7 +1411,7 @@ export const register: Register = (on) => {
     if (e.reason === "clear") {
       clearedAt = await $.clock.now();
       await update($, live, () => null);
-      const r = await read($, run);
+      const r = await current($);
       if (r?.isFrozen) {
         await update($, run, () => null);
         await close($);
@@ -1376,6 +1434,9 @@ export const register: Register = (on) => {
   });
 
   on("session.start", async ($, e, next) => {
+    if (isOutdated(await read($, run))) {
+      await update($, run, () => null);
+    }
     await $.command.register({
       name: "vwf-monitor",
       description: "Open the vwf:execute monitor pane",
@@ -1383,7 +1444,7 @@ export const register: Register = (on) => {
     // After a reload: the pane may still be up, and a live run goes on.
     const panes = await $.ui.panes().catch(() => []);
     isOpen = panes.some((pane) => pane.id === PANE);
-    if (needsRefresh(await read($, run))) {
+    if (needsRefresh(await current($))) {
       startTimer($);
     }
     await refreshLive($);
@@ -1400,14 +1461,15 @@ export const register: Register = (on) => {
 
       return { text: "The vwf:execute monitor is closed." };
     }
-    const r = await read($, run);
+    const r = await current($);
     // It always starts over, but a bare /vwf-monitor keeps the wait for a claim:
     // a plan of another session, or a problem, is no such wait.
     const isWaiting = r?.waiting !== undefined && (r.line === undefined || r.line.kind === "wait");
     if (!isWaiting || e.args.trim() !== "") {
-      await start($, e.args || "attached", false);
+      await start($, e.args || "attached", false, () => open($, e.presentation.columns));
+    } else {
+      await open($, e.presentation.columns);
     }
-    await open($, e.presentation.columns);
 
     return { text: "The vwf:execute monitor is open." };
   });
@@ -1416,7 +1478,6 @@ export const register: Register = (on) => {
   on("prompt.submit", async ($, e, next) => {
     if (e.command?.name === SKILL) {
       await start($, e.command.args, true);
-      await open($);
     }
 
     return next(e);
@@ -1424,20 +1485,23 @@ export const register: Register = (on) => {
 
   // The model ran the skill: the pane opens where the terminal is wide enough.
   on("tool.call", { tool: "Skill" }, async ($, e, next) => {
-    const r = await read($, run);
+    const r = await current($);
     const args = e.args ?? "";
     const named = e.skill === SKILL ? folderIn(args) : undefined;
     // The typed command opened it already, or an earlier call of the skill did.
     // Each all can be a new run, so it always starts over with the live graph.
     const isAll = named === undefined && args.trim().split(/\s+/)[0] === "all";
+    // Each next is a new wait, but the one that still waits or whose plan still runs.
     const isSame = !isAll
       && r !== null
       && r.endedAt === undefined
       && !r.isFrozen
-      && (named === undefined ? r.mode === (args.trim().split(/\s+/)[0] || "next") : r.named === named);
+      && (named === undefined
+        ? r.mode === (args.trim().split(/\s+/)[0] || "next")
+          && (r.isQueue === true ? r.waiting !== undefined : r.plan !== undefined && r.plan.phase !== "ended")
+        : r.named === named);
     if (e.skill === SKILL && !isSame) {
-      await start($, args, true);
-      void open($);
+      await start($, args, true, () => void open($));
     }
 
     return next(e);
@@ -1446,7 +1510,7 @@ export const register: Register = (on) => {
   // Each tool call in the session also refreshes, at most once each THROTTLE_MS.
   on("tool.call", async ($, e, next) => {
     const result = await next(e);
-    const r = await read($, run);
+    const r = await current($);
     if (r && r.endedAt === undefined) {
       void poke($);
     }
@@ -1456,7 +1520,7 @@ export const register: Register = (on) => {
 
   // A question for the person: an open pane steps aside until it is answered.
   on("tool.call", { tool: "AskUserQuestion" }, async ($, e, next) => {
-    const r = await read($, run);
+    const r = await current($);
     if (
       !r || r.endedAt !== undefined || e.agentId !== undefined || !isOpen
     ) {
@@ -1485,7 +1549,7 @@ export const register: Register = (on) => {
   // A new agent: the log has its Agent call; read it.
   on("agent.spawn", async ($, e, next) => {
     const spawned = await next(e);
-    const r = await read($, run);
+    const r = await current($);
     if (r && r.endedAt === undefined) {
       void poke($);
     }
@@ -1496,7 +1560,7 @@ export const register: Register = (on) => {
   // The main loop ended its turn: read the plan again.
   on("turn.complete", async ($, e, next) => {
     const done = await next(e);
-    const r = await read($, run);
+    const r = await current($);
     if (r && r.endedAt === undefined && e.agentId === undefined) {
       await poke($, true);
     }
@@ -1506,7 +1570,7 @@ export const register: Register = (on) => {
 
   // While the run is live, the pane is up and the main view shows, tool rows draw as one dim line.
   on("ui.render", { component: "ToolUse" }, async ($, e, next) => {
-    const r = await read($, run);
+    const r = await current($);
     if (
       !isOpen
       || !isLive(r)
@@ -1541,7 +1605,7 @@ export const register: Register = (on) => {
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
     isOpen = true;
     const { Box, Text, Button } = $.ui.resolve(e);
-    const r = await read($, run);
+    const r = await current($);
     const quiet = await read($, isQuiet);
     const width = Math.max(40, e.props.bodyColumns);
     const p = r?.plan;

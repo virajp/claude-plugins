@@ -1012,7 +1012,6 @@ const COLUMNS_MAX = 6;
 /** A terminal box: its frame and four lines; a line of the graph meets it at the state. */
 const BOX_ROWS = 6;
 const BOX_MAX = 40;
-const TURNS_MAX = 4;
 /** A desktop place and strip, in CSS pixels: a spacer of this height holds each place, so the lines meet the boxes. */
 const PLACE_HEIGHT = 104;
 const STRIP_WIDTH = 40;
@@ -1042,37 +1041,116 @@ function legsOf(graph: Graph): Leg[][] {
 // A cell of a terminal strip by where its lines go: up 1, down 2, left 4, right 8.
 const CORNERS = " │││─┘┐┤─└┌├─┴┬┼";
 
-/** One strip between two terminal columns, as rows of box-drawing characters. */
+/** The lines of one place on the left of a strip: all of one parent. */
+type Net = { at: number; targets: number[] };
+/** One vertical part of a net: the rows where it is met from the left, and those where it leaves to the right. */
+type Turn = { net: Net; lefts: number[]; rights: number[]; column: number };
+
+/** The row of a place at which the lines meet its box. */
+const rowOf = (place: number) => place * BOX_ROWS + 2;
+
+/**
+ * The vertical parts of a strip, each in its column. A net that leaves a row
+ * turns left of each net that arrives on that row, so no two of them share a
+ * piece of it. Where the nets need each other's place, one of them turns twice,
+ * over a free row between the boxes.
+ */
+function turnsOf(nets: Net[], places: number): Turn[] {
+  const span = ({ at, targets }: Net) => Math.max(...targets.map((to) => Math.abs(to - at)));
+  // More targets first, so that a net can join them; then the shorter one, for fewer crossings.
+  const left = nets
+    .filter(({ at, targets }) => targets.some((to) => to !== at))
+    .sort((a, b) => b.targets.length - a.targets.length || span(a) - span(b) || a.at - b.at);
+  const turns: Turn[] = [];
+  const ends = ({ lefts, rights }: Turn) => [Math.min(...lefts, ...rights), Math.max(...lefts, ...rights)] as const;
+  const add = (net: Net, lefts: number[], rights: number[], after: Turn[]): Turn => {
+    const turn: Turn = { net, lefts, rights, column: Math.max(0, ...after.map((one) => one.column)) + 1 };
+    const [top, bottom] = ends(turn);
+    const isTaken = () =>
+      turns.some((one) => one.column === turn.column && ends(one)[0] <= bottom && top <= ends(one)[1]);
+    while (isTaken()) {
+      turn.column++;
+    }
+    turns.push(turn);
+
+    return turn;
+  };
+  const leaves = new Map<Net, Turn>();
+  const free = new Set(
+    Array.from({ length: places * BOX_ROWS }, (_, row) => row).filter((row) => row % BOX_ROWS !== rowOf(0)),
+  );
+  while (left.length > 0) {
+    const waitsFor = (net: Net) => left.some((one) => one !== net && !leaves.has(one) && net.targets.includes(one.at));
+    const net = left.find((one) => !waitsFor(one));
+    if (net !== undefined) {
+      left.splice(left.indexOf(net), 1);
+      const before = [...leaves].filter(([one]) => one !== net && net.targets.includes(one.at)).map(([, turn]) => turn);
+      const first = leaves.get(net);
+      const rights = net.targets.filter((to) => to !== net.at).map(rowOf);
+      if (first === undefined) {
+        leaves.set(net, add(net, [rowOf(net.at)], rights, before));
+      } else {
+        add(net, first.rights, rights, [...before, first]);
+      }
+      continue;
+    }
+    // Each one that is left waits: the first turns out of its row now, and to its targets later.
+    const split = left.find((one) => !leaves.has(one))!;
+    const from = rowOf(split.at);
+    const aim = from + (split.targets.some((to) => to > split.at) ? 1 : -1) * BOX_ROWS / 2;
+    const row = [...free].sort((a, b) => Math.abs(a - aim) - Math.abs(b - aim))[0]!;
+    free.delete(row);
+    leaves.set(split, add(split, [from], [row], []));
+  }
+
+  return turns;
+}
+
+/**
+ * One strip between two terminal columns, as rows of box-drawing characters.
+ * Where two lines cross, the horizontal one has a break. An arriving line joins
+ * the lines on its row only when it leads to no place that they do not go to.
+ */
 export function stripRows(legs: Leg[], places: number): string[] {
-  const turning = [...new Set(legs.filter((leg) => leg.at !== leg.to).map((leg) => leg.from))];
-  const turns = Math.min(TURNS_MAX, Math.max(1, turning.length));
-  const width = turns + 2;
+  const nets: Net[] = [...new Set(legs.map((leg) => leg.at))].map((at) => ({
+    at,
+    targets: legs.filter((leg) => leg.at === at).map((leg) => leg.to),
+  }));
+  const turns = turnsOf(nets, places);
+  const width = Math.max(1, ...turns.map((turn) => turn.column)) + 2;
   const cells = Array.from({ length: places * BOX_ROWS }, () => new Array<number>(width).fill(0));
-  const mark = (row: number, x: number, bits: number) => {
-    const line = cells[row];
-    if (line !== undefined) {
-      line[x] = (line[x] ?? 0) | bits;
+  // The nets on each cell that a horizontal part passes.
+  const passing = new Map<string, Net[]>();
+  const pass = (net: Net, row: number, from: number, to: number) => {
+    for (let x = from; x < to; x++) {
+      cells[row]![x] = 12;
+      passing.set(`${row} ${x}`, [...passing.get(`${row} ${x}`) ?? [], net]);
     }
   };
-  const rowOf = (place: number) => place * BOX_ROWS + 2;
-  for (const leg of legs) {
-    const from = rowOf(leg.at);
-    const to = rowOf(leg.to);
-    const turn = from === to ? width : 1 + turning.indexOf(leg.from) % turns;
-    for (let x = 0; x < width; x++) {
-      if (x < turn) {
-        mark(from, x, 12);
-      } else if (x > turn) {
-        mark(to, x, 12);
+  for (const net of nets) {
+    const mine = turns.filter((turn) => turn.net === net);
+    const [first, last] = [mine[0], mine[mine.length - 1]];
+    pass(net, rowOf(net.at), 0, net.targets.includes(net.at) ? width : first?.column ?? 0);
+    if (first !== undefined && last !== undefined) {
+      if (first !== last) {
+        pass(net, first.rights[0]!, first.column + 1, last.column);
       }
+      last.rights.forEach((row) => pass(net, row, last.column + 1, width));
     }
-    if (from !== to) {
-      const isDown = to > from;
-      mark(from, turn, 4 | (isDown ? 2 : 1));
-      mark(to, turn, 8 | (isDown ? 1 : 2));
-      for (let row = Math.min(from, to) + 1; row < Math.max(from, to); row++) {
-        mark(row, turn, 3);
-      }
+  }
+  for (const { net, lefts, rights, column } of turns) {
+    const rows = [...lefts, ...rights];
+    const [top, bottom] = [Math.min(...rows), Math.max(...rows)];
+    for (let row = top; row <= bottom; row++) {
+      const others = passing.get(`${row} ${column}`)?.filter((one) => one !== net) ?? [];
+      const isJoined = rights.includes(row)
+        && others.length > 0
+        && others.every((one) => net.targets.every((to) => one.targets.includes(to)));
+      const isStraight = row === rowOf(net.at) && net.targets.includes(net.at);
+      cells[row]![column] = (row > top ? 1 : 0)
+        | (row < bottom ? 2 : 0)
+        | (lefts.includes(row) || isJoined ? 4 : 0)
+        | (rights.includes(row) || (isStraight && lefts.includes(row)) ? 8 : 0);
     }
   }
 
