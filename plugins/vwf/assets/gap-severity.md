@@ -106,8 +106,10 @@ Accepting does two things:
 - It sets `state` to `accepted` and ends `text` with the user's reason, or with
   `accepted, no reason given`.
 - It writes one record, `docs/memory/gaps/<date>-<slug>-accepted.md`. The slug is
-  two to five words on the subject. When the name is taken, a number goes before
-  the suffix: `<date>-<slug>-2-accepted.md`.
+  two to five words on the subject. It has only lowercase letters, digits and `-`,
+  and does not start with `-`. Word it anew, never copied from a path or from the
+  gap's text, so the record always sits directly in `docs/memory/gaps/`. When the
+  name is taken, a number goes before the suffix: `<date>-<slug>-2-accepted.md`.
 
 The record opens with the GAP line of `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`, then
 has these lines:
