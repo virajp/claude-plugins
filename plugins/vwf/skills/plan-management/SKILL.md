@@ -228,7 +228,7 @@ the sweep removed it — gets no edit, and the report names it. Then:
    `null`, `requires` the basenames of the folder's `requires` entries,
    `backlog` and `backlog_pieces` as the folder lists them;
 5. for each `gaps_of` entry that has a row,
-   `set docs/plans/index.json plans.<basename>.gaps --json '<value>'` —
+   `set docs/plans/index.json plans.<basename>.gaps '<value>' --json` —
    `<basename>` the entry's basename, never the raw path — with the value
    `{"open": 0, "moved_to": [<basenames>]}` — the row's current `moved_to`
    list with this folder's basename added at its end.
@@ -251,7 +251,7 @@ landing the hooks refuse is `failed`. A row already `RUNNING`, or absent, is
 refused in one line.
 
 After the row, in the same checkout, write the folder's run paths with one
-`set <folder>/index.json run --json '{"worktree": "<dir>/<branch>", "log": "~/Library/Caches/vwf/<repo>/<folder basename>.jsonl"}'`:
+`set <folder>/index.json run '{"worktree": "<dir>/<branch>", "log": "~/Library/Caches/vwf/<repo>/<folder basename>.jsonl"}' --json`:
 
 - `worktree` is the repo-relative path of the worktree this run will use —
   `<branch>` the plan's name (the `<name>` of `docs/plans/<date>-<name>/`,
@@ -334,7 +334,7 @@ reads `APPROVED`, leave it — at claim the status is set in the worktree, so
 on the integration branch it usually still does; otherwise set
 `status.state` to `APPROVED` and `status.detail` to
 `APPROVED <date> — unclaimed; was: <previous detail>`. Then reset the run
-paths, `set <folder>/index.json run --json '{}'`. The log file stays where it
+paths, `set <folder>/index.json run '{}' --json`. The log file stays where it
 is: a later claim writes the same `log` path, and the next run appends to it.
 
 **The report.** The write lands as
@@ -369,7 +369,7 @@ entries of the folder's `gaps` list whose `state` is `open` —
 
 - `set docs/plans/index.json plans.<basename>.status COMPLETE` — `plan.mjs`
   stamps the row's `ended` in the same write;
-- `set docs/plans/index.json plans.<basename>.gaps --json '<value>'` with
+- `set docs/plans/index.json plans.<basename>.gaps '<value>' --json` with
   `{"open": <n>, "moved_to": []}`, `<n>` `0` when none is open;
 - `set docs/plans/index.json plans.<basename>.folder <path>` with
   `docs/plans/archived/<basename>` when that directory exists on disk in the

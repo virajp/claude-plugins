@@ -126,7 +126,7 @@ dropped branch would be.
     re-run over the fix delta, per *Late loop-backs re-run the last row* in [review-unit.md](review-unit.md).
 - A **rule-5 finding in a file no unit owns** does not loop. It becomes a `DOCS FALSIFIED:` line handed to the docs unit. The
   orchestrator widens the docs unit's `owns` to that passage: one `plan.mjs set` of
-  `units.<docs-unit-id>.owns --json '<the whole widened list>'`, a JSON list. It records this as a closed gap, one `plan.mjs append` to
+  `units.<docs-unit-id>.owns '<the whole widened list>' --json`, a JSON list. It records this as a closed gap, one `plan.mjs append` to
   `gaps` with `"state": "closed"`, naming the finding that caused it. The final report lists it. The plan's Goal authorises the widening:
   a passage the plan's own stated outcome falsifies is in scope even when no unit file named it. Only rule 5: a finding under rules 1–4 in
   a nobody-owned path is still `CONTRACT:` or `RULINGS:` residue, handled by the bullets above.

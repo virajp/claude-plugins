@@ -273,13 +273,13 @@ never swept into the commit.
    `plan.mjs set` on `docs/plans/index.json`:
    - **Claim** — the row must still read `APPROVED`, else the claim is lost
      (`git:land:abandon`); `plans.<basename>.status` to `RUNNING`, then
-     `set <folder>/index.json run --json` with the worktree and log paths, as
+     `set <folder>/index.json run '<value>' --json` with the worktree and log paths, as
      `plan-management`'s `claim` derives them.
    - **Unclaim** — the row must still read `RUNNING`, else `abandon` and
      report that the row changed; `plans.<basename>.status` back to
      `APPROVED`, once the verb's liveness check and the user's consent have
      passed; then the folder's status as that verb says, and
-     `set <folder>/index.json run --json '{}'`.
+     `set <folder>/index.json run '{}' --json`.
    - **Completion** — `plans.<basename>.status` to `COMPLETE`, and
      `plans.<basename>.gaps`, with `--json`, to
      `{"open": <n>, "moved_to": []}`, `<n>` the count of entries of the
