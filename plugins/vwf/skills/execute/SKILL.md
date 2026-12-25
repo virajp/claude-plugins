@@ -145,7 +145,7 @@ Read each `sometimes` file where it applies, and never upfront.
 | `<log root>/active/<session id>`, the session's run marker | written by `log.mjs`; deleted by `log.mjs` and the `SessionEnd` hook | this skill and its hooks |
 | `~/Library/Caches/vwf/<repo>/<folder basename>.jsonl`, the action log                                                 | append only                  | this skill and its hooks      |
 | The release levels in `.config/bootstrap/releases.toml`, through `bootstrap config` only                              | raised on a merged landing   | this skill; the release step clears |
-| `docs/memory/decisions/`, `docs/memory/problems/`, `docs/memory/gaps/`                                                | read; decisions written      | the memory rule               |
+| `docs/memory/decisions/`, `docs/memory/problems/`, `docs/memory/gaps/`                                                | read; decisions and the records of accepted gaps written | the memory rule               |
 | `.config/vwf.yaml`                                                                                                    | read                         | the repo                      |
 | Registry: `docs/blueprint/registry.yaml` — *cycle plans only*                                                         | read; updated at Reconcile   | the blueprint                 |
 | Flow (slice): `docs/blueprint/flows/<project>/<NNN>-<flow>/index.md` — *cycle plans only*                             | read                         | the blueprint                 |
@@ -188,7 +188,7 @@ a pause are [pause.md](references/pause.md).
 | H3 | A git or merge conflict that cannot be safely resolved, save one of an update between waves, per [update.md](references/update.md)                                                                        | Hard halt                                                  |
 | H4 | A stage subagent errors twice in a row (after one re-dispatch) on the same unit. A reviewer that returned without its `REVIEW:` / `SECURITY:` block counts as an error                                    | Commit each green unit, record the unit blocked, pause     |
 | H5 | Resource caps: context > 65%, 5-hour > 90%, or 7-day > 80%, delivered by an external hook                                                                                                                 | Pause per [pause.md](references/pause.md)                  |
-| H7 | Non-converging cap-exempt finding: a security or `[breaking-api]` finding trips the convergence guard                                                                                                     | Ask, per [questions.md](references/questions.md)           |
+| H7 | A security or `[breaking-api]` gap of any category is still open after three fresh attempts of its loop                                                                                                   | Ask, per [questions.md](references/questions.md)           |
 | H8 | Uncovered decision: irreversible or outward-facing and not covered by the rules or the folder; an ambiguous wave order the written order cannot settle; blocking format drift                              | Ask, per [questions.md](references/questions.md)           |
 
 An isolated block does not pause: an unanswered question (no one to answer) or

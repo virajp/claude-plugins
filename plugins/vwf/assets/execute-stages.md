@@ -2,7 +2,7 @@
 
 The stage pipeline, per-stage subagent contracts, and shared stage rules used by
 `/vwf:execute`. The invoking command owns the orchestration policy — when to
-pause, how many rounds, what happens at the end; this file defines what the
+pause, what happens at the end; this file defines what the
 stages **are**. It reads each unit's `kind` from the `units` list of the
 folder's `index.json`: the `code` stage is what a `code` unit runs; the
 `review` and `security` stages run at a `review` row — a unit entry the
@@ -59,8 +59,9 @@ message so they run concurrently, each handed its engine's filtered output in
 its prompt. It merges their findings into **one** loop-back, each finding's
 unit re-dispatched **by its Kind**; then the next round runs, engines first,
 over the fix commits of the round before it alone.
-Their gating is unchanged and stays per-stage (security and `[breaking-api]`
-always fixed; other review findings capped). No `code` unit runs an engine by
+Their gating is one rule, *The review loop* of
+`${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md` (security and `[breaking-api]`
+always fixed; other findings by their category). No `code` unit runs an engine by
 itself, and the orchestrator infers no row.
 
 `acceptance` and `ux` run **once per cycle**, after **all** units, back to back
@@ -77,7 +78,10 @@ never silently:
   real accessibility gate, delivered by the repo's own `ux-gate` skill in
   `.claude/skills/` — never a code-only read.
 
-Per-stage dispatch contract:
+Per-stage dispatch contract. The `review`, `security` and `ux` dispatches also
+carry the paths of the accepted records that *The accepted records* in
+`${CLAUDE_PLUGIN_ROOT}/skills/execute/references/waves.md` finds, and, after the
+first round, the open findings of the round before:
 
 - **code** — dispatch `execute-coder` with **the unit** — its `NN-<unit>.md`
   file plus the index's assumed decisions and facts, never the whole folder —
@@ -92,8 +96,8 @@ Per-stage dispatch contract:
   the coverage gate, returning the coverage report: `100%`, `<100%` with the
   uncovered `file:line` list, or `n/a` when the project has no coverage tooling.
   The coder never blocks on coverage — the **orchestrator decides**: a residual
-  below the configured target is documented as a gap and reported at the final
-  gate (never a silent pass). On a fix loop-back from a `review` row, pass
+  below the configured target is documented as an open `medium` gap and reported at
+  the final gate (never a silent pass). On a fix loop-back from a `review` row, pass
   also the findings labelled `(<unit>)` with its own unit id, from both
   reviewers' returned blocks — the lines themselves — and the coder fixes only
   those.
@@ -125,8 +129,8 @@ Per-stage dispatch contract:
   snapshot** (highest semver under `docs/blueprint/apis/released/`, when one
   exists) — the reviewer's released-contract compatibility dimension checks the
   change against both and returns an `API COMPAT:` line; a `[breaking-api]`
-  finding gates like a security finding (always fixed, exempt from the round
-  cap). It returns its findings in full in its findings block, each finding
+  finding gates like a security finding (always fixed, whatever its
+  category). It returns its findings in full in its findings block, each finding
   labelled `(<unit>)`.
 - **security** — dispatch `execute-security-reviewer` (pass the same
   **loop id** and **round number**, the same **plan folder path**, **`covers`
@@ -156,11 +160,11 @@ Per-stage dispatch contract:
   When the repo has **no E2E harness**, it returns `ACCEPTANCE: n/a` naming the
   missing capability in the harness-contract vocabulary
   (`${CLAUDE_PLUGIN_ROOT}/assets/harness.md`) — the **orchestrator decides**
-  (mirror of the coverage policy): it is recorded as a gap and reported at the
-  final gate. Never a silent pass. (With `plan`'s harness preflight this should
-  be rare — the plan injects bootstrap units for capabilities the gates need, so
-  an `n/a` here usually means the preflight was skipped or the plan predates
-  it.)
+  (mirror of the coverage policy): it is recorded as an open `medium` gap and
+  reported at the final gate. Never a silent pass. (With `plan`'s harness
+  preflight this should be rare — the plan injects bootstrap units for
+  capabilities the gates need, so an `n/a` here usually means the preflight was
+  skipped or the plan predates it.)
 - **ux** — dispatch `execute-ux-reviewer` (pass the changed screens from the
   plan's screen units, the `design-system.md` path, the owning flow docs'
   Screens section(s) (`docs/blueprint/flows/<project>/<NNN>-<flow>/index.md`),
@@ -174,16 +178,16 @@ Per-stage dispatch contract:
   whatever the ecosystem, so one rule applies across every stack. The reviewer
   itself never renders. Either way it judges against the design system and the Screens
   contract and adds a code-level token/state pass. Findings loop back to `code`
-  like review findings; `RENDERED: n/a` on **any** UI slice is recorded as a gap
-  and reported at the final gate. The run keeps no render: it copies none out
-  of the worktree, and sets `stages.renders` `skipped` with the detail
+  like review findings; `RENDERED: n/a` on **any** UI slice is recorded as an open
+  `medium` gap and reported at the final gate. The run keeps no render: it copies
+  none out of the worktree, and sets `stages.renders` `skipped` with the detail
   `no kept renders` — the execute skill's *Acceptance & UX* step says how.
 
 ## Shared stage rules
 
 Each rule opens with its scope: *every unit* reaches a `code` and an `edit` unit
-alike (the wave review cites *Pipeline knobs* for its round cap and
-*Convergence guard* for its comparison); *`code` units with `covers`* is
+alike (the wave review follows *Loop on findings* and *Convergence guard* too);
+*`code` units with `covers`* is
 blueprint-bound and never fires on a plan without one.
 
 - **Model enforcement** — *every unit.* Dispatch each subagent on the model in
@@ -193,8 +197,8 @@ blueprint-bound and never fires on a plan without one.
   is never invisible. The stage itself always runs; config cannot skip it.
 - **Pipeline knobs** — *every unit.* The invoking command reads
   `.config/vwf.yaml` `pipeline` for `coverage_target` (default 100; per-project
-  override under `projects.<name>.coverage_target`) and `review_round_cap`
-  (default 4), and reports configured-vs-default at the final gate.
+  override under `projects.<name>.coverage_target`), and reports
+  configured-vs-default at the final gate.
 - **Terse subagent output** — *every unit.* A subagent's full reply lands in
   the orchestrator's context. The pipeline agents return fixed contract blocks;
   any *other* agent spawned (e.g. `Explore` for research) must be instructed to
@@ -217,61 +221,22 @@ blueprint-bound and never fires on a plan without one.
   and several units may have been re-dispatched. A finding on a file whose
   unit the row does not cover follows the one rule in
   `references/review-unit.md`'s scope step — routed to that unit and
-  recorded, whatever its stage. The invoking command sets the
-  gating and round policy; `review_round_cap` is the row's cap, whatever number
-  of units it covers.
-- **Convergence guard** — *every unit.* A round cap bounds how long a loop
-  runs; it cannot tell *converging slowly* from *not converging at all*. Before
-  dispatching each new round, compare this round's findings with the previous
-  round's — matching on the `file:line` + rule in the FINDINGS block. The
-  loop is **not
-  converging** when either holds:
-  - the finding count did not **strictly decrease**;
-  - a finding an earlier round resolved has **resurfaced**.
-
-  Do not spend the remaining rounds proving it. Stop the loop where it stands.
-  The contested findings are an **oscillation**: after the closing pass, each
-  is asked, with the rounds tried and the reviewer's recommendation first, per
-  `${CLAUDE_PLUGIN_ROOT}/skills/execute/references/questions.md`. The diagnosis
-  is the loop — the coder trading one reviewer's fix against the other's, or
+  recorded, whatever its stage. When the loop ends is *The review loop* of
+  `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`, for every loop of a run: rounds
+  continue while a blocking gap, or a security or `[breaking-api]` gap of any
+  category, is open. There is no limit on the rounds. Small gaps that are left
+  become open entries of `gaps`.
+- **Convergence guard** — *every unit.* The guard is only the test for a
+  **stalled** round, per *A stalled loop* in
+  `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`: compare this round's blocking
+  gaps with the previous round's, matching on the file and the rule of each
+  finding. A stalled round never ends the loop. It makes the next fix a fresh
+  attempt, and after three of them the user is asked, per
+  `${CLAUDE_PLUGIN_ROOT}/skills/execute/references/questions.md`. The diagnosis is
+  then the loop — the coder trading one reviewer's fix against the other's, or
   regressing an earlier one — so it is never filed as "blueprint/plan was not
   thorough enough", which sends the reconciliation at the far end to rewrite a
-  contract that was never at fault. (This is the review loop's form of the
-  convergence guard `elicitation.md` §9 puts on review loops during authoring —
-  same idea, different loop.)
-
-  **Cap-exempt findings never take this exit.** Security and `[breaking-api]`
-  findings must be fixed and can never be downgraded to gaps, so a guard trip on
-  one is not a gap at all — it is a decision the rules do not cover, and the
-  invoking command asks it as the H7 question.
-- **Closing pass** — *every unit.* A loop that ends at the cap or at the
-  convergence guard with findings still open — a `review` row's loop, a late
-  re-run's, the wave review's — does not record them yet. Each round's engines
-  re-read the fix delta and raise the next layer, so a full round can never
-  end at zero; one fix aimed at the open set alone can. Run it once:
-  1. **Fix.** Re-dispatch each unit the open findings name, by its Kind, with
-     those finding lines and the instruction to fix **exactly** them and change
-     nothing else. Each unit re-commits
-     as any fix does.
-  2. **Check, narrowly.** Dispatch the loop's own reviewers again — the two
-     reviewers of a `review` row, the wave reviewer of a wave — with the open
-     findings and the closing fix delta alone under a `## Closing check`
-     heading, and no engine. Each answers
-     `RESOLVED` or `OPEN` for each listed finding, and reports a new finding
-     only when the closing fix itself caused it — a regression, labelled as
-     one. It raises nothing else.
-  3. **Ask.** A finding `OPEN` and a regression are `contested`, with the
-     diagnosis of the loop's exit (cap or guard); a `RESOLVED` finding is
-     closed. Each contested finding is asked, the reviewer's recommendation
-     first. An answer to fix runs one targeted fix and a narrow check in this
-     pass's form, never a new round; an answer to accept records the decision.
-     A regression on a security or `[breaking-api]` finding is cap-exempt, and
-     is the H7 question, as the guard's cap-exempt rule says.
-
-  The closing pass is **not a round**: the cap and the guard do not count it
-  and do not apply to it, and it never loops. It is reported as round
-  `closing`, and it never changes a unit's `rounds`. A loop
-  that ends clean has no closing pass.
+  contract that was never at fault.
 - **Capture blueprint/plan gaps as they surface** — *`code` units with
   `covers`.* A *gap* (a hole in the blueprint or plan, distinct from a code
   finding) reported by any stage is never silently worked around, and never
@@ -281,7 +246,9 @@ blueprint-bound and never fires on a plan without one.
   `${CLAUDE_PLUGIN_ROOT}/skills/execute/references/questions.md`. The answer is
   one entry appended to the `decisions` list of the plan folder's `index.json`;
   a question no one could answer is one `open` entry of its `gaps` list, the
-  durable copy and the only one. A run files nothing under `docs/memory/gaps/`.
+  durable copy and the only one. A run files nothing under `docs/memory/gaps/`,
+  with one exception: the record of a gap that the user accepted, per *Accepting a
+  gap* in `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`.
   A durable decision the run settles is written as a `docs/memory/decisions/`
   file per `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`.
 - **Never silently edit the blueprint** — *`code` units with `covers`.* Flag
@@ -318,7 +285,7 @@ schema. Every write is one `set` or `append` call, in the worktree, to
 | `units[].rounds` | the highest round the unit reached; for a `review` row, its main loop's                                        |
 | `units[].range`  | a `review` row only: `{from, to}` of its main loop's last round; the next row's `from` reads its `to`          |
 | `waves[].status` | the unit statuses: `running` as the wave starts, `green` as it closes, `failed` when a unit in it failed or was skipped |
-| `gaps`           | one entry per unanswered question (`QUESTION Q<n>: `), stop answer (`STOPPED: `) or settled gap: `{id, unit, stage, text, state}` |
+| `gaps`           | one entry per unanswered question (`QUESTION Q<n>: `), stop answer (`STOPPED: `), recorded fact, small gap left by a loop, settled gap or accepted gap: `{id, unit, stage, text, state, severity}` |
 | `decisions`      | the planner's rulings, then one entry appended by the run per answer: `{id, decision, ruling, rejected, units}` |
 | `overrides`      | one entry per `override:` line an `all` run hands the runner: `{id, text}`                                     |
 | `stages`         | `renders`, `acceptance`, `ux` and `reconcile`, each `{state, detail}`: `pending`, `running`, `green`, `failed`, `skipped` |
@@ -334,16 +301,15 @@ final gate's report and `log.mjs summary`. The log is a record of the run,
 never read to resume it.
 
 - **A unit is done** when its `status` reads `green`: a `code` unit with a
-  `commit`; a `review` row when its reviewers' last round is clean, or when its
-  loop ended at the cap or the convergence guard and each `contested` residual
-  was answered; an `edit` unit when its report is read and the wave review
-  passed it.
+  `commit`; a `review` row when its loop ended by *The review loop* of
+  `gap-severity.md` and each question of that loop has its answer; an `edit` unit
+  when its report is read and the wave review passed it.
 - **Round counts are per loop.** The round count is the unit's `rounds` — the
   highest round, counted **per loop** for a `review` row: its main loop in
   `rounds`, each late re-run's from the log's `review.round` events, reported
   separately, per `references/review-unit.md`; the convergence guard compares
-  two rounds of one loop — never two numbers the orchestrator is holding in
-  its head.
+  a round with the one before it in the same loop — never two numbers the
+  orchestrator is holding in its head.
 - **A skip is recorded.** The conditional stages' "skipped explicitly, never
   silently" rule is discharged by the stage's entry in `stages` reading
   `skipped`, its `why` in `detail`. A stage still `pending` did not run, and
@@ -390,11 +356,14 @@ recorded `skipped` in `stages.reconcile` with its reason.
    actually landed — the single carve-out from the never-silently-edit rule
    (state stamp only, never content):
    - a **flow** is `complete` when every unit covering it landed **and**
-     its Acceptance criteria all returned `PASS` (stage run, none
-     `FAIL`/`NOT-COVERED`) **and** no open gap in the plan folder names it;
+     its Acceptance criteria all returned `PASS` or are accepted (stage run, no
+     other `FAIL`/`NOT-COVERED`) **and** no open critical, high or medium gap in
+     the plan folder names it;
    - an **entity** is `complete` when its blueprint delta fully landed with no
-     open gap naming it (entities are verified through flows — no acceptance
-     requirement of their own);
+     open critical, high or medium gap naming it (entities are verified through
+     flows — no acceptance requirement of their own);
+   - an accepted gap, and an open `small` one, hold no stamp back. An accepted gap
+     of a missing harness counts as a pass for each criterion that the harness runs;
    - anything less that still landed code is `partial`; nothing landed leaves
      the stamp untouched. Commit the stamp edits in the worktree like every
      other change and report each stamp written at the final gate.

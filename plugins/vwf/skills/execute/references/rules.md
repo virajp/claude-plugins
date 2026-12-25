@@ -46,41 +46,31 @@ These rules hold on every run. `execute-stages.md` below means
 - **The shared stage rules** in `execute-stages.md` hold throughout.
   - The ones marked *every unit* reach an `edit` unit and the wave review too. They are model
     enforcement through `pipeline.models`, the pipeline knobs, terse subagent output,
-    loop on findings, and the convergence guard.
+    loop on findings, and the convergence guard, the test for a stalled round.
   - An `edit` unit's or the wave reviewer's dispatch honours an override of its tier the
     same way, and states the downgrade.
   - The ones marked *`code` units with `covers`* never fire on a plan without one.
 - **Always fix every security finding**. At a `review` row, security findings gate the
-  row. Loop back to the owning unit's coder until security review is clean. Fix each one; a
-  security finding is **never** downgraded to a gap or deferred.
+  row. Loop back to the owning unit's coder until security review is clean. Fix each one,
+  whatever its category; a security finding is **never** deferred or left as a small gap. Only
+  the user can accept one, as the answer to H7.
 - **Always fix every breaking-API finding**. At a `review` row, a `[breaking-api]` finding
   comes from the review stage. It is a code change that would break a **released** API contract
   under `docs/blueprint/apis/released/`. It gates exactly like a security finding: loop
-  back to the owning unit's coder until the `API COMPAT:` line reads clean. It is exempt
-  from the review round cap, never downgraded to a gap, and never configurable off.
-- **Review findings: capped rounds, guarded for convergence**. For a `review` row's
-  `review` (non-security) findings, loop `code → review` up to the configured cap
-  (`.config/vwf.yaml` `pipeline.review_round_cap`, default **4**). The cap is the row's,
-  whatever number of units it covers. Apply the **convergence guard** in
-  `execute-stages.md` before each new round.
-  - A round that did not strictly reduce the finding count, or that resurfaced a finding
-    an earlier round resolved, is not converging. End the loop there rather than burn the
-    remaining rounds. The contested findings are an **oscillation**, asked after the closing
-    pass with the rounds tried, per [questions.md](questions.md).
-  - The wave review's own loop is capped at two rounds under the same guard, per
-    [edit-unit.md](edit-unit.md).
-  - A loop that ends at the cap or the guard with findings open first runs the **closing
-    pass** in `execute-stages.md`. That is one fix aimed at the open set alone, checked
-    narrowly with no engine, and never a round.
-  - Any review finding still unresolved after the closing pass is **asked** when the loop
-    ends, the reviewer's recommendation first, per [questions.md](questions.md). Other units
-    continue meanwhile.
-  - The question's diagnosis differs by exit. At the **cap**: "blueprint/plan was not thorough
-    enough" — the contract left something open. At the **guard**, the contract is not the
-    suspect and must not be named as one. The loop itself failed to settle, and
-    reconciliation should look there first.
-  - A guard trip on a **cap-exempt** finding (security or `[breaking-api]`) is not a gap —
-    those must be fixed. It is the H7 question, per [questions.md](questions.md).
+  back to the owning unit's coder until the `API COMPAT:` line reads clean. It is never
+  deferred or left as a small gap, and never configurable off. Only the user can accept one,
+  as the answer to H7.
+- **Review findings: rounds until only small gaps are left**. One rule holds for every review
+  loop of a run — a `review` row's, a late re-run's, the wave review's, the contract
+  review's, the acceptance and the UX stage's: *The review loop* and *A stalled loop* in
+  `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`. There is no limit on the rounds.
+  - A stalled round makes the next fix a fresh attempt. After three of them, the run asks
+    about each gap that still blocks, per [questions.md](questions.md). Other units continue
+    meanwhile.
+  - The question's diagnosis is the loop, which failed to settle. The contract is not the
+    suspect and must not be named as one; reconciliation looks at the loop first.
+  - An unanswered H7 leaves an open entry that is at least `high`, so the run does not land,
+    and its resume asks the question.
 
 ## Gaps
 
@@ -93,19 +83,27 @@ These rules hold on every run. `execute-stages.md` below means
   - An *isolated block* means that the unit cannot proceed without a human decision, but other
     units can: an unanswered question, or a stop answer. Skip that unit **and its dependents**,
     document, and continue, per [blocking and resume](blocking.md).
-- **Every gap entry carries its state**. Each entry of `gaps` has a `state`, `open` or
-  `closed`. A `closed` entry's `text` reads `<what the plan left open> · <how it was settled>`.
+- **Every gap entry carries its category**. Its `severity` is `critical`, `high`, `medium` or
+  `small`, by *The categories* in `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`. A review
+  finding keeps the category the reviewer gave. The orchestrator gives any other entry its
+  category, with the floors of that section.
+- **Every gap entry carries its state**. Each entry of `gaps` has a `state`, `open`, `closed`
+  or `accepted`. A `closed` entry's `text` reads `<what the plan left open> · <how it was settled>`.
   - An entry is `closed` only when the run settled it with no ruling owed. Examples:
     - an Owns widened under the plan's Goal and the fix applied;
-    - a finding a later round or the closing pass resolved;
+    - a finding a later round resolved;
     - a citation corrected.
 
     Its `text` ends with how.
-  - Everything that still wants a person is `open`. A run writes three kinds: an unanswered
+  - Everything that still wants a person is `open`. A run writes four kinds: an unanswered
     question, its `text` starting `QUESTION Q<n>: `, and a stop answer, its `text` starting
-    `STOPPED: `, per [questions.md](questions.md); and a recorded fact of the run — no harness,
-    no capture, a coverage short of target — which stays an `open` gap in
-    its usual text form and is not asked.
+    `STOPPED: `, per [questions.md](questions.md); a recorded fact of the run — no harness,
+    no capture, a coverage short of target — which stays an `open` `medium` gap in
+    its usual text form and is not asked; and each small gap that a loop leaves.
+  - The entry of a dead agent and a `STOPPED: ` entry close when the work they name passes on a
+    resume: the unit or the stage is green, or the gate of the wave is.
+  - An `accepted` entry is one the user accepted, per *Accepting a gap* in `gap-severity.md`. It
+    is not open: it blocks nothing and is not counted.
   - Only the `open` entries are the gap list: the count, the archive rule and the
     reconciliation read them alone.
   - A person who later rules on an entry sets its `state` to `closed`, and ends its `text`
@@ -163,6 +161,10 @@ These rules hold on every run. `execute-stages.md` below means
   3. Commit with the unit file's commit line, per *Commit* in `git-rules.md`.
   4. `set` the short hash into `units.<id>.commit`.
 
+  The record of an accepted gap is in no unit's Owns. Like the plan folder, it rides the next
+  commit the orchestrator makes on the run branch, per *An accepted record* in
+  [reconcile.md](reconcile.md), so step 1 also stages it and step 2 does not reset it.
+
   Commits are free: they make a later failure roll back to the last green unit, not discard
   the run. An Owns the orchestrator widens at run time is one `set` of
   `units.<id>.owns '<the whole widened list>' --json`, recorded as a `closed` gap naming the
@@ -174,13 +176,14 @@ These rules hold on every run. `execute-stages.md` below means
   - For a **`code` unit**, **recall per unit**, before dispatching the coder, not only before
     the first unit. Read the files of `docs/memory/decisions/`, `docs/memory/problems/` and
     `docs/memory/gaps/` whose slug or title matches that unit's slice, newest first, at most ten.
-    Pass the hits to the coder.
+    Skip a gaps file whose name ends in `-accepted`. Pass the hits to the coder.
   - **Persist incrementally**: write each unit's durable decisions as `docs/memory/decisions/`
     files as it lands. Write them inside the run's worktree, so they land with the merge. When
     the target member's `type` is `sibling`, write them in the base checkout as the second
     working tree, as Reconcile writes its stamps, per the run exception in `memory.md`. Leave them unstaged
     until the Reconcile commit carries them.
-  - A run writes no other record and files no finding.
+  - A run writes one record in `docs/memory/gaps/`: that of a gap the user accepted. It writes no
+    other record and files no finding.
   - An **`edit` unit** takes neither: its ruling is in its file, and its `DECIDED:` lines ride
     its report and the final report.
 - **The record, for every plan**. Set the unit's fields in `index.json`: `status`, `rounds`, and `commit` once it has one.

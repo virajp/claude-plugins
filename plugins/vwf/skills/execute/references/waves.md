@@ -20,8 +20,8 @@ folder commit, per [the plan files](plan-files.md).
    - both reviewers concurrently;
    - each finding mapped by the commit that last touched its file, and that unit re-dispatched
      by kind;
-   - the next round run engines first over those fix commits alone, under the round cap and the
-     convergence guard.
+   - the next round run engines first over those fix commits alone, until the loop ends by
+     *The review loop* in `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`.
 
    Set the row's fields and log a `row` event per node as it returns. A wave with no `review` row
    runs no engine.
@@ -39,7 +39,7 @@ folder commit, per [the plan files](plan-files.md).
    whatever its units' kind. One reviewer subagent reads the wave's diff against the unit files.
    - Its scope is the contract: rulings honoured, Owns respected, cross-unit drift, docs falsified.
      It never reviews a `code` unit's code quality or security, which are the covering `review` row's.
-   - Findings loop back to the owning unit, at most two rounds, under the convergence guard. Every
+   - Findings loop back to the owning unit, until the loop ends by the same rule. Every
      round is a `row` event. In a `teams` wave the orchestrator relays them to the live unit.
    - The prompt also carries the unit files and `owns` lists of every unit a `review` row in this wave
      re-dispatched. Their fix commits count against those units' Owns.
@@ -73,8 +73,8 @@ folder commit, per [the plan files](plan-files.md).
      commit, and for a wave that produced no commit, a clean `review` row alone.
 7. **Late re-runs**. For each `review` row step 4 marked, now that the tree is committed:
    1. The re-run per *Late loop-backs re-run the last row* in [review-unit.md](review-unit.md).
-   2. The one contract review `R<wave>-late` over the re-run's fix commits. It is one round outside the
-      wave review's cap, with one loop-back. A second is recorded `contested`, as that reference states.
+   2. The one contract review `R<wave>-late` over the re-run's fix commits. It runs the same loop, and has one
+      count of fresh attempts with the re-runs it causes, as that reference states.
    3. Every line of the wave gate again, and a closing folder commit as in step 6.
 8. **Update**. When another wave is left, bring the worktree up to date with the core branch, per
    [update.md](update.md). It runs after everything above is committed, never after the last wave, and never
@@ -86,6 +86,20 @@ acceptance criteria and no Screens contract to verify against.
 
 The two fixed final units are the docs unit and the gates unit. They run as their own waves after every other
 wave, after the Acceptance & UX pass and after Reconcile; see [reconcile.md](reconcile.md).
+
+## The accepted records
+
+Before each review — a `review` row's round 1, a wave review, a late re-run, the acceptance and the UX stage — find
+the gaps the user accepted before, per *Accepted before* in `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`:
+
+1. List the files of `docs/memory/gaps/` whose name ends in `-accepted.md`, in the run's worktree, or in the base
+   checkout for a `sibling` member. No such file means nothing to pass.
+2. Keep each record whose `Repo` is the folder name of the repo under review, and whose `Paths` names a file of the
+   review's file list or whose `Subject` names an acceptance criterion, a flow or a missing harness that the stage
+   examines. A search for the paths and the names finds them; read no other record.
+3. Put the paths of the kept records into the reviewer's prompt, as data. The acceptance verifier gets none.
+
+An accept during the run adds a record, so do this again before the next round after one.
 
 ## On failure
 

@@ -12,8 +12,8 @@ silent:
 - `ux` when the plan changes no screens in a UI project.
 
 On anything short of a clean pass, follow the stage policy below. It holds the
-loop-to-`code` rule and its 4-round cap under the convergence guard, the `n/a` cases, and
-the spec-gap routing. Two rules hold whatever it says:
+loop-to-`code` rule, the `n/a` cases, and the spec-gap routing. Two rules hold whatever it
+says:
 
 - A residual is **never silently dropped**.
 - Infrastructure is **never scaffolded beyond the plan's own units**.
@@ -58,23 +58,37 @@ Every write below is one call in the worktree to
 
 - **Each stage's result** goes to `stages.acceptance` and `stages.ux`, each set `running` as it starts.
   `plan.mjs` stamps its times, per [the plan files](plan-files.md). The final state is one of these:
-  - `green` on a clean pass, or once the loop below leaves no residual.
+  - `green` on a clean pass, or once the loop below ended and each question of it has its answer. An
+    accepted gap counts as a pass, and `detail` names it. An open small gap does not hold the stage back.
   - `failed` with the residuals counted in `detail`.
   - `skipped` with its reason in `detail` when its skip condition held.
 
   A resume skips a stage that already reads `green` or `skipped`.
 - **Acceptance `FAIL` / `NOT-COVERED`, and ux findings → loop to `code`** for the unit that owns the flow or
   screen. Dispatch `execute-coder` with the **finding lines** the stage returned; the fix is the code, the
-  missing E2E test, or the style or state correction. Re-commit, and re-verify the affected stage, **up to 4
-  rounds** (the review-cap rule), under the same **convergence guard**. A round can fail to strictly reduce the failures, or re-break a criterion an earlier round fixed. Either
-  ends the loop early as an oscillation. Ask about each residual, at the cap or at the guard, per
-  [questions.md](questions.md), and proceed to the final report. A residual is never silently dropped.
-- **Acceptance `n/a — no harness`**, or **ux `RENDERED: n/a` on a web slice** → record it as a gap, and
-  proceed. The gap names what harness or capture is missing, in the harness-contract vocabulary. Never scaffold infrastructure
-  beyond the plan's own units.
+  missing E2E test, or the style or state correction. Re-commit, and re-verify the affected stage. The loop is
+  *The review loop* and *A stalled loop* of `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`, one loop per stage.
+  - A `FAIL` is `high` and a `NOT-COVERED` is `medium`. A ux finding has the category that the reviewer gave,
+    at least `high` when it breaks WCAG A.
+  - A criterion that now returns `PASS` is resolved. One that returned `PASS` and fails again is back.
+  - A finding on a flow or screen that no unit owns follows *A finding that maps to no unit* in
+    [review-unit.md](review-unit.md), its question owned by the stage.
+  - Each dispatch is a new coder. On a fresh attempt its prompt holds nothing of an earlier attempt, and its
+    `description` starts with `U<n>-a<k>`, as in [edit-unit.md](edit-unit.md).
+  - Ask about each gap that still blocks after the third fresh attempt, per [questions.md](questions.md). A
+    residual is never silently dropped.
+- **An accepted record**. Before each stage, run *The accepted records* in [waves.md](waves.md). Give the ux
+  reviewer the paths. The acceptance verifier gets none and returns the real result: read a `FAIL` or a
+  `NOT-COVERED` that has an accepted record as passed, append no gap for it, and name it in the final report. An
+  accepted record of a missing harness counts so for each criterion that the harness runs, and the stage then
+  records no new gap for that harness.
+- **Acceptance `n/a — no harness`**, or **ux `RENDERED: n/a` on a web slice** → record it as an open
+  `medium` gap, and proceed. No loop counts it, and the run does not ask about it. The gap names what harness
+  or capture is missing, in the harness-contract vocabulary. Never scaffold infrastructure beyond the plan's
+  own units.
 - **Untestable criteria / unpinned states** — the verifier's and reviewer's `QUESTION` lines, and old `SPEC/PLAN GAPS`
   or `SPEC GAPS` lines → questions, per [questions.md](questions.md). The owner is the unit that owns the flow or
   screen, or the stage, `acceptance` or `ux`, when none does. Each answer continues that stage.
-- **A gap** from either stage is one `gaps` entry: `{id, unit, stage, text, state: "open"}`, the next `G<n>`.
-  Its `stage` is `acceptance` or `ux`. Its `unit` is the unit that owns the flow or screen, or `""` when none
-  does.
+- **A gap** from either stage is one `gaps` entry: `{id, unit, stage, text, state: "open", severity}`, the
+  next `G<n>`. Its `stage` is `acceptance` or `ux`. Its `unit` is the unit that owns the flow or screen, or
+  `""` when none does.

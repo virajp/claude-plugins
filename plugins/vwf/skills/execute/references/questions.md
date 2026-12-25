@@ -18,22 +18,24 @@ Every would-be open gap is a question:
 - a unit's assumption — the old `GAP:` and `GAPS:` lines;
 - an `UNRESOLVED:` ruling;
 - a reviewer's or verifier's `SPEC GAPS` or `PLAN GAPS` line;
-- a contested finding, and an oscillation, at the end of their loop (below).
+- a gap that still blocks after three fresh attempts of its loop, and a blocking finding that maps to no
+  unit (*A gap that still blocks*, below).
 
 A closed gap is not asked. The run settled it with no ruling owed, and it stays recorded. Examples:
 
 - an Owns widened under the plan's Goal, and the fix applied;
-- a finding a later round or the closing pass resolved;
+- a finding a later round resolved;
 - a citation corrected.
 
 A recorded fact of the run — no harness, no capture, a coverage short of target — is
-no question either. It stays an `open` gap in its usual text form, and is not asked.
+no question either. It stays an `open` `medium` gap in its usual text form, and is not asked. A small gap
+that a loop leaves is an `open` entry too, and never a question during a run.
 
 Three stops are questions too:
 
 | ID | Condition                                                                                                    | The answer                     |
 | -- | ------------------------------------------------------------------------------------------------------------ | ------------------------------ |
-| H7 | A security or `[breaking-api]` finding trips the convergence guard                                           | authorises that one action     |
+| H7 | A security or `[breaking-api]` gap of any category is still open after three fresh attempts of its loop      | a fix in a direction, or accept |
 | H8 | An uncovered irreversible or outward-facing decision; a wave order the written order cannot settle; blocking format drift | authorises that one action |
 | —  | A unit's own Verification fails after the one mechanical re-dispatch, per [blocking.md](blocking.md)         | authorises that one action     |
 
@@ -42,14 +44,25 @@ under the existing rule in [the run rules](rules.md). Record the widening as a `
 decision. H1, H2, H3, H4 and H5 stay stops, per [pause.md](pause.md). The plan's recorded merge `consent`
 does not change, and no answer widens it. The landing asks nothing — the consent rules hold there.
 
-**A contested finding or an oscillation** is asked when its loop ends, after the closing pass in
-`${CLAUDE_PLUGIN_ROOT}/assets/execute-stages.md`. The reviewer's recommendation is the first option.
+**A gap that still blocks.** The rule is *A stalled loop* in `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`:
+after three fresh attempts of one loop, ask about each gap that still blocks, one at a time. The question text
+names the gap, its category and the attempts made. The options are a fix in the direction that the reviewer
+recommends, first, then any other direction, then accept.
 
-- An answer to **fix** runs one targeted fix of that finding, and a narrow check in the form of the
-  closing pass. It is never a new round. If the finding is still open, ask again.
-- An answer to **accept** records the decision, and no gap stays open.
-- A security or `[breaking-api]` finding keeps its own rule: it is always fixed. Its non-converging case
-  is the H7 question above.
+- An answer to **fix** runs one fix by a fresh agent with that direction. The direction is in `decisions`, and
+  each later prompt for that gap holds it. The loop's count of attempts goes back to zero, and the rounds
+  continue.
+- An answer to **accept** does all of these, per *Accepting a gap* in the same file:
+  1. Append the `decisions` entry, per *Recording*.
+  2. Set the gap's open entry to `accepted`, its `text` ended with the reason, or append an entry with that
+     state and its `severity` when there is none.
+  3. Log its `gap` event, of class `question`.
+  4. Write the record `docs/memory/gaps/<date>-<slug>-accepted.md` in the run's worktree, or in the base
+     checkout for a `sibling` member. It is committed per *An accepted record* in [reconcile.md](reconcile.md).
+- **H7** is this question for a security or `[breaking-api]` gap. Such a gap is always fixed, and this answer is
+  the only place where the user can accept it.
+- A blocking finding that maps to no unit is asked at once, with the same options, per
+  [review-unit.md](review-unit.md).
 
 ## The QUESTION block
 
@@ -157,8 +170,9 @@ Apply each answer by its owner:
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | An `edit` unit, or a `code` unit's coder     | Resume it with one `SendMessage` to its agent id, carrying each question id and its answer            |
 | A teammate, in a `teams` wave                | Resume it with one `SendMessage` to its name, the same message                                        |
-| A read-only reviewer or verifier             | Not resumed. The answer goes into the loop-back it feeds, or the fix of a contested finding above      |
-| H7, H8, or a failed Verification             | Do the one action the answer authorised                                                               |
+| A read-only reviewer or verifier             | Not resumed. The answer goes into the loop-back it feeds, or does what *A gap that still blocks* says  |
+| A gap that still blocks, H7 included         | Fix it in the direction given, or accept it, per *A gap that still blocks*                            |
+| H8, or a failed Verification                 | Do the one action the answer authorised                                                               |
 | A stage: `setup`, `renders`, `acceptance`, `ux`, `reconcile`, `W<n>` | Continue that stage with the answer                                           |
 
 If the `SendMessage` fails, dispatch the unit again with the same prompt plus the questions and answers,
@@ -173,7 +187,9 @@ A run where `AskUserQuestion` is not available or fails — a headless run such 
 assumption. For each open question:
 
 1. Append one `open` entry to `gaps`, its `text` starting `QUESTION Q<n>: ` and then the question. A unit
-   owner is its `unit`. A stage owner is `unit` `""` with `stage` set to the owner's name.
+   owner is its `unit`. A stage owner is `unit` `""` with `stage` set to the owner's name. Its `severity` is the
+   category of the gap, at least `medium`. For a security or `[breaking-api]` gap it is at least `high`, and the
+   mark `[security]` or `[breaking-api]` comes right after the `QUESTION Q<n>: ` prefix.
 2. Log its `gap` event, of class `question`, per [the plan files](plan-files.md).
 3. Act by owner:
    - **A unit**: mark it `unresolved`, and its dependents `skipped`, per [blocking.md](blocking.md).
@@ -200,7 +216,8 @@ the same conflict, ask it again under its own id; when that update merged or rea
 
 Re-ask from the event's `text`, `options` and `why`, and fill `rejected` from its `options`. Write the
 `answer` event, and the `decisions` entry, per *Recording*. Then close the gap: `gaps.G<n>.state` to
-`closed`, and its `text` ended with the ruling. Under `all`, a question the loop could not hand back lives
+`closed`, and its `text` ended with the ruling. An answer to accept sets it to `accepted` instead, per *A gap
+that still blocks*. Under `all`, a question the loop could not hand back lives
 only in the action log — this is why the resume reads it.
 
 ## An answer that stops
@@ -209,13 +226,15 @@ An answer that says to stop, or that needs a change outside the plan's Goal:
 
 1. Record it per *Recording*.
 2. Append one `open` entry to `gaps`, its `text` starting `STOPPED: ` and naming the question id and the
-   answer. Own it as *Ids and owners* says.
+   answer. Own it as *Ids and owners* says. Its `severity` is at least `medium`, and a mark goes as in *No one to
+   answer*, step 1.
 3. Mark the unit `unresolved`, with the answer as detail. A stage or wave owner is marked as in *No one to
    answer*, step 3.
 4. Continue as for an isolated block, per [blocking.md](blocking.md): dependents skipped, and the run stops
    at the final report.
 
-The open gap keeps the work visible until a person rules on it.
+The open gap keeps the work visible until a person rules on it. It closes when the work it names passes on a
+resume: the unit or the stage is green, or the gate of the wave is.
 
 ## Teams
 

@@ -15,7 +15,7 @@ engine, `/security-review`, and one reviewer, `execute-security-reviewer`. The w
 units against their files. Running `/code-review` and the code reviewer over the same lines is the second review
 of one change. Every step below then reads its `/code-review` and `execute-code-reviewer` parts as absent. The row's
 `review.round` events count no `review` findings, and no `REVIEW:` block is expected. Its loop is the security loop
-alone: cap-exempt, under the convergence guard. A row that covers one `code` unit or more runs both halves.
+alone. A row that covers one `code` unit or more runs both halves.
 
 The row's unit file, `NN-review.md`, carries only its H1 and a **Scope** section naming what it reviews. Its `owns` is
 `[]`: the row edits nothing, commits nothing and stages nothing. The fix commits a round produces belong to the units
@@ -33,11 +33,11 @@ Every write below is one call in the worktree to the plan script,
 
 `plan.mjs set` for short, with `--json` for a number, and every read one `plan.mjs get` of the same path. Follow each `set`
 below of the row's `status`, `rounds` or `range`, or of a re-dispatched unit's `commit`, with one `log.mjs event row`; a
-`range` row carries `{"from": "<sha>", "to": "<sha>"}`. Follow each `append` to `gaps`, and each `contested` line, with one
+`range` row carries `{"from": "<sha>", "to": "<sha>"}`. Follow each `append` to `gaps`, and each `set` of a gap's `state`, with one
 `log.mjs event gap` with its `source` `review-row`, per [the plan files](plan-files.md).
 
-Skip the row when its `status` in `index.json` already reads `green`. That means its last round was clean, or it ended at the cap or the
-guard with its residuals recorded `contested`. Otherwise, run these steps.
+Skip the row when its `status` in `index.json` already reads `green`. That means its loop ended by the rule of step 4 and
+each question of it has its answer. Otherwise, run these steps.
 
 ## 1. scope
 
@@ -70,15 +70,16 @@ The row's **file list** covers the run's own changes only, because the branch al
 The diff of the range can hide what a resolution dropped. So for each file of the last two lists, the reviewers also read
 `git show --remerge-diff --format= <merge> -- '<file>'`, which shows both sides of each conflict and what the resolution kept.
 
-Any other change of the core branch in the range is not the run's, and is never in the list. Each file is mapped to **the unit whose commit last
-touched it inside the range**. Build the commit → unit map **once, over the whole branch** (`<base>..HEAD`), and use it everywhere. The range bounds
-which files the row scopes, never the map. It reads `git log` and `index.json` alone, **never the action log**, so every run of the plan maps
-the same commits the same way. Each commit `git log --first-parent --no-merges <base>..HEAD` lists is, in this order:
+Any other change of the core branch in the range is not the run's, and is never in the list. A record that the run wrote for an accepted gap is not in it either. Each file is
+mapped to **the unit whose commit last touched it inside the range**. Build the commit → unit map **once, over the whole branch** (`<base>..HEAD`), and use it everywhere. The
+range bounds which files the row scopes, never the map. It reads `git log` and `index.json` alone, **never the action log**, so every run of the plan maps the same commits the
+same way. Each commit `git log --first-parent --no-merges <base>..HEAD` lists is, in this order:
 
-- **excluded**, not mapped, in two cases. One is the orchestrator's own `docs:` commits that touch the plan folder and nothing else: the
-  approval, the claim, each `docs: plan state` wave commit. The other is the Reconcile commit, whose hash `stages.reconcile.detail` holds;
+- **excluded**, not mapped, in two cases. One is the orchestrator's own `docs:` commits that touch the plan folder, accepted records
+  (`docs/memory/gaps/*-accepted.md`) and nothing else: the approval, the claim, each `docs: plan state` wave commit. The other is the Reconcile
+  commit, whose hash `stages.reconcile.detail` holds;
 - else **placed** on the unit whose `commit` in `index.json` is its hash;
-- else placed on the **one** unit whose `owns` in `index.json` covers every file the commit touched outside the plan folder. The staging
+- else placed on the **one** unit whose `owns` in `index.json` covers every file the commit touched outside the plan folder and the accepted records. The staging
   discipline keeps every commit the orchestrator makes on a unit's behalf to that unit's Owns, a widened Owns once its `set` has run. Such a
   commit is its own, a code fix, an `edit` unit's fix, or an orchestrator-applied edit. The shared-file rule gives each file one owner. So a fix commit that a later
   `commit` value no longer names is still placed. A late re-run's map is as full as the main loop's.
@@ -90,7 +91,7 @@ to the unit that last touched it on that list, else to the unit whose `owns` cov
 **The one rule for a finding on a file whose unit the row does not cover**. The planners write every row to cover every earlier unit no earlier
 row covers, so this fires only on a folder written before that rule. Never drop or defer any finding, security, `[breaking-api]` and review alike.
 It routes to that unit all the same. The round's `row` event carries the coverage widened to it in its `detail`, "n findings
-routed to uncovered units". A review finding routed so counts under the row's round cap like any other.
+routed to uncovered units". A finding routed so counts in the row's loop like any other.
 
 Each round of the main loop sets the row's `range.from`, `range.to` and `rounds`. Every round records **its own `from..to`**. Round 1 reviews the
 row's range as above, and each later round reviews only the fix commits of the round before it, per step 4. Each logs the round's `review.round` event
@@ -138,7 +139,7 @@ A kept out-of-range finding maps through the one branch-wide map, in this order:
 1. to the unit whose commit last touched that file on the branch, covered or not;
 2. when no branch commit touched it, to the unit whose in-range change the engine or reviewer names as the cause;
 3. when none is named, to the unit that last touched the in-range file the finding cites;
-4. when still nothing, it is recorded `contested` with `(unmapped)` in Detail. It is never silently dropped.
+4. when still nothing, it follows *A finding that maps to no unit* in step 4. It is never silently dropped.
 
 The token `(unmapped)` is the exact sentinel with which the reviewers label a file the branch-wide map cannot place.
 
@@ -157,7 +158,9 @@ security-only row dispatches `execute-security-reviewer` alone, per the rule at 
 - the file list's unit map, which lets a reviewer label each finding with the unit whose commit last touched its file;
 - when a unit the row covers is `code`: the resolved stack with its `conventions:` prose, and the registry. Setup step 3 fetched the prose only then. The registry,
   `docs/blueprint/registry.yaml`, gives the security reviewer its capabilities and threat notes. A row covering `edit` units alone passes none of these, and the
-  reviewers review against the unit files and rulings alone.
+  reviewers review against the unit files and rulings alone;
+- the paths of the accepted records that *The accepted records* in [waves.md](waves.md) finds;
+- after the first round, the open findings of the round before. Each reviewer gets those of its own stage, beside the fix delta, and answers `RESOLVED` or `OPEN` for each.
 
 Each dispatch prompt ends with a section headed `## Engine`, holding either that engine's output verbatim or the single line `ENGINE: unavailable — <reason>`.
 
@@ -181,22 +184,30 @@ For each unit remaining, re-dispatch it **by its `kind`**, one dispatch per unit
 - An `edit` unit, per [edit-unit.md](edit-unit.md)'s loop-back: the same prompt plus the finding lines labelled with its id, and no stack. A change plan may place a row over
   `edit` units.
 
+The loop is *The review loop* and *A stalled loop* of `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`, and every re-dispatch here is a new agent. A normal fix prompt can hold
+earlier reports. The prompt of a **fresh attempt** holds the unit file, its `owns`, for a `code` unit its stack, and the open finding lines, and nothing of an earlier attempt. The
+`description` of its agent starts with `U<n>-a<k>`, as in [edit-unit.md](edit-unit.md).
+
 Then run the next round, **engines first**: steps 1 to 3 over the **fix delta alone**. The round's `from` is the previous round's `to`, and its `to` the new `HEAD`, set in the row's
 `range` as step 1 states. Its file list and the reviewers' unit files are the files the fix commits touched and the units fixed. A later round proves the fixes and what they broke;
-round 1 already reviewed the rest. Merging the two reviewers' findings into one fix pass keeps the two stages from rewriting each other's lines.
+round 1 already reviewed the rest. When the fixes changed no file, run no engine and no reviewer: the round is stalled. Merging the two reviewers' findings into one fix pass keeps
+the two stages from rewriting each other's lines.
 
-Gating is per-stage and unchanged:
+When the loop ends, what a small gap does and when the user is asked are in `gap-severity.md`. For a row:
 
-- Every security finding and every `[breaking-api]` finding **must** be fixed (cap-exempt).
-- Other review findings loop under `pipeline.review_round_cap`. Residuals after the cap go to the **closing pass** in `execute-stages.md`. What it leaves open is
-  `contested`, and each is asked when the loop ends, the reviewer's recommendation first, per [questions.md](questions.md).
-- A security or `[breaking-api]` finding that trips the convergence guard is the H7 question, per [questions.md](questions.md).
+- Every security finding and every `[breaking-api]` finding **must** be fixed, whatever its category. Its question is H7, per [questions.md](questions.md).
+- Each small gap that is left becomes one open entry of `gaps`, its `unit` the unit it maps to.
+- Each gap that still blocks after the third fresh attempt is asked, per [questions.md](questions.md).
 
-A round counts once, even though it ran two reviewers and may have re-dispatched several units.
+A round counts once, even though it ran two reviewers and may have re-dispatched several units. The test for a stalled round ignores a kept out-of-range finding that a previous row
+or this row's earlier loop left in `gaps`. It is that loop's gap, not this loop's.
 
-Before each new round, apply the **convergence guard** in `execute-stages.md`. The closing pass, the `contested` exit and the cap-exempt pause apply to the row exactly as they applied
-to a unit. The closing pass's check dispatches both reviewers with the open findings and the closing fix delta alone, and runs no engine. The guard ignores a kept out-of-range finding
-a previous row or this row's earlier loop marked `contested`. It is that loop's residual, not this loop's oscillation.
+**A finding that maps to no unit**, by the four steps of step 2 and the unit map:
+
+- **It blocks, or is security or `[breaking-api]`**: ask the user at once, with the question of *A gap that still blocks* in [questions.md](questions.md). Its owner is the row id. On an
+  answer to fix, the unit whose `owns` already covers the file gets it. When none does, add the file to the `owns` of the first unit, by id, that the review covers: one `plan.mjs set` of the
+  whole widened list, recorded as a `closed` gap that names the finding. From then on it is an ordinary fix of that unit, with its unit file, its commit and its attempts.
+- **It is small**: append one open entry with `unit` `""`.
 
 ## 5. questions
 
@@ -207,20 +218,21 @@ the row id when it names none. A reviewer is not resumed: the answer goes into t
 
 Set the row's `status`:
 
-- `green` when the last round is clean. Also `green` when the loop ended at the cap or the convergence guard, its closing pass settled what stayed open, and each
-  `contested` finding was answered, per [questions.md](questions.md). Then the row is done, the next row's range starts after it, and a resume skips it.
+- `green` when the loop ended by the rule of step 4, and each question of it has its answer, per [questions.md](questions.md). An open small gap does not hold it back.
+  Then the row is done, the next row's range starts after it, and a resume skips it.
 - `failed` or `unresolved` per the rules.
 
 Its `commit` stays `""`: the row has no commit of its own, and the folder's edits ride the commit that closes the wave.
 
 Write the **action log events as each node returns**, not batched here:
 
-- one `review.round` event per round, its `review` count absent on a security-only row;
+- one `review.round` event per round, its `review` count absent on a security-only row, with the count of each category and, on a fresh attempt, its number, per
+  [the action log](action-log.md);
 - one `row` event for the row each time its fields are set, its `detail` the model and the outcome;
 - one `row` event per coder re-dispatched with its fix commit, which also sets that unit's `commit`.
 
 Set the row's `range` and `rounds` before the next dispatch. So the round count is **per loop**. The main loop's highest round is what `rounds` holds. Each late re-run's own highest is
-reported beside it as `re-run n: m rounds`, from its `review.round` events. Never use the event count, since one round writes several. The convergence guard compares rounds within one loop
+reported beside it as `re-run n: m rounds`, from its `review.round` events. Never use the event count, since one round writes several. The test for a stalled round compares rounds within one loop
 only. A skip carries its `why`.
 
 ## Late loop-backs re-run the last row
@@ -247,7 +259,7 @@ in step 1. Then engines first, both reviewers — the security half alone on a s
   main loop or of an earlier late loop.
 - Its rounds restart at 1.
 - Its `row` events say `re-run n` in their `detail`.
-- The convergence guard's baseline is the re-run's own round 1, and `pipeline.review_round_cap` applies to it afresh.
+- The baseline of the test for a stalled round is the re-run's own round 1, and its count of fresh attempts starts at zero.
 - It logs one `review.round` event per round like any loop, each with its own `from..to`.
 
 **The fields**. It reads the row's `range` and the covered units' `commit` from `index.json`, and sets neither the row's `range` nor its `rounds`. The next row's `from` is the row's `range.to`, the
@@ -261,9 +273,9 @@ the re-run was done, it runs again. A late re-run already done **repeats**, neve
 
 **The contract review**. After the re-run, one contract review runs over the re-run's fix commits with the fixed units' files, per [edit-unit.md](edit-unit.md)'s reviewer section. Start its `description` with `R<wave>-late`
 when the trigger was the wave review or the update after that wave, and with `R-late` when it was the acceptance or UX pass or a fix-first
-loop-back and no wave is current. It is **one round, outside any cap**. Its findings loop back to the fixed units **once**. The same row
-re-run reviews that fix, then the same contract review does. Record a second loop-back from it `contested`, and proceed — never a third
-re-run. Then run the wave gate lines once more.
+loop-back and no wave is current. It follows the same loop as the wave review. Its findings loop back to the fixed units, the same row
+re-run reviews each fix, then the same contract review does. The contract review and the re-runs of the row that it causes have **one count** of fresh
+attempts between them. When the loop ends, run the wave gate lines once more.
 
 `code-unit.md`, `edit-unit.md`, `waves.md` and `acceptance-and-ux.md` cite this rule rather than restate it.
 

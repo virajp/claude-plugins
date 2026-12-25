@@ -69,6 +69,14 @@ staging-capable test).
    exposes no metrics, report `COUNTERS: n/a — metrics not exposed` instead —
    never a failure.
 
+**Return the real result, every round.** You give no category, and you are told of
+no gap that the user accepted: when you find a record under `docs/memory/gaps/`
+whose name ends in `-accepted`, it changes nothing in your result. The command that
+dispatched you gives the category and reads an accepted criterion as passed
+(`${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`). In a later round, classify each
+criterion again from a new run: a `PASS` resolves an earlier `FAIL` or
+`NOT-COVERED`.
+
 **Blueprint/plan gaps are not findings.** A criterion that is untestable as
 written (not observable, ambiguous, contradicted by another flow) is a **gap**
 in the blueprint, not a code finding — report it as a question in your block,

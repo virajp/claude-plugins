@@ -57,7 +57,7 @@ has.
    repeats. The unit's `commit` is set when the orchestrator commits it, per the staging discipline.
 
    Follow each of those `set` calls of a unit's `status`, `rounds` or `commit` with one `log.mjs event row`. Follow each
-   `append` to `gaps` in this file, here, in the loop and in the closing pass, with one `log.mjs event gap`. Its
+   `append` to `gaps` in this file, here and in the loop, with one `log.mjs event gap`. Its
    `source` is `unit` or `wave-review`, per [the plan files](plan-files.md).
 
 ## The reviewer
@@ -77,15 +77,21 @@ read-only: instruct it to edit nothing. Its prompt carries:
   The `edit` units are not committed yet, so the list also holds every file of `git status --porcelain --untracked-files=all`.
   The reviewer reads those edits with `git diff HEAD`, and reads an untracked file whole, because that diff does not show it.
   An update between waves does not move that start, so each file that conflicted is in the review of the next wave;
-- the `decisions` and `shared_files` lists of `index.json`.
+- the `decisions` and `shared_files` lists of `index.json`;
+- the paths of the accepted records that *The accepted records* in [waves.md](waves.md) finds, and the rules of *Accepted before* in
+  `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`;
+- the table of *The categories* in that file, which gives each finding its category;
+- after the first round, the open findings of the round before, beside the fix delta. The reviewer answers `RESOLVED` or `OPEN` for each
+  first, then reports what the fix delta adds.
 
 The prompt also says that findings on a `code` unit's code quality or security belong to the `review` row that covers the code
 units. The review and security stages run there, never here, and such findings are not raised. The wave review is scoped to the
 contract: rulings honoured, Owns respected, cross-unit drift, docs falsified. It returns exactly:
 
 ```text
+EARLIER: none | RESOLVED <finding, as given> | OPEN <finding, as given>     (after the first round, one line per open finding handed over)
 FINDINGS: <n>
-<path>:<line> [<unit>] <rule> — <one line>     (one per finding)
+<path>:<line> [<unit>] [<category>] <rule> — <one line>     (one per finding; the category is critical, high, medium or small)
 CONTRACT: clean | <unit> touched <path> outside Owns
 RULINGS: clean | <unit> departed from decision #<n>: <how>
 QUESTION Q<n>: <a plan hole it found, readable alone>     (three lines per question, or QUESTION: none)
@@ -94,11 +100,11 @@ WHY Q<n>: <path:line or plan section> — <why the plan does not decide it>
 ```
 
 A plan hole the reviewer finds is a question, per *The QUESTION block* in [questions.md](questions.md). Its owner is
-the unit it names, or `W<n>` when it names none.
+the unit it names, or `W<n>` when it names none. A `CONTRACT:` or `RULINGS:` line that is not clean is a `high` gap.
 
 The rules it reviews against, in order:
 
-1. **Scope** — every changed path is in exactly one unit's `owns` list.
+1. **Scope** — every changed path is in exactly one unit's `owns` list, save the plan folder and the record of an accepted gap.
 2. **Rulings** — each unit's edit matches its quoted ruling, not a paraphrase of it.
 3. **Completeness** — every numbered edit in the unit file landed, and nothing the unit file did not name was added.
 4. **Tree traps** — five checks:
@@ -114,10 +120,15 @@ dropped branch would be.
 
 ## The loop
 
-- Fix a `CONTRACT:` or `RULINGS:` line that is not clean first and always: loop it back to the named unit with the line
-  appended. These are never left as residue.
-- Other findings loop to the owning unit with the finding lines appended, then the reviewer runs again. **At most two rounds**. A
-  round counts once even when several units were re-dispatched.
+The loop is *The review loop* and *A stalled loop* of `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`: when it ends, what a small gap does,
+when a round is stalled, and when the user is asked. This section says only what it means for a wave.
+
+- Fix a `CONTRACT:` or `RULINGS:` line that is not clean first: loop it back to the named unit with the line appended.
+- Other findings loop to the owning unit with the finding lines appended, then the reviewer runs again. A round counts once even when
+  several units were re-dispatched.
+- **A fresh attempt** is a new agent of the unit's kind, its `description` starting with `U<n>-a<k>`. Its prompt is the prompt of the
+  first dispatch, the open finding lines, a note that the current files are the start, and nothing of an earlier attempt. `k` counts
+  the unit's fresh agents and never goes back in a run.
 - **The unit's Kind decides what a loop-back runs.**
   - Re-dispatch an `edit` unit with the same prompt plus the finding lines, and re-commit it on the staging discipline.
   - A `code` unit re-enters its own pipeline in [code-unit.md](code-unit.md) from step 2: the coder dispatched with the finding lines
@@ -125,24 +136,19 @@ dropped branch would be.
     round of this loop. A `review` row still ahead **that covers the unit** reviews the fix. Otherwise the last row covering it is
     re-run over the fix delta, per *Late loop-backs re-run the last row* in [review-unit.md](review-unit.md).
 - A **rule-5 finding in a file no unit owns** does not loop. It becomes a `DOCS FALSIFIED:` line handed to the docs unit. The
-  orchestrator widens the docs unit's `owns` to that passage: one `plan.mjs set` of
-  `units.<docs-unit-id>.owns '<the whole widened list>' --json`, a JSON list. It records this as a closed gap, one `plan.mjs append` to
-  `gaps` with `"state": "closed"`, naming the finding that caused it. The final report lists it. The plan's Goal authorises the widening:
-  a passage the plan's own stated outcome falsifies is in scope even when no unit file named it. Only rule 5: a finding under rules 1–4 in
-  a nobody-owned path is still `CONTRACT:` or `RULINGS:` residue, handled by the bullets above.
-- **Convergence guard**. Before a second round, compare its findings with the first, matching on `path:line` and rule. The loop is not
-  converging when the count did not strictly decrease or a resolved finding resurfaced. Stop there. The cap and the guard are vwf's
-  review-loop doctrine, stated once in `${CLAUDE_PLUGIN_ROOT}/assets/execute-stages.md`. The *Pipeline knobs* bullet holds the round cap, and the
-  *Convergence guard* bullet holds the comparison. This loop fixes the cap at two rounds because it reviews the contract: scope, rulings,
-  completeness, docs. It does not review the code. The covering `review` row loops on code quality and security under the configured cap.
-- Findings still open when the loop ends go through the **closing pass** in `execute-stages.md` first. The owning units fix exactly those
-  findings. A fresh wave reviewer gets the open findings and the closing fix delta alone. It answers `RESOLVED` or `OPEN` for each, and reports
-  only a regression the fix caused. What stays open is `contested`: ask the user about each finding, with the rounds tried and the
-  reviewer's recommendation first, per [questions.md](questions.md). An answer to fix runs one targeted fix and a narrow check, never a
-  new round. An answer to accept records the decision. The wave proceeds to its gate once no question of the wave is open.
+  orchestrator widens the docs unit's `owns` to that passage: one `plan.mjs set` of `units.<docs-unit-id>.owns '<the whole widened
+  list>' --json`, a JSON list. It records this as a closed gap, one `plan.mjs append` to `gaps` with `"state": "closed"` and its
+  `severity`, naming the finding that caused it. The final report lists it. The plan's Goal authorises the widening: a passage the
+  plan's own stated outcome falsifies is in scope even when no unit file named it. Only rule 5: a finding under rules 1–4 in a
+  nobody-owned path follows *A finding that maps to no unit* in [review-unit.md](review-unit.md), its question owned by `W<n>`. The
+  rule-5 finding is no blocking gap of this loop, and nobody is asked about it.
+- **The question**. Ask about each gap that still blocks after the third fresh attempt per [questions.md](questions.md). The wave
+  proceeds to its gate once no question of the wave is open.
+- This loop reviews the contract: scope, rulings, completeness, docs. It does not review the code. The covering `review` row loops on
+  code quality and security.
 
 The wave reviewer is no unit of `index.json`, so its rounds have no field there. Each round is the reviewer's subagent lines in the action log,
-and what it leaves open is asked, per [questions.md](questions.md), its answers in `decisions`.
+and what it leaves open is an entry of `gaps` or a question, per [questions.md](questions.md), its answers in `decisions`.
 
 ## A `teams` wave
 
@@ -175,9 +181,13 @@ and sends no finding to a unit.
 
 ### The loop
 
-The orchestrator relays. It records the round, then sends the finding lines to the live unit with one `SendMessage` to `U<n>`, instead of a new dispatch. The
-unit keeps what it knows, and returns the whole block again. The next round is one `SendMessage` to `R<wave>`. **Each relay is a round**, under the same two-round cap and
-convergence guard. The closing pass's reviewer is fresh, `name: "R<wave>-2"`.
+The orchestrator relays. It records the round, then sends the finding lines of a normal fix with one `SendMessage` to the live agent that made
+the last fix of the unit, `U<n>` at first, instead of a new dispatch. The agent keeps what it knows, and returns the whole block again. The next
+round is one `SendMessage` to `R<wave>`. **Each relay is a round**, under the same loop.
+
+A **fresh attempt**, and the fix after an answer of the user, is never a relay. It is always a new `Agent` call with `name: "U<n>-a<k>"`, `k` as
+above, its `description` starting with the same id. From then on that agent is the live agent of the unit, and nothing more is sent to the
+earlier one.
 
 If a `SendMessage` fails, or a resume left no such teammate, dispatch the unit as a loop-back above, with `name: "U<n>-2"` and the finding lines.
 

@@ -21,7 +21,8 @@ Per `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`, before the first unit:
 1. List the file names of `docs/memory/decisions/`, `docs/memory/problems/` and
    `docs/memory/gaps/`.
 2. Read the files whose slug or title matches this plan, newest first, at most ten per folder.
-   A match is on its slice, its name, or the projects it changes.
+   A match is on its slice, its name, or the projects it changes. Skip a gaps file whose
+   name ends in `-accepted`; the reviews read those, per [waves.md](waves.md).
 3. Read no file in full that does not match.
 
 The plan rationale is the folder itself. Per-unit recall continues inside the `code`

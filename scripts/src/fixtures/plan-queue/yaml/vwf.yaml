@@ -48,7 +48,6 @@ enforcement:
 
 pipeline:
   coverage_target: 100
-  review_round_cap: 4
   models: {}
 
 after_landing: []

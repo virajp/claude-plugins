@@ -9,7 +9,7 @@ and pause table in `SKILL.md`. Do not guess past one.
    `git merge --abort` there, per [update.md](update.md). The next update finds the
    conflict again. Then make sure that the worktree is committed, except the dead
    unit's edits that H4 leaves uncommitted.
-2. Append the folder's `gaps`.
+2. Append the folder's `gaps`, each entry with its `severity`.
 3. State precisely what is needed.
 4. Log the stop and end the action log, per [the action log](action-log.md).
 5. **Emit the exact resume command**, and stop.
@@ -26,17 +26,17 @@ reads the folder's `index.json` and `git log`, per the Resume check in
 ## Detail of the conditions
 
 **Subagent death (H4)**. Wait for the other reports, run the gates, and commit each
-green unit. Leave the dead unit's edits uncommitted, and name them in the `gaps` entry
-and the pause report. Record the unit as **blocked**: its `status` set `failed`, its
-`why` in its `row` event's `detail` and in that `gaps` entry. Invoke
+green unit. Leave the dead unit's edits uncommitted, and name them in the `gaps` entry,
+an open `medium` one, and the pause report. Record the unit as **blocked**: its `status`
+set `failed`, its `why` in its `row` event's `detail` and in that `gaps` entry. Invoke
 `plan-management status <folder> RUNNING 'RUNNING — paused at unit <n>: agent died'`.
 Then pause, and never proceed on a dead stage.
 
 **Resource caps (H5)**. A repo may **tighten** the caps, never loosen them, through
 `.config/vwf.yaml` `pipeline.execute_caps`; the hook honors the lower value.
 
-**H7 and H8** are no longer pauses. Each is a question to the user, whose answer authorises
-one action, per [questions.md](questions.md).
+**H7 and H8** are no longer pauses. Each is a question to the user, per
+[questions.md](questions.md).
 
 ### The resource-cap signal
 
