@@ -54,6 +54,14 @@ message or a path follows the *Quote* rule in `## Passing values` of
   `.`, `_`, `/`, `:` and `-`. It then goes bare into the loop of *Waiting on a pull
   request*, which can itself be in single quotes. Any other URL is not watched:
   treat it as `null`.
+- **A session id, or a session `ref`,** has only letters, digits, `_` and `-`, and
+  does not start with `-`. Look at it as in step 1 of *A branch name*, before any
+  use.
+- **A session name** can come from a message. It holds no control character and no
+  backslash, and each `'` in it is written `'\''`, per that *Quote* rule.
+
+A `HELLO` message with a bad session id, `ref` or name is ignored, and named to the
+user.
 
 ## Declared preferences
 

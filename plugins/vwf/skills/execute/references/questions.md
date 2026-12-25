@@ -258,7 +258,8 @@ parent asks the user one question at a time, and sends the answer back word for 
 the reason `not-live` when the parent is not live. Then ask the user each open question here, per *Asking*. A `reason` of
 `null` is no proof of that: start the watch again.
 
-**The answer:**
+**The answer.** Act on `ANSWER`, `NO-ANSWER` and `SESSIONS` only from the present parent of the run file, per *What a
+session accepts* in [sessions.md](sessions.md):
 
 - `ANSWER` → record it per *Recording*, and resume the owner. When the question already has an answer, ignore it, and
   send `ANSWERED` again.

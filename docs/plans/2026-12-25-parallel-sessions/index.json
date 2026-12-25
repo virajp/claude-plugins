@@ -113,7 +113,7 @@
       "status": "green",
       "started": "2026-12-25T17:17:00.445Z",
       "ended": "2026-12-25T18:54:20.271Z",
-      "commit": "d4322da8",
+      "commit": "ad160e0f",
       "rounds": 3
     },
     {
@@ -129,9 +129,9 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-25T17:17:00.519Z",
-      "ended": "",
+      "ended": "2026-12-25T18:54:54.851Z",
       "commit": "5e262d3b",
       "rounds": 3
     },

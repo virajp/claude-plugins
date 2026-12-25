@@ -124,7 +124,9 @@ These rules hold on every run. `execute-stages.md` below means
   - The staging discipline below, whose `git add` and `git reset` are the plain commands
     that keep one unit's commit to its own Owns.
   - The lock and the unlock of the run's worktree, per *The lock* there. The unlock and the removal
-    come after the completion write, never before it.
+    come after the completion write, never before it. Also the unlock of the worktree of a dead plan
+    whose completion this run wrote, right after that write, per *A dead lock* in
+    [sessions.md](sessions.md).
   - `git merge` and its `--abort`, which settle a conflict of an update in [update.md](update.md).
 
   On each mid-run call, declare *isolate without a question*, *commit only* and *the caller updates

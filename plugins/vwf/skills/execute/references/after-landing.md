@@ -23,8 +23,10 @@ own list already ran, so it runs once. An absent key, or an absent file, adds no
 
 **With a live parent**, no step runs here, plan step or default step: a step that installs a changed plugin would
 change the files of a session that still runs. The body of the STATE `landed` message has the line
-`after-landing steps: left to the parent` and the plan's own steps below it. The parent runs each command one time,
-then the default steps, when each session of the run is `landed`, `failed` or `stopped`, per
+`after-landing steps: left to the parent` and the plan's own steps below it. The parent takes only that line from the
+message. It reads the steps from the folder's `after_landing` at the tip of the integration branch, and never runs a
+command that only the message has, per *The after-landing line* in [sessions.md](sessions.md). It runs each command one
+time, then the default steps, when each session of the run is `landed`, `failed` or `stopped`, per
 [all.md](../workflows/all.md). Report each step as *left to the parent*. It is neither a failure nor a step not run. A
 `live` of `null` is no proof that the parent ended: read it again.
 
