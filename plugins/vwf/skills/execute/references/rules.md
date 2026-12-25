@@ -21,10 +21,10 @@ These rules hold on every run. `execute-stages.md` below means
   finds a **cycle or genuine ambiguity**, fall back to the list's **written order** as
   is. If even that is not executable, it is an H8 **question** naming the order to settle,
   per [questions.md](questions.md). Never invent an order.
-- **One plan, one worktree**. Through `/vwf:git-workflow`, create a dedicated isolated
-  worktree for this plan, with the declared preference: **yes, isolate; do not prompt**.
-  Implement everything there, and **commit each unit autonomously** (no consent). Merge
-  and push happen **only at the landing**, per the plan's `consent`.
+- **One plan, one worktree**. Per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, create a
+  dedicated isolated worktree for this plan, with the declared preference *isolate without a
+  question*, and lock it. Implement everything there, and **commit each unit autonomously**
+  (no consent). The merge happens **only at the landing**, per the plan's `consent`.
 
 ## Review
 
@@ -116,21 +116,31 @@ These rules hold on every run. `execute-stages.md` below means
 
 ## Git, gates, commits
 
-- **All git through `/vwf:git-workflow`**. A read-only git command, such as `git log` or
-  `git diff`, needs no skill. A git command that writes goes through the skill, except these:
-  - The index row. Its claim and completion commits are the plain commands
-    `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/references/plan-index.md` spells out. They run
-    in the main checkout, around the `plan-management` verb that makes the edit.
+- **All git through `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`**, by *The two paths* there. A
+  read-only git command, such as `git log` or `git diff`, needs neither path. A git command that
+  writes goes through one of them, except these:
+  - The claim and completion writes of the index row. They use the `git:land:*` tasks, per *A write
+    to a core branch* there and
+    `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/references/plan-index.md`, around the
+    `plan-management` verb that makes the edit.
   - The staging discipline below, whose `git add` and `git reset` are the plain commands
     that keep one unit's commit to its own Owns.
-  - `git merge` and its `--abort`, which refresh a shared worktree in [setup.md](setup.md).
-  - `git worktree remove`, which removes a shared worktree in [all.md](../workflows/all.md).
+  - The lock and the unlock of the run's worktree, per *The lock* there.
+  - `git merge` and its `--abort`, which settle a conflict of an update in [update.md](update.md).
 
-  On each mid-run invocation, pass git-workflow two declared preferences, so it never
-  prompts. One is **isolate without asking** (its Step 1). The other is **commit only — do not
-  prompt, never merge/push** (its Step 4). Without these, its post-commit gate fires on every unit commit
-  and stalls the run. The final merge and push (through git-workflow) happen only at the
-  landing, per the plan's `consent`.
+  On each mid-run call, declare *isolate without a question*, *commit only* and *the caller updates
+  the work branch itself*. Without them, the question after a commit fires on every unit commit and
+  stalls the run.
+- **Each value in a command**. A branch name, a `ref`, a path or a message from a config value, the plan
+  folder or the output of a task follows *Values in a command* in `git-rules.md`: checked before its first
+  use, and in single quotes, never bare. This holds for every command of these files, for each call of a
+  vwf script, and for each command printed for the user. Free text in a `log.mjs` argument follows *The
+  calls* in [action-log.md](action-log.md), and in a `plan.mjs` value *Reads and writes* in
+  [plan-files.md](plan-files.md).
+- **The push of the run branch**. The landing model of the integration branch decides, per *Commit*
+  in `git-rules.md`. Under `pr`, the branch is pushed when it is made and after each commit; a push
+  that fails is a warning. Under `direct-merge` or `direct-commit`, it stays local until the landing.
+  The run never merges it before the landing.
 - **The three gate tiers, each line once.**
   - The **unit gate**, `gates.unit`, runs before every commit the orchestrator makes on a
     unit's behalf: a unit's own commit and each fix commit. It never runs while another unit
@@ -145,17 +155,17 @@ These rules hold on every run. `execute-stages.md` below means
     once more in its place.
 - **One commit per unit, staged to its Owns**. Commit every green unit, of either kind, on
   its own, in wave order. Its Owns is its `owns` list in `index.json`.
-  1. Stage exactly that unit's Owns: `git add -- <every owned path>`, which stages a deletion
-     as readily as an edit.
+  1. Stage exactly that unit's Owns: `git add -- '<owned path>' …`, with every owned path,
+     which stages a deletion as readily as an edit.
   2. Read `git diff --cached --stat`. For any path outside that unit's Owns, run
-     `git reset -q HEAD -- <path>` before committing. A path another unit staged is that
+     `git reset -q HEAD -- '<path>'` before committing. A path another unit staged is that
      unit's, and rides its own commit.
-  3. Commit with the unit file's commit line through `vwf:git-workflow` step 3.
+  3. Commit with the unit file's commit line, per *Commit* in `git-rules.md`.
   4. `set` the short hash into `units.<id>.commit`.
 
   Commits are free: they make a later failure roll back to the last green unit, not discard
   the run. An Owns the orchestrator widens at run time is one `set` of
-  `units.<id>.owns --json <the whole widened list>`, recorded as a `closed` gap naming the
+  `units.<id>.owns '<the whole widened list>' --json`, recorded as a `closed` gap naming the
   finding that caused it.
 
 ## Memory and the record

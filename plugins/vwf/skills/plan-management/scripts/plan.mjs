@@ -62,8 +62,8 @@
 // [{entry, kind, satisfied, reason}]}, exit 0 when runnable, else 1. `claim`
 // runs the claim procedure of references/plan-index.md in the base's main
 // checkout — the row RUNNING and the folder's run, landed on the work branch
-// through git-workflow's land (a worktree and branch, a commit, a merge, a push
-// when the repo has an origin remote, then clean-up), never a direct commit; a
+// through bootstrap's git:land tasks (a worktree and branch, a commit, a merge,
+// a push when the repo has an origin remote, then clean-up), never a direct commit; a
 // member folder's run is a second landing on the member's work branch —
 // and prints {claimed: true, commit[, warning]}, exit 0, or {claimed: false,
 // kind, reason[, warning]}, exit 1, kind lost, member-failed or failed — or kind

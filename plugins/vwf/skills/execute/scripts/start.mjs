@@ -41,7 +41,7 @@
 // pending: the work branch lands through a pull request (its landing is pr), so
 // the claim's merge task opened one (claim.kind pr, claim.url, claim.branch,
 // claim.repo). The log stays open: execute waits for the pull request, then
-// runs land.mjs finish and goes on as on ready when it merged, or ends the log
+// runs git:land:finish and goes on as on ready when it merged, or ends the log
 // when it closed. A claim whose merge task failed, its hook pass included, is
 // refused with the reason; one with claim.unpushed left its merge commit
 // unpushed, and the message gives the push command — never retried.
@@ -502,7 +502,7 @@ function resolveFolder(base, arg) {
   const folder = row?.folder ?? relative(base, isAbsolute(arg) ? arg : resolvePath(base, arg));
   const tip = tipOf(repoDir);
   const notCommitted =
-    `${id} is not on ${tip.branch}: run the planner again on it, or land it by hand with git-workflow's land.mjs, then re-launch`;
+    `${id} is not on ${tip.branch}: run the planner again on it, or land it by hand with the git:land tasks, then re-launch`;
   const tipDoc = tipJson(repoDir, `${folder}/index.json`);
   if (tipDoc === null) {
     throw new Refusal(notCommitted);

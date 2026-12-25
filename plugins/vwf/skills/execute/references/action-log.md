@@ -51,7 +51,15 @@ the worktree stay the record a resume reads for everything else.
 
 ## The calls
 
-Each item is one point in the run and the call made there. Fill the names in angle brackets from the run.
+Each item is one point in the run and the call made there. Fill the names in angle brackets from the run. A path, a
+branch name or a `ref` in a call follows *Values in a command* in
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`.
+
+**Free text in an argument**, such as a `--reason`, goes in single quotes, never in double quotes, with each `'` written as
+`'\''`, per `## Passing values` of `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`. It holds no backslash, no newline and
+no other control character: word it again without them. Where this file or [update.md](update.md) gives a fixed phrase, use
+that phrase alone. The printed report gives the full reason. The JSON on stdin (below) is not an argument, so it keeps its
+usual JSON escapes.
 
 - **Once the folder is read and not refused:** `start --folder <folder> --mode fresh`, `<folder>` the copy the run read.
   On a resume, the call is `start --folder <the worktree copy of the folder> --mode resume`. `start.mjs` makes this call
@@ -65,15 +73,28 @@ Each item is one point in the run and the call made there. Fill the names in ang
   and `--ended <ISO time>` on a `phase.end`, when it is written after the boundary it marks: a fresh run's `checks`
   markers, which `start.mjs` writes right after the log start, carry the real times of checks that ran before it.
 - **Each `lsp-check` row of a plan with no `code` unit:**
-  `event lsp-check --subject <server> --message "<line>" --remedy "<fix>"`, after the checks markers, one per row of
+  `event lsp-check --subject '<server>' --message '<line>' --remedy '<fix>'`, after the checks markers, one per row of
   `code:lsp:check`, a value that starts with `--` written with a leading space, so it never reads as a flag. `start.mjs`
   writes these on every start, fresh or resume, not you. The final report lists the ones after the last `run.start`
   ([final-report.md](final-report.md)). A plan with a `code` unit stops on such a row instead, and writes none.
-- **The execution mode, once decided, and again if the run falls back:** `event execution --mode <solo|teams> --reason "<why>"`,
+- **The execution mode, once decided, and again if the run falls back:** `event execution --mode <solo|teams> --reason '<why>'`,
   per [preflight.md](preflight.md). Drop `--reason` when the mode is what the plan recorded.
 - **Every gate line:** `run --tier <tier> --unit <id> --wave <n> -- <the gate line>`, the tier one of `unit`, `wave`,
   `plan`, `preflight`. Drop a key that does not apply.
 - **Every commit on a unit's behalf:** `run --event commit --unit <id> -- <the commit command>`.
+- **Each update between waves:** `run --event update --wave <n> -- mise x -- mise run git:worktree:update`, whose stdout passes
+  unchanged, per [update.md](update.md). Drop `--wave` at Setup. Then, for each repository whose `result` is not `current`,
+  `event update.result --path '<path>' --result <result> --before <sha> --after <sha> --reason '<phrase>'`, `--before` and
+  `--after` only when the entry has them. The `<phrase>` is fixed for each `result`, because the shell would expand the text
+  of the task. Never copy the entry's `reason` or `warning` into the call:
+
+  | `result`   | `<phrase>`                         |
+  | ---------- | ---------------------------------- |
+  | `moved`    | `the core branch was merged`       |
+  | `conflict` | `the merge had a conflict`         |
+  | `skipped`  | `the task skipped this repository` |
+  | `failed`   | `the update failed`                |
+
 - **Each `review` row round, as it returns:** `event review.round --row <id> --loop <loop id> --round <n>` plus
   `--from <sha> --to <sha> --files <n> --review <n> --security <n> --routed <n>`, the last the count of findings routed to
   an uncovered unit.
@@ -87,8 +108,9 @@ Each item is one point in the run and the call made there. Fill the names in ang
   (below), its `id` the one `next-question` printed, or the question's own id when a resume asks it again.
 - **Each answer, once it is recorded in the folder's `decisions`:** `event answer`, its JSON on stdin (below), its
   `decision` the `D<n>` of that entry.
-- **A stop** — a pause, a block, a refusal after `start`: `event stop --reason "<why>" --resume "/vwf:execute <folder>"`,
-  then `end --outcome paused` or `end --outcome blocked`. `start.mjs` closes a stop of its own the same way: a block on
+- **A stop** — a pause, a block, a refusal after `start`: `event stop --reason '<why>' --resume '/vwf:execute <folder>'`,
+  then `end --outcome paused` or `end --outcome blocked`. A stop that an update caused takes the fixed `<why>` of *A stop
+  that an update caused* in [update.md](update.md). `start.mjs` closes a stop of its own the same way: a block on
   the checks with `end --outcome blocked`, a lost claim with `end --outcome claim-lost` (before a re-pick under `next`),
   and a claim that failed otherwise with `end --outcome claim-failed`.
 - **The landing, after the last after-landing step:** `end --outcome complete`, or `end --outcome ready` when
@@ -104,7 +126,7 @@ duration, and exits with the command's own code. So wrapping a gate line changes
 the shell's redirection outside the wrapper:
 `log.mjs run --tier wave -- mise x -- mise run code:lint --all > /tmp/g.log 2>&1`.
 
-For the older events a `--key value` pair becomes a field; quote a value with spaces. Keep a `text` to the line as recorded,
+For the older events a `--key value` pair becomes a field, its value quoted as *The calls* says. Keep a `text` to the line as recorded,
 never a file's content.
 
 ### `row`, `gap`, `question` and `answer` on stdin

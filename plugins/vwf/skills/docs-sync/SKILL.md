@@ -66,8 +66,9 @@ adds. The agent returns the contradicted passages as findings; it never edits.
 
 - **Called by a run**: leave the edits in the caller's worktree — they land in
   the run's own commit flow, never a separate branch.
-- **Standalone**: commit via /vwf:git-workflow with a `docs:`
-  message.
+- **Standalone**: commit per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` with
+  a `docs:` message. In the main checkout, ask the user for a worktree first,
+  then declare the answer and the branch name.
 
 Either way, end with the report line the asset mandates: which docs were
 synced, or the explicit `docs: nothing contradicted`. Never a silent skip.

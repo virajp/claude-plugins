@@ -39,6 +39,7 @@ const SCRIPT = join(
   "scripts",
   "plan.mjs",
 );
+const LIB = join(dirname(SCRIPT), "lib", "land.mjs");
 const FOLDERS = join(import.meta.dirname, "fixtures", "plan-script");
 
 /** The time PLAN_NOW pins for every run of the script. */
@@ -53,93 +54,106 @@ let base: string;
 let other: string;
 let env: NodeJS.ProcessEnv;
 
-/** The main checkout: the parent of the git common dir, or its core.worktree (a submodule). */
-const MAIN = `common=$(git rev-parse --path-format=absolute --git-common-dir)
-tree=$(git config --file "$common/config" core.worktree)
-if [ -n "$tree" ]; then main=$(cd "$common" && cd "$tree" && pwd -P); else main=$(dirname "$common"); fi`;
-
-/** Each stub logs its arguments to stub-tasks.log in the git common dir. */
-const LOG = `echo "$0 $*" >> "$(git rev-parse --path-format=absolute --git-common-dir)/stub-tasks.log"`;
-
-/** git:merge:<b>: the hook pass (the .stub-hook-fail marker), then a merge and a push, or a pull request. */
-const MERGE = `#!/bin/sh
-${LOG}
-into=$(basename "$0")
-branch=$1
-if [ -f .stub-hook-fail ]; then echo "- A hook failed without changing anything, so it needs a fix by hand." >&2; exit 1; fi
-${MAIN}
-origin=
-if git remote get-url origin >/dev/null 2>&1; then origin=1; fi
-if [ "$STUB_LANDING" = pr ]; then
-  git push -q -u origin "$branch" || exit 1
-  if command -v gh >/dev/null 2>&1; then gh pr create --base "$into" --head "$branch" --fill || exit 1; fi
-  exit 0
-fi
-restore=$(git -C "$main" symbolic-ref --short -q HEAD)
-cd "$main" || exit 1
-git checkout -q "$into" || exit 1
-if [ -n "$origin" ] && ! git pull -q --no-rebase origin "$into"; then
-  if [ -n "$restore" ]; then git checkout -q "$restore"; fi
-  exit 1
-fi
-if ! git merge -q --no-ff --no-edit "$branch"; then echo "FAILED to merge $branch into $into; the tree is left mid-merge" >&2; exit 1; fi
-if [ -n "$origin" ] && ! git push -q origin "$into"; then echo "FAILED to push $into branch to origin!" >&2; exit 1; fi
-if [ -n "$restore" ] && [ "$restore" != "$into" ]; then git checkout -q "$restore" || exit 1; fi
-exit 0
-`;
-
-/** git:worktree:create: a new branch from --from; fails after the add on a .stub-create-fail marker. */
-const CREATE = `#!/bin/sh
-${LOG}
-${MAIN}
-name=$1; shift; from=
-while [ "$#" -gt 0 ]; do case "$1" in --from) from=$2; shift 2 ;; *) shift ;; esac; done
-dir=.worktrees
-if [ ! -e "$main/.worktrees" ] && [ -d "$main/worktrees" ]; then dir=worktrees; fi
-git worktree add --quiet -b "$name" "$main/$dir/$name" "$from" || exit 1
-if [ -f "$main/.stub-create-fail" ]; then echo "mise trust failed." >&2; exit 1; fi
-exit 0
-`;
-
-/** git:worktree:delete: remove the worktree, then the branch only when a core branch has it. */
-const DELETE = `#!/bin/sh
-${LOG}
-branch=$1
-wt=$(git worktree list --porcelain | awk -v b="branch refs/heads/$branch" '/^worktree /{p=substr($0,10)} $0==b{print p; exit}')
-if [ -z "$wt" ]; then echo "no worktree has the branch '$branch'." >&2; exit 1; fi
-git worktree remove "$wt" || { echo "git worktree remove failed." >&2; exit 1; }
-for core in develop main trunk; do
-  ref=
-  if git show-ref --verify --quiet "refs/heads/$core"; then ref="refs/heads/$core"
-  elif git show-ref --verify --quiet "refs/remotes/origin/$core"; then ref="refs/remotes/origin/$core"; fi
-  if [ -n "$ref" ] && git merge-base --is-ancestor "refs/heads/$branch" "$ref"; then git branch -D -q "$branch"; exit 0; fi
-done
-echo "no core branch has each commit of '$branch', so the branch stays." >&2
-echo "- delete it anyway: git branch -D $branch" >&2
-exit 1
-`;
+/** The git:land tasks a test repo has. */
+const VERBS = ["open", "close", "abandon"];
 
 /**
- * A `mise` that runs `run git:<x> -- <args>` as the stub file
- * .config/mise/tasks/git/<x> of the main checkout; every other call runs what
- * follows `--`, then the race script once, if any.
+ * bootstrap's git:land:<verb> of the contract, run in the repo: the JSON alone
+ * on stdout, and noise on stderr that reads like a landing. A file
+ * stub-<verb>.json of the git dir (see `canned`) with an exit is the whole
+ * answer, for the branch name it gives or each; one with a warning adds that to
+ * a real result. $RACE is a script that runs once at the start of $RACE_AT, or
+ * of close. $STUB_LANDING pr opens a pull request.
  */
+const LAND = `#!${process.execPath}
+const { spawnSync } = require("node:child_process");
+const { appendFileSync, existsSync, readFileSync, rmSync } = require("node:fs");
+const { basename, join } = require("node:path");
+const verb = basename(process.argv[1]);
+const [name, ...flags] = process.argv.slice(2);
+const flag = (f) => flags[flags.indexOf(f) + 1];
+const into = flag("--into");
+const repo = process.cwd();
+const wt = join(repo, ".worktrees", name);
+process.stderr.write('noise {"landed": true, "commit": "noise"}\\n');
+const git = (cwd, ...args) => {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  process.stderr.write(r.stderr);
+  return { ok: r.status === 0, out: r.stdout.trim() };
+};
+const stop = (text) => {
+  process.stderr.write(text + "\\n");
+  process.exit(2);
+};
+const must = (cwd, ...args) => {
+  const r = git(cwd, ...args);
+  return r.ok ? r.out : stop("git " + args.join(" ") + " failed");
+};
+appendFileSync(join(repo, ".git", "stub-tasks.log"), JSON.stringify([verb, name, ...flags]) + "\\n");
+if (process.env.RACE && existsSync(process.env.RACE) && (process.env.RACE_AT || "close") === verb) {
+  spawnSync("sh", [process.env.RACE]);
+  rmSync(process.env.RACE);
+}
+const file = join(repo, ".git", "stub-" + verb + ".json");
+const canned = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+if (canned.exit !== undefined && (canned.name === undefined || canned.name === name)) {
+  process.stderr.write(canned.err || "");
+  process.stdout.write(canned.out || "");
+  process.exit(canned.exit);
+}
+const print = (code, value) => {
+  const out = code === 0 && canned.warning ? { ...value, warning: canned.warning } : value;
+  process.stdout.write(JSON.stringify(out) + "\\n");
+  process.exit(code);
+};
+const remote = git(repo, "remote", "get-url", "origin").ok;
+const tip = remote ? "origin/" + into : into;
+if (remote) must(repo, "fetch", "-q", "origin");
+if (verb === "open") {
+  if (git(repo, "rev-parse", "-q", "--verify", "refs/heads/" + name).ok) stop("the branch " + name + " already exists");
+  must(repo, "worktree", "add", "-q", "--no-track", "-b", name, wt, tip);
+  must(repo, "worktree", "lock", "--reason", "git:land: " + name, wt);
+  print(0, { worktree: wt, branch: name, into, base: tip });
+}
+if (verb === "abandon") {
+  must(repo, "worktree", "remove", "--force", "--force", wt);
+  must(repo, "branch", "-D", name);
+  print(0, { abandoned: true, branch: name });
+}
+if (existsSync(join(wt, ".stub-hook-fail"))) {
+  print(1, { landed: false, kind: "failed", reason: "git:merge:" + into + " failed: A hook failed" });
+}
+must(wt, "add", "-A");
+must(wt, "commit", "-q", "-m", flag("--message"));
+if (process.env.STUB_LANDING === "pr") {
+  must(wt, "push", "-q", "origin", name);
+  must(repo, "worktree", "remove", "--force", "--force", wt);
+  print(1, { landed: false, kind: "pr", url: "https://example.com/pr/7", branch: name });
+}
+if (!git(wt, "rebase", "-q", tip).ok) {
+  const files = must(wt, "diff", "--name-only", "--diff-filter=U").split("\\n");
+  must(wt, "rebase", "--abort");
+  print(1, { landed: false, kind: "conflict", files, reason: "the rebase conflicts on " + files.join(", ") });
+}
+if (remote) must(repo, "pull", "-q", "--no-rebase", "origin", into);
+must(repo, "merge", "-q", "--no-ff", "--no-edit", name);
+if (remote) must(repo, "push", "-q", "origin", into);
+must(repo, "worktree", "remove", "--force", "--force", wt);
+must(repo, "branch", "-D", name);
+print(0, { landed: true, commit: must(repo, "rev-parse", "refs/heads/" + into) });
+`;
+
+/** A `mise` that runs `run git:land:<verb> -- <args>` as that stub file of its cwd. */
 const MISE = `#!/bin/sh
 if [ "$1" = run ]; then
   name=$2; shift 2
   if [ "$1" = -- ]; then shift; fi
-  ${MAIN}
-  stub="$main/.config/mise/tasks/$(echo "$name" | tr ':' '/')"
-  if [ ! -f "$stub" ]; then echo "mise ERROR no task $name found" >&2; exit 1; fi
-  exec sh "$stub" "$@"
+  stub=".config/mise/tasks/$(echo "$name" | tr ':' '/')"
+  if [ ! -x "$stub" ]; then echo "mise ERROR no task $name found" >&2; exit 1; fi
+  exec "$stub" "$@"
 fi
-if [ -n "$MISE_FAIL" ]; then echo "mise stub: failing on purpose" >&2; exit 1; fi
-while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done
-shift
-"$@"
-status=$?
-if [ -n "$RACE" ] && [ -f "$RACE" ]; then sh "$RACE" >/dev/null 2>&1; rm -f "$RACE"; fi
-exit $status
+echo "mise stub: unexpected call: $*" >&2
+exit 1
 `;
 
 /**
@@ -262,31 +276,30 @@ function facts(dir: string, value: Json = {}) {
   appendFileSync(join(dir, ".git", "info", "exclude"), "/.bootstrap-stub.json\n");
 }
 
-/** The stub git:* tasks in `dir`'s .config/mise/tasks/git/, and empty bootstrap facts, kept out of git status. */
+/** The stub git:land tasks in `dir`'s .config/mise/tasks/git/land/, and empty bootstrap facts, kept out of git status. */
 function stubTasks(dir: string) {
-  const tasks = join(dir, ".config", "mise", "tasks", "git");
-  const files: [string, string][] = [
-    ["merge/develop", MERGE],
-    ["merge/main", MERGE],
-    ["merge/trunk", MERGE],
-    ["worktree/create", CREATE],
-    ["worktree/delete", DELETE],
-  ];
-  for (const [path, text] of files) {
-    write(join(tasks, path), text);
+  for (const verb of VERBS) {
+    const file = join(dir, ".config", "mise", "tasks", "git", "land", verb);
+    write(file, LAND);
+    chmodSync(file, 0o755);
   }
   appendFileSync(join(dir, ".git", "info", "exclude"), "/.config/mise/tasks/git/\n");
   facts(dir);
 }
 
-/** A `gh` stub that opens a pull request and reports its URL. */
-function ghStub() {
-  const gh = join(root, "bin", "gh");
-  writeFileSync(
-    gh,
-    `#!/bin/sh\ncase "$1 $2" in "pr view") printf '{"url":"%s"}\\n' https://example.com/pr/7 ;; *) echo https://example.com/pr/7 ;; esac\n`,
-  );
-  chmodSync(gh, 0o755);
+/** The answer or the warning of `dir`'s git:land:<verb> stub. */
+function canned(
+  dir: string,
+  verb: string,
+  value: { exit?: number; out?: string; err?: string; name?: string; warning?: string },
+) {
+  writeFileSync(join(dir, ".git", `stub-${verb}.json`), JSON.stringify(value));
+}
+
+/** Each call of a git:land stub in `dir`: [verb, name, ...flags]. */
+function calls(dir: string): string[][] {
+  const file = join(dir, ".git", "stub-tasks.log");
+  return readExists(file) ? readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
 }
 
 function readExists(file: string) {
@@ -328,7 +341,7 @@ beforeEach(() => {
     PLAN_NOW: NOW,
   };
   delete env.RACE;
-  delete env.MISE_FAIL;
+  delete env.RACE_AT;
   delete env.STUB_LANDING;
   git(root, "init", "-q", "--bare", "-b", "develop", origin);
 });
@@ -611,29 +624,6 @@ describe("claim", () => {
     expect(git(origin, "show", "--name-only", "--format=", "develop^2")).not.toMatch(/notes|scratch/);
   });
 
-  it("claims from another branch and checks it out back", () => {
-    seed([row(ID)]);
-    git(base, "checkout", "-q", "-b", "feature");
-    const r = plan(base, ["claim", FOLDER]);
-    expect(r.status).toBe(0);
-    expect(git(base, "symbolic-ref", "--short", "HEAD")).toBe("feature");
-    expect(claimed().row.status).toBe("RUNNING");
-  });
-
-  it("rebases cleanly over another session's push and pushes again", () => {
-    seed([row(ID)]);
-    const race = join(root, "race.sh");
-    writeFileSync(
-      race,
-      `cd "${other}" && echo x > other.txt && git add other.txt && git commit -q -m other && git push -q origin develop\n`,
-    );
-    const r = plan(base, ["claim", FOLDER], { RACE: race });
-    expect(r.status).toBe(0);
-    expect(git(origin, "log", "-1", "--format=%s", "develop^2")).toBe(MESSAGE);
-    expect(git(origin, "log", "-1", "--format=%s", "develop^1")).toBe("other");
-    expect(claimed().row.status).toBe("RUNNING");
-  });
-
   it("loses a same-row conflict at the rebase: exit 1, nothing pushed, the main checkout untouched", () => {
     seed([row(ID)]);
     const race = join(root, "race.sh");
@@ -662,7 +652,6 @@ describe("claim", () => {
 
   it("waits on a pull request when develop lands through one, claiming nothing yet", () => {
     seed([row(ID)]);
-    ghStub();
     const r = plan(base, ["claim", FOLDER], { STUB_LANDING: "pr" });
     expect(r.status).toBe(1);
     expect(r.json).toMatchObject({
@@ -677,7 +666,7 @@ describe("claim", () => {
     expect(git(base, "status", "--porcelain")).toBe("");
   });
 
-  it("fails when the merge task's hook pass fails, claiming nothing", () => {
+  it("fails when git:land:close fails, claiming nothing", () => {
     seed([row(ID)], (s) => write(join(s, ".stub-hook-fail"), ""));
     const r = plan(base, ["claim", FOLDER]);
     expect(r.status).toBe(1);
@@ -688,32 +677,6 @@ describe("claim", () => {
     expect(git(base, "branch", "--list", "vwf-claim-*")).toBe("");
   });
 
-  it("fails on a conflict of the merge task, leaving the main checkout mid-merge", () => {
-    seed([row(ID)]);
-    const file = join(base, "docs", "plans", "index.json");
-    writeFileSync(file, readFileSync(file, "utf8").replace("\"status\": \"APPROVED\"", "\"status\": \"DRAFT\""));
-    git(base, "commit", "-q", "-am", "mine, unpushed");
-    const r = plan(base, ["claim", FOLDER]);
-    expect(r.status).toBe(1);
-    expect(r.json).toMatchObject({ claimed: false, kind: "failed" });
-    expect(r.json.reason).toMatch(/mid-merge.*docs\/plans\/index\.json/);
-    expect(git(base, "rev-parse", "-q", "--verify", "MERGE_HEAD")).not.toBe("");
-    expect(claimed().row.status).toBe("APPROVED");
-  });
-
-  it("stops on an unpushed merge commit with its push command", () => {
-    seed([row(ID)]);
-    const hook = join(origin, "hooks", "pre-receive");
-    writeFileSync(hook, "#!/bin/sh\nexit 1\n");
-    chmodSync(hook, 0o755);
-    const r = plan(base, ["claim", FOLDER]);
-    expect(r.status).toBe(1);
-    expect(r.json).toMatchObject({ claimed: false, kind: "failed", unpushed: true });
-    expect(r.json.reason).toMatch(/git push origin develop/);
-    expect(git(base, "log", "-1", "--format=%s", "develop^2")).toBe(MESSAGE);
-    expect(claimed().row.status).toBe("APPROVED");
-  });
-
   it("refuses a row already RUNNING at the tip as lost", () => {
     seed([row(ID, { status: "RUNNING", started: NOW })]);
     const r = plan(base, ["claim", FOLDER]);
@@ -721,15 +684,163 @@ describe("claim", () => {
     expect(r.json).toMatchObject({ claimed: false, kind: "lost" });
   });
 
-  it("undoes a failed commit and refuses", () => {
+  const LOST = { claimed: false, kind: "lost" };
+  const FAILED = { claimed: false, kind: "failed" };
+
+  /** The claim with `value` as the answer of git:land:close: exit 1, never claimed. */
+  function closing(value: Parameters<typeof canned>[2]) {
     seed([row(ID)]);
-    const r = plan(base, ["claim", FOLDER], { MISE_FAIL: "1" });
+    canned(base, "close", value);
+    const r = plan(base, ["claim", FOLDER]);
     expect(r.status).toBe(1);
-    expect(r.json).toMatchObject({ claimed: false, kind: "failed" });
-    expect(r.json.reason).toMatch(/the commit failed/);
-    expect(git(base, "status", "--porcelain")).toBe("");
+    expect(r.json.claimed).toBe(false);
+    expect(claimed().row.status).toBe("APPROVED");
+    return r.json;
+  }
+
+  it("runs open and close in the repo, each value one argument, the branch by its name", () => {
+    seed([row(ID)]);
+    expect(plan(base, ["claim", FOLDER]).status).toBe(0);
+    expect(calls(base)).toEqual([
+      ["open", "vwf-claim-example-change", "--into", "develop"],
+      ["close", "vwf-claim-example-change", "--into", "develop", "--message", MESSAGE],
+    ]);
+  });
+
+  it("is failed with the end of stderr on a close with exit 2 and no stdout", () => {
+    const err = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n");
+    const json = closing({ exit: 2, err });
+    expect(json).toMatchObject(FAILED);
+    expect(json.unpushed).toBeUndefined();
+    expect(json.reason).toMatch(/git:land:close gave no result \(exit 2\): line 11\n[\s\S]*line 30\n/);
+    expect(json.reason).not.toMatch(/line 10\n/);
+    expect(json.reason).toMatch(/read the tip of develop/);
+    expect(calls(base).filter(([verb]) => verb === "close")).toHaveLength(1);
+    expect(calls(base).at(-1)).toEqual(["abandon", "vwf-claim-example-change"]);
     expect(git(base, "branch", "--list", "vwf-claim-*")).toBe("");
-    expect(git(origin, "log", "-1", "--format=%s", "develop")).toBe("seed");
+  });
+
+  it.each([
+    ["no output", 0, ""],
+    ["text", 0, "landed"],
+    ["a list", 0, "[]"],
+    ["null", 0, "null"],
+    ["two objects", 0, "{\"landed\":true,\"commit\":\"a\"}\n{\"landed\":true,\"commit\":\"b\"}"],
+    ["no commit", 0, "{\"landed\":true}"],
+    ["landed false with exit 0", 0, "{\"landed\":false,\"kind\":\"failed\",\"reason\":\"x\"}"],
+    ["landed true with exit 1", 1, "{\"landed\":true,\"commit\":\"a\"}"],
+    ["landed true with exit 2", 2, "{\"landed\":true,\"commit\":\"a\"}"],
+    ["an unknown kind", 1, "{\"landed\":false,\"kind\":\"other\",\"reason\":\"x\"}"],
+    ["a conflict with no files", 1, "{\"landed\":false,\"kind\":\"conflict\",\"reason\":\"x\"}"],
+  ])("never reads a malformed close as claimed: %s", (_, exit, out) => {
+    const json = closing({ exit, out });
+    expect(json).toMatchObject(FAILED);
+    expect(json.reason).toMatch(/git:land:close gave no result/);
+  });
+
+  it.each([
+    ["exit 2", { exit: 2, err: "the worktree /x/y stays\n" }, /exit 2.*the worktree \/x\/y stays/s],
+    ["text", { exit: 0, out: "made it" }, /git:land:open gave no result/],
+    ["no worktree", { exit: 0, out: "{\"branch\":\"b\"}" }, /git:land:open gave no result/],
+  ])("fails on an open with %s, with no close", (_, value, reason) => {
+    seed([row(ID)]);
+    canned(base, "open", value);
+    const r = plan(base, ["claim", FOLDER]);
+    expect(r.status).toBe(1);
+    expect(r.json).toMatchObject(FAILED);
+    expect(r.json.reason).toMatch(reason);
+    expect(calls(base).map(([verb]) => verb)).toEqual(["open"]);
+  });
+
+  it.each(["open", "close"])("fails with the bootstrap migrate hint when git:land:%s is missing", (verb) => {
+    seed([row(ID)]);
+    rmSync(join(base, ".config", "mise", "tasks", "git", "land", verb));
+    const r = plan(base, ["claim", FOLDER]);
+    expect(r.status).toBe(1);
+    expect(r.json).toMatchObject({
+      ...FAILED,
+      reason: "the repo has no bootstrap git task for this step: run `bootstrap migrate`",
+    });
+  });
+
+  const conflict = (files: string[]) => ({
+    exit: 1,
+    out: JSON.stringify({ landed: false, kind: "conflict", files, reason: `conflicts on ${files.join(", ")}` }),
+  });
+
+  it("is lost on a conflict of the plan index", () => {
+    expect(closing(conflict(["notes.md", "docs/plans/index.json"]))).toMatchObject(LOST);
+  });
+
+  it("is lost on a conflict that names the plan index by its absolute path", () => {
+    const file = join(base, ".worktrees", "vwf-claim-example-change", "docs", "plans", "index.json");
+    expect(closing(conflict([file]))).toMatchObject(LOST);
+  });
+
+  it("is failed on a conflict of another file", () => {
+    const json = closing(conflict(["sub/docs/plans/index.json"]));
+    expect(json).toMatchObject({ ...FAILED, reason: "conflicts on sub/docs/plans/index.json" });
+  });
+
+  it("is pr with url null when the task gives none", () => {
+    const branch = "vwf-claim-example-change";
+    const json = closing({ exit: 1, out: JSON.stringify({ landed: false, kind: "pr", url: null, branch }) });
+    expect(json).toMatchObject({ claimed: false, kind: "pr", url: null, branch, repo: base });
+    expect(json.reason).toMatch(/waits on it/);
+    expect(calls(base).map(([verb]) => verb)).toEqual(["open", "close"]);
+  });
+
+  it("carries unpushed and the task's reason", () => {
+    const reason = "not pushed: run git push origin develop";
+    const json = closing({ exit: 1, out: JSON.stringify({ landed: false, kind: "failed", reason, unpushed: true }) });
+    expect(json).toMatchObject({ ...FAILED, reason, unpushed: true });
+  });
+
+  it("joins the warning of open with the one of close", () => {
+    seed([row(ID)]);
+    canned(base, "open", { warning: "the setup failed" });
+    canned(base, "close", { warning: "the worktree stays" });
+    const r = plan(base, ["claim", FOLDER]);
+    expect(r.status).toBe(0);
+    expect(r.json).toMatchObject({ claimed: true, warning: "the setup failed; the worktree stays" });
+  });
+
+  const REFUSED = { exit: 1, out: JSON.stringify({ abandoned: false, branch: "b", reason: "a process is in it" }) };
+
+  it("stays failed when the abandon is refused, with its reason as the warning", () => {
+    seed([row(ID)], (s) => write(join(s, ".stub-hook-fail"), ""));
+    canned(base, "abandon", REFUSED);
+    const r = plan(base, ["claim", FOLDER]);
+    expect(r.status).toBe(1);
+    expect(r.json).toMatchObject(FAILED);
+    expect(r.json.reason).toMatch(/A hook failed/);
+    expect(r.json.warning).toBe("git:land:abandon kept vwf-claim-example-change: a process is in it");
+  });
+
+  it("is lost when the row is taken before open cuts the worktree, also with a refused abandon", () => {
+    seed([row(ID)]);
+    canned(base, "abandon", REFUSED);
+    const race = join(root, "race.sh");
+    writeFileSync(
+      race,
+      `cd "${other}" && node "${SCRIPT}" set docs/plans/index.json plans.${ID}.status RUNNING && git commit -qam other && git push -q origin develop\n`,
+    );
+    const r = plan(base, ["claim", FOLDER], { RACE: race, RACE_AT: "open" });
+    expect(r.status).toBe(1);
+    expect(r.json).toMatchObject({ ...LOST, warning: expect.stringMatching(/a process is in it/) });
+    expect(calls(base).map(([verb]) => verb)).toEqual(["open", "abandon"]);
+  });
+
+  it("refuses a name or a branch that starts with -, with no task started", async () => {
+    seed([row(ID)]);
+    const land: Json = await import(LIB);
+    const bad = /does not start with "-"/;
+    expect(() => land.open({ repo: base, into: "develop", name: "-x" })).toThrow(bad);
+    expect(() => land.open({ repo: base, into: "--help", name: "x" })).toThrow(bad);
+    expect(() => land.close({ repo: base, into: "develop", name: "-x", message: "m" })).toThrow(bad);
+    expect(() => land.close({ repo: base, into: "-x", name: "x", message: "m" })).toThrow(bad);
+    expect(() => land.abandon({ repo: base, name: "-x" })).toThrow(land.LandError);
+    expect(calls(base)).toEqual([]);
   });
 });
 
@@ -909,12 +1020,23 @@ describe("the branch flags", () => {
     expect(baseRow().status).toBe("RUNNING");
   });
 
-  it("carries the warning of a failed setup on a claim that lands", () => {
-    local(base, "main", [row(ID)]);
-    write(join(base, ".config", "mise", "tasks", "git", "worktree", "setup"), "echo 'sec: a finding' >&2; exit 1\n");
-    const r = plan(base, ["claim", FOLDER, "--branch", "main"]);
-    expect(r.status).toBe(0);
-    expect(r.json.warning).toMatch(/git:worktree:setup failed in .*sec: a finding/);
+  it("puts the base row back when the member close gives no result", () => {
+    const member = memberPlan();
+    canned(member, "close", { exit: 0, out: "" });
+    const r = plan(base, ["claim", FOLDER, "--member-branch", "trunk"]);
+    expect(r.status).toBe(1);
+    expect(r.json).toMatchObject({ claimed: false, kind: "failed" });
+    expect(baseRow().status).toBe("APPROVED");
+  });
+
+  it("is pr with the member repo when the member lands through a pull request, the base row RUNNING", () => {
+    const member = memberPlan();
+    const branch = "vwf-claim-example-change";
+    canned(member, "close", { exit: 1, out: JSON.stringify({ landed: false, kind: "pr", url: null, branch }) });
+    const r = plan(base, ["claim", FOLDER, "--member-branch", "trunk"]);
+    expect(r.status).toBe(1);
+    expect(r.json).toMatchObject({ claimed: false, kind: "pr", url: null, branch, repo: member });
+    expect(baseRow().status).toBe("RUNNING");
   });
 
   it("resolves the base from a sibling member through its repo.home", () => {

@@ -10,8 +10,9 @@ holds.
 If the element's computed delta is **empty** — the code already conforms though
 the stamp reads `none`/`partial` — offer (user-confirmed, never silent) to set
 that doc's `implementation: complete` (a state-only frontmatter edit, committed
-via `/vwf:git-workflow`) and drop the element from the chain.
-This self-heals conservative stamps.
+per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`: ask the user for a worktree
+first, then declare the answer and the branch name) and drop the element from
+the chain. This self-heals conservative stamps.
 
 ## Released-contract check (only when the delta touches a released API)
 

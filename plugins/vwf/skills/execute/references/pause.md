@@ -5,12 +5,16 @@ and pause table in `SKILL.md`. Do not guess past one.
 
 ## On any pause
 
-1. Make sure that the worktree is committed, except the dead unit's edits that H4
-   leaves uncommitted.
+1. When a merge of an update is open in the worktree or in a submodule of it, run
+   `git merge --abort` there, per [update.md](update.md). The next update finds the
+   conflict again. Then make sure that the worktree is committed, except the dead
+   unit's edits that H4 leaves uncommitted.
 2. Append the folder's `gaps`.
 3. State precisely what is needed.
 4. Log the stop and end the action log, per [the action log](action-log.md).
 5. **Emit the exact resume command**, and stop.
+
+The lock of the worktree stays, so the cleanup cannot remove it.
 
 The resume command is always `/vwf:execute <folder>`, run by a person in a fresh
 session. This holds after a **resource-cap** pause too. There, `/vwf:handoff`
@@ -25,7 +29,7 @@ reads the folder's `index.json` and `git log`, per the Resume check in
 green unit. Leave the dead unit's edits uncommitted, and name them in the `gaps` entry
 and the pause report. Record the unit as **blocked**: its `status` set `failed`, its
 `why` in its `row` event's `detail` and in that `gaps` entry. Invoke
-`plan-management status <folder> RUNNING "RUNNING — paused at unit <n>: agent died"`.
+`plan-management status <folder> RUNNING 'RUNNING — paused at unit <n>: agent died'`.
 Then pause, and never proceed on a dead stage.
 
 **Resource caps (H5)**. A repo may **tighten** the caps, never loosen them, through
@@ -52,7 +56,7 @@ On the injected cap directive:
    [questions.md](questions.md). The resume asks it again under its own id.
 3. Commit what is green.
 4. Invoke
-   `plan-management status <folder> RUNNING "RUNNING — paused at unit <n> for context"`.
+   `plan-management status <folder> RUNNING 'RUNNING — paused at unit <n> for context'`.
    The index row stays `RUNNING` — a pause is the folder's detail, not the queue's.
 5. Run `/vwf:handoff prefer: the one thread is this plan's run`, which writes the
    reserved `next` handoff, a snapshot of the state.

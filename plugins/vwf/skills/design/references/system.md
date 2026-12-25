@@ -122,8 +122,9 @@ Skip what the artifact captures verbatim.
 1. Summarize what was built or changed, and wait for explicit approval.
 2. Pin `design.design_system_id` in `.config/vwf.yaml` to the artifact slug,
    confirmed and never silently.
-3. Hand all git actions to `/vwf:git-workflow`: the pointer doc and the pin
-   ride one commit, `docs: design system`.
+3. Do all git actions per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, as the
+   *Output* of `SKILL.md` says: the pointer doc and the pin ride one commit,
+   `docs: design system`.
 
 ## The text-only path
 
@@ -156,5 +157,6 @@ reads and writes no artifact, and pins nothing.
    not strictly decrease, pause and ask the user. On `NO GAPS`, set
    `status: reviewed`.
 5. **Land.** Cross-cutting conventions, architecture reconcile and persist as
-   in §5; then summarize, wait for explicit approval, and hand the commit to
-   `/vwf:git-workflow`: `docs: design system`.
+   in §5; then summarize, wait for explicit approval, and commit per
+   `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, as the *Output* of `SKILL.md`
+   says: `docs: design system`.

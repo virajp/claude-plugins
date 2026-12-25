@@ -101,8 +101,10 @@ Per-stage dispatch contract:
   `review` row id for its main loop, `<row-id>-late<n>` for its n-th late
   re-run — and **round number**, the **plan folder path** and the plan's
   **`covers` doc names** for the gap lines it returns, the row's **scope** —
-  the range `<from>..<to>`
-  and the file list it yields, never a unit — the unit files, each with its
+  the range `<from>..<to>` and the file list, never a unit: the files of the
+  run's own commits, of its merge resolutions, and each file that conflicted in
+  an update, however it was resolved, with the merge commit beside each file
+  that a merge put in the list — the unit files, each with its
   unit's `owns` from `index.json`, of every unit the row covers — its
   `depends_on`, followed transitively, the
   same set preflight counted — plus, when a unit the row covers is `code`,
@@ -205,7 +207,8 @@ blueprint-bound and never fires on a plan without one.
   re-dispatches that unit by its Kind — a `code` unit's coder with the
   finding lines labelled with its own unit id, the plan folder path and that
   id, so it fixes only those findings; an `edit` unit per its own loop-back,
-  the finding lines appended — re-commits via `/vwf:git-workflow`, then runs
+  the finding lines appended — re-commits per *The two paths* in
+  `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, then runs
   the row's next round over those fix commits alone — engines first, then both
   reviewers. Send **both** reviewers' findings
   in a single `code`

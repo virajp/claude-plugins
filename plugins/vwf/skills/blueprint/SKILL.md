@@ -544,12 +544,14 @@ both counts at the end of a sweep that condensed anything — how many docs came
 under budget, and how many are honestly over. An over-budget doc whose every
 line is contract is not a hole, and must never hold the stamp hostage.
 
-### 10. Commit (git-workflow)
+### 10. Commit
 
-After approval, hand **all** git actions to `/vwf:git-workflow` — it owns
-worktree isolation and the commit (the stamp change rides the same commit). Use
-a bare `docs:` message with the flow or entity named in the subject. Do not run
-raw git here.
+After approval, do **all** git actions per
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`. It owns worktree isolation and the
+commit (the stamp change rides the same commit). In the main checkout, ask the
+user for a worktree first, then declare the answer and the branch name
+(*Declared preferences*). Use a bare `docs:` message with the flow or entity
+named in the subject. Run no git command that those rules do not name.
 
 **Chain forward.** When the sweep ends with `coverage: complete`, offer to
 continue straight into `/vwf:plan` for the highest-priority slice (from the

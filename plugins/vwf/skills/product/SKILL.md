@@ -35,8 +35,11 @@ and `feedback` closing the loop; `/vwf:design` runs at any time after
 
 ## Step 1 — Setup
 
-Invoke `/vwf:git-workflow` to ensure an isolated local worktree before making
-any changes. Never push a worktree branch directly.
+Isolate the work per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`: in the main
+checkout, ask the user for a worktree, then declare the answer and the branch
+name (*Declared preferences*). Do this before making any changes. Nothing merges
+the branch before its landing, and it is pushed only under the `pr` landing
+(*Commit*).
 
 ## Step 2 — Detect Mode
 
@@ -139,8 +142,8 @@ problem, a goal added/retired, a re-ranked priority — delegate to
 what-this-is claims are reconciled with the updated product doc before
 committing. Relay its report: what was synced, or `docs: nothing contradicted`.
 
-Commit via `/vwf:git-workflow` with a bare `docs:` message whose subject names
-the product doc, e.g.:
+Commit per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` with a bare
+`docs:` message whose subject names the product doc, e.g.:
 
 ```text
 docs: create product doc — problem, goals, slice priority

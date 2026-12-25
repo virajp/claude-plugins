@@ -52,10 +52,10 @@ carry is not mechanical, however small it looks.
 
 ## What the status line records
 
-Write the block with `plan-management status <folder> BLOCKED "<detail>"` in the worktree, the detail being:
+Write the block with `plan-management status <folder> BLOCKED '<detail>'` in the worktree, the detail being:
 
 `BLOCKED at wave <n> — U<a> unresolved: Q<n> <text>; U<b> failed: <gate line>; U<c>, U<d> skipped (depend on U<a>)`
-plus the worktree path.
+plus the worktree path. The lock of the worktree stays, so the cleanup cannot remove it.
 
 Each unit's `status` and `commit` in `index.json` carry the facts per unit. The status line is the summary a
 reader sees first. The plan's row in the base repo's `docs/plans/index.json` is **not** updated on a block or a
@@ -72,6 +72,8 @@ A re-run against `BLOCKED` or `RUNNING`:
    `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/SKILL.md`. That verb proves the worktree absent, and never touches
    the run's branch. It resets the row and the folder's `status` to `APPROVED`. Then comes the fresh claim, a new
    `/vwf:execute <folder>`. Execute never invokes `unclaim` itself, and nothing takes a `RUNNING` row otherwise.
+   When a merge of an update is open there, or in a submodule of it, `git rev-parse -q --verify MERGE_HEAD` exits 0:
+   run `git merge --abort` in it before anything else. The next update finds the conflict again.
 2. The index row stays `RUNNING` through the resume, and is not touched. A row found reading `APPROVED` was
    unclaimed, and the Resolve step claims it again before continuing.
 3. **Ask what was not answered first**, per *No one to answer* in [questions.md](questions.md), each id once and
@@ -82,6 +84,7 @@ A re-run against `BLOCKED` or `RUNNING`:
    - every `open` gap whose `text` starts `QUESTION Q<n>: `;
    - every `question` event in the plan's action log with no `answer` event of the same id.
 
+   Leave a question of an update conflict with a `W<n>` owner to the first update, as that section says.
    Record each answer, and close its gap. A `STOPPED: ` gap stays `open` until a person rules on it in the unit file
    or the `decisions` list of `index.json`. If none is there, stop and name it.
 4. **The worktree is authoritative**. Read the units with the script above, `plan.mjs get <folder>/index.json units`.
@@ -93,6 +96,10 @@ A re-run against `BLOCKED` or `RUNNING`:
    - The exception is a `code` or `edit` unit it covers whose `commit` is **not an ancestor of** the row's
      `range.to`. That value is the `to` its main loop recorded. The test is that `git merge-base --is-ancestor <commit> <to>` fails. That is a
      **pending late re-run**, run before continuing, per *Late loop-backs re-run the last row* there.
+   - A second case owes the same re-run: a merge commit after the row's `range.to` in which a file of a covered unit
+     conflicted, however it was resolved, or got a resolution of its own, with no later row that covers the unit. Find
+     it with `git log --first-parent --merges --format=%H <to>..HEAD`, and its files with the two merge commands of
+     *scope* in [review-unit.md](review-unit.md), `git diff-tree --cc` and `git merge-tree --write-tree`. When it is not clear that the re-run was done, run it again.
    - `index.json` holds no late loop's `to`, and the action log is never read to decide a resume, save the open
      questions of step 3. So a late re-run already done runs once more — a repeat, never a skip.
    - The test is by ancestry, never by recency, so a resume after a row's main loop that already reviewed the commit
@@ -101,7 +108,8 @@ A re-run against `BLOCKED` or `RUNNING`:
 5. Reset `unresolved`, `failed` and `skipped` units to `pending`, one `plan.mjs set` of `units.U<n>.status` each. A reset
    stamps nothing. The unit's next `running` clears its `ended` and keeps its first `started`. A `failed` wave goes
    `running` again the same way when it re-runs, per [the plan files](plan-files.md).
-6. Re-run the preflight, then continue from the first wave with a pending unit. The preflight decides the execution mode again, and no teammate of an
+6. Re-run the preflight, run the update once per [update.md](update.md), then continue from the first wave with a
+   pending unit. With no such wave, run no update. The preflight decides the execution mode again, and no teammate of an
    earlier session survives: a `teams` wave starts its team anew, per [edit-unit.md](edit-unit.md).
    - `review` rows run in `units` order, each ranged from the previous row in `units` order that reached `green`.
    - A plan-level stage whose entry in `stages` reads `green` or `skipped` already ran, and is not run again.

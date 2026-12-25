@@ -36,7 +36,7 @@ through `plan.mjs`:
   moved unit or an old, new or dropped wave that is not `pending`, a wave
   left with no unit, or a `status.state` other than `DRAFT` or `APPROVED`,
   and writes no time. It changes no `waits`: when a unit moves above wave 1,
-  the planner first runs `plan.mjs set <file> units.<id>.waits "<reason>"`,
+  the planner first runs `plan.mjs set <file> units.<id>.waits '<reason>'`,
   then `rewave`.
 - `validate <file>` examines the file against its schema and prints
   `<file>: valid`, or one finding per line on stderr and exit 1.
@@ -434,7 +434,10 @@ The rules for each key — JSON has no comments, so they sit here:
     `/security-review` followed by the two reviewers — one loop per unit,
     under the review round cap — over the **branch delta since the previous
     `review` unit**, or since the branch base when it is the first, and each
-    later round over the fix commits of the round before it alone. The
+    later round over the fix commits of the round before it alone. The delta
+    is the run's own commits, its merge resolutions and each file that
+    conflicted in an update, however it was resolved; any other change of the
+    core branch that an update merged into the range is out of scope. The
     executor records the delta of each round in the unit's `range`
     (`from`, `to`). A review unit that covers `edit` units alone runs the
     security half only — `/security-review` and the security reviewer —
@@ -700,7 +703,9 @@ restates none of it.
 ## Scope
 
 <the units this review covers, and the branch delta it reviews — since the
-previous review unit, or since the branch base when it is the first. When the
+previous review unit, or since the branch base when it is the first: the run's
+own commits, its merge resolutions and each file that conflicted in an update,
+never another change of the core branch. When the
 review sits earlier than the last code unit, the reason, as its entry in
 `decisions` records it — e.g. a boundary later units build on.>
 ```

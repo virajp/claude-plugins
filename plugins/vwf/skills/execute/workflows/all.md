@@ -30,7 +30,8 @@ written by the runner as one entry of that folder's `overrides` list. A folder's
 
 1. **One shared worktree, always**. All the plans of the run commit to one worktree on branch
    `all-<date>-<HHMM>`, the time the loop starts. The first runner cuts it, per Setup; each later runner
-   reuses it. The loop's exit removes it, except on a `STOPPED` end.
+   reuses it. It stays locked for the whole run. The loop's exit unlocks and removes it, except on a
+   `STOPPED` end.
 2. **Land at the end**. A runner does not land its plan. It holds it: the plan is green and committed on
    the shared branch, and its row stays `RUNNING`. The loop lands every held plan in its **landing
    phase**, below. That phase runs once at the loop's normal end, and earlier only when a plan the loop
@@ -96,7 +97,7 @@ Each iteration, in order:
    *resource cap*. The hook pauses a running runner the same way it pauses execute today, and that runner returns `STOPPED`. A
    runner's own context is not measured, only the session's figures the hook reads. The 5-hour and 7-day figures are
    account-wide.
-2. **Pick**. Run `plan.mjs pick --branch <integration>`, with `--member-branch` as [claim.md](../references/claim.md) says (the loop's re-pick: it picks and claims nothing; the runner's `start.mjs` claims). Exit 1,
+2. **Pick**. Run `plan.mjs pick --branch '<integration>'`, with `--member-branch` as [claim.md](../references/claim.md) says, each name checked first per *Values in a command* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` (the loop's re-pick: it picks and claims nothing; the runner's `start.mjs` claims). Exit 1,
    `{nothing: [{folder, waits}]}`:
    - when a `waits` entry names a plan this run holds, run *The landing phase* now, then go back to step 1;
    - otherwise the loop ends, stop reason each `APPROVED` row and what it waits on, or that the index is
@@ -127,7 +128,9 @@ Each iteration, in order:
      and read its reply by this same step.
    - **No one to answer** (`AskUserQuestion` not available or failing, a headless loop): resume the runner with `SendMessage`, the
      message reading *no one can answer* and naming each `Q<n>`. The runner then does what *No one to answer* in
-     [questions.md](../references/questions.md) says and returns `STOPPED`; record that block as usual. If that resume fails, the row
+     [questions.md](../references/questions.md) says and returns `STOPPED`; record that block as usual. The exception is a question of
+     an update conflict with a `W<n>` owner: the runner aborts that merge, records the gap and goes on with its run, and its next block is
+     read by this same step. If that resume fails, the row
      reads `STOPPED`, its detail naming the open question ids, resume `/vwf:execute <folder>`; the folder's next resume asks them from
      the action log, per *No one to answer* in [questions.md](../references/questions.md).
 
@@ -139,7 +142,7 @@ Each iteration, in order:
 
 Nothing is skipped past: a plan that stops ends the run, and the next plan waits for the person. The loop never unclaims, never resumes a stopped plan
 itself, and never edits a folder or the plan index by hand. Its runners change the tree. The loop itself does only in the landing phase, through the
-after-landing steps, and at the exit, through the worktree removal below.
+after-landing steps, and at the exit, through the worktree removal and the cleanup below.
 
 ### The landing phase
 
@@ -167,14 +170,19 @@ It lands the held list, in the order the plans were held. An empty list lands no
 
 On any end other than `STOPPED` or a **No** at the landing phase, first run *The landing phase*, when the held list is not empty. Then:
 
-1. **The shared worktree**. Remove it with a plain `git worktree remove <path>` from the main checkout, asking nothing, when every
-   held plan landed. Otherwise name its path and branch.
+1. **The shared worktree**. When every held plan landed and no plan stopped, unlock it, then remove it from the main checkout with
+   `mise x -- mise run git:worktree:delete -- '<branch>'`, asking nothing. When the integration branch lands by `pr`,
+   unlock it and leave it: it stays for review corrections, and a later cleanup removes it. Otherwise it stays locked: name its
+   path, its branch and the command `git worktree unlock '<path>'`. A failed removal is a warning, not a stop.
 2. **A stop lands nothing**. On a `STOPPED` end, the held plans stay held, on the shared branch under the stopped plan's commits.
    The loop does nothing more by itself: the person decides what comes next. Print the recommended next steps, in this order:
    - resume the stopped plan in a fresh session with its `RESUME:` command. Say that its landing merges the shared branch, so it
      lands the held plans' commits too, a held plan that reads `consent.merge` `false` among them;
    - then, for each held plan, `/vwf:execute <folder>` in a fresh session. Its resume finds every unit green and completes its
      landing: the status, the archive, the row and the after-landing steps.
+3. **The cleanup**. At every exit, also after a stop or a **No**, run it per *Cleanup* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, asking
+   nothing. A locked worktree always stays. Print one line for each item it removed, and one for each item it kept or
+   failed on, with the reason.
 
 A step that exits non-zero stops the rest, as in [after-landing.md](../references/after-landing.md). The exit reports it, its exit code and output, and every
 step not run with its command. Then print one table — a row per runner dispatched, in order — then the stop reason and the one command that continues:
@@ -199,7 +207,7 @@ A runner is the orchestrator `SKILL.md` describes, for the one folder it was han
 after-landing steps. It covers every stop too, each the stop those files already define. What differs is only this:
 
 - **The folder is given**. The runner resolves the folder it was handed, as `/vwf:execute <folder>` would: one
-  `start.mjs <folder> --branch <integration>` call, the flags as [claim.md](../references/claim.md) says. Under a `shared worktree: <branch>` override it passes that worktree's repo-relative path
+  `start.mjs '<folder>' --branch '<integration>'` call, the flags and their check as [claim.md](../references/claim.md) says. Under a `shared worktree: <branch>` override it passes that worktree's repo-relative path
   as `--worktree`, so the claim's `run.worktree` names the shared worktree. It never runs `next` or `all`, and takes no second plan
   when its own lands or stops.
 - **Its plan runs `solo`**, whatever the folder's `execution` reads. A runner can start teammates, but it ends its turn before their reports arrive. The reason in the `execution` event is
@@ -221,11 +229,11 @@ after-landing steps. It covers every stop too, each the stop those files already
     dispatches a fresh agent for it, with its prompt, the questions, the answers and the note that its earlier edits are in the worktree;
     a fresh dispatch returns its result in the same turn;
   - on a resume reading *no one can answer*, does *No one to answer* of [questions.md](../references/questions.md) itself and returns
-    `STOPPED`.
+    `STOPPED`. An update conflict with a `W<n>` owner is the exception there: the runner aborts that merge, records the gap and goes on.
 
   A runner never resumes one of its agents with `SendMessage`: that agent's reply goes to the top session, which the runner cannot read.
   When the runner invokes a skill that could prompt, it passes the answer in the invocation:
-  - the declared preferences those files name for `/vwf:git-workflow` and `plan-management archive`;
+  - the declared preferences those files name for the `git-workflow` skill and `plan-management archive`;
   - at a resource-cap pause, `/vwf:handoff prefer: the one thread is this plan's run`.
 
   Nothing answers a skill that asks regardless: the runner stops, `DETAIL:` naming the skill and its question.

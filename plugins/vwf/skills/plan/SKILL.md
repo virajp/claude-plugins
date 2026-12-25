@@ -571,35 +571,39 @@ In this order.
    list of `index.json` names ids, invoke
    `/vwf:backlog planned <ids> <folder>` with the ids of both lists — that
    skill edits the project, not a file; this one never does either.
-3. **Land the folder on the integration branch** through `vwf:git-workflow`'s
-   protected-branch write, never a direct commit
-   (`${CLAUDE_PLUGIN_ROOT}/skills/git-workflow/references/protected-branch.md`)
-   — the run's worktree is cut from the integration branch, so it can see the
-   folder only once the folder lands there, and the index row lands with it:
-   - `node ${CLAUDE_PLUGIN_ROOT}/skills/git-workflow/scripts/land.mjs open <repo>
-     --into <integration> --name vwf-approve-<slice>`, `<integration>` the
-     integration branch as git-workflow resolves it; print a `warning` it
-     returns, a worktree setup that failed, and go on
-   - **move** into that worktree, at the same paths, exactly the plan folder
-     and each parked record this interview wrote to `docs/memory/gaps/`, so
-     the main checkout no longer carries them; then the row — read it from the
-     main checkout with `plan.mjs get docs/plans/index.json plans.<basename>`,
-     append it in the worktree with
-     `plan.mjs append docs/plans/index.json plans --json '<row>'`, and restore
-     the main checkout's index with `git checkout -- docs/plans/index.json`
-     (when the tip has no `docs/plans/index.json` yet, move the file instead).
-     Nothing else goes in — the `plan-management` edit rides this write and
-     that skill never commits; step 2 changed nothing in the tree
-   - `land.mjs close <worktree> --into <integration> --message "docs: plan —
-     <slice> — approved, awaiting execution"`. The approve in §6 is the
-     explicit request git-workflow's push rule wants; do not ask again
-   - a `pr` result waits on its pull request per that reference, then runs
-     `land.mjs finish`; a `{finished: false, reason, command}` result is
-     reported with its `command`, and the hand-off goes on. A `conflict` or
-     `failed` result is reported with the worktree path, and the hand-off
-     stops — the folder is not on the integration branch yet; a `failed`
-     with `unpushed: true` is reported with `git push origin <integration>`,
-     run from the main checkout, and the write is never retried
+3. **Land the folder on the integration branch** with the `git:land:*` tasks,
+   never a direct commit, per *A write to a core branch* of
+   `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, each task run from the main
+   checkout of the repo that gets the write — the run's worktree is cut from the
+   integration branch, so it can see the folder only once the folder lands
+   there, and the index row lands with it:
+   - open the worktree, `<integration>` the branch that *The integration
+     branch* of that file gives:
+     `mise x -- mise run git:land:open -- vwf-approve-<slice> --into <integration>`;
+     print a `warning` it returns, a worktree setup that failed, and go on
+   - **move** into the `worktree` of its JSON, at the same paths, exactly the
+     plan folder and each parked record this interview wrote to
+     `docs/memory/gaps/`, so the main checkout no longer carries them; then the
+     row — read it from the main checkout with
+     `plan.mjs get docs/plans/index.json plans.<basename>`, append it in the
+     worktree with `plan.mjs append docs/plans/index.json plans --json '<row>'`,
+     and restore the main checkout's index with
+     `git checkout -- docs/plans/index.json` (when the tip has no
+     `docs/plans/index.json` yet, move the file instead). Nothing else goes in —
+     the `plan-management` edit rides this write and that skill never commits;
+     step 2 changed nothing in the tree
+   - land it:
+     `mise x -- mise run git:land:close -- vwf-approve-<slice> --into <integration> --message 'docs: plan — <slice> — approved, awaiting execution'`.
+     The approve in §6 is the user's consent to this merge and push; do not
+     ask again
+   - a `pr` result waits on its pull request per that section, then runs
+     `mise x -- mise run git:land:finish -- vwf-approve-<slice> --into <integration>`;
+     a `{finished: false, reason, command}` result is reported with its
+     `command`, and the hand-off goes on. A `conflict` or `failed` result is
+     reported with the worktree path, and the hand-off stops — the folder is not
+     on the integration branch yet; a `failed` with `unpushed: true` is reported
+     with `git push origin <integration>`, run from the main checkout, and the
+     write is never retried
 
    Under `multi-repo` the folder and the index are two repos: two writes,
    the member's (the folder) first, the base's (the index row and each

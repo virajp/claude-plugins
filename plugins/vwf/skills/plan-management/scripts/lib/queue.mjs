@@ -10,12 +10,12 @@
 // archived folder or a covers doc is `git show` / `git ls-tree` of the tip,
 // never the working copy. Every git call is an argument array, never a shell
 // string. The claim is never a direct commit on the work branch: it lands
-// through git-workflow's land (scripts/lib/land.mjs) — a worktree and local
-// branch, a commit, a rebase on the tip, then bootstrap's git:merge:<branch>
-// task, which merges and pushes, the worktree and branch removed; a branch
-// whose landing is pr gets a pull request instead. A failed landing is never
-// retried; one that left its merge commit unpushed carries unpushed: true and
-// the push command. In a repo with no origin there is no fetch and no push.
+// through bootstrap's git:land:open, git:land:close and git:land:abandon tasks
+// (lib/land.mjs) — a worktree and local branch, a commit, a merge and a push,
+// the worktree and branch removed; a branch whose landing is pr gets a pull
+// request instead. A failed landing is never retried; one that left its merge
+// commit unpushed carries unpushed: true and the task's reason. In a repo with
+// no origin there is no fetch and no push.
 //
 // pick    → { pick: { folder, kind, priority } } | { nothing: [{ folder, waits }] }
 // resolve → { runnable, entries: [{ entry, kind, satisfied, reason }] }
@@ -34,6 +34,7 @@ import {
   basename,
   dirname,
   join,
+  relative,
   resolve as resolvePath,
 } from "node:path";
 import {
@@ -48,7 +49,7 @@ import {
   LandError,
   open,
   worktreeDir,
-} from "../../../git-workflow/scripts/lib/land.mjs";
+} from "./land.mjs";
 import { parseFrontmatter } from "./yaml.mjs";
 
 /** A refusal that is not a queue answer; plan.mjs exits 2 on it. */
@@ -457,10 +458,10 @@ function planSet(cwd, file, path, value, json) {
 }
 
 /**
- * One queue commit on `into` of `dir`, through git-workflow's land: a worktree
- * and local branch cut from the tip, `edit(worktree)` there, then close —
- * commit, rebase, the merge task, clean up. `edit` returns null, { lost: reason }
- * or { failed: reason }. A rebase conflict on `contested` is a lost claim.
+ * One queue commit on `into` of `dir`, through the git:land tasks: open makes a
+ * worktree and local branch cut from the tip, `edit(worktree)` runs there, then
+ * close commits, lands and cleans up. `edit` returns null, { lost: reason } or
+ * { failed: reason }. A conflict on `contested` is a lost claim.
  * `verb` and `state` word the branch and the message: a claim, or its undo.
  */
 function landClaim(dir, into, id, contested, edit, verb = "claim", state = "running") {
@@ -476,8 +477,7 @@ function landClaim(dir, into, id, contested, edit, verb = "claim", state = "runn
   }
   const drop = () => {
     try {
-      abandon({ worktree: opened.worktree });
-      return null;
+      return abandon({ repo: dir, name: opened.branch }).warning ?? null;
     } catch (e) {
       return e.message;
     }
@@ -488,7 +488,7 @@ function landClaim(dir, into, id, contested, edit, verb = "claim", state = "runn
     const out = edited.lost ? { claimed: false, kind: "lost", reason: edited.lost } : fail(edited.failed);
     return left === null ? out : { ...out, warning: left };
   }
-  const r = close({ worktree: opened.worktree, into, message: `docs: plan queue — ${id} ${state}` });
+  const r = close({ repo: dir, name: opened.branch, into, message: `docs: plan queue — ${id} ${state}` });
   const landWarning = [opened.warning, r.warning].filter(Boolean).join("; ");
   const keep = (out) => (landWarning ? { ...out, warning: landWarning } : out);
   if (r.landed) {
@@ -498,14 +498,16 @@ function landClaim(dir, into, id, contested, edit, verb = "claim", state = "runn
     return keep({
       claimed: false,
       kind: "pr",
-      url: r.url,
+      url: r.url ?? null,
       branch: r.branch,
       repo: dir,
       reason: r.reason ?? `${into} lands through a pull request; the claim waits on it`,
     });
   }
   const left = drop();
-  const out = r.kind === "conflict" && r.files.includes(contested)
+  // A conflict file is a path in the repo; an absolute one is in the worktree.
+  const inRepo = (file) => relative(opened.worktree, resolvePath(opened.worktree, file));
+  const out = r.kind === "conflict" && r.files.some((file) => inRepo(file) === contested)
     ? { claimed: false, kind: "lost", reason: `another session changed the same row of ${contested} first` }
     : { ...fail(r.reason), ...(r.unpushed ? { unpushed: true } : {}) };
   const warning = [r.warning, left].filter(Boolean).join("; ");
@@ -514,7 +516,7 @@ function landClaim(dir, into, id, contested, edit, verb = "claim", state = "runn
 
 /**
  * The D17 claim: the row RUNNING and the folder's run, landed on the base's
- * work branch through git-workflow's land — never a direct commit; a member
+ * work branch through the git:land tasks — never a direct commit; a member
  * folder's run is a second landing on that member's work branch (D19). A
  * work branch whose landing is pr returns kind pr: the claim waits on that
  * pull request. `worktree` overrides the default <dir>/<plan name> (D20).

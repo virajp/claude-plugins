@@ -50,8 +50,11 @@ they describe every project.
 
 ## Step 1 — Setup
 
-Invoke `/vwf:git-workflow` to ensure an isolated local worktree before making
-any changes. Never push a worktree branch directly.
+Isolate the work per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`: in the main
+checkout, ask the user for a worktree, then declare the answer and the branch
+name (*Declared preferences*). Do this before making any changes. Nothing merges
+the branch before its landing, and it is pushed only under the `pr` landing
+(*Commit*).
 
 ---
 
@@ -517,9 +520,10 @@ committing. Relay its report: what was synced, or `docs: nothing contradicted`.
 
 **If this command was invoked as a sub-step of `/vwf:blueprint` or
 `/vwf:execute` (registry reconciliation):** return control to the parent run.
-The parent pipeline commits via /vwf:git-workflow; do not double-commit.
+The parent pipeline commits; do not double-commit.
 
-**Otherwise (standalone invocation):** commit via `/vwf:git-workflow`.
+**Otherwise (standalone invocation):** commit per
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`.
 
 Commit message format — a **bare `docs:`** prefix, no scope, imperative mood,
 lowercase, under 72 characters, with the subject naming architecture:

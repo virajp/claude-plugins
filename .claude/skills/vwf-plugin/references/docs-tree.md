@@ -49,7 +49,8 @@ of rows per `skills/plan-management/references/plan-index.md` — keys `id`,
 until landing, then `{open, moved_to}`, `moved_to` naming the later plan whose
 `gaps_of` takes them), `requires`, `backlog`, `backlog_pieces`, statuses
 `APPROVED`/`RUNNING`/`COMPLETE` only, every edit landed on the
-integration branch through git-workflow's `land.mjs`, never a direct commit —
+integration branch through bootstrap's `git:land:*` tasks, never a direct commit
+—
 the queue `/vwf:execute next` and `/vwf:execute all` read
 with no `kind` filter. Each JSON file is created once with the Write tool — a
 folder's `index.json` by its planner, `docs/plans/index.json` by

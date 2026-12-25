@@ -8,7 +8,7 @@ user-invocable: true
 disable-model-invocation: false
 metadata:
   archetype: workflow
-  depends-on: [blueprint, design-system-authoring, git-workflow]
+  depends-on: [blueprint, design-system-authoring]
 ---
 
 # design
@@ -47,7 +47,7 @@ Both modes sync through [sync.md](references/sync.md) once a design exists.
 | `docs/blueprint/registry.yaml`                               | read                            | `/vwf:architecture`                              |
 | `docs/blueprint/flows/<project>/<NNN>-<flow>/`               | read only                       | `/vwf:blueprint`                                 |
 | `docs/blueprint/design-system.md`, `docs/blueprint/product.md` | read; the pointer per system.md | `system.md`; `/vwf:product`                      |
-| the commit                                                   | made through its skill          | `/vwf:git-workflow`                              |
+| the commit                                                   | made per its rules              | `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`      |
 
 ## Halt
 
@@ -69,7 +69,9 @@ before the first artifact is read or written. A run that needs no artifact —
   resolves, reported with the canvas link and the `#play-` link of the flow's
   first screen.
 - The contract changes, handed to `/vwf:blueprint`.
-- A changed pin, committed through `/vwf:git-workflow`.
+- A changed pin, committed per
+  `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`: ask the user for a worktree
+  first, then declare the answer and the branch name.
 
 ## Never
 

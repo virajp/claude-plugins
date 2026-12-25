@@ -52,7 +52,7 @@ The mode is `teams` only when all three of these hold:
 
 Otherwise the mode is `solo`, and **the run never stops for this**. A unit file depends on no peer, so a plan recorded `teams` lands the same way.
 
-Log the mode: `log.mjs event execution --mode <mode> --reason "<why>"`, the reason naming the condition that failed when the plan read `teams`. Drop `--reason` when the mode is what
+Log the mode: `log.mjs event execution --mode <mode> --reason '<why>'`, the reason naming the condition that failed when the plan read `teams`. Drop `--reason` when the mode is what
 the plan recorded. The final report renders it. [edit-unit.md](edit-unit.md) says what the mode changes.
 
 A `teams` run has the same permission rule as a `solo` one, and asks the user the same way, per

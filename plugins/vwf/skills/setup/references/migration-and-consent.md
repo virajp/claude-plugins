@@ -8,7 +8,9 @@ consent.
 - Produce a **dry-run plan** first: every file created, moved, or updated,
   grouped by kind (docs scaffold / config / CLAUDE.md / README / tooling).
   Nothing is written until the plan is approved.
-- Work in an isolated **git-workflow worktree**. Keep it local; do not push.
+- Work in an isolated **worktree**, per *Isolate* of
+  `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`. Do not merge it, and push it
+  only under the `pr` landing (*Commit*).
 - **Never delete.** Supersede by moving; leave originals discoverable. Never
   overwrite a file without consent — merge instead.
 - **Move, don't rewrite** — a doc move is `git mv`, so history survives. Touch

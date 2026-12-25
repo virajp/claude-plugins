@@ -70,9 +70,10 @@ preference names it (see Caller Preferences).
 
 Leave the repo clean and resumable before capturing, so the handoff describes
 **committed** state, not a dirty tree. This runs on the **outer (superproject)**
-repo and its submodules — never a submodule in isolation (the same outer-repo
-rule as `/vwf:git-workflow`). **Do not push** — commit only, honoring the
-never-push rule.
+repo and its submodules — never a submodule in isolation (the outer-repo
+rule of *Isolate* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`). **Do not
+push** — commit only. The one exception is the `pr` landing, where each commit
+in a worktree is pushed after it is made (*Commit*).
 
 1. **Commit pending work, everywhere.** In the current worktree and in each
    submodule with uncommitted or untracked changes, stage and commit it as a
@@ -87,10 +88,11 @@ never-push rule.
 2. **Update submodule pointers (outer repo).** If a submodule's recorded commit
    moved, stage the gitlinks and commit them in the outer repo
    (`ops: update submodule pointers`).
-3. **Clean up worktrees — safely.** Remove only linked worktrees that are
-   **fully merged and clean**. **Never remove a worktree with unmerged work** —
-   keep it and list it under the handoff's Open items. Report what was removed
-   and kept.
+3. **Clean up worktrees — safely.** Run `git:worktree:clean` with no question,
+   per *Cleanup* of `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, and report its
+   items as that section says. It keeps each worktree with unmerged work.
+   **Never remove a kept worktree by hand.** List a kept worktree that holds
+   this session's work under the handoff's Open items, with its `reason`.
 
 ### 3. Resolve the root
 

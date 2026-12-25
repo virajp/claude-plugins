@@ -12,7 +12,7 @@ user-invocable: true
 disable-model-invocation: false
 metadata:
   archetype: workflow
-  depends-on: [plan-management, backlog, git-workflow]
+  depends-on: [plan-management, backlog]
 ---
 
 # change-plan
@@ -46,7 +46,7 @@ weaker match.
 | `docs/plans/index.json`                   | read; written through `add`     | `plan-management`  |
 | `docs/plans/<date>-<name>/`               | written; `status` through `add` | this skill         |
 | `.config/vwf.yaml`, the commit convention | read                            | the repo           |
-| the approval commit and its push          | made through its skill          | `vwf:git-workflow` |
+| the approval commit and its push          | made per its rules              | `git-rules.md`     |
 
 ## Phases
 

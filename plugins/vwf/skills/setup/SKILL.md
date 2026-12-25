@@ -53,9 +53,11 @@ Read the one the step needs, not all of them.
 
 - **Consent + dry-run.** Present the full plan — every create, move and update —
   and get approval before any write.
-- **Worktree-safe; all git via /vwf:git-workflow.** Operate in an isolated
-  worktree and keep it local; never push. If the working tree is dirty, ask
-  whether to commit, stash, or proceed before creating it.
+- **Worktree-safe; all git per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`.**
+  In the main checkout, ask the user for a worktree, then declare the answer,
+  the branch name and *commit only*: never merge, and push only under the `pr`
+  landing (*Commit*). If the working tree is dirty, ask whether to commit,
+  stash, or proceed before creating it.
 - **Never move source.** setup writes and moves documentation only. Layout
   drift is a written recommendation — see Recommendations, never moves.
 - **Don't write repo tooling.** The repo shape — the toolchain manager's config
@@ -361,8 +363,8 @@ point, since a stamp written before validation describes a tree nothing checked:
    not an unmet mandate: the finding stays, as a warning reported every run,
    and neither setup nor `/vwf:execute` halts on it.
 4. **Approval gate & commit.** Summarize everything created and updated, plus
-   the recommendations, and wait for approval. On approval commit via
-   `/vwf:git-workflow` with an `ops:` or `docs:` message.
+   the recommendations, and wait for approval. On approval commit per
+   `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` with an `ops:` or `docs:` message.
 5. **Chain forward.** Print the ordered chain and stop:
    `/vwf:product` → `/vwf:architecture` → `/vwf:blueprint`, with
    `/vwf:design system` and `/vwf:design <flow>` optional at any point after

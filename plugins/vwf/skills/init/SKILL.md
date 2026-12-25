@@ -89,22 +89,23 @@ reconciled against them.
   repo. A repo with no commit and untracked files is not clean, and the report
   says: commit your files, then re-run `/vwf:setup reshape`. A repo with no
   commit and no files is clean. `init` never cleans a tree.
-- **The landing is `/vwf:git-workflow`'s.** `init` commits nothing itself and
-  has no branch, merge, push or conflict rule of its own: in each repo, members
-  before the base, it hands that skill the commits to make and the consent's
-  answer, per [new repo](references/new-repo.md)'s commit step. A member standing
-  on no branch is a **refused** row naming the branch to check out, its gitlink
-  left where it was. **After the base lands comes the forge pass**, on one
-  further consent for the whole product: it sets each eligible repo's default
-  branch on the forge to its integration branch, protects each core branch of
-  that repo's `repo.core_branches` there — requiring a pull request on each
-  whose landing, `repo.branches.<b>.landing` read through `bootstrap config`,
-  is `pr` — and reaches the backlog skill's missing-project procedure for the
-  base — those three are the only forge settings it touches.
-  It never creates a remote, never pushes, and on a forge it has no CLI for, or
-  a CLI it cannot log in with, it prints the by-hand list and carries on. History
-  is never rewritten, nothing is force-pushed, and no verification-skipping flag
-  is ever passed.
+- **The landing follows `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`.** `init`
+  has no branch, merge, push or conflict rule of its own, save that the user's
+  *commit* answer means no push. In each repo, members before the base, it makes
+  the commits and takes the consent's answer to the landing, per
+  [new repo](references/new-repo.md)'s commit step. A member standing on no branch is
+  a **refused** row naming the branch to check out, its gitlink left where it
+  was. **After the base lands comes the forge pass**, on one further consent for
+  the whole product: it sets each eligible repo's default branch on the forge to
+  its integration branch, protects each core branch of that repo's
+  `repo.core_branches` there — requiring a pull request on each whose landing,
+  `repo.branches.<b>.landing` read through `bootstrap config`, is `pr` — and
+  reaches the backlog skill's missing-project procedure for the base — those
+  three are the only forge settings it touches. It never creates a remote, never
+  pushes, and on a forge it has no CLI for, or a CLI it cannot log in with, it
+  prints the by-hand list and carries on. History is never rewritten, nothing is
+  force-pushed, and no verification-skipping flag is ever passed; the first commit
+  of a repo with no commit skips the one hook its commit step names.
 - **Idempotent.** A second run on a shaped **product** with nothing to do
   produces an **empty plan** — one section per repo, each reading nothing — and
   says the product is shaped: every repo reads green, per the bootstrap step,
@@ -374,9 +375,12 @@ one-consent rule exists to prevent.
 is absent, the bootstrap step, in the base alone the **`virajp-plugins` tool**
 row of the bootstrap step, each hygiene file it would create, **delete
 `.config/stackgen.yaml` if the repository is green** where it has that file, and
-**if bootstrap leaves its sync uncommitted, commit it first**. Then the one
+**if bootstrap leaves its sync uncommitted, commit it first** — in a repo with
+no commit, one first commit holds the sync and `init`'s files. Then the one
 question: **commit**, or **commit and push**. Commit means commit only, with no
-push; commit and push means land and push.
+push; commit and push means land and push. Where a repo's landing is `pr`, say
+with the question that after *commit* the new branch can be on `origin` without
+those commits.
 
 ### The apply order
 
@@ -402,7 +406,9 @@ The same order in every mode, on the one consent. The order is the contract.
    `assets/hygiene/CONTRIBUTING-one-branch.md` for a repo with one core branch;
    `init` copies the chosen one to the repo's root as `CONTRIBUTING.md`.
 5. **`kept_files`**, written into the base's `.config/vwf.yaml`.
-6. **The commit step**, through `/vwf:git-workflow`, members before the base.
+6. **The commit step**, per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`,
+   members before the base. A repo with no commit gets no worktree: its one first
+   commit is made in place.
 7. **The forge pass**, once for the product, after the base lands.
 8. **The report.**
 
@@ -471,8 +477,9 @@ enough.
 `bootstrap migrate` makes no commit and needs a git repository: a repo with none
 gets its `git init` first, per [new repo](references/new-repo.md). So the step
 always leaves its sync uncommitted, and **if bootstrap leaves its sync
-uncommitted, commit it first** holds wherever the step ran: the commit step
-reads what it left from `git status`.
+uncommitted, commit it first** holds wherever the step ran, save in a repo with
+no commit, whose one first commit holds the sync and `init`'s own files: the
+commit step reads what it left from `git status`.
 
 **Green, per repo, once the step ends.** Green means the repository passes the
 shaped test and `bootstrap sync --json --dry-run` lists no change: no item in
@@ -561,7 +568,7 @@ happened:
 
 ```text
 Commit                   <repo> <hash> <subject>; <hash> <subject>
-Landed            <n>    <repo> <what git-workflow did> | not landed — <its reason>
+Landed            <n>    <repo> <what the landing did> | not landed — <its reason>
 Gitlinks staged   <n>    <path>              (the base's, one per member)
 Forge             <n>    <repo> default <branch>; protected <branches>; <what was left>
 Backlog project          <url> | present | pending — <reason>
@@ -570,13 +577,14 @@ Backlog project          <url> | present | pending — <reason>
 **A repo's `Commit` line names every commit the run made in that repo**, in
 the order they were made, each with its short hash and its subject — one line
 still, however many there were. A repo where bootstrap left its sync uncommitted
-makes **two**: the sync commit first, then `init`'s own files. Any other repo with
+makes **two**: the sync commit first, then `init`'s own files — save a repo that
+had no commit, which makes one first commit of both. Any other repo with
 something to land makes one, and a repo with nothing to land reads `none`. A repo
 whose sync commit landed but whose second commit did not is exactly the case a
 single hash would hide.
 
-**The `Landed` line** says what `/vwf:git-workflow` did under the consent's
-answer, and a repo it did not land is reported with that skill's reason.
+**The `Landed` line** says what the landing did under the consent's answer, and
+a repo that did not land is reported with the reason.
 
 **The `Forge` line is one per repo**, and it says what the forge pass set
 there — the default branch, the branches it protected — and what it left: a

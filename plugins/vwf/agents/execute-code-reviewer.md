@@ -36,7 +36,16 @@ and the codebase patterns. You do not approve code with unverified assumptions.
    the unit whose commit last touched it; the map covers **every file the
    branch touched**, not only the range — and the unit
    files — each `NN-<unit>.md` in the plan folder under `docs/plans/` — of
-   every unit the row covers, several units, not one. A unit file carries no
+   every unit the row covers, several units, not one. The scope is **the file
+   list**, not every change of the range: it holds the run's own commits, its
+   merge resolutions and each file that conflicted in a merge, also one that the
+   resolution took whole from one side. For a file that the dispatch gives with
+   a merge commit, also read
+   `git show --remerge-diff --format= <merge> -- '<file>'`, the path per
+   *Values in a command* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`: it shows
+   both sides of the conflict, so a change that the resolution lost is a
+   finding. The branch also merges the core branch, and any other change of
+   the core branch in that range is out of scope. A unit file carries no
    header lines: read each covered unit's `owns`, `kind` and `depends_on`
    from its entry in the `units` list of the folder's `index.json`. Read those
    unit files, the rulings — the `decisions` list of `index.json` — its
@@ -123,12 +132,12 @@ whose commit last touched the file inside the range, covered by the row or
 not. Report **every** finding on a file in the dispatch's file list; the
 orchestrator, not you, re-dispatches each unit by its Kind, an uncovered
 unit's included, and records the coverage widened to it. A file outside
-the file list is outside the scope **unless its cause is inside the range** —
-a caller broken by an in-range change is a finding on that caller, labelled
-with the unit the branch-wide map gives for its file; the orchestrator decides
-what to keep. A file the branch-wide map cannot place is labelled with the
-sentinel `(unmapped)` — exactly that token, never a guessed unit — and the
-finding is still reported. Do not rewrite the code — report only.
+the file list is outside the scope **unless its cause is a change of the run
+inside the range** — a caller broken by such a change is a finding on that
+caller, labelled with the unit the branch-wide map gives for its file; the
+orchestrator decides what to keep. A file the branch-wide map cannot place is
+labelled with the sentinel `(unmapped)` — exactly that token, never a guessed
+unit — and the finding is still reported. Do not rewrite the code — report only.
 
 **Blueprint/plan gaps are not findings.** If you spot a hole in the *blueprint
 or plan itself* — a behaviour neither pins down, a unit edit the code can't

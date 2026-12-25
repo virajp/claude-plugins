@@ -50,12 +50,12 @@ verb below names the commit its edit rides: the planner's approval commit for
 `add`, `/vwf:execute`'s two `docs: plan queue — <folder> …` commits for
 `claim` and `complete`, the same-shaped `… unclaimed` commit of whoever asked
 for `unclaim`, `/vwf:execute`'s final `docs:` commit in the worktree for the
-landing's `status` and `archive`, and the git-workflow commit of the session
-that asked for a standalone `archive`. Every one of those commits that lands on
-the integration branch outside a run's worktree is a protected-branch write
-(`${CLAUDE_PLUGIN_ROOT}/skills/git-workflow/references/protected-branch.md`):
-the verb's edits are made in that write's worktree, never in the main
-checkout, and never as a direct commit.
+landing's `status` and `archive`, and the commit of the session that asked for
+a standalone `archive`. Every one of those commits that lands on the
+integration branch outside a run's worktree is a core-branch write, through the
+`git:land:*` tasks (*A write to a core branch* of
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`): the verb's edits are made in that
+write's worktree, never in the main checkout, and never as a direct commit.
 
 ## The files
 
@@ -99,20 +99,21 @@ The verbs below point at its sections rather than restate them.
   `plan.mjs claim <folder> [--worktree <path>]` are the **queue verbs**: the
   `next` pick, the resolution of a folder's `requires` and the claim, each run
   from any directory inside the base repo or a member. Each takes
-  `--branch <integration>`, necessary — the base repo's integration branch, as
-  `vwf:git-workflow` resolves it — and `--member-branch <integration>`, the
-  member repos' one, necessary only when the verb reads a member. Each reads the
-  plan index at the tip of that branch — `origin/<integration>` with an
-  `origin` remote, else the local branch — never the working copy, and each
-  printing one JSON object. `pick` prints `{pick: {folder, kind, priority}}`,
-  exit 0, or `{nothing: [{folder, waits}]}`, exit 1. `resolve` prints
+  `--branch <integration>`, necessary — the base repo's integration branch, per
+  *The integration branch* of `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` — and
+  `--member-branch <integration>`, the member repos' one, necessary only when
+  the verb reads a member. Each reads the plan index at the tip of that branch
+  — `origin/<integration>` with an `origin` remote, else the local branch —
+  never the working copy, and each printing one JSON object. `pick` prints
+  `{pick: {folder, kind, priority}}`, exit 0, or
+  `{nothing: [{folder, waits}]}`, exit 1. `resolve` prints
   `{runnable, entries: [{entry, kind, satisfied, reason}]}`, exit 0 when
   runnable, else 1. `claim` prints `{claimed: true, commit}`, exit 0 — a
   `warning` beside it when the landing left one — or
   `{claimed: false, kind, reason}`, exit 1, `kind` one of `lost`,
-  `member-failed`, `failed` (with `unpushed: true` when the merge commit
-  was not pushed). `/vwf:execute` reaches all three through its
-  `start.mjs`. `unclaim` and `complete` stay procedures the model follows.
+  `member-failed`, `failed` (with `unpushed: true` when the merge commit was
+  not pushed). `/vwf:execute` reaches all three through its `start.mjs`.
+  `unclaim` and `complete` stay procedures the model follows.
 
 A path is dot-separated keys, and a segment after a list chooses the entry by
 its `id` — `plans.<basename>.status`, `units.U3.status`, `gaps.G2.state`. A
@@ -141,10 +142,10 @@ plans as a function of what happens to be cloned.
 
 ## Where each verb runs
 
-The index reaches the integration branch **only through `vwf:git-workflow`'s
-protected-branch write** — its own worktree and local branch, one commit,
-merged in, cleaned up, never a direct commit
-(`${CLAUDE_PLUGIN_ROOT}/skills/git-workflow/references/protected-branch.md`).
+The index reaches the integration branch **only through a core-branch write**,
+the `git:land:*` tasks — its own worktree and local branch, one commit, merged
+in, cleaned up, never a direct commit (*A write to a core branch* of
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`).
 A run branch never touches it, which is what lets two sessions land in
 parallel without a conflict on it; the contract's *Writing a row* is the
 procedure — `claim`, `unclaim` and `complete` are the verbs that edit it, and
@@ -153,11 +154,11 @@ of the folder there, its `run` — the worktree and log paths, written at claim
 and reset to `{}` at unclaim — in the same commit as the row: the run's
 worktree does not exist yet at claim, and no longer exists at unclaim. A folder's `status`
 and the move are edited **wherever the folder is** — a worktree during a run,
-a protected-branch write's worktree otherwise. A verb that edits both,
+a core-branch write's worktree otherwise. A verb that edits both,
 invoked from a run's worktree, does the folder half and says the row is left
 for the landing's `complete`. `unclaim` is the one verb that edits both halves
 outside a run: by its own precondition the run's worktree no longer exists, so
-it edits both in its protected-branch write's worktree.
+it edits both in its core-branch write's worktree.
 
 ## The format test
 
@@ -211,12 +212,12 @@ entry, unless the row's `status` is `COMPLETE` and its `gaps.open` is above
 the sweep removed it — gets no edit, and the report names it. Then:
 
 1. set the folder's status — `set <folder>/index.json status.state APPROVED`
-   and `set <folder>/index.json status.detail "APPROVED <date> by the user"`;
+   and `set <folder>/index.json status.detail 'APPROVED <date> by the user'`;
 2. derive the priority, the `priority` rule below;
 3. when the base repo's `docs/plans/index.json` is absent, write it once with
    the Write tool, exactly `{"format": 1, "plans": []}` in the script's own
    layout — two-space indent, one trailing newline;
-4. `append docs/plans/index.json plans --json <row>`, with every key of the
+4. `append docs/plans/index.json plans --json '<row>'`, with every key of the
    contract's *The row*: `id` the folder's basename, `folder` its path
    relative to its repo root, `kind` from `type` — `vwf-plan` is `cycle`,
    `vwf-change-plan` is `change` — `title`, `target_repo` per membership (the
@@ -227,7 +228,7 @@ the sweep removed it — gets no edit, and the report names it. Then:
    `null`, `requires` the basenames of the folder's `requires` entries,
    `backlog` and `backlog_pieces` as the folder lists them;
 5. for each `gaps_of` entry that has a row,
-   `set docs/plans/index.json plans.<basename>.gaps --json <value>` —
+   `set docs/plans/index.json plans.<basename>.gaps '<value>' --json` —
    `<basename>` the entry's basename, never the raw path — with the value
    `{"open": 0, "moved_to": [<basenames>]}` — the row's current `moved_to`
    list with this folder's basename added at its end.
@@ -238,24 +239,24 @@ The edit rides the planner's approval commit.
 
 `plan.mjs claim <folder> [--worktree <path>]` implements it; the text below is
 the rule the verb implements. The contract's *Writing a row — the claim*: in
-a protected-branch write's worktree, cut from the integration branch's tip,
+a core-branch write's worktree, cut from the integration branch's tip,
 set the folder's row from `APPROVED` to
 `RUNNING` — `set docs/plans/index.json plans.<basename>.status RUNNING`, the
 row's `status` alone — `plan.mjs` stamps the row's `started` in the same
 write; `kind` and `target_repo` are never edited. The write lands as
 `docs: plan queue — <folder> running`; a conflict on the index means another
 session claimed first, and the caller re-picks or stops; under a `pr`
-landing model the `git:merge:<integration>` task opens a pull request the
-claim waits on, and a landing the hooks refuse is `failed`. A row already
-`RUNNING`, or absent, is refused in one line.
+landing model `git:land:close` opens a pull request the claim waits on, and a
+landing the hooks refuse is `failed`. A row already `RUNNING`, or absent, is
+refused in one line.
 
 After the row, in the same checkout, write the folder's run paths with one
-`set <folder>/index.json run --json '{"worktree": "<dir>/<branch>", "log": "~/Library/Caches/vwf/<repo>/<folder basename>.jsonl"}'`:
+`set <folder>/index.json run '{"worktree": "<dir>/<branch>", "log": "~/Library/Caches/vwf/<repo>/<folder basename>.jsonl"}' --json`:
 
 - `worktree` is the repo-relative path of the worktree this run will use —
   `<branch>` the plan's name (the `<name>` of `docs/plans/<date>-<name>/`,
   the `<slice>` of `docs/plans/<date>-<HHMM>-<slice>/`), `<dir>` the
-  directory `/vwf:git-workflow`'s own rule picks (`.worktrees` wins over
+  directory that holds the repo's worktrees (`.worktrees` wins over
   `worktrees`; the default is `.worktrees`). Under an `all` override that
   shares one worktree across plans, it is that shared worktree's path;
 - `log` is the plan's action log. `<repo>` is the basename of the directory
@@ -265,7 +266,7 @@ After the row, in the same checkout, write the folder's run paths with one
 
 Both files ride the claim commit. This reverses the older rule that the row
 is the one edit the run makes in the main checkout. When the folder lives in
-a member repo, the `run` edit is a second protected-branch write, on that
+a member repo, the `run` edit is a second core-branch write, on that
 repo's integration branch, beside the base repo's claim and with the same
 message; `worktree` is relative to that repo and `<repo>` is its name. The
 base comes first: the row in the base is the claim. If the member write does
@@ -284,7 +285,7 @@ The reverse of `claim`, for a claim whose run is gone: the row back from
 longer exists. It releases a claim; it never takes one — a `RUNNING` row is
 still never stolen, and `next` still never picks one.
 
-**Where.** A protected-branch write's worktree, cut from the integration
+**Where.** A core-branch write's worktree, cut from the integration
 branch's tip — the same procedure `claim` follows (the contract's *Writing a
 row*), including its conflict and pull-request handling. The checks below read
 the main checkout; the edits are made in the write's worktree.
@@ -301,17 +302,24 @@ worktree from `git worktree list --porcelain`: a listed path whose basename
 is the folder's basename, or whose branch is named for it, or which is the
 path the detail names — a run under `/vwf:execute all`'s shared worktree sits
 in an `all-<date>-<HHMM>` worktree named for neither. When such a worktree is
-listed, **refuse**: print the path and the one line the user runs to prove
-the run is gone — `git worktree remove <path>`. Note that git refuses to
-remove a dirty worktree, so nothing uncommitted is lost silently, and that a
-live session in another window is exactly what this refusal protects. The
-verb never removes a worktree.
+listed, **refuse**: print the path, the reason of its `locked` line when it has
+one — a run locks its worktree with `vwf: <branch>`, *The lock* of
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` — and the two lines the user runs,
+in order, to prove the run is gone, the first only when the worktree is locked:
 
-**The branch.** `git branch --list <folder basename>`. When the branch
-exists, the report names it and the line `git branch -D <branch>`, with the
-note that a fresh `/vwf:execute` refuses to cut a worktree over an existing
-branch until it is gone, and that the user decides whether its committed
-units are worth keeping. The verb never deletes a branch.
+    git worktree unlock <path>
+    mise x -- mise run git:worktree:delete -- <branch>
+
+Note that the task refuses a dirty worktree, so nothing uncommitted is lost
+silently, and that a live session in another window is exactly what this
+refusal protects. The verb never unlocks or removes a worktree.
+
+**The branch.** `git branch --list <folder basename>`: `git:worktree:delete`
+keeps a branch whose commits did not land. When the branch exists, the report
+names it and the line `git branch -D <branch>`, with the note that a fresh
+`/vwf:execute` refuses to cut a worktree over an existing branch until it is
+gone, and that the user decides whether its committed units are worth keeping.
+The verb never deletes a branch.
 
 **Consent.** Print what was found — the row `RUNNING`, the worktree absent,
 the branch present or absent, the folder's `status.detail` — and ask once:
@@ -326,11 +334,11 @@ reads `APPROVED`, leave it — at claim the status is set in the worktree, so
 on the integration branch it usually still does; otherwise set
 `status.state` to `APPROVED` and `status.detail` to
 `APPROVED <date> — unclaimed; was: <previous detail>`. Then reset the run
-paths, `set <folder>/index.json run --json '{}'`. The log file stays where it
+paths, `set <folder>/index.json run '{}' --json`. The log file stays where it
 is: a later claim writes the same `log` path, and the next run appends to it.
 
 **The report.** The write lands as
-`docs: plan queue — <folder> unclaimed`, through `land.mjs close`, the way
+`docs: plan queue — <folder> unclaimed`, through `git:land:close`, the way
 `claim`'s lands; report it, plus the branch note when the branch exists.
 
 ### `status <folder> <state> [detail]`
@@ -338,7 +346,7 @@ is: a later claim writes the same `log` path, and the next run appends to it.
 Set **only the folder's status**:
 `set <folder>/index.json status.state <state>` — `RUNNING`, `BLOCKED`,
 `COMPLETE` or `APPROVED`; `DRAFT` is the planners' alone — then
-`set <folder>/index.json status.detail <detail>` as given, such as:
+`set <folder>/index.json status.detail '<detail>'` as given, such as:
 
 - `RUNNING since <ts> in <worktree>`
 - `RUNNING — paused at unit <n> …`
@@ -354,14 +362,14 @@ caller's next commit in whatever checkout the folder sits.
 ### `complete <folder>`
 
 The contract's *Writing a row — the completion* plus *The sweep*: in a
-protected-branch write's worktree, cut from the integration branch's tip after
+core-branch write's worktree, cut from the integration branch's tip after
 the merge has landed, count the
 entries of the folder's `gaps` list whose `state` is `open` —
 `plan.mjs get <folder>/index.json gaps` — and on the row:
 
 - `set docs/plans/index.json plans.<basename>.status COMPLETE` — `plan.mjs`
   stamps the row's `ended` in the same write;
-- `set docs/plans/index.json plans.<basename>.gaps --json <value>` with
+- `set docs/plans/index.json plans.<basename>.gaps '<value>' --json` with
   `{"open": <n>, "moved_to": []}`, `<n>` `0` when none is open;
 - `set docs/plans/index.json plans.<basename>.folder <path>` with
   `docs/plans/archived/<basename>` when that directory exists on disk in the
@@ -369,7 +377,7 @@ entries of the folder's `gaps` list whose `state` is `open` —
   live path otherwise;
 
 then run the sweep. Report the edit for the caller's
-`docs: plan queue — <folder> complete` write (`land.mjs close`); a conflict on
+`docs: plan queue — <folder> complete` write (`git:land:close`); a conflict on
 the index re-applies the same row in a new write until it lands, and never
 re-picks.
 
@@ -483,13 +491,13 @@ Then set **only the status** of the moved `index.json`:
 - if `status.state` already reads `COMPLETE`, **leave it** — the executor
   wrote that at landing and it is the truer record;
 - otherwise `set … status.state ARCHIVED` and
-  `set … status.detail "ARCHIVED <date> — not run; was <previous state>"`.
+  `set … status.detail 'ARCHIVED <date> — not run; was <previous state>'`.
 
 Nothing else in the folder changes — not a unit file, not a run field, not
 the `consent`.
 
 Then **the folder's row**, per *Where each verb runs*. When this verb runs
-outside a run — in its protected-branch write's worktree — apply the landing edit to the row in the base repo's
+outside a run — in its core-branch write's worktree — apply the landing edit to the row in the base repo's
 `docs/plans/index.json` — the same edit `complete` makes: set the row's
 `status` to `COMPLETE` — already so on a plan `/vwf:execute` landed with open
 gaps and left live — its `gaps` to `{"open": <n>, "moved_to": []}` when it is
@@ -528,9 +536,9 @@ move fails, halt and report — do not delete or overwrite.
 
 **4. Report and mark archived.** Report the moved paths, the row edit made or
 left for `complete`, and the commit message the caller should use —
-`docs: archive plan <name>` for a standalone archive through
-`/vwf:git-workflow`; at a landing the move rides `/vwf:execute`'s final
-`docs:` commit. The folder's `index.json` is the record of the run.
+`docs: archive plan <name>` for a standalone archive, a core-branch write; at a
+landing the move rides `/vwf:execute`'s final `docs:` commit. The folder's
+`index.json` is the record of the run.
 
 **5. Prune old logs.** Last, and only when this archive moved a folder into
 `docs/plans/archived/` — the later archive of a folder a landing kept live

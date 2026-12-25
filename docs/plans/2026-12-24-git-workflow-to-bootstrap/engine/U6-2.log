@@ -1,0 +1,89 @@
+# Security review: 061d8958..a894c40d (git-workflow-to-bootstrap), round 2
+
+No HIGH or MEDIUM vulnerabilities found at a confidence of 8 or more.
+
+One sub-task did the search. It reported no finding, so no false-positive
+filter sub-task ran. The review is a static read: nothing was run or
+reproduced.
+
+## Scope
+
+The engine's own diff was taken against `main`. The review was limited to
+`061d8958..HEAD`, the delta of this branch; the uncommitted plan state in
+`index.json` was not reviewed.
+
+Read in full:
+
+- `plugins/vwf/skills/plan-management/scripts/lib/land.mjs` (new)
+- `plugins/vwf/skills/plan-management/scripts/lib/queue.mjs`
+- `plugins/vwf/skills/execute/scripts/start.mjs`
+- `plugins/vwf/skills/doctor/scripts/lib/membership.mjs`
+- the deleted `git-workflow/scripts/lib/land.mjs`, at `061d8958`
+- `plugins/vwf/assets/git-rules.md`
+- `plugins/vwf/skills/execute/references/{update,land,claim,setup,review-unit}.md`
+
+Read in part:
+
+- the delta of `plan.mjs` (one header comment), and excerpts of `schema.mjs`
+  and of doctor's `bootstrap.mjs`
+- the deleted `git-workflow/scripts/land.mjs` (from line 25) and
+  `git-workflow/SKILL.md` (a search for its rule lines)
+- the delta of `bootstrap-contract.md`, the three changed agents,
+  `execute/references/rules.md`, `execute/workflows/{all,folder}.md`, `doctor`,
+  `change-plan`, `handoff` and stackgen's `materializer.md`
+- the delta of `init` and of `plan-management/references/plan-index.md`, cut
+  off by output limits
+
+Not read:
+
+- the three deleted reference files of `git-workflow`
+- the other changed markdown, for example `plan`, `blueprint`, `design`,
+  `product`, `setup`, `verify`, `feedback`, `recall`, and execute's
+  `blocking.md`, `questions.md` and `waves.md`
+- the test files
+- the source of bootstrap's `git:land:*`, `git:worktree:update` and
+  `git:worktree:clean` tasks, which is not in this worktree. They were judged
+  only by the text of `bootstrap-contract.md`.
+
+## Candidates considered and rejected
+
+- Shell injection in `task()` of `land.mjs` through a branch, name or message:
+  `spawnSync("mise", [...])` takes an argument array with no shell, and the
+  task arguments come after `--`.
+- Option injection through a branch or a name: `refuseOption` refuses an empty
+  value and a leading `-` for `into` and `name` in `open`, `close` and
+  `abandon`. The names and the message of `queue.mjs` also have fixed prefixes.
+- Injection through the plan id: it is a basename, used only in array
+  arguments, and its derivation predates the delta.
+- Path traversal through `opened.worktree`: the value comes from the repo's own
+  mise task. A person who controls that task already runs code.
+- Path traversal through `row.folder`, `target_repo` or `run.worktree`: the
+  delta does not change these reads.
+- The conflict paths in `r.files`: used only in a string comparison that
+  selects `lost` or `failed`. No file access follows.
+- Code execution through the mise tasks of a cloned repo: the deleted code ran
+  tasks of the same repo in the same way. There is no new trust boundary.
+- A false success from a task's output: `isCloseResult` needs the exit code and
+  the JSON shape to agree. Every other result is `kind: failed`.
+- The guards of the deleted `land.mjs` (the scratch-branch proof before a
+  forced removal, the mid-merge check, the existing-branch check): vwf no
+  longer runs those destructive commands, and the contract gives the guards to
+  bootstrap. No exploit path is visible in this delta. The bootstrap code was
+  not checked.
+- Consent bypass through the push of a work branch under the `pr` landing:
+  documented behavior of the landing model that merges nothing. The merge still
+  needs the recorded consent or the user's answer. Markdown only.
+- Hook bypass through `SKIP=no-commit-to-branch` in `/vwf:init`: limited to the
+  one first commit of a repo with no commit. The other hooks run. Markdown
+  only.
+- Shell injection in commands that an agent runs with a branch name, a ref, a
+  path or a URL: *Values in a command* of `git-rules.md` requires a character
+  allowlist, `git check-ref-format` and single quotes. Markdown only.
+- Prompt injection from merged text into the conflict agent: `update.md` treats
+  merged text as data and has the agent report `SUSPECT` lines. This class is
+  excluded.
+- A security fix lost when a conflict takes one side whole: `review-unit.md`
+  lists such files with `git merge-tree`, and the reviewers read
+  `git show --remerge-diff`.
+- `membership.mjs`, and the deltas of `start.mjs` and `plan.mjs`: only message
+  and comment text changed.

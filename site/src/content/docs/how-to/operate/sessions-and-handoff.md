@@ -42,7 +42,10 @@ gets its own, in step 3.
 
 Then it leaves the repo resumable before describing it: pending work is
 committed as a checkpoint so the handoff talks about committed state rather than
-a dirty tree, and only fully-merged worktrees are cleaned up. Nothing is pushed.
+a dirty tree, and only [finished worktrees](../../plugins/vwf.md#git-work) are
+cleaned
+up. Nothing is pushed, save where the integration branch lands by `pr`: there
+each commit in a worktree is pushed.
 What lands is a document that says what the state is, why it got there, and
 where the work lives — plus a self-contained next prompt when there is one.
 
@@ -111,9 +114,8 @@ it, as each new `next` replaces the last.
 
 Every substantive vwf change runs in a git worktree rather than your main
 checkout, which is why the sweep's docs, its checkpoint commits and its branch
-are all somewhere else on disk. The rules and the mechanism are
-[`/vwf:git-workflow`](../../plugins/vwf.md#vwfgit-workflow)'s, and every other
-command routes its git through it.
+are all somewhere else on disk. The rules are under
+[Git work](../../plugins/vwf.md#git-work), and every command follows them.
 
 The handoff records that worktree path and its branch, and recall re-enters
 there. If the directory is gone — someone cleaned it up, or you are on a

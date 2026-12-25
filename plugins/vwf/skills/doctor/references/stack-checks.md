@@ -436,6 +436,18 @@ The same three answers decide whether predicate **(g)** below runs at all —
 it reuses them rather than probing a second time, and a miss here is what it
 reports as its skip reason.
 
+**Finished worktrees are information.** Full mode only. Run
+`mise x -- mise run git:worktree:clean -- --dry-run` once, from the base repo;
+it covers the members too. **Never run the task without `--dry-run`.** It
+prints JSON Lines, one line for each item. Report one **information** row: the
+count of the `would-remove` items, each `reported` item with its `reason`, and
+the command that removes the finished ones,
+`mise x -- mise run git:worktree:clean`. A `failed` item, or a run that prints
+nothing and exits with an error, goes in the same row with its reason. The row
+is never blocking and never drift. When the port is absent (*The git ports* in
+`${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`), the row is **degraded**
+instead and carries that section's hint, word for word.
+
 **The vwf plugin and the `virajp-plugins` tool.** Two checks, full mode only.
 The user may have installed vwf at user scope rather than in the repo, so the
 plugin is read from `claude`, at any scope, and the tool from bootstrap:
@@ -670,20 +682,20 @@ set from whatever happens to sit in `.config/` instead — anything not in the
 lockfile is not the adapter's, which is the rule the materialization itself
 lives by.
 
-**(g) Forge state.** The one sub-check that reads the **remote** rather than
-the checkout. `/vwf:init`'s **forge pass** — run once for the product, after
-the base lands, for a repo `/vwf:git-workflow` landed with a push that run, or
-one with nothing to land whose core branches are already on `origin` — sets
-the repo's default branch on the forge, protects each of its core branches
-there, and hands the base's
-backlog project over to the user; the forge is the record for all three, and
-nothing in the tree says what it chose. So this predicate asks the forge, in
-**each** repo — the base and every locally-present member — through the same
-CLI the recommended forge-CLI check above already probed. A repo's **core
-branches** are the `data.value` of `bootstrap config get repo.core_branches
---json`, run in that repo: `develop` and `main`, or one of them. When that read
-fails, the default-branch and protection checks print the note `forge state —
-not checked: core branches unreadable` under that repo, never a drift row.
+**(g) Forge state.** The one sub-check that reads the **remote** rather than the
+checkout. `/vwf:init`'s **forge pass** — run once for the product, after the
+base lands, for a repo whose landing pushed that run, or one with nothing to
+land whose core branches are already on `origin` — sets the repo's default
+branch on the forge, protects each of its core branches there, and hands the
+base's backlog project over to the user; the forge is the record for all three,
+and nothing in the tree says what it chose. So this predicate asks the forge, in
+**each** repo — the base and every locally-present member — through the same CLI
+the recommended forge-CLI check above already probed. A repo's **core branches**
+are the `data.value` of `bootstrap config get repo.core_branches --json`, run in
+that repo: `develop` and `main`, or one of them. When that read fails, the
+default-branch and protection checks print the note
+`forge state — not checked: core branches unreadable` under that repo, never a
+drift row.
 
 **The skip rule comes first.** A repo with no `origin`, or one whose host's
 CLI is absent, unauthenticated for that host, or unsupported (`n/a — no forge
@@ -733,7 +745,8 @@ allowed to read. Otherwise, three checks:
   not `pr` the require-PR rule is neither expected nor noted when present. A
   branch the
   forge does not carry reports `not on the forge — not checked` for that
-  branch: pushing it is `/vwf:git-workflow`'s, and (d) already says whether it
+  branch: pushing it is a landing's (*Land* in
+  `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`), and (d) already says whether it
   exists locally.
 - **Backlog project.** **Base only, once per product**, and printed under the
   base's section. Resolve it exactly as the backlog skill's GitHub reference

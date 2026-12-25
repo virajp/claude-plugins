@@ -1,0 +1,77 @@
+# Security review — git-workflow-to-bootstrap, 061d8958..0e85093a
+
+**No findings.** No HIGH or MEDIUM vulnerability newly added by this delta
+reached the reporting bar (confidence 8 of 10 or higher). The identification
+pass returned no candidate, so no false-positive pass ran.
+
+This was a static review. No exploit or test was run.
+
+## Fix delta of this round: ddfdda10..0e85093a
+
+- It holds markdown, the plan's `index.json` and one engine log. It has no
+  executable code.
+- Every `--message`, `status.detail`, `plan-management status` detail and
+  `--json` placeholder it touches is now single-quoted, as `git-rules.md:44-47`
+  and `plan-files.md:23-25` require.
+- The new text in `questions.md:138-143` matches `plan-files.md:27-31`.
+
+## Code checked on the whole branch
+
+- `plan-management/scripts/lib/land.mjs`: each task starts with
+  `spawnSync("mise", [...])`, an argument array with no shell and literal task
+  names. `name` and `into` pass the option check. Stdout goes through
+  `JSON.parse` only, and a landing needs exit 0, `landed: true` and a non-empty
+  `commit`, so other output fails closed.
+- `plan-management/scripts/lib/queue.mjs`: the branch that `open` returns is
+  checked again in `close` and `abandon`. The new path code only classifies a
+  conflict as `lost` or `failed`; it reaches no file operation.
+- `start.mjs`, `plan.mjs`, `membership.mjs`: comments and message text only.
+
+## Candidates rejected
+
+- `queue.mjs`, the `plans.${id}.status` path and `row.folder`: the code predates
+  the delta, and no shell is used.
+- `land.mjs:51-58, 90-102`, forged task JSON: whoever controls the mise task
+  already runs code as the user.
+- `queue.mjs`, `abandon` by branch name: it names the branch that `open` just
+  returned.
+
+Markdown quoting that is left, excluded by the rules of this review
+(documentation) and with no concrete untrusted path. Whether each line predates
+the delta was not checked.
+
+- Bare placeholders in the commands whose `--message` this round fixed:
+  `change-plan/references/hand-off.md:37` (`vwf-approve-<name>`,
+  `<integration>`), `plan/SKILL.md:596` (`vwf-approve-<slice>`,
+  `<integration>`), `plan-management/references/plan-index.md:303` (`<name>`,
+  `<integration>`).
+- The same bare form in `hand-off.md:23, 41`, `plan/SKILL.md:582, 600`,
+  `plan-index.md:266, 315, 327` and `bootstrap-contract.md:182-194`
+  (`--message <text>` at 190). `execute/references/land.md:65-82` and
+  `claim.md:161` quote these values. The exemption at `git-rules.md:30` for
+  placeholders shown without quotes is worded for that file only.
+- Bare values in commands printed for the user:
+  `plan-management/SKILL.md:310-311, 319`. Bare `<path>` at line 374.
+- `plan-management/SKILL.md:335-336` builds `status.detail` from
+  `<previous detail>`, text read back from a file, with no command form or
+  quoting reminder there.
+- `git-rules.md:252` double-quotes a fixed commit message: no injection, but it
+  differs from the rule at line 44.
+
+## Limits
+
+- The guards of the deleted `land.mjs` are delegated to bootstrap's `git:land:*`
+  tasks, which are outside this delta. Whether those tasks make the checks was
+  not verified, and the old guards were not compared with the new delegation.
+- Read in full: `lib/land.mjs`, `lib/queue.mjs`, `plan.mjs`, `start.mjs`,
+  `git-rules.md`, `execute/references/update.md`, and each line of the fix delta.
+- Read as a diff only: `membership.mjs`. Read in part: `plan-files.md`,
+  `bootstrap-contract.md`, `plan-management/SKILL.md`, `plan-index.md`,
+  `questions.md`, `hand-off.md`.
+- Searched for quoting patterns only: the other changed markdown under
+  `plugins/`. The search does not see a command wrapped across lines.
+- Not read: the changed test files, the deleted git-workflow files, the logs
+  `U6-1.log` and `U6-2.log`, both manifests, the rest of the plan's
+  `index.json` diff, and its uncommitted change.
+- The engine's own file list was computed against `main`. The changes that
+  precede 061d8958 are outside this review.
