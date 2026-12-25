@@ -300,7 +300,7 @@ never swept into the commit.
    file: `/vwf:execute` sets the levels in `.config/bootstrap/releases.toml`
    through `bootstrap config` in the same worktree, and deletes a
    `.config/releases.yaml` it moved there, per its release-levels write.
-3. `mise x -- mise run git:land:close -- <name> --into <integration> --message "<message>"`,
+3. `mise x -- mise run git:land:close -- <name> --into <integration> --message '<message>'`,
    run in the main checkout of `<base>`, never in the write's worktree:
    `docs: plan queue — <folder> running` for a claim, `… — <folder> unclaimed`
    for an unclaim, `… — <folder> complete` for a completion. `<folder>` is the

@@ -1,0 +1,57 @@
+# Security review — git-workflow-to-bootstrap, 061d8958..HEAD
+
+**No findings.** No HIGH or MEDIUM vulnerability newly added by this delta
+reached the reporting bar (confidence 8 of 10 or higher). The identification
+pass returned no candidate, so no false-positive pass ran.
+
+This was a static review. No exploit or test was run.
+
+## What was checked
+
+- `plugins/vwf/skills/plan-management/scripts/lib/land.mjs` (new): each task
+  starts with `spawnSync("mise", [...])`, an argument array with no shell and a
+  constant task name. `into` and `name` are refused when empty, not a string,
+  or starting with `-`. The commit message has a fixed prefix. Stdout goes
+  through `JSON.parse` only, and a landing counts as done only with exit 0,
+  `landed: true` and a non-empty `commit`, so malformed output fails closed.
+- `plugins/vwf/skills/plan-management/scripts/lib/queue.mjs`: a branch name
+  from task output passes the same option check again in `close` and `abandon`.
+  The new path code only labels a conflict `lost` or `failed`; it reaches no
+  file operation. A claim still never commits directly on the work branch.
+- `start.mjs`, `plan.mjs`, `membership.mjs`: comments and message text only.
+
+## Candidates rejected
+
+- Option or shell injection through a branch name, plan id or message in the
+  scripts: no shell, argument arrays, and the leading `-` check.
+- Path traversal through `row.folder`: the code predates the delta.
+- Forged task JSON: whoever controls the task already runs code as the user.
+- `abandon` without the old scratch-branch test: it names the branch that
+  `open` just returned, and vwf runs no forced removal itself (see the limits).
+- Markdown only, excluded by the rules of this review:
+  `SKIP=no-commit-to-branch` in `/vwf:init` (limited to the first commit of a
+  repo with no commit); the `gh pr view <url>` loop (the URL is checked against
+  an allowlist first); conflict resolution over merged remote text (treated as
+  data, and each conflicted file goes to review).
+- Markdown only, an inconsistency and not a vulnerability: the `--message`
+  examples in `plan/SKILL.md`, `change-plan/references/hand-off.md` and
+  `plan-index.md` use double quotes, while `git-rules.md` requires single quotes
+  and a prior check. The values are the planner's own slice or plan name.
+
+## Limits
+
+- The guards of the deleted `land.mjs` (tip resolution, refusal of an existing
+  branch, mid-merge detection, the scratch-branch ownership test before a branch
+  is deleted, the head check of a merged pull request) are now delegated to
+  bootstrap's `git:land:*` tasks. A listing of `.config/mise/tasks` shows no
+  `git/land` folder in this worktree, so whether those tasks make the checks was
+  not verified.
+- Read as a diff only: the execute references and workflows, the three agents,
+  the plan-management, init and setup markdown, the other changed skills,
+  `materializer.md` and both manifests. `bootstrap-contract.md` was read in part.
+- Not separately checked: `execute/SKILL.md`, `acceptance-and-ux.md`,
+  `final-report.md`, `preflight.md`, `reconcile.md`, `execute-stages.md`,
+  `plan-folder.md`, the changed test files, the deleted `scripts/land.mjs`
+  wrapper and the deleted git-workflow markdown.
+- The engine's own file list was computed against `main`. The changes that
+  precede 061d8958 are outside this review.

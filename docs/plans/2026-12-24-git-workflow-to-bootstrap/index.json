@@ -100,9 +100,9 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-24T11:18:43.445Z",
-      "ended": "2026-12-24T17:19:59.722Z",
+      "ended": "2026-12-25T05:59:00.955Z",
       "commit": "6be7f411",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "U3",
@@ -126,9 +126,9 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-24T11:18:43.523Z",
-      "ended": "2026-12-25T05:53:05.245Z",
-      "commit": "a894c40d",
-      "rounds": 4
+      "ended": "2026-12-25T05:59:01.012Z",
+      "commit": "ddfdda10",
+      "rounds": 5
     },
     {
       "id": "U4",
@@ -169,9 +169,9 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-24T11:18:43.600Z",
-      "ended": "2026-12-24T18:27:41.475Z",
+      "ended": "2026-12-25T05:59:01.087Z",
       "commit": "cb1adce8",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "U5",
@@ -216,14 +216,14 @@
         "U5"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-24T20:16:39.850Z",
-      "ended": "",
+      "ended": "2026-12-25T05:55:57.291Z",
       "commit": "",
-      "rounds": 2,
+      "rounds": 3,
       "range": {
-        "from": "afc475ed75d71552cd381a4da196885f0ebaf2fb",
-        "to": "a894c40d7750fbf04c00a0e1116f930eb379a4fe"
+        "from": "a894c40d7750fbf04c00a0e1116f930eb379a4fe",
+        "to": "ddfdda10d493e5316d9c152a795c38462270b61a"
       }
     },
     {

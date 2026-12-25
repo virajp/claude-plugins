@@ -212,12 +212,12 @@ entry, unless the row's `status` is `COMPLETE` and its `gaps.open` is above
 the sweep removed it — gets no edit, and the report names it. Then:
 
 1. set the folder's status — `set <folder>/index.json status.state APPROVED`
-   and `set <folder>/index.json status.detail "APPROVED <date> by the user"`;
+   and `set <folder>/index.json status.detail 'APPROVED <date> by the user'`;
 2. derive the priority, the `priority` rule below;
 3. when the base repo's `docs/plans/index.json` is absent, write it once with
    the Write tool, exactly `{"format": 1, "plans": []}` in the script's own
    layout — two-space indent, one trailing newline;
-4. `append docs/plans/index.json plans --json <row>`, with every key of the
+4. `append docs/plans/index.json plans --json '<row>'`, with every key of the
    contract's *The row*: `id` the folder's basename, `folder` its path
    relative to its repo root, `kind` from `type` — `vwf-plan` is `cycle`,
    `vwf-change-plan` is `change` — `title`, `target_repo` per membership (the
@@ -228,7 +228,7 @@ the sweep removed it — gets no edit, and the report names it. Then:
    `null`, `requires` the basenames of the folder's `requires` entries,
    `backlog` and `backlog_pieces` as the folder lists them;
 5. for each `gaps_of` entry that has a row,
-   `set docs/plans/index.json plans.<basename>.gaps --json <value>` —
+   `set docs/plans/index.json plans.<basename>.gaps --json '<value>'` —
    `<basename>` the entry's basename, never the raw path — with the value
    `{"open": 0, "moved_to": [<basenames>]}` — the row's current `moved_to`
    list with this folder's basename added at its end.
@@ -346,7 +346,7 @@ is: a later claim writes the same `log` path, and the next run appends to it.
 Set **only the folder's status**:
 `set <folder>/index.json status.state <state>` — `RUNNING`, `BLOCKED`,
 `COMPLETE` or `APPROVED`; `DRAFT` is the planners' alone — then
-`set <folder>/index.json status.detail <detail>` as given, such as:
+`set <folder>/index.json status.detail '<detail>'` as given, such as:
 
 - `RUNNING since <ts> in <worktree>`
 - `RUNNING — paused at unit <n> …`
@@ -369,7 +369,7 @@ entries of the folder's `gaps` list whose `state` is `open` —
 
 - `set docs/plans/index.json plans.<basename>.status COMPLETE` — `plan.mjs`
   stamps the row's `ended` in the same write;
-- `set docs/plans/index.json plans.<basename>.gaps --json <value>` with
+- `set docs/plans/index.json plans.<basename>.gaps --json '<value>'` with
   `{"open": <n>, "moved_to": []}`, `<n>` `0` when none is open;
 - `set docs/plans/index.json plans.<basename>.folder <path>` with
   `docs/plans/archived/<basename>` when that directory exists on disk in the
@@ -491,7 +491,7 @@ Then set **only the status** of the moved `index.json`:
 - if `status.state` already reads `COMPLETE`, **leave it** — the executor
   wrote that at landing and it is the truer record;
 - otherwise `set … status.state ARCHIVED` and
-  `set … status.detail "ARCHIVED <date> — not run; was <previous state>"`.
+  `set … status.detail 'ARCHIVED <date> — not run; was <previous state>'`.
 
 Nothing else in the folder changes — not a unit file, not a run field, not
 the `consent`.
