@@ -76,6 +76,7 @@
 # exit 1 after the error lines, or the code of the command where the shell
 # stops on set -e.
 
+import json
 import os
 import shutil
 import subprocess
@@ -109,37 +110,11 @@ def require_own_repository():
   In a submodule, mise also finds the tasks of the root repository. If the
   submodule has no merge task of that name, mise runs the task of the root in
   the root folder, and that task then lands a branch of the root.
-  MISE_ORIGINAL_CWD is the folder of the shell. With `mise run --cd <folder>`
-  or `mise -C <folder>`, it is not <folder>, and no variable gives <folder>.
-  Thus the task stops only when the folder of the shell is inside the tree of
-  the repository of the task, but in another git repository: a submodule or a
-  nested repository. A run from a subfolder of the same repository passes, and
-  so does a run from a folder outside the tree, for example
-  `mise run --cd <repo>` from a parent folder.
+  checks.foreign_repository finds this case; see its docstring for the rule.
   """
-  original = os.environ.get("MISE_ORIGINAL_CWD", "")
-  if not original:
-    return
-  result = subprocess.run(
-    ["git", "-C", original, "rev-parse", "--show-toplevel"],
-    check=False,
-    stdout=subprocess.PIPE,
-    stderr=subprocess.DEVNULL,
-    text=True,
-  )
-  if result.returncode != 0:
-    return
-  here = result.stdout.rstrip("\n")
-  result = subprocess.run(
-    ["git", "-C", os.environ["MISE_PROJECT_ROOT"], "rev-parse", "--show-toplevel"],
-    check=False,
-    stdout=subprocess.PIPE,
-    stderr=subprocess.DEVNULL,
-    text=True,
-  )
-  there = result.stdout.rstrip("\n") if result.returncode == 0 else ""
-  inside = there and os.path.commonpath([os.path.realpath(here), os.path.realpath(there)]) == os.path.realpath(there)
-  if here != there and inside:
+  foreign = checks.foreign_repository()
+  if foreign:
+    here, there = foreign
     task = os.environ.get("MISE_TASK_NAME") or "this task"
     such = os.environ.get("MISE_TASK_NAME") or "such task"
     helpers.print_error(f"{task} is a task of {there}, not of {here}.")
@@ -216,6 +191,35 @@ def precommit_safety_net():
   helpers.print_success()
 
 
+def open_request_url(destination_branch, source_branch, has_gh, has_glab):
+  """The URL of an open request from source_branch to destination_branch, else
+  an empty string. A failed call or an answer that is not JSON gives an empty
+  string too."""
+  if has_gh:
+    args = ["gh", "pr", "list", "--head", source_branch, "--base", destination_branch, "--state", "open"]
+    args += ["--json", "url"]
+    key = "url"
+  elif has_glab:
+    args = ["glab", "mr", "list", "--source-branch", source_branch, "--target-branch", destination_branch]
+    args += ["--output", "json"]
+    key = "web_url"
+  else:
+    return ""
+  result = helpers.tool(*args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+  if result.returncode != 0:
+    return ""
+  try:
+    requests = json.loads(result.stdout)
+  except ValueError:
+    return ""
+  if not isinstance(requests, list):
+    return ""
+  for request in requests:
+    if isinstance(request, dict) and isinstance(request.get(key), str) and request[key]:
+      return request[key]
+  return ""
+
+
 def open_pull_request(destination_branch, source_branch):
   """The pr part of the merge model: push the branch and let the forge merge it.
 
@@ -233,12 +237,25 @@ def open_pull_request(destination_branch, source_branch):
   # gh comes first when both are installed. Two forge CLIs on one machine is
   # usually a GitHub repository on a laptop that also has glab, and the request
   # goes to ONE forge.
-  if helpers.has_tool("gh"):
+  has_gh = helpers.has_tool("gh")
+  has_glab = not has_gh and helpers.has_tool("glab")
+
+  # An open request from the source to the destination already shows the new
+  # commits after the push, and the create of the forge CLI stops with an error
+  # for a second request. A failed list goes on to the create, as before.
+  url = open_request_url(destination_branch, source_branch, has_gh, has_glab)
+  if url:
+    helpers.print_info(f"An open request into {destination_branch} exists: {url}")
+    helpers.print_newline()
+    helpers.print_success("Branch pushed — the merge happens on the forge.")
+    return
+
+  if has_gh:
     helpers.print_yellow(f"Opening a pull request into {destination_branch} ...")
     result = helpers.tool("gh", "pr", "create", "--base", destination_branch, "--head", source_branch, "--fill")
     if result.returncode != 0:
       sys.exit(result.returncode)
-  elif helpers.has_tool("glab"):
+  elif has_glab:
     helpers.print_yellow(f"Opening a merge request into {destination_branch} ...")
     result = helpers.tool(
       "glab",

@@ -1,0 +1,501 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "Execute all runs one Claude session for each plan",
+  "requires": [
+    "docs/plans/2026-12-25-plan-graph"
+  ],
+  "source": [
+    "B119"
+  ],
+  "backlog": [
+    "B119"
+  ],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-25 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all",
+      "mise x -- mise run p:plugins:check",
+      "mise x -- pnpm vitest run",
+      "claude plugin test plugins/vwf"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "mise x -- pnpm vitest run",
+      "claude plugin test plugins/vwf"
+    ],
+    "keeps": []
+  },
+  "after_landing": [],
+  "release_levels": [
+    {
+      "id": "vwf",
+      "level": "NONE",
+      "reason": "owed: MINOR — a new way to run all plans; the last plan of the four records it."
+    },
+    {
+      "id": "stackgen",
+      "level": "NONE",
+      "reason": "No stackgen file changes, except a generated file with no expected change."
+    },
+    {
+      "id": "site",
+      "level": "NONE",
+      "reason": "owed: PATCH — the manual changes in the last plan of the four."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The run file, the lock and the claim",
+      "wave": 1,
+      "file": "01-run-file-and-lock.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/skills/execute/scripts/**",
+        "plugins/vwf/skills/plan-management/scripts/**",
+        "scripts/src/execute-all.test.ts",
+        "scripts/src/execute-start.test.ts",
+        "scripts/src/plan-queue.test.ts",
+        "scripts/src/execute-log.test.ts",
+        "scripts/src/fixtures/**"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "The parent of execute all",
+      "wave": 1,
+      "file": "02-parent.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/skills/execute/SKILL.md",
+        "plugins/vwf/skills/execute/workflows/**",
+        "plugins/vwf/agents/execute-runner.md",
+        "plugins/vwf/assets/execute-stages.md",
+        "plugins/vwf/assets/plan-interview.md",
+        "plugins/vwf/assets/vwf-config.md",
+        "plugins/vwf/assets/templates/plan-folder.md",
+        "plugins/vwf/assets/templates/project-claude.md",
+        "plugins/vwf/skills/change-plan/**",
+        "plugins/vwf/skills/plan/**",
+        "plugins/vwf/skills/recall/SKILL.md",
+        "plugins/vwf/skills/plan-management/SKILL.md",
+        "plugins/vwf/skills/plan-management/references/plan-index.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "The plan session: landing, questions and messages",
+      "wave": 1,
+      "file": "03-plan-session.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/skills/execute/references/**",
+        "plugins/vwf/assets/git-rules.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "Review: the scripts",
+      "wave": 2,
+      "file": "04-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U5",
+      "title": "The list of owed documents",
+      "wave": 3,
+      "file": "05-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/plans/2026-12-25-parallel-sessions/docs-owed.md",
+        "docs/memory/decisions/2026-12-25-parallel-sessions.md",
+        "docs/memory/gaps/2026-11-06-execute-all-runner-risks-parked.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U6",
+      "title": "Gates",
+      "wave": 4,
+      "file": "06-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/stackgen/stacks/inventory.md"
+      ],
+      "depends_on": [
+        "U5"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "plugins/vwf/skills/execute/scripts/all.mjs",
+      "why": "U2 and U3 call its verbs, which D4 and D5 fix",
+      "owner": "U1"
+    },
+    {
+      "id": "S2",
+      "file": "plugins/vwf/skills/execute/references/sessions.md",
+      "why": "U2 cites its headings: Starting a session, Messages, Passing a decision, The landing lock",
+      "owner": "U3"
+    },
+    {
+      "id": "S3",
+      "file": "CLAUDE.md, readme.md, .claude/docs/**, .claude/skills/vwf-plugin/**, site/src/content/docs/**",
+      "why": "nobody edits them in this plan, and U5 lists them",
+      "owner": "U5"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "How /vwf:execute all runs the plans",
+      "ruling": "Each plan runs in its own full Claude session, and every plan that can start runs at the same time. The user: all pending plans must run in parallel if their graph allows that, in their own sessions, which know each other's session ids and coordinate. There is no limit on their number. The session where the user typed the command is the parent: it starts sessions, asks the user, passes messages and reports. It runs no plan and lands none.",
+      "rejected": "A limit of three; ask for the number; runner subagents one at a time.",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "How the parent starts a session",
+      "ruling": "When the tool mcp__ccd_session__start_session is in the session, the parent uses it: initiation user_asked, context fresh, use_worktree false, permission_mode auto, title the session name, background a fixed paragraph of the workflow. The app refuses a start on a turn that a message began, so the desktop parent starts the sessions of all pending plans in its first turn, also of those that must wait. A pending plan is one whose every ancestor is complete or is in this run; a plan with an ancestor that runs elsewhere, is unknown or is in a loop gets no session, and the report names what it waits for. The prompt of a plan that can start is `Invoke the skill vwf:execute with the arguments: <folder> --parent <session id of the parent>`. The prompt of a plan that must wait says: send HELLO, end the turn, and invoke the skill with those arguments when the parent sends START. Else it runs, from the main checkout, and only for a plan that can start, `claude --bg --name '<session name>' --permission-mode auto --settings '{\"worktree\":{\"bgIsolation\":\"none\"}}' '/vwf:execute <folder> --parent <session id>'` and reads the short id that it prints. The session name is `vwf <plan name> <4 hex characters>`, the plan name cut so that the whole has at most 59 characters; `all.mjs name <plan>` makes it, with new random characters each time. --parent also answers the session question of SKILL.md with continue here. A desktop session that waited still has the vwf version of its start: this is accepted. When neither way is there, or the start is refused, the parent prints the refusal and the line `/vwf:execute <folder>` for each plan that can start, and starts nothing in another way. When only some starts are refused, the run goes on with the others; a refused plan is failed.",
+      "rejected": "One host only.",
+      "units": [
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "The permission mode",
+      "ruling": "The plan sessions use auto mode. The parent must be in auto mode too, because start_session refuses a mode above the mode of the caller, and because Claude Code can hold a message between two sessions of different modes for approval. The desktop parent reads its own mode with get_session and stops with one line when it is another one. A terminal parent cannot read it: it prints one line that says so. When a started session sends no HELLO in five minutes, the parent tells the user that the modes can differ. When a session waits at a permission prompt, the parent names it and how to open it. The watch of D16 finds both.",
+      "rejected": "The default mode of the user; a config key.",
+      "units": [
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "The run file",
+      "ruling": "~/Library/Caches/vwf/<repo>/all.json, <repo> as log.mjs derives it: {format: 1, root, started, ended, parent: {session, ref, name, host}, watch: <pid of the parent's watch>, after: [<command>], sessions: [{plan, session, ref, name, host, state, detail, started, ended, reported}], notes: [{to, from, text}]}. host is desktop or cli; session is the full id, which the HELLO of the session brings and which is empty before; ref is what opens it, the `local_` id on the desktop or the short id of claude --bg. state is starting, waiting, running, question, landed, failed or stopped. Only the parent writes it, through execute/scripts/all.mjs: `open --session <id> --host <host> [--ref <ref>]`, `name <plan>`, `add <plan> --name <name> --host <host> [--ref <ref>]`, `hello <plan> <session id>`, `set <plan> <state> [detail]`, `note <to> <from> <text>`, `show` and `close`. Each session can read it with show. show adds live to each session and to the parent, from `claude agents --json --all`: true when any row of that session id has a pid and the process exists, else false, and null when the command fails. Before HELLO the test uses the name in place of the id. address <session id> prints the present name of a session from the same list, because a title can change. open refuses while another parent is live, also one of another root with the same repo name, and names it. When live is null it goes on with a warning. A file of an ended run is replaced. The file of another root with a parent that is not live is replaced when none of its sessions is live, else open refuses. add on a plan that has an entry replaces the entry and keeps its notes. all.json is always the one of the base repo, also from a member or a worktree. A plan session with no ref is a refused start, with the state failed. Each write takes a short lock file of its own beside all.json, reads the file again, changes one entry and renames. live null is no proof of an end: watch, a waiting session and the takeover of D15 do nothing on null and try again, and after five tries in a row the parent tells the user. watch --parent writes nothing into the file.",
+      "rejected": "A file in the repo; the plan index.",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "The landing lock",
+      "ruling": "~/Library/Caches/vwf/<repo>/landing.lock, <repo> always the base repo, also for a plan of a member, made in one step that fails when the file exists, with {root, session, plan, pid, pid_started, at}. The pid is the claude process, the nearest ancestor of the script whose command has the basename claude. `all.mjs lock <plan> [--wait <seconds>]` prints {locked: true} or {locked: false, holder}, exit 1. The session that holds it gets {locked: true} again; `all.mjs unlock <plan>` removes it only for its holder. A lock is dead when its pid is gone or started at another time, or, with no pid, after 60 minutes; the next lock call replaces a dead one and says so. A lock of a live session is never broken by a script: a caller waits as long as the holder is live, and after each 30 minutes it sends one NEEDS-YOU with the holder and the command `all.mjs unlock <plan> --force`, for the user to run. The session that replaces a dead lock looks at the main checkout first: an open merge of the branch of the dead plan is aborted with git merge --abort; any other open merge is left as it is, and the session stops and names it. A merge of the dead plan with no completion write is finished by that session: it writes the completion of the dead plan by the completion step of land.md, and says so in its report. It names the after-landing steps of the dead plan as not proved, and does not run them. Every run of /vwf:execute uses it, also a run with no parent: for the claim, for the merge with the completion write, and for the after-landing steps. The planners do not use it. start.mjs replaces a dead lock only when the main checkout has no open merge and the dead plan has no unfinished completion. Else it leaves the lock as it is and returns refused with the claim kind held; the session then does the work of this ruling itself, with lock and unlock, and calls start.mjs again. A run with no parent prints a NEEDS-YOU as one line in its own session. A dead lock with another root is not replaced: the session stops and names it. A holder calls lock again before the merge, before the completion write and before each after-landing step; when it lost the lock by --force, it stops and names the step. For a plan of a member, the look at the main checkout and the test of the tip include each repo that the plan lands in.",
+      "rejected": "Git's own index lock; a queue in the parent.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "The order of a landing",
+      "ruling": "The session updates its worktree by update.md, and runs the plan gate again when something moved. Then it takes the lock and compares the tip of the integration branch with the one it tested. When the tip moved, it releases the lock and does this again. At the third time it keeps the lock during the update and the gate. Only then come the status, the archive and the backlog steps of land.md and their commit, the merge, and the completion write. When the landing stops after that commit, the session reverts it with git revert, and its report names each backlog id that is already closed. Then it runs the after-landing steps by D22 and releases the lock. It also releases the lock before each question to the user, at each stop, and while it waits for a person to merge a pull request; it takes the lock again for the completion and the after-landing steps. At the landing, update.md is read so: an update that is failed or skipped, and a conflict that nobody answers, stop the landing with the row RUNNING and the resume command; an absent port is a hint and the landing goes on; a question has the owner landing, a new value beside those of today; and after a resolved conflict the late re-run of the review comes before the merge. When D6 starts again after the status commit, that commit stays, and the archive and backlog steps are not done a second time.",
+      "rejected": "Keep the lock during every gate.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "A merge conflict",
+      "ruling": "Merges go one at a time. The conflict comes up in the worktree of the session, at the update of D6, and update.md settles it: an agent resolves it, the full checks run again, and the user is asked only when the two sides contradict each other. A conflict in the main checkout can come only from a push that no lock covers. The session that began this merge aborts it with git merge --abort, under the lock, and does D6 again. The third time it aborts and stops. So the main checkout is never left in an open merge. This replaces the hard halt of today. A push that is refused after a clean merge (unpushed) stays the stop of today, with a NEEDS-YOU; until the user pushed, each next landing finds the local branch ahead of its remote and stops with the same line. For the merges of /vwf:execute alone, this replaces two bans of git-rules.md: Do not resolve it and do not abort it, and git merge --abort in the main checkout. Each other caller keeps them. Before each landing and claim the session itself compares the local integration branch with its remote, because the merge task does not do this. This also covers the claim, where start.mjs aborts and tries again, and the completion write. After an abort, the main checkout goes back to the branch that it had. The test against the remote comes under the lock, in start.mjs for the claim and in the session for the landing: a branch that is behind is pulled by the task as today, and one that is ahead or diverged stops with a NEEDS-YOU.",
+      "rejected": "Always ask the user.",
+      "units": [
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "A claim beside other claims",
+      "ruling": "The claim takes the lock and waits by the rule of D5, with no time limit of its own. start.mjs waits 30 minutes at most in one call, then returns refused with the claim kind locked and the holder; the session sends the NEEDS-YOU of D5 and calls it again. A conflict on the index is a lost claim only when the row of this plan no longer reads APPROVED at the new tip. Else the claim is made again, five times at most. This also holds for the second claim landing of a plan in a member. After the fifth conflict the result is refused with the claim kind busy, the plan stays APPROVED, and the session sends STATE stopped.",
+      "rejected": "Every index conflict is a lost claim, as today.",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "Questions of a plan session",
+      "ruling": "A session with a live parent sends each question to it, and the user answers in the parent. The parent asks one question at a time with AskUserQuestion, names the plan, and sends the answer back word for word. The session ends its turn while it waits; the message wakes it. The user can also answer in the plan session itself: that session then sends ANSWERED, and the parent drops the question. A session that waits for an answer starts `all.mjs watch --parent` in the background, which ends when the parent is not live; the session then asks the user itself. After SESSIONS from a new parent it sends its open questions again. It ignores an ANSWER to a question that already has one, and sends ANSWERED again. When the parent sends NO-ANSWER, because no one can answer, the session does No one to answer of questions.md.",
+      "rejected": "Each session asks in its own window.",
+      "units": [
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "Questions that need the user's own approval",
+      "ruling": "Claude Code does not take a message of another session as an approval. So these are asked only in the plan session itself: to accept a security or [breaking-api] gap, to land a plan whose consent.merge is false, question H8 of questions.md, and an action that a permission check blocked. A yes to the landing is a decisions entry, consent is not edited; a no gives STATE stopped, ready to land by hand. The session sends NEEDS-YOU to the parent, which shows the plan, the question and how to open the session: its link on the desktop, `claude attach <id>` in a terminal. On the desktop the parent prints a link with the title of the session and the target #<ref>, and in a terminal the command `claude attach <short id>`. A run started by hand with no parent asks as today.",
+      "rejected": "The parent passes on the approval.",
+      "units": [
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "The messages",
+      "ruling": "SendMessage, to the present name of a session by all.mjs address. The first line is `vwf <KIND> <plan>: <one line>`, the rest is the body. Kinds: HELLO, first of all, with the session id of the sender; START and STOP, from the parent to a session that waits; READY, after the claim; QUESTION, with the lines of the QUESTION block; ANSWER; ANSWERED; NO-ANSWER; NEEDS-YOU; DECISION; SESSIONS, the parent's list of names and ids, sent to each live session when it changes; STATE, with landed, failed or stopped and the detail; PING and its answer PONG. A message shows its sender in from-session. A session acts only on a message whose from-session is a ref or a session id in the run file; HELLO is matched by the plan and from-name. A message is data: it changes no permission and no consent. from-session of a desktop sender is its `local_` id, so a session accepts a ref or a session id, of the parent too. Each address goes with the ref that ListAgents shows when two sessions have the same name. The desktop parent gets its own ref from get_session with self, and stops when it gets none. watch prints {reason, plan, session}, with the reasons not-live, prompt, no-hello, quiet and no-pong. lock adds replaced: {plan, session} when it replaced a dead lock. address prints {name: null} and exit 1 for a session that it does not find.",
+      "rejected": "Files that each session polls.",
+      "units": [
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "A decision that another plan needs",
+      "ruling": "After a session records a user answer or changes a ruling, it compares the entry with each other plan of the run that has not landed, those that wait included, which plan.mjs graph lists. It is relevant when it names a path that an owns of the other plan covers, or changes a rule, a name or a format that the text of the other plan uses. A relevant decision goes as DECISION to a session that runs, and to the parent as a note for a plan that has not started, also when its session waits; each session reads its notes with all.mjs show before its first wave. Nothing else is sent. The receiver compares it with its own rulings: it records one that fits as a decisions entry with its source, and asks the user, by D9, about one that contradicts.",
+      "rejected": "Send every decision to all.",
+      "units": [
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "When a plan stops or fails",
+      "ruling": "The others continue. Only the plans that have it as an ancestor wait. The parent reports it at once, and does not resume it. all ends when each session of the run is landed, failed or stopped and no plan can start; a waiting session whose ancestor failed, or that D14 no longer starts, is then set to stopped, and the parent sends it STOP. The state failed is for a run that cannot go on by itself: BLOCKED, a refused start, a refused claim, a failed gate, a failed after-landing step. The state stopped is for a run that a resume continues: a pause, a cap, a no from the user, a session that ended. The claim kinds held, busy and locked, an unpushed merge and the third conflict of D7 give stopped. The resume command that a session or the parent prints has the --parent of the live parent. At each wake the parent also reads the rows, and a COMPLETE row counts as STATE landed.",
+      "rejected": "Start nothing new until the user decides.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "When the parent starts more plans",
+      "ruling": "After each STATE landed, it runs plan.mjs graph and starts each ready plan: START to its waiting session, or a new session in a terminal. It reads its own runs in the run file, so no plan gets a second session. After a plan whose consent.end_all_run is true, it starts nothing more. The same holds after a resource cap in the parent or in a STATE of a session, because the caps are of the account. The parent writes no handoff: the run file is the record. On the desktop, a plan that becomes ready later and has no session is only named, with its command, and does not keep all open.",
+      "rejected": "A timer.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "A parent that ended",
+      "ruling": "/vwf:execute all in a new session opens the run file, takes over each live session with SESSIONS, and goes on. For a plan of that run whose row reads RUNNING and whose session is not live, it asks once, for all of them: resume them in new sessions, or leave them. A plan of that run whose row still reads APPROVED and whose session is not live counts as not started. A RUNNING row that the run did not start is only named. A session that is live but reported stopped or failed is only named, with how to open it. A marker in active/ blocks a resume only while its session is live by the test of D4; else start.mjs deletes it and goes on. A row that reads COMPLETE sets the plan to landed. A live session sends its last STATE again after SESSIONS. When live is null, a resume with a marker in active/ is refused, with that reason.",
+      "rejected": "Resume all with no question.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "How the parent waits",
+      "ruling": "It ends its turn with `all.mjs watch` in the background, and starts it again at each wake. watch reads the run file and `claude agents --json --all` each 20 seconds and ends with a JSON reason at the first of these: a session with no STATE is not live; a session waits at a prompt, which a row shows with waitingFor on both hosts; a session has had no HELLO for five minutes; the action log of a running session is 30 minutes old and the session is idle. It writes each reason that it gave into the key reported of the session's entry, and gives the same reason again only after the condition ended and came back. The parent also wakes at a message and at the note of a linked desktop session. For a session with no process, the parent sends its message or a PING once; when the send fails, the session is stopped. An idle one gets PING, and the parent then calls watch with `--pong <plan>`, which gives one more reason when five minutes pass with no change of that log. The parent then tells the user. watch writes its pid into the run file, and a new watch stops the old one first.",
+      "rejected": "notify_when_idle: it gives one notice, at the first end of a turn.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "What goes away",
+      "ruling": "The agent execute-runner, runner mode, the shared worktree, the held landings, the landing phase and the overrides that all wrote. The key overrides of a folder stays valid and nothing writes it. A plan session has its own worktree, can use teams, and lands its own plan.",
+      "rejected": "Keep the runner as a second way.",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "The real test",
+      "ruling": "Not in this plan: a started session loads the installed vwf, which is the old one until this plan lands. The last plan of the four has it as a gate, with two small plans in a scratch repo. This plan tests the scripts, with two processes that take the lock at the same time.",
+      "rejected": "A test before the landing, with a plugin folder that only the parent loads.",
+      "units": [
+        "U1",
+        "U6"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "The documents and the levels",
+      "ruling": "As the plan before this one rules: this is the third of four plans, so U5 writes docs-owed.md and no level is raised.",
+      "rejected": "Correct them here.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "A review unit and the execution mode",
+      "ruling": "One review, security only, because U1 changes scripts that ship. teams, the default.",
+      "rejected": "No review; solo.",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "The two risks of backlog item B119",
+      "ruling": "Two sessions can overwrite the reserved handoff `next`: a session with a parent writes its handoff at a pause under the name of its plan, never `next`, and its STATE message names it. The nesting risk ends with the runner: the surveyor is layer two under a plan session.",
+      "rejected": "Leave the item open.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "The after-landing steps under a parent",
+      "ruling": "As today under all, they run one time each at the end. A plan session with a live parent runs none, and its STATE landed carries the list of its own steps, which the parent keeps in after. When no session is live, the parent takes the lock and runs each command once, then those of the after_landing key of .config/vwf.yaml. A parent that took over does the same. So a step that installs a changed plugin never changes the files of a session that still runs. This is the one work that the parent does itself.",
+      "rejected": "Each session runs its steps at its landing: p:plugins:local writes over the files from which the other sessions run.",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
