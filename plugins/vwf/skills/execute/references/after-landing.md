@@ -27,8 +27,9 @@ change the files of a session that still runs. The body of the STATE `landed` me
 message. It reads the steps from the folder's `after_landing` at the tip of the integration branch, and never runs a
 command that only the message has, per *The after-landing line* in [sessions.md](sessions.md). It runs each command one
 time, then the default steps, when each session of the run is `landed`, `failed` or `stopped`, per
-[all.md](../workflows/all.md). Report each step as *left to the parent*. It is neither a failure nor a step not run. A
-`live` of `null` is no proof that the parent ended: read it again.
+[all.md](../workflows/all.md). A step that cannot go into its `after` call is the exception: the parent lists it in its
+report as not run, with its command. Here, report each step as *left to the parent*. It is neither a failure nor a step
+not run. A `live` of `null` is no proof that the parent ended: read it again.
 
 **When the parent ended**, and the run did not (its `ended` is empty), read the other sessions in `all.mjs show`:
 
