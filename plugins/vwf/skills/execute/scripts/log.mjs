@@ -21,7 +21,8 @@
 // id — which start writes and end (or the SessionEnd hook) removes. The
 // session id is $CLAUDE_CODE_SESSION_ID, the same id a hook reads from stdin.
 //
-//   node log.mjs start --folder <plan folder> [--mode fresh|resume] [--key value]…
+//   node log.mjs start --folder <plan folder> [--mode fresh|resume]
+//                      [--parent <session id>] [--key value]…
 //   node log.mjs event <name> [--key value]…
 //   node log.mjs event row|gap|question|answer <<'EOF'  (one JSON object on stdin)
 //   node log.mjs next-question
@@ -31,7 +32,8 @@
 //   node log.mjs prune --repo <root> --days <n> [--keep <folder basename>]
 //
 // start reads <folder>/index.json and appends plan.snapshot {folder, units}
-// right after run.start. It first sweeps <root>/active/: the nosession marker
+// right after run.start. --parent is the session of /vwf:execute all that
+// started this one, the parent field of run.start. It first sweeps <root>/active/: the nosession marker
 // always, and each other session's marker whose log is missing or unchanged
 // for 24 hours. It never touches a log.
 //
@@ -96,8 +98,8 @@ const GAP_CLASS = ["GAP", "UNRESOLVED", "contested", "oscillation", "question"];
 const GAP_SEVERITY = ["critical", "high", "medium", "small"];
 const GAP_STATE = ["open", "closed", "accepted"];
 const QUESTION_ID = /^Q\d+$/;
-// The owner of a question: a unit, a wave or a stage.
-const QUESTION_OWNER = /^(U\d+|W\d+|setup|renders|acceptance|ux|reconcile)$/;
+// The owner of a question: a unit, a wave, a stage or the landing.
+const QUESTION_OWNER = /^(U\d+|W\d+|setup|renders|acceptance|ux|reconcile|landing)$/;
 const GAP_SOURCE = [
   "unit",
   "wave-review",
@@ -328,7 +330,7 @@ const SCHEMAS = {
     }
     if (!isStr(o.unit) || !QUESTION_OWNER.test(o.unit)) {
       f.push(
-        "unit must be U<n>, W<n>, setup, renders, acceptance, ux or reconcile",
+        "unit must be U<n>, W<n>, setup, renders, acceptance, ux, reconcile or landing",
       );
     }
     for (const k of ["text", "options", "why"]) {
@@ -408,6 +410,13 @@ function start(args) {
   if (mode !== "fresh" && mode !== "resume") {
     warn(`start --mode is fresh or resume, not ${mode}`);
     process.exit(2);
+  }
+  if ("parent" in f) {
+    if (f.parent === true) {
+      warn("start --parent needs a session id");
+      process.exit(2);
+    }
+    f.parent = String(f.parent);
   }
   const folder = f
     .folder

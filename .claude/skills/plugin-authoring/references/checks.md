@@ -301,11 +301,14 @@ vwf reaches no MCP server the user installed — a server is the user's install.
 So any `mcp__<server>__` prefix in vwf prose is a finding, and the
 plugin-scoped spelling it once used, `mcp__plugin_design-tools_`, with it. A
 server name no token list knows is caught
-too. The one named exemption is `mcp__claude-artifacts__`
-(`MCP_SERVER_EXCEPTIONS`): claude-artifacts is the Claude host's own server for
-Claude Design, part of the host like Claude Code, and vwf designs through it
-(plan `2026-12-06-claude-design-only`). It is a name, not a path exception —
-every other bare prefix still fails.
+too. The named exemptions (`MCP_SERVER_EXCEPTIONS`) are three servers of the
+Claude host itself, part of the host like Claude Code:
+`mcp__claude-artifacts__`,
+its server for Claude Design, through which vwf designs (plan
+`2026-12-06-claude-design-only`), and `mcp__ccd_session__` and
+`mcp__ccd_session_mgmt__` of the desktop app, through which `/vwf:execute all`
+starts its sessions (plan `2026-12-25-parallel-sessions`). Each is a name, not a
+path exception — every other bare prefix still fails.
 
 **The manifest half is a separate refusal.** A plugin declares no MCP server,
 so an `mcpServers` key in any plugin manifest — vwf's or stackgen's — is a

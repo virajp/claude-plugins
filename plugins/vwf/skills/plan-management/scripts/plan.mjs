@@ -85,7 +85,8 @@
 // a push when the repo has an origin remote, then clean-up), never a direct commit; a
 // member folder's run is a second landing on the member's work branch —
 // and prints {claimed: true, commit[, warning]}, exit 0, or {claimed: false,
-// kind, reason[, warning]}, exit 1, kind lost, member-failed or failed — or kind
+// kind, reason[, warning]}, exit 1, kind lost, busy (five conflicts in a row; the
+// row still reads APPROVED), member-failed or failed — or kind
 // pr, with url, branch and repo, when the work branch lands through a pull
 // request (its landing is pr) and the claim waits on it.
 // --branch names the base repo's work branch and is necessary; --member-branch

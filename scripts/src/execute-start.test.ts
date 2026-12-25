@@ -357,6 +357,12 @@ beforeEach(() => {
   chmodSync(join(bin, "mise"), 0o755);
   writeFileSync(join(bin, "bootstrap"), BOOTSTRAP);
   chmodSync(join(bin, "bootstrap"), 0o755);
+  writeFileSync(
+    join(bin, "claude"),
+    "#!/bin/sh\n[ \"$*\" = 'agents --json --all' ] && exec cat \"$FAKE_AGENTS\"\nexit 9\n",
+  );
+  chmodSync(join(bin, "claude"), 0o755);
+  writeFileSync(join(root, "agents.json"), "[]");
   const gitconfig = join(root, "gitconfig");
   writeFileSync(gitconfig, "[init]\n\tdefaultBranch = develop\n[advice]\n\tdetachedHead = false\n");
   env = {
@@ -371,6 +377,7 @@ beforeEach(() => {
     PLAN_NOW: NOW,
     VWF_LOG_ROOT: logs,
     CLAUDE_CODE_SESSION_ID: SESSION,
+    FAKE_AGENTS: join(root, "agents.json"),
   };
   delete env.RACE;
   delete env.RACE_AT;
@@ -936,11 +943,304 @@ describe("a resume", () => {
     expect(events(A).at(-1).outcome).toBe("blocked");
   });
 
-  it("refuses when another session's marker names the plan log", () => {
+  /** A marker of another session that names the plan log. */
+  function marked() {
     const log = resumeSeed();
-    write(join(logs, "active", "other-session"), `${log}\n20261113-010000-othersess\n`);
+    const marker = join(logs, "active", "other-session");
+    write(marker, `${log}\n20261113-010000-othersess\n`);
+    return marker;
+  }
+
+  it("refuses while the session of another marker is live", () => {
+    const marker = marked();
+    writeFileSync(join(root, "agents.json"), JSON.stringify([{ sessionId: "other-session", pid: process.pid }]));
     const r = start([`docs/plans/${A}`]);
     expect(r.status).toBe(1);
     expect(r.json.message).toMatch(/another session is running/);
+    expect(existsSync(marker)).toBe(true);
+  });
+
+  it("removes the marker of a session that ended, and goes on", () => {
+    const marker = marked();
+    writeFileSync(join(root, "agents.json"), JSON.stringify([{ sessionId: "other-session" }]));
+    expect(start([`docs/plans/${A}`]).json).toMatchObject({ result: "ready", mode: "resume" });
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("refuses with that reason when claude cannot say whether the session is live", () => {
+    const marker = marked();
+    rmSync(join(root, "agents.json"));
+    const r = start([`docs/plans/${A}`]);
+    expect(r.status).toBe(1);
+    expect(r.json.message).toMatch(/claude agents failed/);
+    expect(existsSync(marker)).toBe(true);
+  });
+});
+
+describe("a resume of a landing that is not complete", () => {
+  const LIVE = `docs/plans/${A}`;
+  const ARCHIVED = `docs/plans/archived/${A}`;
+  const worktree = () => join(base, ".worktrees", "alpha");
+
+  /** A RUNNING row, and the run's real worktree on its branch. */
+  function running() {
+    seed({
+      rows: [row(A, { status: "RUNNING" })],
+      build: (s) =>
+        folder(s, LIVE, (d) => d.run = { worktree: ".worktrees/alpha", log: `~/Library/Caches/vwf/base/${A}.jsonl` }),
+    });
+    git(base, "worktree", "add", "-q", "-b", "alpha", worktree());
+  }
+
+  /** The status commit of the landing in the worktree, the folder then at `path`. */
+  function finish(path = LIVE, state = "COMPLETE") {
+    const file = join(worktree(), LIVE, "index.json");
+    const doc = readJson(file);
+    doc.status = { state, detail: state };
+    writeJson(file, doc);
+    if (path !== LIVE) {
+      mkdirSync(dirname(join(worktree(), path)), { recursive: true });
+      git(worktree(), "mv", LIVE, path);
+    }
+    git(worktree(), "add", "-A");
+    git(worktree(), "commit", "-q", "-m", "docs: complete");
+  }
+
+  const merge = () => git(base, "merge", "-q", "--no-ff", "-m", "merge", "alpha");
+  const push = () => git(base, "push", "-q", "origin", "develop");
+
+  it.each([
+    ["COMPLETE at the tip", LIVE],
+    ["archived at the tip", ARCHIVED],
+    ["archived at the tip under a number", `${ARCHIVED}-2`],
+  ])("is ready for a folder %s", (_, path) => {
+    running();
+    finish(path);
+    merge();
+    push();
+    const r = start([LIVE, "--parent", "parent-1"]);
+    expect(r.status).toBe(0);
+    expect(r.json).toMatchObject({
+      result: "ready",
+      mode: "resume",
+      folder: path,
+      completion: true,
+      merged: true,
+      claim: null,
+      parent: "parent-1",
+    });
+    expect(rowAtOrigin(A).status).toBe("RUNNING");
+  });
+
+  it.each([["COMPLETE", LIVE], ["archived", ARCHIVED]])(
+    "is ready for a folder %s in the worktree, merged and unpushed, or not merged",
+    (_, path) => {
+      running();
+      finish(path);
+      expect(start([LIVE]).json).toMatchObject({ result: "ready", folder: path, completion: true, merged: false });
+      merge();
+      expect(start([LIVE]).json).toMatchObject({ result: "ready", folder: path, completion: true, merged: true });
+      expect(events(A).at(-2)).toMatchObject({ event: "run.start", mode: "resume", folder: join(worktree(), path) });
+    },
+  );
+
+  it("runs no checks, so none blocks it", () => {
+    running();
+    finish();
+    const r = start([LIVE], { STUB_LSP: "kite-ls: kite-ls not found - run MISE_ENV=dev mise install" });
+    expect(r.json).toMatchObject({ result: "ready", completion: true, has_code_unit: true, findings: [] });
+    expect(trail(A)).toEqual(["run.start", "plan.snapshot"]);
+  });
+
+  it("is an ordinary resume with no status commit: a COMPLETE that is not committed, or one reverted", () => {
+    running();
+    const file = join(worktree(), LIVE, "index.json");
+    const doc = readJson(file);
+    doc.status.state = "COMPLETE";
+    writeJson(file, doc);
+    expect(start([LIVE]).json).toMatchObject({ mode: "resume", completion: false, merged: null });
+    finish();
+    git(worktree(), "revert", "--no-edit", "HEAD");
+    expect(start([LIVE]).json).toMatchObject({ mode: "resume", completion: false, merged: null });
+  });
+
+  it("refuses an archive move that is not committed, and says to commit it", () => {
+    running();
+    mkdirSync(join(worktree(), "docs", "plans", "archived"));
+    git(worktree(), "mv", LIVE, ARCHIVED);
+    const r = start([LIVE]);
+    expect(r.json).toMatchObject({ result: "refused", completion: false });
+    expect(r.json.message).toMatch(/commit that move there, then re-run/);
+  });
+
+  it("refuses with what to do when the worktree does not exist", () => {
+    running();
+    finish(ARCHIVED);
+    merge();
+    git(base, "worktree", "remove", worktree());
+    const unpushed = start([LIVE]);
+    expect(unpushed.status).toBe(1);
+    expect(unpushed.json).toMatchObject({ result: "refused", completion: false });
+    expect(unpushed.json.message).toMatch(
+      /worktree .*alpha does not exist.* run git push origin develop in .*, then make/,
+    );
+    push();
+    const { message } = start([LIVE]).json;
+    expect(message).toMatch(new RegExp(`plan-management complete ${ARCHIVED} .*git:land:open`));
+    expect(message).not.toMatch(/git push/);
+  });
+
+  it("refuses while the session of another marker is live, and when nothing shows it", () => {
+    running();
+    finish();
+    write(join(logs, "active", "other-session"), `${join(logs, "base", `${A}.jsonl`)}\nrun\n`);
+    writeFileSync(join(root, "agents.json"), JSON.stringify([{ sessionId: "other-session", pid: process.pid }]));
+    expect(start([LIVE]).json.message).toMatch(/another session is running/);
+    rmSync(join(root, "agents.json"));
+    expect(start([LIVE]).json.message).toMatch(/claude agents failed/);
+  });
+
+  it("does not take a folder that was archived and not run for a finished one", () => {
+    running();
+    finish(ARCHIVED, "ARCHIVED");
+    merge();
+    push();
+    expect(start([LIVE]).json).toMatchObject({ result: "refused", completion: false });
+    expect(start([LIVE]).json.message).toMatch(/is archived: nothing to do/);
+  });
+});
+
+describe("the landing lock around the claim", () => {
+  const lockFile = () => join(logs, "base", "landing.lock");
+
+  function held(over: Json = {}) {
+    writeJson(lockFile(), {
+      root: base,
+      session: "other-session",
+      plan: B,
+      pid: process.pid,
+      pid_started: null,
+      at: new Date().toISOString(),
+      ...over,
+    });
+  }
+
+  /** The lock of a process that is gone. */
+  const DEAD = { pid: 2 ** 30 };
+
+  it("holds the lock during the claim, releases it, and returns the parent", () => {
+    seed({ rows: [row(A)] });
+    const race = join(root, "race.sh");
+    writeFileSync(race, `cp "${lockFile()}" "${join(root, "seen.json")}"\n`);
+    const r = start([`docs/plans/${A}`, "--parent", "parent-1"], { RACE: race });
+    expect(r.json).toMatchObject({ result: "ready", parent: "parent-1" });
+    expect(readJson(join(root, "seen.json"))).toMatchObject({ session: SESSION, plan: A, root: base });
+    expect(existsSync(lockFile())).toBe(false);
+    expect(events(A)[0]).toMatchObject({ event: "run.start", parent: "parent-1" });
+  });
+
+  it("releases the lock after a failed claim; parent is null with no --parent", () => {
+    seed({ rows: [row(A)], build: (s) => write(join(s, ".stub-hook-fail"), "") });
+    expect(start([`docs/plans/${A}`]).json).toMatchObject({ claim: { kind: "failed" }, parent: null });
+    expect(existsSync(lockFile())).toBe(false);
+  });
+
+  it("is locked when the wait ends, the holder on stderr, the plan still APPROVED", () => {
+    seed({ rows: [row(A)] });
+    held();
+    const r = start([`docs/plans/${A}`], { VWF_LOCK_WAIT_S: "1" });
+    expect(r.json).toMatchObject({ result: "refused", claim: { claimed: false, kind: "locked", holder: { plan: B } } });
+    expect(r.stderr).toMatch(new RegExp(`waiting for the landing lock of ${B}`));
+    expect(rowAtOrigin(A).status).toBe("APPROVED");
+    expect(readJson(lockFile()).session).toBe("other-session");
+  });
+
+  it("replaces a dead lock whose plan left nothing", () => {
+    seed({ rows: [row(A), row(B, { status: "RUNNING" })] });
+    held(DEAD);
+    const r = start([`docs/plans/${A}`]);
+    expect(r.json).toMatchObject({ result: "ready" });
+    expect(r.stderr).toMatch(/replaced the dead landing lock/);
+  });
+
+  it("is held by a dead lock with a merge open in the main checkout", () => {
+    seed({ rows: [row(A)] });
+    git(base, "checkout", "-q", "-b", "side");
+    git(base, "commit", "-q", "--allow-empty", "-m", "side");
+    git(base, "checkout", "-q", "develop");
+    git(base, "merge", "-q", "--no-ff", "--no-commit", "side");
+    held(DEAD);
+    const r = start([`docs/plans/${A}`]);
+    expect(r.json).toMatchObject({ result: "refused", claim: { kind: "held", holder: { plan: B } } });
+    expect(r.json.message).toMatch(/a merge is open in /);
+    expect(readJson(lockFile()).plan).toBe(B);
+  });
+
+  it.each([
+    ["at its live path", `docs/plans/${B}`],
+    ["archived", `docs/plans/archived/${B}`],
+  ])("is held by a dead lock whose plan is merged %s with no completion", (_, path) => {
+    seed({
+      rows: [row(A), row(B, { status: "RUNNING" })],
+      skip: [B],
+      build: (s) => folder(s, path, (d) => d.status.state = "COMPLETE"),
+    });
+    held(DEAD);
+    const r = start([`docs/plans/${A}`]);
+    expect(r.json).toMatchObject({ result: "refused", claim: { kind: "held" } });
+    expect(r.json.message).toMatch(/its completion is not written/);
+  });
+
+  it("looks in the member repo that the dead plan lands in", () => {
+    seed({ rows: [row(A), row(B, { status: "RUNNING", target_repo: "dock-app" })], skip: [B] });
+    facts(base, { "repo.members": { "dock-app": { folder: "../dock-app", type: "sibling", url: origin } } });
+    const member = join(root, "dock-app");
+    git(root, "init", "-q", "-b", "trunk", member);
+    folder(member, `docs/plans/${B}`, (d) => d.status.state = "COMPLETE");
+    git(member, "add", "-A");
+    git(member, "commit", "-q", "-m", "merged");
+    facts(member);
+    held(DEAD);
+    expect(start([`docs/plans/${A}`]).json.message).toMatch(/pass --member-branch/);
+    const r = start([`docs/plans/${A}`, "--member-branch", "trunk"]);
+    expect(r.json.claim).toMatchObject({ kind: "held", reason: expect.stringMatching(/is merged in .*dock-app/) });
+  });
+
+  it("is held by a dead lock of another checkout", () => {
+    seed({ rows: [row(A)] });
+    held({ ...DEAD, root: "/elsewhere/base" });
+    expect(start([`docs/plans/${A}`]).json.claim).toMatchObject({
+      kind: "held",
+      reason: expect.stringMatching(/elsewhere/),
+    });
+  });
+
+  it("refuses the claim when the local branch has commits that origin does not have", () => {
+    seed({ rows: [row(A)] });
+    git(base, "commit", "-q", "--allow-empty", "-m", "local only");
+    const r = start([`docs/plans/${A}`]);
+    expect(r.json).toMatchObject({ result: "refused", claim: { kind: "failed", unpushed: true } });
+    expect(r.json.message).toMatch(/is ahead of origin\/develop: run git push origin develop/);
+    expect(r.json.message).toMatch(/no claim was made — do what the reason says, then re-run/);
+    expect(r.json.message).not.toMatch(/merge commit is not pushed/);
+    expect(existsSync(lockFile())).toBe(false);
+  });
+
+  it("says to merge first when the local branch diverged, and names no merge commit", () => {
+    seed({ rows: [row(A)] });
+    git(other, "commit", "-q", "--allow-empty", "-m", "theirs");
+    git(other, "push", "-q", "origin", "develop");
+    git(base, "commit", "-q", "--allow-empty", "-m", "local only");
+    const { message } = start([`docs/plans/${A}`]).json;
+    expect(message).toMatch(/have diverged: merge origin\/develop, then run git push .*; no claim was made/);
+    expect(message).not.toMatch(/merge commit is not pushed/);
+  });
+
+  it("is busy after five conflicts, the plan still APPROVED", () => {
+    seed({ rows: [row(A)] });
+    const out = { landed: false, kind: "conflict", files: ["docs/plans/index.json"], reason: "conflicts" };
+    canned(base, "close", { exit: 1, out: JSON.stringify(out) });
+    expect(start(["next"]).json).toMatchObject({ result: "refused", claim: { kind: "busy" } });
+    expect(rowAtOrigin(A).status).toBe("APPROVED");
   });
 });

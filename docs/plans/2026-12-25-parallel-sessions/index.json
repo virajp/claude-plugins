@@ -15,8 +15,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-25 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-25 22:45 in .worktrees/all-2026-12-25-1944"
   },
   "consent": {
     "merge": true,
@@ -73,15 +73,18 @@
         "scripts/src/execute-start.test.ts",
         "scripts/src/plan-queue.test.ts",
         "scripts/src/execute-log.test.ts",
-        "scripts/src/fixtures/**"
+        "scripts/src/fixtures/**",
+        "scripts/src/check.ts",
+        "scripts/src/check.test.ts",
+        ".claude/skills/plugin-authoring/references/checks.md"
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T17:17:00.372Z",
+      "ended": "2026-12-25T18:15:27.121Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U2",
@@ -107,11 +110,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T17:17:00.445Z",
+      "ended": "2026-12-25T18:25:18.389Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U3",
@@ -126,11 +129,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T17:17:00.519Z",
+      "ended": "2026-12-25T18:25:18.474Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U4",
@@ -205,8 +208,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-25T17:17:00.335Z",
       "ended": ""
     },
     {
@@ -467,6 +470,96 @@
         "U2",
         "U3"
       ]
+    },
+    {
+      "id": "D23",
+      "decision": "Q1: Which all.mjs call writes the after-landing steps of a landed plan into the key after of the run file all.json? The plan keeps the steps there, but none of its listed verbs writes that key.",
+      "ruling": "A new verb after <plan> <command>, one call for each step, a repeated command kept once; all.md and sessions.md name it, and the other verbs stay as they are.",
+      "rejected": "set <plan> landed takes the list with repeated --after <command> — no new verb, but set gets flags; The parent keeps no list and reads after_landing of each landed folder at the end — D4 and D22 change",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D24",
+      "decision": "Q2: May the vwf text name the tools of the desktop app, mcp__ccd_session__ and mcp__ccd_session_mgmt__? D2 and D3 need them for the desktop start, but the plugin checker refuses each MCP server name in vwf except claude-artifacts, so p:plugins:check and one vitest test are red.",
+      "ruling": "Add both servers to MCP_SERVER_EXCEPTIONS in scripts/src/check.ts, with a test and the rule text in the plugin-authoring checks.md; D2 stands, and the owns of U1 widens to these files.",
+      "rejected": "Write the bare tool names, such as start_session, without the server prefix — the check passes with no change, but it no longer sees the use; Start sessions only from a terminal with claude --bg — D2 and D3 lose the desktop way",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q3: When does the parent run the after-landing steps? D22 says when no session is live, but a session that finished its turn keeps its process, so that condition can stay false for days.",
+      "ruling": "When each session of the run is landed, failed or stopped.",
+      "rejected": "When each session process has ended — nothing changes below a live session, but the user must close the sessions first",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "Q4: A person resumes a stopped or failed plan in a fresh session, with the printed command that has --parent. The name of that session is not in the run file, so the parent cannot match its HELLO. What does the parent do?",
+      "ruling": "Accept the HELLO when the entry of that plan is stopped or failed, and add the new session in place of the old one; the resumed plan is a part of the run again.",
+      "rejected": "Ignore it — the resumed plan runs as one with no parent, and asks and lands by itself",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D27",
+      "decision": "Q5: At the landing, an update can have a conflict that an agent resolves. Which review examines the resolved files when no review row of the plan covers them?",
+      "ruling": "One wave review of those files before the plan gate.",
+      "rejected": "The plan gate alone — faster, but nobody reviews the resolution",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D28",
+      "decision": "Q6: The parent ended, and other sessions of the run still live. Does a session that lands then run its own after-landing steps?",
+      "ruling": "No, the session reports the steps, and a new parent gets them from the STATE that is sent again.",
+      "rejected": "Yes, as a run with no parent — the steps run at once, but plugin files can change below the live sessions",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D29",
+      "decision": "Q7: The merge of a plan landed, but its completion write did not, because the push was refused or the landing lock was lost. How does the plan get its completion?",
+      "ruling": "start.mjs returns a resume for a RUNNING row whose folder is COMPLETE or archived at the tip or in the worktree, and the run goes to the completion step of land.md. The printed resume command works. U1 changes start.mjs with a test.",
+      "rejected": "The user makes the plan-management complete request by hand; the next landing or claim of any session finishes it",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D30",
+      "decision": "Q8: land.md removes the worktree of the run after a direct merge, before the completion write. If the landing lock is lost between them, the resume has no worktree. When is the worktree removed?",
+      "ruling": "After the completion write; the resume always finds the worktree, and only the text of land.md changes.",
+      "rejected": "Keep the order of today, and the user completes the plan by hand; start.mjs resumes with no worktree",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D31",
+      "decision": "Q9: The completion write lands on the local integration branch, but its push is refused. Who runs the after-landing steps of that plan?",
+      "ruling": "The user, by hand from the report, which lists each step with its command; nothing changes in the scripts.",
+      "rejected": "start.mjs also resumes a COMPLETE row whose steps did not run",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D32",
+      "decision": "Q10: A session can write the completion of a plan whose session died in the landing. Who unlocks and removes the worktree of that dead plan?",
+      "ruling": "The session that wrote the completion unlocks and removes the worktree of the dead plan, right after the write; the removal task refuses a dirty worktree.",
+      "rejected": "The user, with the commands in the report",
+      "units": [
+        "U3"
+      ]
     }
   ],
   "stages": {
@@ -495,8 +588,30 @@
       "ended": ""
     }
   },
-  "gaps": [],
-  "overrides": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U1",
+      "stage": "",
+      "text": "p:plugins:check refused the desktop tools that D2 needs · the owns of U1 widened to scripts/src/check.ts, scripts/src/check.test.ts and the plugin-authoring checks.md, by D24",
+      "severity": "medium",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U3",
+      "stage": "",
+      "text": "rules.md:126 names only the unlock of the own worktree of the run, not that of a dead plan whose completion this run wrote (D32)",
+      "severity": "small",
+      "state": "open"
+    }
+  ],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-12-25-1944; hold landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-12-25-1944",
     "log": "~/Library/Caches/vwf/claude-plugins/2026-12-25-parallel-sessions.jsonl"

@@ -1528,14 +1528,20 @@ const TOOL_NAME_EXCEPTIONS = new Set([
 ]);
 
 /**
- * The one MCP server vwf may reach by its bare `mcp__<server>__` prefix.
+ * The MCP servers vwf may reach by their bare `mcp__<server>__` prefix.
  *
- * `claude-artifacts` is the Claude host's own server for Claude Design, part
- * of the host like Claude Code rather than a server the user chose (plan
- * 2026-12-06-claude-design-only). A name, not a path: every other bare prefix
- * still fails, and so do the retired plugin-scoped prefixes.
+ * Each is the Claude host's own server, part of the host like Claude Code
+ * rather than a server the user chose: `claude-artifacts` for Claude Design
+ * (plan 2026-12-06-claude-design-only), and `ccd_session` and
+ * `ccd_session_mgmt` of the desktop app, with which `/vwf:execute all` starts
+ * its sessions (plan 2026-12-25-parallel-sessions). Names, not paths: every
+ * other bare prefix still fails, and so do the retired plugin-scoped prefixes.
  */
-const MCP_SERVER_EXCEPTIONS = new Set(["mcp__claude-artifacts__"]);
+const MCP_SERVER_EXCEPTIONS = new Set([
+  "mcp__claude-artifacts__",
+  "mcp__ccd_session__",
+  "mcp__ccd_session_mgmt__",
+]);
 
 /** How far either side of a match still counts as the same enumeration. */
 const ENUMERATION_WINDOW = 100;
@@ -1657,8 +1663,8 @@ function checkVwfIsTechnologyFree(plugins: readonly Plugin[]): Finding[] {
     //
     // Matched by prefix, independent of TOOL_TOKENS, so a server name no token
     // list knows is caught too: the old plugin-scoped
-    // `mcp__plugin_design-tools_` and the bare `mcp__<server>__` — save the one
-    // named server in MCP_SERVER_EXCEPTIONS.
+    // `mcp__plugin_design-tools_` and the bare `mcp__<server>__` — save the
+    // named servers in MCP_SERVER_EXCEPTIONS.
     const mcpPrefixes = [
       ...new Set(
         body.match(
