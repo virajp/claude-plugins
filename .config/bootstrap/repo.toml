@@ -2,7 +2,7 @@
 
 format = 4
 
-bootstrap_commit = "442896fd2be73f0a5e818c6e2255d61569aeece6"
+bootstrap_commit = "3856124449a732c61ef55d922c5c9a140b3ec9a3"
 core_branches = [ "main", "develop" ]
 environments = [ "dev", "ci" ]
 repo_name = "claude-plugins"

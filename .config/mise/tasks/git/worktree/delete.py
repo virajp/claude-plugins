@@ -10,10 +10,20 @@
 # USAGE arg "<branch>" help="the branch whose worktree to delete"
 
 # The task finds the worktree by its branch in `git worktree list`, at any
-# path. git refuses to remove a worktree with changes. The branch goes only
-# when a core branch (core_branches of `.config/bootstrap/repo.toml`) has each
-# of its commits: `git branch -d` compares with the HEAD of this checkout,
-# which can be any branch.
+# path. git refuses to remove a worktree with changes. Before the removal, the
+# task also refuses (exit 1) a locked worktree, a submodule commit that no ref
+# of origin has, a submodule stash, and a copy of a [worktree].files file that
+# is different from the main checkout or that the main checkout does not have.
+# The folder of the worktree can be gone: then the task removes its entry, but
+# not when a submodule git folder below modules/ of that entry exists, because
+# it can hold submodule commits. The caller names the worktree, so the task
+# has no quiet time and no process check, and it does no fetch: a ref of
+# origin that it has is the proof.
+#
+# The branch goes only when a core branch (core_branches of
+# `.config/bootstrap/repo.toml`), local or on origin, has each of its commits,
+# or when a merged request into a core branch holds its tip: `git branch -d`
+# compares with the HEAD of this checkout, which can be any branch.
 
 import os
 import subprocess
@@ -21,12 +31,23 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
+import checks  # noqa: E402
 import helpers  # noqa: E402
+import worktree_checks  # noqa: E402
 
 # mise sets `usage_branch` from the `# USAGE arg` above.
 BRANCH = os.environ.get("usage_branch", "")
 
 helpers.print_header(f"Deleting the worktree of {BRANCH} ...")
+
+# In a submodule, mise can run the task of the root repository, which then
+# deletes a worktree of the root.
+FOREIGN = checks.foreign_repository()
+if FOREIGN:
+  helpers.print_error(f"git:worktree:delete is a task of {FOREIGN[1]}, not of {FOREIGN[0]}.")
+  helpers.print_warn(f"- {FOREIGN[0]} has no such task, so mise found the task of the repository above it")
+  helpers.print_warn(f"- run `mise run setup:configs` in {FOREIGN[0]} for its own tasks, then run it again")
+  sys.exit(2)
 
 CORE = helpers.bootstrap_get("repo.core_branches")
 core_value = CORE.get("value") if isinstance(CORE, dict) else None
@@ -40,16 +61,16 @@ if BRANCH in CORE_LIST:
   helpers.print_error(f"'{BRANCH}' is a core branch, and this task never deletes a core branch.")
   sys.exit(2)
 
-listing = subprocess.run(["git", "worktree", "list", "--porcelain"], check=False, stdout=subprocess.PIPE, text=True)
-if listing.returncode != 0:
-  sys.exit(listing.returncode)
+WORKTREES, REASON = worktree_checks.list_worktrees(os.environ["MISE_PROJECT_ROOT"])
+if REASON:
+  helpers.print_error(f"{REASON}.")
+  sys.exit(1)
 WORKTREE = ""
-path = ""
-for line in listing.stdout.split("\n"):
-  if line.startswith("worktree "):
-    path = line.removeprefix("worktree ")
-  elif line.startswith("branch ") and line.removeprefix("branch ") == f"refs/heads/{BRANCH}":
-    WORKTREE = path
+ENTRY = {}
+for item in WORKTREES:
+  if item["branch"] == BRANCH:
+    WORKTREE = item["path"]
+    ENTRY = item
     break
 if not WORKTREE:
   helpers.print_error(f"no worktree has the branch '{BRANCH}'.")
@@ -74,11 +95,40 @@ if HERE == THERE:
   helpers.print_warn("- run it from another worktree")
   sys.exit(2)
 
-REMOVE = ["git", "worktree", "remove", WORKTREE]
+
+def refuse(message, reasons):
+  """Stops the task before the removal: the worktree and the branch stay."""
+  helpers.print_error(message)
+  for reason in reasons:
+    helpers.print_warn(f"- {reason}")
+  sys.exit(1)
+
+
+if ENTRY["locked"]:
+  refuse(
+    f"{WORKTREE} is locked, so it stays:",
+    [ENTRY["lock_reason"] or "no reason given", f"unlock it first: `git worktree unlock {WORKTREE}`"],
+  )
+
+GONE = not os.path.isdir(WORKTREE)
+if GONE:
+  # The folder is gone, but the git folder of the entry can still hold the
+  # objects of a submodule, and the removal deletes them.
+  ADMIN = worktree_checks.worktree_git_dir(os.environ["MISE_PROJECT_ROOT"], WORKTREE)
+  if not ADMIN or os.path.isdir(os.path.join(ADMIN, "modules")):
+    refuse(
+      f"the folder {WORKTREE} is gone, and its entry can hold submodule commits, so it stays:",
+      [
+        f"examine {ADMIN or 'the git folder of the entry'} first",
+        "then remove the entry: `git worktree prune`",
+      ],
+    )
+
 # git refuses to remove a worktree with an initialized submodule, also a clean
 # one, without --force. --force also removes each change, so the task first
 # does the check of git itself: a worktree with a change stays.
-if os.path.isfile(os.path.join(WORKTREE, ".gitmodules")):
+REMOVE = ["git", "worktree", "remove", WORKTREE]
+if not GONE and os.path.isfile(os.path.join(WORKTREE, ".gitmodules")):
   status = subprocess.run(
     ["git", "-C", WORKTREE, "status", "--porcelain", "--ignore-submodules=none"],
     check=False,
@@ -95,42 +145,38 @@ if os.path.isfile(os.path.join(WORKTREE, ".gitmodules")):
     sys.exit(1)
   REMOVE = ["git", "worktree", "remove", "--force", WORKTREE]
 
+if not GONE:
+  PROBLEMS = worktree_checks.submodule_problems(WORKTREE)
+  if PROBLEMS:
+    refuse(f"{WORKTREE} has submodule work that origin does not have, so it stays:", PROBLEMS)
+  FILES = helpers.bootstrap_get("repo.worktree.files").get("value")
+  FILES = [] if FILES is None or FILES is False else FILES
+  if not isinstance(FILES, list):
+    helpers.print_error("cannot read [worktree].files of .config/bootstrap/repo.toml.")
+    sys.exit(1)
+  COPIES = worktree_checks.changed_copies(checks.get_main_worktree_path(), WORKTREE, [str(name) for name in FILES])
+  if COPIES:
+    refuse(f"{WORKTREE} has local files that differ from the main checkout, so it stays:", COPIES)
+
+# The proof comes before the removal; the deletion of the branch comes after.
+# A local core branch counts here, because the caller names the branch.
+MERGED_INTO, WHY = worktree_checks.branch_proof(os.environ["MISE_PROJECT_ROOT"], BRANCH, CORE_LIST, True)
+
 helpers.print_info(f"Removing {WORKTREE}")
 if subprocess.run(REMOVE, check=False).returncode != 0:
   helpers.print_error("git worktree remove failed.")
   sys.exit(1)
 helpers.print_success(f"Removed {WORKTREE}")
 
-
-def ref_exists(ref):
-  """Whether git has the ref."""
-  return subprocess.run(["git", "show-ref", "--verify", "--quiet", ref], check=False).returncode == 0
-
-
-# The local ref of each core branch, else its ref on origin. The loop skips a
-# core branch with neither.
-MERGED_INTO = ""
-for core in CORE_LIST:
-  if not core:
-    continue
-  if ref_exists(f"refs/heads/{core}"):
-    REF = f"refs/heads/{core}"
-  elif ref_exists(f"refs/remotes/origin/{core}"):
-    REF = f"refs/remotes/origin/{core}"
-  else:
-    continue
-  ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", f"refs/heads/{BRANCH}", REF], check=False)
-  if ancestor.returncode == 0:
-    MERGED_INTO = REF.removeprefix("refs/heads/").removeprefix("refs/remotes/")
-    break
-
 if not MERGED_INTO:
   helpers.print_error(f"no core branch has each commit of '{BRANCH}', so the branch stays.")
+  for reason in WHY[1:]:
+    helpers.print_warn(f"- {reason}")
   helpers.print_warn(f"- delete it anyway: `git branch -D {BRANCH}`")
   sys.exit(1)
 
-# -D is safe here: the test above proved that MERGED_INTO has the branch.
-if subprocess.run(["git", "branch", "-D", BRANCH], check=False, stdout=subprocess.DEVNULL).returncode != 0:
+# -D is safe here: the proof above shows that MERGED_INTO has the branch.
+if subprocess.run(["git", "branch", "-D", "--", BRANCH], check=False, stdout=subprocess.DEVNULL).returncode != 0:
   helpers.print_error(f"git branch -D {BRANCH} failed.")
   sys.exit(1)
 helpers.print_success(f"Deleted the branch {BRANCH}, merged into {MERGED_INTO}")

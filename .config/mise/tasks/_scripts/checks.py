@@ -12,7 +12,8 @@
 # Each of these answers one question and returns a bool, so a caller reads as
 # `if checks.has_untracked_files():`. They print NOTHING: the caller writes the
 # text, because the same predicate is an error in one task and a note in
-# another. The one exception is get_main_worktree_path, which returns a path.
+# another. The exceptions are get_main_worktree_path, which returns a path, and
+# foreign_repository, which returns a tuple of two paths or None.
 
 import os
 import subprocess
@@ -99,6 +100,54 @@ def is_git_worktree():
   the answer is False.
   """
   return _git_out("rev-parse", "--git-dir") != _git_out("rev-parse", "--git-common-dir")
+
+
+def _toplevel(folder):
+  """The top folder of the git checkout that holds folder, else an empty
+  string."""
+  return _git_out("-C", folder, "rev-parse", "--show-toplevel")
+
+
+def _common_dir(folder):
+  """The absolute common git folder of the repository that holds folder, with
+  each symlink resolved, else an empty string. Each worktree of one
+  repository has the same common git folder."""
+  path = _git_out("-C", folder, "rev-parse", "--path-format=absolute", "--git-common-dir")
+  return os.path.realpath(path) if path else ""
+
+
+def foreign_repository():
+  """The tuple (repository of the shell, repository of the task) when mise runs
+  the task for a different repository, else None.
+
+  In a submodule, mise also finds the tasks of the root repository. If the
+  submodule has no task of that name, mise runs the task of the root in the
+  root folder. MISE_ORIGINAL_CWD is the folder of the shell. With
+  `mise run --cd <folder>` or `mise -C <folder>`, it is not <folder>, and no
+  variable gives <folder>. Thus the two differ only when the folder of the
+  shell is inside the tree of the repository of the task, but in another git
+  repository: a submodule or a nested repository. A run from a subfolder of
+  the same repository is not foreign, and also a run from a folder outside the
+  tree, for example `mise run --cd <repo>` from a parent folder. A linked
+  worktree and its main checkout are one repository (one common git folder),
+  so a run from the shell of a worktree with --cd to the main checkout is not
+  foreign.
+  """
+  original = os.environ.get("MISE_ORIGINAL_CWD", "")
+  if not original:
+    return None
+  here = _toplevel(original)
+  if not here:
+    return None
+  there = _toplevel(os.environ["MISE_PROJECT_ROOT"])
+  if not there or here == there:
+    return None
+  if os.path.commonpath([os.path.realpath(here), os.path.realpath(there)]) != os.path.realpath(there):
+    return None
+  common = _common_dir(here)
+  if common and common == _common_dir(there):
+    return None
+  return (here, there)
 
 
 def get_main_worktree_path():
