@@ -23,8 +23,9 @@ For the unit (skip it when its `status` in `index.json` already reads `green` wi
 1. **recall** — before dispatching, list the file names of `docs/memory/decisions/`,
    `docs/memory/problems/` and `docs/memory/gaps/`. Read the files whose slug or title matches this unit's
    slice, newest first, at most ten, per `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`. Skip a gaps file whose name
-   ends in `-accepted`: it is a settled decision, not a hole to close. Pass the relevant hits
-   to the coder, so it builds on prior decisions and does not re-derive them. A folder that is absent or
+   ends in `-accepted`: it is a settled decision, not a hole to close, unless its text holds the user's
+   contrary decision with no later acceptance: that gap is open. Pass the relevant hits to the
+   coder, so it builds on prior decisions and does not re-derive them. A folder that is absent or
    empty recalls nothing, silently.
 2. **code** — dispatch `execute-coder` per the stage contract in `execute-stages.md`, with:
    - the unit's `NN-<unit>.md` file (its ruling, Test first line and Verification);

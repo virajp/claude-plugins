@@ -131,7 +131,7 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-25T14:20:12.788Z",
-      "ended": "2026-12-25T14:55:18.768Z",
+      "ended": "2026-12-25T15:29:05.108Z",
       "commit": "93a9079b",
       "rounds": 2
     },
@@ -150,9 +150,9 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "green",
+      "status": "running",
       "started": "2026-12-25T14:20:12.902Z",
-      "ended": "2026-12-25T14:59:02.727Z",
+      "ended": "",
       "commit": "44a4ac86",
       "rounds": 1
     },
@@ -175,9 +175,9 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "green",
+      "status": "running",
       "started": "2026-12-25T14:20:12.984Z",
-      "ended": "2026-12-25T15:01:35.847Z",
+      "ended": "",
       "commit": "fc4eb4d1",
       "rounds": 2
     },

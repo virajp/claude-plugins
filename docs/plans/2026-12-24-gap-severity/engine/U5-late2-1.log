@@ -1,0 +1,27 @@
+# Security review: `origin/develop...HEAD` (`65fb1a13`)
+
+**No HIGH or MEDIUM findings.** No candidate reached the confidence bar, so no false-positive filter pass was needed.
+
+Scope: the worktree's own branch delta against `origin/develop`. The diff that the engine fills in by itself came from the main checkout's `develop` against `main`, so it was not used. The commits that are already on `develop` but not on `main` (the bootstrap sync of `.config/mise/tasks/`, and the plan before this one) were not reviewed here. This was a static read by one reviewer, with no sub-task: no script, test or gate was run.
+
+## Since the last security round (`fc4eb4d1..HEAD`)
+
+No file under `plugins/` or `scripts/` changed. The delta is one decision record, `docs-owed.md`, the engine logs and the run fields of `index.json`. A pattern search of the decision record and `docs-owed.md` for credentials, URLs and destructive commands found nothing.
+
+## What was checked in the branch delta
+
+- `plugins/vwf/skills/plan-management/scripts/plan.mjs`: `append` to `gaps` refuses an entry with no `severity`, before the write. No new file path, process or evaluation of input.
+- `plugins/vwf/skills/plan-management/scripts/lib/schema.mjs`: the severity values, the `accepted` state and the count rule. Validation only.
+- `plugins/vwf/skills/execute/scripts/log.mjs`: enum checks and one more column in the summary. No new process call.
+- Shell commands in the skill text (`accept`, `archive`, the gap writes, the test of an accepted record): free text is single-quoted and escaped, the branch name is checked before use, and records are written with the Write tool.
+- Accepted-record names: limited to `[a-z0-9-]` with no leading `-`, so they give no path traversal or option injection.
+- Consent: only the user accepts a gap. `accept` and `archive` refuse an open `[security]` or `[breaking-api]` entry of a landed folder, and an unanswered one is at least `high`, so the run does not land.
+- Reviewer input: accepted records are read as data, and a record that the run branch made or changed must match an entry of the plan folder before a reviewer gets it.
+
+## Considered and rejected
+
+- `plugins/vwf/skills/verify/SKILL.md` §4 and §5 read a committed accepted record without the origin test of `waves.md`. A planted record needs merge rights to the integration branch, which already allow a change of the tests or the criteria. Hardening only.
+- `plugins/vwf/skills/execute/references/waves.md`: a record already on the core branch at the merge base is not tested for its origin. The same merge rights are needed.
+- `plugins/vwf/skills/plan-management/SKILL.md`: an archive of a folder that did not land closes a marked entry too. The code did not land, no worktree of the run exists, and the user answers the question first.
+- Record text that reaches a reviewer's prompt: excluded by the engine's rules, and the text is read as data.
+- The removal of the review round cap: resource use at most, which is excluded.

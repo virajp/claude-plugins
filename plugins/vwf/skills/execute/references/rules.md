@@ -180,7 +180,8 @@ These rules hold on every run. `execute-stages.md` below means
   - For a **`code` unit**, **recall per unit**, before dispatching the coder, not only before
     the first unit. Read the files of `docs/memory/decisions/`, `docs/memory/problems/` and
     `docs/memory/gaps/` whose slug or title matches that unit's slice, newest first, at most ten.
-    Skip a gaps file whose name ends in `-accepted`. Pass the hits to the coder.
+    Skip a gaps file whose name ends in `-accepted`, unless its text holds the user's contrary
+    decision with no later acceptance: that gap is open. Pass the hits to the coder.
   - **Persist incrementally**: write each unit's durable decisions as `docs/memory/decisions/`
     files as it lands. Write them inside the run's worktree, so they land with the merge. When
     the target member's `type` is `sibling`, write them in the base checkout as the second
