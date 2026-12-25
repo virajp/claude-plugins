@@ -15,8 +15,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING — green, held to land at the end of the all run on all-2026-12-25-1944"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-25 — bcae65bb..89868583"
   },
   "consent": {
     "merge": true,
