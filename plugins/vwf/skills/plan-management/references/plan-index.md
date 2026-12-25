@@ -251,15 +251,18 @@ accepted: the landing then meets a merge conflict, which the run resolves.
 ## The pick
 
 `next` is taken by the one executor — `/vwf:execute next` reads this file
-alone, rows of either kind, and `/vwf:execute all` takes it again after each
-plan its runner lands, until nothing is runnable:
+alone, rows of either kind. `/vwf:execute all` takes no pick: it starts a session
+for every candidate of `plan.mjs graph` at the same time, and reads the graph
+again after each plan that lands. For `next`:
 
 - **candidates** are `APPROVED` rows, `cycle` or `change`, whose every
   `requires` entry is satisfied and that are in no loop;
 - **order** is the folder's date prefix, the oldest first, then folder name;
 - the pick prints the `folder` and its `kind`;
-- a `RUNNING` row is **never** taken, by `next` or by `all` — resuming one is
-  `/vwf:execute <folder>`, and a claim whose session is gone is released by
+- a `RUNNING` row is **never** taken by `next`, nor by `all`, with one
+  exception: `all` that takes over its own earlier run resumes the plans of
+  that run whose session is gone, after one question to the user. Else resuming
+  one is `/vwf:execute <folder>`, and a claim whose session is gone is released by
   `unclaim <folder>`, once the worktree it names is gone, in a commit on the
   integration branch;
 - a row waiting on an unsatisfied requirement is not a candidate;
@@ -268,7 +271,7 @@ plan its runner lands, until nothing is runnable:
 - no file at the tip, or an empty `plans` list → say so and stop.
 
 The claim is the row set to `RUNNING`, committed and pushed **before** the
-worktree is cut; a rejected push means re-pull and re-pick.
+worktree is cut.
 
 ## The procedure
 
@@ -403,13 +406,20 @@ never swept into the commit.
 4. By its result:
    - `landed: true` → done.
    - `kind: "conflict"` on `docs/plans/index.json` → the landing met another
-     session's change to the same row.
+     session's change to the index.
      `mise x -- mise run git:land:abandon -- <name>`, then by kind of edit:
-     - A **completion** starts again at step 1 — a completion never re-picks;
-       it repeats until it lands.
-     - A **claim** is lost: for `next`, a re-pick through *Reading the
+     - A **completion** starts again at step 1 — a completion never re-picks.
+       At the third conflict, on the index or in the main checkout, it stops:
+       the branch is merged, the row still reads `RUNNING`, and the report
+       gives the resume command, `/vwf:execute <folder>`.
+     - A **claim** reads its row at the new tip. When it no longer reads
+       `APPROVED`, the claim is lost: for `next`, a re-pick through *Reading the
        queue*; for a named folder, a row now `RUNNING` under another session
-       is refused by the executor.
+       is refused by the executor. When it still reads `APPROVED`, another
+       row changed: the claim starts again at step 1, five times at most.
+       After the fifth conflict it returns
+       `{claimed: false, kind: busy, reason}`, and the row stays `APPROVED`.
+       The member's write of a claim follows the same rule.
      - An **unclaim** stops: the same row changed under it — the run landed,
        or another session released it — so the verb reports that and the
        user asks again after reading the queue.
@@ -423,7 +433,12 @@ never swept into the commit.
      and the write is refused with the reason, never retried. A `failed`
      that the task's hook pass gave, or a conflict of the task in the main
      checkout, is reported as the task words it; the main checkout is left
-     mid-merge for the user. With `unpushed: true` the merge commit stays on
+     mid-merge for the user. **The exception** is a conflict in the main
+     checkout at a claim or a completion of `/vwf:execute`: the session that
+     began the merge aborts it with `git merge --abort`, under the landing
+     lock, puts the main checkout back on the branch that it had, and makes the
+     write again. A claim and a completion count it in their limits above.
+     With `unpushed: true` the merge commit stays on
      the local integration branch, and the reason gives
      `git push origin <integration>`: the write stops and reports it, and is
      never retried, since a retry would conflict with that commit.

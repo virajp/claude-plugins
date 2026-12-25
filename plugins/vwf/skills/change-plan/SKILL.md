@@ -108,7 +108,7 @@ Plan the next one:
 The launch block, with nothing after it:
 
 ````markdown
-Run in a fresh context — a fresh session, or a runner that `all` dispatches:
+Run in a fresh context — a fresh session, or a session that `all` starts:
 
 ```text
 /vwf:execute docs/plans/<date>-<name>
@@ -120,7 +120,7 @@ or let the queue pick the oldest plan that can start:
 /vwf:execute next
 ```
 
-or run every runnable plan, oldest first:
+or run every plan that can start, each in its own session:
 
 ```text
 /vwf:execute all

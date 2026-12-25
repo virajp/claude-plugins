@@ -4,8 +4,8 @@ description: Produce reviewable cycle plans as diffs for one slice of the
   blueprint (a flow or an entity). Reads desired (blueprint) vs actual (code),
   writes only the delta as a plan folder, docs/plans/<date>-<HHMM>-<slice>/ (an
   index.json, an index.md and one file per unit), that /vwf:execute runs in a
-  fresh context — a fresh session, or a runner that /vwf:execute all
-  dispatches — asking the user only what the plan missed.
+  fresh context — a fresh session, or a session that /vwf:execute all
+  starts — asking the user only what the plan missed.
   Resolves the slice's transitive dependency chain and plans each
   unimplemented dependency as its own plan folder first, in order; routes any
   blueprint gap it uncovers back through /vwf:blueprint before writing — so no
@@ -25,7 +25,7 @@ Produce reviewable cycle plans for a chosen slice of the blueprint. A plan is a
 state) for one slice and writes only the delta — what exists, what is missing,
 what changes, and in what order — as a **plan folder** ordered for TDD, one
 unit per step, that `/vwf:execute` runs in a fresh context — a fresh
-session, or a runner that `all` dispatches. A run asks the user only what the
+session, or a session that `all` starts. A run asks the user only what the
 plan missed, so the plan carries every answer it can.
 
 A slice is never planned over unbuilt ground: the slice's **dependency chain**
@@ -406,7 +406,8 @@ rule decides, not the habit; the user changes a level at the §6 gate. In a
 chain, an earlier plan writes `NONE` with a reason that starts with
 `owed: <level>`, and the last plan the highest level of each project over all
 the plans. Item 18a writes `consent.end_all_run` `false`, unasked, on every
-plan: a user who runs `/vwf:execute all` means to run every plan.
+plan: after one that reads `true`, `/vwf:execute all` starts nothing more, and a
+user who runs it means to run every plan.
 
 ### 6. Present the shape — the approval gate (per chain element)
 
@@ -530,7 +531,7 @@ project's `projects.<name>.repo` and `repo.members`, per
 produces one plan per element, so each simply lands in its own repo; a plan is
 never split across repos. The folder is written **in place on the current
 branch** — this skill cuts no worktree; the fresh context that runs the plan —
-a fresh session, or a runner that `all` dispatches — cuts its own.
+a fresh session, or a session that `all` starts — cuts its own.
 
 **The dependency gate does not move.** `execute` halts until every `requires`
 plan's `covers` docs read `implementation: complete`, and those stamps live in
@@ -679,7 +680,7 @@ When nothing is unplanned, or the backlog is unreadable (after its one line),
 end with exactly this, and nothing after it:
 
 ```text
-Run in a fresh context — a fresh session, or a runner that `all` dispatches:
+Run in a fresh context — a fresh session, or a session that `all` starts:
 
 /vwf:execute docs/plans/<date>-<HHMM>-<slice>
 
@@ -687,7 +688,7 @@ or let the queue pick the oldest plan that can start:
 
 /vwf:execute next
 
-or run every runnable plan, oldest first:
+or run every plan that can start, each in its own session:
 
 /vwf:execute all
 ```

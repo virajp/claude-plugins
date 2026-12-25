@@ -4,12 +4,35 @@ This runs after the format test in `SKILL.md`, inside the one start call,
 `start.mjs` ([claim.md](../references/claim.md)). The script makes every refusal
 below and returns it as `result` `refused` with the refusal in `message`; the model
 prints it and stops. What stays the model's is the resume's open questions, below.
-The `next` form and a runner reach it with the folder they hold. The
+The `next` form reaches it with the folder it holds. The
 `/vwf:execute all` form does not: when the argument is `all`, this session is the
-loop, not an orchestrator. It follows
-[`all` and runner mode](all.md) and nothing here. A runner reads `SKILL.md` and
-runs it for its one folder, in the *Runner mode* of all.md, as if that folder
-had been named.
+parent, not an orchestrator. It follows [all.md](all.md) and nothing here.
+
+## With `--parent <session id>`
+
+The session that runs `/vwf:execute all` started this one for one folder, or a
+person resumes a plan of its run. Everything in `SKILL.md` and the files it routes
+to holds as written: the refusals, the claim, a worktree of its own, `teams`, the
+gates, and the landing. Pass `--parent` on to `start.mjs`. What differs is in
+[sessions.md](../references/sessions.md), read before any other step:
+
+- **It says who it is.** `HELLO` goes to the parent first of all, and `READY` after
+  the claim.
+- **The parent asks the user.** Each question goes to it, per
+  [questions.md](../references/questions.md), save the ones that need the user's own
+  word in this session.
+- **It passes on a decision** that another plan of the run needs, and reads its own
+  notes before its first wave.
+- **It runs no after-landing step.** Its `STATE landed` carries the list, and the
+  parent runs each step once at the end, per
+  [after-landing.md](../references/after-landing.md).
+- **Each end is a `STATE`** — `landed`, `failed` or `stopped`, with the detail — a
+  refusal of the start among them.
+
+When the parent is not live, the run goes on as a run with no parent, save one point:
+while another session of the run lives, it still runs no after-landing step. It
+reports them, and a new parent gets them from the `STATE` that is sent again. It
+takes no second plan when its own lands or stops.
 
 ## Finding the plan
 
@@ -77,10 +100,28 @@ A **`- Bnn:` Parked line** is a line under the `## Parked` heading of the folder
 The script acts on the status and the row as follows; each stop is a `refused`
 result.
 
+- **A `RUNNING` row, and a commit where the folder reads `COMPLETE`**, at its live path
+  or archived → a **completion resume**. The script tests this before every line
+  below, the `requires` list included. The commit is at the tip, on the local
+  integration branch or in the run's worktree. The run stopped between its status
+  commit and its completion write, for example at a refused push or a lost landing
+  lock. A `COMPLETE` status or an archive move with no commit does not count: that is
+  an ordinary resume, below, refused when the folder has already moved.
+  - **The run's worktree exists** → `ready` with `mode` `resume`, `completion` `true`,
+    `folder` the path where the folder is now, and `merged`. `merged` is `true` when
+    the tip or the local integration branch has the finished folder. After a
+    pull-request landing, only the tip of `origin` has it. Run no Setup and no wave:
+    follow *A landing that is not complete* in [land.md](../references/land.md),
+    which goes to the completion when `merged` is `true`, else to the merge.
+  - **It does not exist** → `refused`. The message names the steps to do by hand: the
+    push, when the merge is only local, then the completion write with its release
+    levels.
+  - Another session that is live, or that the script cannot tell is live, refuses it
+    as it does an ordinary resume, below.
 - **Status `DRAFT`** → stop: "not approved; run the planner that wrote it to
   finish it" — `/vwf:plan` for `type` `vwf-plan`, `/vwf:change-plan` for `type`
   `vwf-change-plan`.
-- **Status `COMPLETE`** → stop: nothing to do.
+- **Status `COMPLETE` or archived, with any other row or none** → stop: nothing to do.
 - **Resolve the `requires` list**, as `plan.mjs resolve <folder>` does,
   `plan-index.md`'s *Resolution*, by the test each entry's kind takes. Anything but
   *runnable* → stop, naming each entry that blocks with the reason it gave.
@@ -104,16 +145,18 @@ result.
     plan index nor archived; fix the folder's `requires` list".
 - **Status `APPROVED` with no row at all** → stop: "not in the plan index; re-run
   the planner's hand-off, or add the row by hand".
-- **A `RUNNING` row whose worktree is not on this machine** → a claim another
+- **Any other `RUNNING` row whose worktree is not on this machine** → a claim another
   session holds. The script reads `run.worktree` from the tip copy of the folder;
-  when that worktree does not exist here, or another session's run marker names
-  this plan's log, it stops: "another session is running <folder>; re-run once it
+  when that worktree does not exist here, or the run marker of another session that
+  is live names this plan's log, it stops: "another session is running <folder>; re-run once it
   lands, or make the `plan-management unclaim <folder>` request when that run is
-  gone". Only the session that holds the row resumes it. It is claimed
+  gone". A marker whose session is not live is deleted, and the resume goes on. When
+  the script cannot tell whether that session is live, it refuses, with that reason.
+  Only the session that holds the row resumes it. It is claimed
   afresh only once the user has asked the session to unclaim it. That is
   `plan-management`'s `unclaim <folder>`, which refuses while the run's worktree
   still exists. Execute stops here, and never invokes the verb from this refusal.
-- **A `RUNNING` row whose worktree exists on this machine** → a **resume**: `mode`
+- **Any other `RUNNING` row whose worktree exists on this machine** → a **resume**: `mode`
   `resume`, the folder's status, units and gaps read from the worktree copy, per the
   Resume check in
   [setup.md](../references/setup.md) and
@@ -186,4 +229,4 @@ branch; nothing sweeps it into a unit commit. The message says to run the planne
 again on it, or to land it by hand with the `git:land:*` tasks, then re-launch.
 
 Then, on `ready`, continue with [claim.md](../references/claim.md)'s *Acting on the
-result*.
+result*. A completion resume goes to [land.md](../references/land.md) instead, as above.

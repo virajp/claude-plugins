@@ -208,13 +208,14 @@ The answer is `execution` in `index.json`, and its reason is an entry in
     level in `.config/bootstrap/releases.toml`, through `bootstrap config` (the
     highest wins), and a release is cut later, by hand.
     - **18a. End an `all` run after landing.** **Stated.**
-      `consent.end_all_run` in `index.json` is always `false`, never asked: a
-      user who runs `/vwf:execute all` means to run every plan. A plan that
-      edits a plugin the run itself loads does not change it.
+      `consent.end_all_run` in `index.json` is always `false`, never asked:
+      after a plan that reads `true`, `/vwf:execute all` starts nothing more,
+      and a user who runs it means to run every plan. A plan that edits a
+      plugin the run itself loads does not change it.
 
 The executor follows the plan, and asks the user at run time only what the
-plan missed — beside the one landing question /vwf:execute all asks at its
-landing phase, when a held plan recorded `consent.merge` `false`. A run
+plan missed — beside the landing question that a session of /vwf:execute all
+asks when its plan recorded `consent.merge` `false`. A run
 question is the planner's miss, never a second interview. So the interview is
 not done while any question the run would
 otherwise raise is unanswered: every key of `consent` carries an answer, every

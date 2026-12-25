@@ -128,4 +128,4 @@ four `stages` — `renders`, `acceptance`, `ux`, `reconcile` — is
 `{"state": "pending", "detail": "", "started": "", "ended": ""}`, `waves`
 holds one `{"id": "W<n>", "status": "pending", "started": "", "ended": ""}`
 per wave, `W1` up to the highest unit `wave`, and `run` is `{}`. `execute`
-fills them.
+fills them, save `overrides`, which nothing writes.
