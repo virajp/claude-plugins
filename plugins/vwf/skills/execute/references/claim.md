@@ -162,8 +162,8 @@ in one line:
   in `<claim.repo>`, then go on to Setup as on `ready`. The row is `RUNNING` at
   the tip. A `{finished: false, reason, command}` result keeps the branch: print
   its `command` for the user, and go on.
-- `CLOSED` → the claim did not land: log `event stop --reason "claim pull request
-  closed"` and `end --outcome claim-failed`, report it, and stop.
+- `CLOSED` → the claim did not land: log
+  `event stop --reason 'claim pull request closed'` and `end --outcome claim-failed`, report it, and stop.
 
 A runner under `all` cannot be notified, so it waits with the watch in the
 foreground, as `git-rules.md` says for a subagent.

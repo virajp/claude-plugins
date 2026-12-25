@@ -134,7 +134,9 @@ These rules hold on every run. `execute-stages.md` below means
 - **Each value in a command**. A branch name, a `ref`, a path or a message from a config value, the plan
   folder or the output of a task follows *Values in a command* in `git-rules.md`: checked before its first
   use, and in single quotes, never bare. This holds for every command of these files, for each call of a
-  vwf script, and for each command printed for the user.
+  vwf script, and for each command printed for the user. Free text in a `log.mjs` argument follows *The
+  calls* in [action-log.md](action-log.md), and in a `plan.mjs` value *Reads and writes* in
+  [plan-files.md](plan-files.md).
 - **The push of the run branch**. The landing model of the integration branch decides, per *Commit*
   in `git-rules.md`. Under `pr`, the branch is pushed when it is made and after each commit; a push
   that fails is a warning. Under `direct-merge` or `direct-commit`, it stays local until the landing.
@@ -163,7 +165,7 @@ These rules hold on every run. `execute-stages.md` below means
 
   Commits are free: they make a later failure roll back to the last green unit, not discard
   the run. An Owns the orchestrator widens at run time is one `set` of
-  `units.<id>.owns --json <the whole widened list>`, recorded as a `closed` gap naming the
+  `units.<id>.owns --json '<the whole widened list>'`, recorded as a `closed` gap naming the
   finding that caused it.
 
 ## Memory and the record

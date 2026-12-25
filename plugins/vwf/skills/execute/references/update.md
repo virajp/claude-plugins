@@ -93,7 +93,10 @@ The task aborted the merge, so the worktree is clean. For each `conflict` entry:
    on without the update. An answer that says to stop aborts the merge first too, and then follows *An answer
    that stops* in [questions.md](questions.md).
    - When a question was asked, the gap has the form of *No one to answer* there. When none was asked, its `text`
-     is `Update conflict: <files> — <what failed>`, with `stage` `W<n>`: a recorded fact of the run.
+     is `Update conflict: <files> — <what failed>`, with `stage` `W<n>`: a recorded fact of the run. `<what failed>`
+     is one of two fixed phrases, `the agent failed two times` or `a hook refused the merge`, never the output of the
+     agent or the hook. Print that output for the user. The files follow *Free text in a value* in
+     [plan-files.md](plan-files.md).
    - The gap does not block the landing.
 5. **After a merge by hand**, run `git:worktree:setup` in that worktree:
    `MISE_ENV=dev mise x -- mise run git:worktree:setup`. When the integration branch lands by `pr`, push the branch, per
@@ -131,3 +134,15 @@ progress. The one exception is the wait for an answer to step 2.
   Its conflict is the same hard halt.
 - When the worktree does not hold the plan folder at one of these halts, write no status anywhere. Stop, and report the
   reason and the resume command, `/vwf:execute <folder>`.
+
+## A stop that an update caused
+
+The `--reason` of its `event stop`, per [the action log](action-log.md), is one fixed phrase. When the folder is marked
+`BLOCKED` at Setup, the status detail is the same phrase, with the files after it on a conflict. Neither holds the text
+of the task, the agent or a hook. The printed report gives the full reason.
+
+| The stop                                                  | The phrase                                  |
+| --------------------------------------------------------- | ------------------------------------------- |
+| a `failed` entry or exit 2 at Setup                       | `the update at Setup failed`                |
+| a conflict at Setup that stays, on each path to that halt | `an update conflict at Setup is not solved` |
+| an answer that says to stop, to a conflict between waves  | `the user stopped at an update conflict`    |

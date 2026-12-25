@@ -36,7 +36,7 @@ through `plan.mjs`:
   moved unit or an old, new or dropped wave that is not `pending`, a wave
   left with no unit, or a `status.state` other than `DRAFT` or `APPROVED`,
   and writes no time. It changes no `waits`: when a unit moves above wave 1,
-  the planner first runs `plan.mjs set <file> units.<id>.waits "<reason>"`,
+  the planner first runs `plan.mjs set <file> units.<id>.waits '<reason>'`,
   then `rewave`.
 - `validate <file>` examines the file against its schema and prints
   `<file>: valid`, or one finding per line on stderr and exit 1.

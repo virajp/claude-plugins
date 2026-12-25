@@ -18,8 +18,20 @@ node ${CLAUDE_PLUGIN_ROOT}/skills/plan-management/scripts/plan.mjs <verb> …
   `consent.merge`, `stages.ux.state`, `gaps.G2.state`.
 - **Every write** the run makes to the folder is one
   `plan.mjs set <folder>/index.json <path> <value>`, or one
-  `plan.mjs append <folder>/index.json <list> --json <entry>`. Pass `--json` to
+  `plan.mjs append <folder>/index.json <list> --json '<entry>'`. Pass `--json` to
   `set` for any value not a string: a number, boolean, list, object or null.
+- **Free text in a value** goes to the shell in single quotes, never in double
+  quotes, with each `'` written as `'\''`, per `## Passing values` of
+  `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`. This holds for a `set`, an
+  `append` and the detail of a `plan-management status` call.
+  - The text holds no backslash, no newline and no other control character.
+  - Text inside a `--json` value also holds no `"`, because JSON would need a
+    backslash before it. Only the quotes of the JSON itself stay.
+  - Word the text again without these characters, an answer of the user and a
+    question too, and keep its meaning. Never drop the write for them.
+  - The output of a task or a hook gets the same treatment, and the printed report
+    gives it in full. Where [update.md](update.md) gives a fixed phrase, use that
+    phrase alone.
 - Never rewrite the file whole, or edit it with Write, Edit or `sed`. Use one
   `set` or `append` per change — the script validates each write.
 - Never call `plan.mjs rewave <file> <unit>=<wave>...`; the wave order is in

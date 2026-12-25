@@ -51,8 +51,8 @@ in `execute-stages.md`. The criteria come from the `acceptance` list of the fold
 Every write below is one call in the worktree to
 `node ${CLAUDE_PLUGIN_ROOT}/skills/plan-management/scripts/plan.mjs`:
 `set <folder>/index.json stages.<stage>.state <state>` and
-`set <folder>/index.json stages.<stage>.detail "<one line>"` for the stage's result,
-`append <folder>/index.json gaps --json <entry>` for a gap. Follow each `set` of a stage with one
+`set <folder>/index.json stages.<stage>.detail '<one line>'` for the stage's result,
+`append <folder>/index.json gaps --json '<entry>'` for a gap. Follow each `set` of a stage with one
 `log.mjs event row`, `{"stage", "status"}` plus its `detail`. Follow each `append` with one
 `log.mjs event gap` with its `source` `acceptance` or `ux`, per [the plan files](plan-files.md).
 
