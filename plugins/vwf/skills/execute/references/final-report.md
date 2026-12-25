@@ -14,13 +14,17 @@ resource-cap handoff. The record is the account that survived all three intact. 
   - each late re-run's rounds beside the main loop's, per [review-unit.md](review-unit.md)
 - every `decisions` entry the run appended from an answer, with its question id, the question and the
   answer, per [questions.md](questions.md)
-- every `open` entry of `gaps`: each unanswered question (`QUESTION Q<n>: `)
-  and each stop answer (`STOPPED: `), with the resume command that asks it
-  again; and each recorded fact of the run — no harness, no capture, a
-  coverage short of target — listed as a fact, with no resume command, per
-  [the run rules](rules.md). Include every Owns the orchestrator widened at
-  run time, a `closed` entry, with the finding that caused it
-- the review findings that survived the cap, marked `contested`, and the answer each was given
+- every `open` entry of `gaps`, by category, the highest first, with the count for each category:
+  each unanswered question (`QUESTION Q<n>: `) and each stop answer (`STOPPED: `), with the resume
+  command that asks it again; and each recorded fact of the run — no harness, no capture, a coverage
+  short of target — listed as a fact, with no resume command, per [the run rules](rules.md); and
+  each small gap a loop left. Include every Owns the orchestrator widened at run time, a `closed`
+  entry, with the finding that caused it
+- every `accepted` entry of `gaps`, with its category, the user's reason and its record. Name each acceptance criterion
+  that counts as passed because it was accepted
+- for a `sibling` member, each `-accepted.md` of the base checkout that fails *A record of the run branch* in
+  [waves.md](waves.md), found by running that test again now, as a file the run did not pass, stage or change
+- each review loop that stalled, with its fresh attempts and the answer each question of it was given
 - **model downgrades**, named on the nodes that ran under them
 - the unit gate, wave gate, plan gate and orchestrator gate results
 - the release levels recorded: the folder's `release_levels` entries, and, once the landing has
@@ -55,8 +59,8 @@ With `covers`, also:
 - **the implementation stamps written**: each `covers` doc and the state it was set to, with why anything
   is short of `complete`
 - **the consolidated gap list**: the `open` entries of the folder's `gaps`, plus one line counting the
-  `closed` ones. Mark which came from a **cap** and which from the **convergence guard** — they point
-  reconciliation at different places
+  `closed` and the `accepted` ones. Mark which came from a loop that stalled: there the loop is the
+  suspect, not the contract
 
 Fall back to `git log` and the action log only when the folder cannot be read. Say so plainly, and mark the
 report **reconstructed**. The reader needs to know whether it is a record or a recollection. A reconstructed

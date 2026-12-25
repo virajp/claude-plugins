@@ -70,10 +70,16 @@ sets `started`, a later `running` clears `ended`, and a final status sets
 ## A gap
 
 A gap is one
-`append <folder>/index.json gaps --json '{"id": "G<n>", "unit": "<id>", "stage": "<stage>", "text": "<what the plan left open> · <the assumption taken>", "state": "open"}'`.
+`append <folder>/index.json gaps --json '{"id": "G<n>", "unit": "<id>", "stage": "<stage>", "text": "<what the plan left open>", "severity": "medium", "state": "open"}'`.
 `G<n>` is one past the highest `G` id in the list. `unit` and `stage` are `""`
-for a plan-level gap or a stage not known. Closing one is two `set` calls:
+for a plan-level gap or a stage not known. `severity` is `critical`, `high`,
+`medium` or `small`, by *The categories* in
+`${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`, and an `append` without it is
+refused. `state` is `open`, `closed` or `accepted`. Closing one is two `set` calls:
 `gaps.G<n>.state` to `closed`, and `gaps.G<n>.text` to its line ended with how.
+Accepting one, on the user's answer alone, is the same two calls with `accepted`
+and the user's reason, plus the record that *Accepting a gap* in `gap-severity.md`
+describes.
 
 ## Every run fact goes to the action log too
 
@@ -97,7 +103,7 @@ node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/log.mjs event row <<'EOF'
 {"unit": "U3", "wave": 2, "status": "green", "commit": "1a2b3c4"}
 EOF
 node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/log.mjs event gap <<'EOF'
-{"id": "G2", "unit": "U3", "stage": "", "text": "<the line>", "state": "open", "class": "GAP", "source": "unit"}
+{"id": "G2", "unit": "U3", "stage": "", "text": "<the line>", "state": "open", "severity": "medium", "class": "GAP", "source": "unit"}
 EOF
 ```
 
@@ -105,8 +111,8 @@ EOF
   `status`, the status after the set. A unit row also carries `wave`. Add the
   field that changed — `commit`, `rounds`, `range` (`{"from", "to"}`) or
   `detail` — or none, for a status change.
-- A `gap` carries `unit`, `stage`, `text` and `state`, plus `class` and `source`
-  as [the action log](action-log.md) lists them. Its `id` is the `G<n>` of the
+- A `gap` carries `unit`, `stage`, `text` and `state`, plus `severity`, `class`
+  and `source` as [the action log](action-log.md) lists them. Its `id` is the `G<n>` of the
   `gaps` entry. Leave `id` out for a recorded line that is not an `index.json`
   gap, and `log.mjs` gives it the next `L<n>`.
 - Both are strict: an unknown key or a wrong value exits non-zero and writes

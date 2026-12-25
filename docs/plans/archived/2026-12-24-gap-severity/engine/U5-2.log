@@ -1,0 +1,50 @@
+# Security review: ba2bb8da..HEAD (HEAD 8f3942a2), round 2 fix delta 194e1a52..HEAD
+
+**No HIGH or MEDIUM vulnerability found.** No candidate finding came out of the
+identification step, so the false-positive filtering step had nothing to run on.
+
+Scope note: the diff that the skill filled in by itself came from the main
+checkout (develop), not this worktree. It was not used. The review read the
+worktree's own delta with `git -C`. It was a static review: no test or script
+was run, and the two changed test files were excluded as test-only. The
+uncommitted change of `docs/plans/2026-12-24-gap-severity/index.json` and the
+untracked `engine/` folder are outside the reviewed range.
+
+## Executable delta
+
+- `plugins/vwf/skills/execute/scripts/log.mjs`: two fixed allowlists (`severity`,
+  `state`) and a report column. No process launch, file path or eval is added.
+- `plugins/vwf/skills/plan-management/scripts/lib/schema.mjs`: enum and integer
+  checks, and a check that the severity counts add up to `open`. Validation only.
+- `plugins/vwf/skills/plan-management/scripts/plan.mjs`: `append` to `gaps`
+  refuses an entry with no `severity` before it writes. The entry id is used only
+  in an error message. No new path or command is built from input.
+
+## Paths from untrusted text to a sink
+
+1. Gap text to the shell (`accept`, `archive`, run writes): bound to single
+   quotes, `'\''` escaping, and no backslash or control character.
+2. Branch names, folders and paths to the shell: the new `git show`, `mv`, `set`,
+   `get` and `git merge-base` forms are quoted, and the branch name is checked
+   against an allowlist and `git check-ref-format` before use.
+3. Record file name: the slug has only lowercase letters, digits and `-`, does not
+   start with `-`, and is never copied from a path or gap text. The Write tool
+   writes the file. No traversal route found.
+4. Waiving a security finding: only the user accepts a `[security]` or
+   `[breaking-api]` gap; `accept` refuses a marked entry, and `archive` refuses
+   one on a landed folder.
+5. Forged accepted records: *A record of the run branch* in `waves.md` tests each
+   record made, changed, deleted or untracked since the merge base against the
+   plan's `index.json`. One that fails is not given to reviewers or staged as an
+   accepted record. The exemptions in `review-unit.md`, `edit-unit.md`,
+   `rules.md` and `reconcile.md` cover only a record that passes.
+
+## Considered and rejected
+
+- Accepted records already on the integration branch are trusted without a
+  provenance check, so a planted record could suppress a matching finding or make
+  a failed acceptance criterion count as passed. The attacker must first get that
+  file merged. Confidence 3/10.
+- A unit agent that forges both the record and the matching `index.json` entry
+  could pass the provenance test. It needs an already subverted agent, and no
+  concrete path from untrusted repo content was found. Confidence 2/10.

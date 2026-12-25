@@ -85,8 +85,10 @@ A re-run against `BLOCKED` or `RUNNING`:
    - every `question` event in the plan's action log with no `answer` event of the same id.
 
    Leave a question of an update conflict with a `W<n>` owner to the first update, as that section says.
-   Record each answer, and close its gap. A `STOPPED: ` gap stays `open` until a person rules on it in the unit file
-   or the `decisions` list of `index.json`. If none is there, stop and name it.
+   Record each answer, and close its gap. A `STOPPED: ` gap stays `open` until a person rules on it in the unit file or
+   the `decisions` list of `index.json`. If none is there, stop and name it. Once it is ruled on, it closes when the
+   work it names passes: the unit or the stage is green, or the gate of the wave is. The gap of a dead agent closes the
+   same way.
 4. **The worktree is authoritative**. Read the units with the script above, `plan.mjs get <folder>/index.json units`.
    For every unit whose `status` is `green`, check that its `commit` exists on the branch.
    - Reset a `green` unit whose commit is absent to `pending`, and re-run it. The unit fields can be ahead of what
@@ -113,6 +115,8 @@ A re-run against `BLOCKED` or `RUNNING`:
    earlier session survives: a `teams` wave starts its team anew, per [edit-unit.md](edit-unit.md).
    - `review` rows run in `units` order, each ranged from the previous row in `units` order that reached `green`.
    - A plan-level stage whose entry in `stages` reads `green` or `skipped` already ran, and is not run again.
+   - Each review loop starts with a count of zero fresh attempts, per *A stalled loop* in
+     `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`.
    - The `gaps` list and the action log's lines from the earlier attempt stay. A unit's `rounds` continues from the value
      recorded, so the final report shows the whole history.
 

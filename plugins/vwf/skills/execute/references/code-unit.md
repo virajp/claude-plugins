@@ -22,8 +22,10 @@ For the unit (skip it when its `status` in `index.json` already reads `green` wi
 
 1. **recall** — before dispatching, list the file names of `docs/memory/decisions/`,
    `docs/memory/problems/` and `docs/memory/gaps/`. Read the files whose slug or title matches this unit's
-   slice, newest first, at most ten, per `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`. Pass the relevant hits
-   to the coder, so it builds on prior decisions and does not re-derive them. A folder that is absent or
+   slice, newest first, at most ten, per `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`. Skip a gaps file whose name
+   ends in `-accepted`: it is a settled decision, not a hole to close, unless its text holds the user's
+   contrary decision with no later acceptance: that gap is open. Pass the relevant hits to the
+   coder, so it builds on prior decisions and does not re-derive them. A folder that is absent or
    empty recalls nothing, silently.
 2. **code** — dispatch `execute-coder` per the stage contract in `execute-stages.md`, with:
    - the unit's `NN-<unit>.md` file (its ruling, Test first line and Verification);
@@ -34,7 +36,7 @@ For the unit (skip it when its `status` in `index.json` already reads `green` wi
 
    Set the unit's `status` to `running`; `plan.mjs` stamps its times, per [the plan files](plan-files.md).
    Document a sub-100% coverage result against the configured target (`.config/vwf.yaml`
-   `pipeline.coverage_target`, default 100) as a gap, never a silent pass.
+   `pipeline.coverage_target`, default 100) as an open `medium` gap, never a silent pass.
 3. **questions** — ask each of the coder's `QUESTION` lines, and each old `GAPS:` line, per
    [questions.md](questions.md). Record each answer there, and resume the coder with it. Its latest block is its
    report. Run no gate and no commit while a question is open or the resumed coder still works.
@@ -49,7 +51,7 @@ For the unit (skip it when its `status` in `index.json` already reads `green` wi
    - Write the unit's durable decisions as `docs/memory/decisions/` files, per the run exception in `memory.md`.
      Write them in the run's worktree, or in the base checkout when the target member's `type` is `sibling`, as
      Reconcile writes its stamps. Leave them unstaged: no unit's Owns holds `docs/memory/`, so they ride the Reconcile commit.
-   - Write no other record, and file no finding.
+   - Write no other record but that of an accepted gap, per [questions.md](questions.md), and file no finding.
    - Set each field, and log its `row` event, **as the node returns** (step 2), not batched here. Write one `row`
      event per execution before the next dispatch. It holds the wave, the unit, the status, the outcome and model
      in its `detail`, and the commit once it has one. So a re-dispatch is a further event, and a skip carries its `why`. Batching it to the

@@ -10,23 +10,33 @@ human docs are the docs unit's, not this step's; this skill runs no docs-sync of
    - the registry block for any topology change;
    - `environment.md` for any new secret or env var;
    - the **`implementation:` stamp** on each blueprint doc in the plan's `covers` list, the
-     single sanctioned blueprint edit (state only, per the stage rules).
+     single sanctioned blueprint edit (state only, per the stage rules). An open critical, high
+     or medium gap that names the doc holds it back; a small or an accepted one does not.
 
    Commit it in the worktree like every other unit. A plan without `covers` skips this step
    whole, said in `stages.reconcile`'s `detail`.
 2. **Persist — when the plan has a `code` unit**. Follow `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`
    and its run exception. Write the run's durable decisions as `docs/memory/decisions/` files,
    one record per file, and nothing else. Write them in the worktree, or the base checkout when
-   the target member's `type` is `sibling`. File no finding, and keep the run's gaps in the folder's `gaps` list alone.
+   the target member's `type` is `sibling`. File no finding, and keep the run's gaps in the
+   folder's `gaps` list alone, save the record of an accepted gap (below).
    Skip anything a doc already captures. The `code` pipeline already wrote most per-unit
    decisions, so fill only what is missing here.
 
-   Every `docs/memory/` file the run wrote rides the Reconcile commit. That commit is made for
+   Every decision record the run wrote rides the Reconcile commit. That commit is made for
    this step alone when step 1 was skipped, and for a `sibling` target member it is the base
    repo's commit, made last. It is the one commit whose paths are no unit's Owns.
 
    A plan of `edit` units alone has nothing to persist here: an `edit` unit's decisions are in
    its file and its report.
+
+   **An accepted record**, `docs/memory/gaps/<date>-<slug>-accepted.md`, does not wait for this step.
+   It rides the next commit that the orchestrator makes on the run branch, the docs commit of the
+   landing at the latest, whatever the kinds of the units are. It needs no unit whose Owns names it.
+   For a `sibling` target member it goes to the base checkout, and the orchestrator commits it there
+   with the run records of this step, or in one commit of its own at the landing when this step does
+   not run or already ran. Commit only a record that passes *A record of the run branch* in
+   [waves.md](waves.md), or the change that repairs a failed one, as that section says.
 3. **Set `stages.reconcile`**: `running` as step 1 starts, then `state` `green`, or `skipped`
    with its `why`. Its `detail` names what ran and the Reconcile commit's hash, which lets a
    `review` row's commit map exclude it. Log the same as its `row` event. It is set for every

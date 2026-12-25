@@ -331,17 +331,22 @@ list of its `index.json`
 or, in an old-format folder with an `index.md` and no `index.json`, the "Gaps
 surfaced during execution" section of its `index.md` — and per
 `${CLAUDE_PLUGIN_ROOT}/assets/memory.md` read `docs/memory/gaps/` for the
-slice. When this plan is a reconcile loop-back from `/vwf:execute`, closing
+slice. Take the `open` entries alone, and skip a record whose name ends in
+`-accepted`: an accepted gap is a settled decision, not a hole to close, unless
+its text holds the user's contrary decision with no later acceptance: that gap
+is open. When this plan is a reconcile loop-back from `/vwf:execute`, closing
 those plan holes is the point of the pass — fold each into the units (against
 the now-updated blueprint) rather than re-deriving blind. Skip the recall
 silently if the folder is absent.
 
 **A landed plan's gaps close first.** Read the rows of the base repo's
-`docs/plans/index.json`. When a row has a `gaps.open` above `0` and this plan
-does not take those gaps, stop before the interview (interview item 2b): name
-each such folder and its open gaps, print the planner command that plans them
-first, and write nothing. A plan that takes them puts each folder on
-`gaps_of`, unasked.
+`docs/plans/index.json`. When a row has blocking gaps — critical, high or
+medium, as interview item 2b counts them — and this plan does not take them,
+stop before the interview: name each such folder and its open gaps, print the
+planner command that plans them first, and write nothing. A row whose open gaps
+are all small gives one line, with the folder and the count, and planning
+continues. A plan that takes the gaps of a folder puts it on `gaps_of`,
+unasked, and takes every open gap of it, small included.
 
 ### 5. Interview
 
@@ -489,8 +494,9 @@ the slice came from nowhere in the backlog, and when `backlog` and
 
 **`gaps_of`.** The landed plan folders whose gaps this element takes —
 interview item 2b, for a slice re-derived to close the plan holes a run
-surfaced. At hand-off `plan-management add` sets each one's `gaps` in the
-plan index to `open` `0`, with this folder on its `moved_to`. `[]`
+surfaced; the element takes every open gap of each, small included. At hand-off
+`plan-management add` sets each one's `gaps` in the plan index to `open` `0`
+and its four counts to `0`, with this folder on its `moved_to`. `[]`
 otherwise.
 
 **Dark exposure.** A plan may declare `"exposure": "dark"` for its slice — the
@@ -542,9 +548,12 @@ carries an answer, and no `after_landing` entry carries a `mode` other than
 
 Then the **rulings review**, item 20 of
 `${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md`: a fresh
-`plan-rulings-reviewer` over the `DRAFT` folder, each gap it returns asked of
-the user one at a time and written into the folder, looped until `NO GAPS`,
-four rounds at most. A gap that is a hole in the blueprint contract, not in the
+`plan-rulings-reviewer` over the `DRAFT` folder, looped until only small gaps
+or none are left. Each critical, high and medium gap is asked of the user one at
+a time and written into the folder; each small gap you settle yourself, as a
+`decisions` entry. When three rounds in a row do not reduce the number of
+blocking gaps, item 20's one question follows: continue, or accept the gaps that
+are open. A gap that is a hole in the blueprint contract, not in the
 plan, is routed back through `/vwf:blueprint` as §4 routes any blueprint gap,
 and the folder waits for it. These are the last questions the plan gets
 before the run — `/vwf:execute` asks only what the plan missed, and each such
@@ -583,8 +592,12 @@ In this order.
      print a `warning` it returns, a worktree setup that failed, and go on
    - **move** into the `worktree` of its JSON, at the same paths, exactly the
      plan folder and each parked record this interview wrote to
-     `docs/memory/gaps/`, so the main checkout no longer carries them; then the
-     row — read it from the main checkout with
+     `docs/memory/gaps/`, so the main checkout no longer carries them; **write**
+     there one `docs/memory/gaps/<date>-<slug>-accepted.md` for each gap the
+     user accepted in the rulings review, from its `decisions` entry, per
+     *Accepting a gap* of `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`, so the
+     record and the folder land together; then the row — read it from the main
+     checkout with
      `plan.mjs get docs/plans/index.json plans.<basename>`, append it in the
      worktree with `plan.mjs append docs/plans/index.json plans --json '<row>'`,
      and restore the main checkout's index with
@@ -607,12 +620,17 @@ In this order.
 
    Under `multi-repo` the folder and the index are two repos: two writes,
    the member's (the folder) first, the base's (the index row and each
-   parked record) last. The backlog project is the base's —
+   parked or accepted record) last. The backlog project is the base's —
    resolved from the base's remote
    — so a member session addresses the same project and commits nothing for
    it.
 
-4. **Check that nothing is left to plan.** A launch block is a
+4. **List the small gaps that were settled.** When the rulings review returned
+   small gaps, print one line for each that you settled — the gap, the ruling
+   and the rejected alternative, from its `decisions` entry — before the ending
+   below. Print nothing when there were none.
+
+5. **Check that nothing is left to plan.** A launch block is a
    recommendation to execute, and planning finishes first: every item at the
    priority is planned before anything runs. Compute the **check priority** —
    the highest priority among this folder's `backlog` and `backlog_pieces`

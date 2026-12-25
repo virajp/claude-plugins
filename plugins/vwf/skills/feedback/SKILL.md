@@ -73,7 +73,9 @@ plausibly touches — grep the blueprint for the symptom's terms to find the
 owning flow/entity/screens instead of skimming blind. **Recall**
 `docs/memory/gaps/` and `docs/memory/problems/` per
 `${CLAUDE_PLUGIN_ROOT}/assets/memory.md` — if this item is already known, say so
-and show its status instead of re-filing it.
+and show its status instead of re-filing it. Skip a gap record whose name ends
+in `-accepted`: it is a settled decision, not a hole to close, unless its text
+holds the user's contrary decision with no later acceptance: that gap is open.
 
 Classify — confirm by MCQ when ambiguous, per
 `${CLAUDE_PLUGIN_ROOT}/assets/elicitation.md`:

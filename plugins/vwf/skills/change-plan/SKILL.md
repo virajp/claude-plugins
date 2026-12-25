@@ -40,7 +40,7 @@ weaker match.
 
 | File                                      | Access                          | Owner              |
 | ----------------------------------------- | ------------------------------- | ------------------ |
-| `docs/memory/decisions/`, `gaps/`         | read; `gaps/` written if parked | the memory rule    |
+| `docs/memory/decisions/`, `gaps/`         | read; parked, accepted written  | the memory rule    |
 | `docs/plans/archived/`                    | read                            | `plan-management`  |
 | the backlog, a project on the forge       | read; written through its verb  | `/vwf:backlog`     |
 | `docs/plans/index.json`                   | read; written through `add`     | `plan-management`  |
@@ -58,7 +58,7 @@ weaker match.
 | 4   | Gates, after landing, release     | auto; the defaults are stated  | [gates-consent.md](references/gates-consent.md) | always |
 | 5   | Present the shape — the hard gate | user: approve, revise, abandon | [shape-gate.md](references/shape-gate.md)       | always |
 | 6   | Write the folder                  | auto                           | [write-folder.md](references/write-folder.md)   | always |
-| 7   | Self-review                       | user, each rulings-review gap  | [self-review.md](references/self-review.md)     | always |
+| 7   | Self-review                       | user, each blocking gap        | [self-review.md](references/self-review.md)     | always |
 | 8   | Hand off                          | auto                           | [hand-off.md](references/hand-off.md)           | always |
 
 | When                                     | File                                        | Loads     |
@@ -72,12 +72,14 @@ weaker match.
 | H1  | §5 answer is revise or abandon                                                                       | Revise loops back to the section named. Abandon leaves no folder, any parked record, and a one-line note of what was decided, for the next attempt.   |
 | H2  | §8 `plan-management add` refuses: `docs/plans/index.md` of the base repo exists, the old plan format | Stop. The folder stays `DRAFT` and uncommitted, and no later step runs. The output is the refusal as `add` printed it.                                |
 | H3  | §8 finds something unplanned at the check priority                                                   | Print the next planner command above the launch block. End with the second ending under Output.                                                       |
-| H4  | §7 rulings review still returns gaps after round four                                                | Follow item 20 of the interview checklist. Hand off with no unread list.                                                                              |
-| H5  | §1 finds a plan index row with `gaps.open` above `0`, and the request does not take those gaps       | Stop before §3. Name each folder and its open gaps, and print the planner command that plans them first. Write nothing.                               |
+| H4  | §7 three review rounds in a row do not reduce the blocking gaps                                      | Show the list and ask once, per item 20 of the interview checklist: continue, or accept the open gaps. Hand off with no unread list.                  |
+| H5  | §1 finds an index row with blocking gaps (item 2b), and the request does not take them               | Stop before §3. Name each folder and its open gaps, and print the planner command that plans them first. Write nothing.                               |
 
 ## Output
 
-After §8's check, end in exactly one of three ways:
+After §8's check, list the small gaps that the rulings review settled, when
+there are any, per [hand-off.md](references/hand-off.md). Then end in exactly
+one of three ways:
 
 - **Nothing unplanned** — end with the launch block below, exactly as written.
 - **Something unplanned** — print the unplanned pieces of this request first,

@@ -37,7 +37,8 @@ one as `[]`.
   moves the id to `backlog`.
 
 A fourth list, `gaps_of`, names the landed plan folders whose gaps this plan
-takes (interview item 2b). It is `[]` otherwise.
+takes, every open gap of each, small included (interview item 2b). It is `[]`
+otherwise.
 
 ## Rules the plan must obey
 

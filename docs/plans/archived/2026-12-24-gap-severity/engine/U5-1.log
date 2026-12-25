@@ -1,0 +1,70 @@
+# Security review: `ba2bb8da..194e1a52`
+
+No HIGH or MEDIUM vulnerability was found at the reporting threshold
+(confidence 8 of 10 or more).
+
+## Scope
+
+The `/security-review` skill filled its built-in diff from the main checkout
+(`develop`, at `ba2bb8da`), not from this worktree. That diff was not used. The
+review ran on the branch delta of this worktree, `ba2bb8da..194e1a52`: 51
+files, four unit commits and one plan-state commit. It was a reading review; no
+exploit was run. One uncommitted change,
+`docs/plans/2026-12-24-gap-severity/index.json`, is outside the range.
+
+## Code examined
+
+- `plugins/vwf/skills/execute/scripts/log.mjs`: the new `severity` value and
+  the `accepted` state are checked against fixed lists. They reach only a
+  JSON-encoded append to the log and one summary table column, never a path or
+  a process.
+- `plugins/vwf/skills/plan-management/scripts/lib/schema.mjs`: enum, integer
+  and sum checks only, with no file or process sink.
+- `plugins/vwf/skills/plan-management/scripts/plan.mjs`: the new check only
+  refuses more input, and it runs before the write. The file and path handling
+  is unchanged.
+- The tests and fixtures: no security effect.
+- The prose under `plugins/`, which agents run as instructions: read in full
+  for shell injection, path traversal, consent or gate bypass, and exposure of
+  secrets.
+
+## Candidate below the threshold, not a finding
+
+`plugins/vwf/skills/plan-management/SKILL.md:435`, command injection,
+confidence 4 of 10. The new `accept` procedure shows free gap text in a shell
+argument, `set <folder>/index.json gaps.<id>.text '<text>'`, and does not cite
+the rule that an inner single quote is written as `'\''`. Gap text can quote
+repository content, so an agent that does not escape an inner quote could run
+part of that text as a command. It is below the threshold because the example
+is already in single quotes, the exploit also needs the agent to miss the
+escape, and the same file had this pattern before the delta. Optional
+hardening: cite "Free text in a value" of
+`plugins/vwf/skills/execute/references/plan-files.md` in the `accept` edits and
+in the `archive` closes.
+
+## Candidates dismissed
+
+- Acceptance of a security gap: it needs the user's answer, and an unanswered
+  one blocks the landing.
+- Removal of the round cap: the security reviewer now returns
+  `changes-required` for any finding, so the gate is stricter.
+- Landing with open medium gaps: critical, high, `QUESTION` and `STOPPED`
+  entries block the landing, and each unit and gate must still be green.
+- `archive` closing the gaps of a plan that did not land: it needs an explicit
+  yes, and that code was never merged.
+- Small rulings gaps settled without a question: a design choice, limited to
+  wording, listed at hand-off; security holes rate critical.
+- Forged acceptance records that hide a finding: these need commit access or a
+  subagent that is already compromised.
+- `/vwf:verify` counting an accepted failure as passed: it rests on a recorded
+  user decision that the report names, and the release freeze keeps its own
+  confirmation.
+- Path traversal through a slug, a folder or a gap id: these are agent-written
+  words, ids that must exist in the list, or a folder that the user named.
+- Exposure of secrets: the acceptance records repeat gap text that the
+  committed `index.json` already holds, and no secret is logged.
+
+## Not read
+
+The unchanged parts of `schema.mjs`, and `queue.mjs`, the paths library and the
+monitor pane, which the delta does not change.

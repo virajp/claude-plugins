@@ -10,8 +10,9 @@ when this file has a row for it.
 The file holds **one list**, `plans`. Every plan folder is a row, whichever
 skill wrote the folder and whichever repo holds it. Its writers are the verbs of
 `plan-management`, called by `/vwf:plan`, `/vwf:change-plan` and
-`/vwf:execute` — and, for `unclaim` and `archive`, by a session on the user's
-word — each making the one edit named under *Writers and their edits*.
+`/vwf:execute` — and, for `unclaim`, `accept` and `archive`, by a session on
+the user's word — each making the one edit named under *Writers and their
+edits*.
 
 Every read and write goes through
 `node ${CLAUDE_PLUGIN_ROOT}/skills/plan-management/scripts/plan.mjs`, written
@@ -65,7 +66,7 @@ set, and `set` and `append` refuse to write a file it would report.
 | `status`         | `APPROVED`, `RUNNING` or `COMPLETE` — nothing else                                                                            |
 | `started`        | `""`, or the ISO-8601 UTC time with milliseconds (`new Date().toISOString()`) the row went `RUNNING`; `add` writes `""`        |
 | `ended`          | `""`, or the time the row went `COMPLETE`; `add` writes `""`                                                                  |
-| `gaps`           | `null` until the plan lands; then `{"open": <n>, "moved_to": []}`, `<n>` the count of entries of the folder's `gaps` list whose `state` is `open`; once a later plan's `gaps_of` takes them, `{"open": 0, "moved_to": [<basename>, …]}`, each later plan's basename added at the end |
+| `gaps`           | `null` until the plan lands; then the counts, `{"open": <n>, "critical": <c>, "high": <h>, "medium": <m>, "small": <s>, "moved_to": []}` — see *The gap counts*; once a later plan's `gaps_of` takes them, all five `0` and `"moved_to": [<basename>, …]`, each later plan's basename added at the end |
 | `requires`       | the **basenames** of the folder's `requires` entries; `[]` when it has none                                                   |
 | `backlog`        | the ids of the folder's `backlog` list — the `Bnn` prefixes of the backlog project's items, the ones the plan finishes        |
 | `backlog_pieces` | the ids of the folder's `backlog_pieces` list — the ones the plan lands a piece of                                            |
@@ -80,6 +81,16 @@ unclaim), both are cleared. So `claim`, `complete` and `unclaim` each stay
 one `set` on the row's `status`. A direct `set … started <ts>` is for a hand
 fix alone.
 
+**The gap counts.** `open` is the count of entries of the folder's `gaps` list
+whose `state` is `open`, and the sum of the four category counts; a `closed` or
+an `accepted` entry is not counted. An entry's category is its `severity`, and
+an entry without one counts as `medium`. The four category keys are all there or
+all absent: `validate` refuses one to three of them, and a sum that is not
+`open`. A row written before the categories has none; a reader takes its `open`
+as that many `medium` gaps. A row whose `moved_to` is not empty stays at `0`
+with its `moved_to` at every later write. The categories themselves are
+`${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`'s.
+
 The three statuses:
 
 - `APPROVED` — approved at hand-off and waiting to be picked up;
@@ -93,11 +104,12 @@ The three statuses:
 
 | Verb       | Caller                          | Edit                                                                                                                                                                                                                                                                                                                                  |
 | ---------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `add`      | `/vwf:plan`, `/vwf:change-plan` | appends the row, `APPROVED`, `gaps` `null`, and sets the `gaps` of each row its `gaps_of` names to `{"open": 0, "moved_to": [… <basename>]}`, in the planner's hand-off commit                                                                                                                                                        |
+| `add`      | `/vwf:plan`, `/vwf:change-plan` | appends the row, `APPROVED`, `gaps` `null`, and sets the `gaps` of each row its `gaps_of` names to an `open` and four category counts of `0` and `"moved_to": [… <basename>]`, in the planner's hand-off commit                                                                                                                                                        |
 | `claim`    | `/vwf:execute`                  | sets `RUNNING` — before the worktree is cut — and the folder's `run` to the run's worktree and log paths; the commit `docs: plan queue — <folder> running`                                                                                                                                                                            |
 | `unclaim`  | a session, on the user's word   | sets `APPROVED` back from `RUNNING` and the folder's `run` back to `{}` — the one reverse edit, in a core-branch write, once the run's worktree is gone and the user consents; invoked by a session on the user's word, never by `/vwf:execute`; the commit `docs: plan queue — <folder> unclaimed`                                     |
-| `complete` | `/vwf:execute`                  | sets `COMPLETE` and the `gaps` count after the merge lands, re-pointing `folder` under `archived/` when the landing archived the folder (an empty gap list and no completion warning from `archive`) and leaving it at the live path otherwise — `archive` re-points it later — then runs the **sweep**; the commit `docs: plan queue — <folder> complete` |
-| `archive`  | a session, on the user's word   | applies the landing edit to one folder's row, in the commit of the session that asked; a folder with no row gets none; after a move, prunes the action logs of archived plans older than 30 days                                                                                                                                      |
+| `complete` | `/vwf:execute`                  | sets `COMPLETE` and the `gaps` counts after the merge lands, re-pointing `folder` under `archived/` when the landing archived the folder (no open gap and no completion warning from `archive`) and leaving it at the live path otherwise — `archive` re-points it later — then runs the **sweep**; the commit `docs: plan queue — <folder> complete` |
+| `accept`   | a session, on the user's word   | writes the `gaps` counts of a landed folder's `COMPLETE` row again, after its entries went to `accepted`; the commit `docs: accept gaps — <folder>` |
+| `archive`  | a session, on the user's word   | applies the landing edit to one folder's row, in the commit of the session that asked; a folder with no row gets none; on a landed folder with an open gap it first sets `COMPLETE` and the counts at the live path, and re-points `folder` only once no gap is open; after a move, prunes the action logs of archived plans older than 30 days                                                                                                                                      |
 
 No verb commits: the caller named in each row commits the edit.
 
@@ -128,8 +140,20 @@ the claim and back to `{}` at the unclaim. The three commit messages:
 - the landing: `docs: plan queue — <folder> complete`
 
 `/vwf:plan`'s and `/vwf:change-plan`'s rows ride their own approval commits,
-and the `archive` verb's edit rides the commit of the session that asked —
-each one a core-branch write too, never a direct commit.
+and the `accept` and `archive` verbs' edits ride the commit of the session that
+asked — each one a core-branch write too, never a direct commit. Its message is
+`docs: archive plan <name>` when the folder moved,
+`docs: accept gaps — <folder>` when gaps were accepted and it did not, and
+`docs: plan gaps — <folder>` when only the row's counts were written.
+
+A folder **landed** when its `index.json` at the tip of its repo's integration
+branch has at least one unit `green`: a run writes that only on its own branch,
+so its code is merged. `accept` takes a landed folder alone. `archive` closes
+the open gaps of one that did not land, on one answer, and only when no worktree
+of its run exists; it writes the close only with the move, after its warnings
+are answered. A branch a person merged by hand has landed with its row
+still `RUNNING`: `archive` sets that row `COMPLETE` with the counts and the live
+path first, so a later plan can take the gaps through `gaps_of`.
 
 ## Resolution
 
@@ -281,12 +305,13 @@ never swept into the commit.
      passed; then the folder's status as that verb says, and
      `set <folder>/index.json run '{}' --json`.
    - **Completion** — `plans.<basename>.status` to `COMPLETE`, and
-     `plans.<basename>.gaps`, with `--json`, to
-     `{"open": <n>, "moved_to": []}`, `<n>` the count of entries of the
-     folder's `gaps` list whose `state` is `open`; then the sweep below.
+     `plans.<basename>.gaps`, with `--json`, to the counts of *The gap
+     counts*,
+     `{"open": <n>, "critical": <c>, "high": <h>, "medium": <m>, "small": <s>, "moved_to": []}`,
+     unless its `moved_to` is not empty; then the sweep below.
      `plans.<basename>.folder` is re-pointed to
      `docs/plans/archived/<basename>` by whichever skill moves the folder: the
-     completion edit itself when the landing's gap list is empty, `archive`
+     completion edit itself when the landing left no gap open, `archive`
      returned no completion warning, and `/vwf:execute` archives the folder
      at landing; the `archive` verb when a gap was open or a completion
      warning left the folder live as the working record. A `COMPLETE` row

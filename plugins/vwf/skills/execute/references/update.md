@@ -89,15 +89,16 @@ The task aborted the merge, so the worktree is clean. For each `conflict` entry:
    line of the list in step 1.
 3. **When the agent fails**, dispatch a fresh one, one time, with every line of the list in step 1. A second failure,
    or a merge that a hook refuses and the agent cannot correct, counts as no answer. It is not the H4 pause.
-4. **With no answer**, run `git merge --abort` in `<path>`. Then append one `open` gap that names the files, and go
-   on without the update. An answer that says to stop aborts the merge first too, and then follows *An answer
-   that stops* in [questions.md](questions.md).
+4. **With no answer**, run `git merge --abort` in `<path>`. Then append one `open` gap of `severity` `medium` that
+   names the files, and go on without the update. An answer that says to stop aborts the merge first too, and then
+   follows *An answer that stops* in [questions.md](questions.md).
    - When a question was asked, the gap has the form of *No one to answer* there. When none was asked, its `text`
      is `Update conflict: <files> — <what failed>`, with `stage` `W<n>`: a recorded fact of the run. `<what failed>`
      is one of two fixed phrases, `the agent failed two times` or `a hook refused the merge`, never the output of the
      agent or the hook. Print that output for the user. The files follow *Free text in a value* in
      [plan-files.md](plan-files.md).
-   - The gap does not block the landing.
+   - The gap does not block the landing, also when its text starts with `QUESTION`: the merge of the landing meets the
+     same conflict, per [land.md](land.md).
 5. **After a merge by hand**, run `git:worktree:setup` in that worktree:
    `MISE_ENV=dev mise x -- mise run git:worktree:setup`. When the integration branch lands by `pr`, push the branch, per
    *Commit* in `git-rules.md`. When the conflict was in a submodule, run the update once more, because its outer

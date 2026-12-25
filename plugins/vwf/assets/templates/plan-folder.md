@@ -325,9 +325,10 @@ The rules for each key — JSON has no comments, so they sit here:
   `vwf-change-plan`. `consent.lsp` is an old, optional cycle key that no script
   reads and that a planner no longer writes: an older folder that has it stays
   valid, its keys language names. An empty list is written `[]`. An object
-  allows only the keys named here — an unknown key is a finding. `execution` is
-  the one other key that `validate` does not require, so an older folder stays
-  valid; a planner always writes it.
+  allows only the keys named here — an unknown key is a finding. `execution` and
+  a gap's `severity` are the other keys that `validate` does not require, so an
+  older folder stays valid; a planner always writes `execution`, and a new gap
+  always has a `severity`.
 - **Empty strings.** `validate` refuses `""` in these places only: the plan
   `title`, a unit's `title` and `file`, a gap's `text`, `run`'s `worktree`
   and `log`, and every `id`. Every other string may be `""` — a `commit` not
@@ -343,8 +344,8 @@ The rules for each key — JSON has no comments, so they sit here:
 - **`requires`** — the earlier plan folders this one stands on, e.g.
   `docs/plans/2026-09-01-x`. **`gaps_of`** — the landed plan folders whose
   gaps this plan takes; at hand-off `plan-management add` sets the `gaps` of
-  their rows in `docs/plans/index.json` to an `open` of `0`, with this
-  folder's basename in `moved_to`.
+  their rows in `docs/plans/index.json` to an `open` of `0` and four severity
+  counts of `0`, with this folder's basename in `moved_to`.
 - **`source`** — the backlog ids (`Bnn`) this plan was made for, each also on
   `backlog` or `backlog_pieces`; `[]` when no backlog item asked for it.
   **`backlog`** — the ids this plan finishes; landing sets them Done.
@@ -432,13 +433,14 @@ The rules for each key — JSON has no comments, so they sit here:
     time; an `edit` unit under the wave review — the `edit` units of a wave
     dispatched together; and a `review` unit through `/code-review` and
     `/security-review` followed by the two reviewers — one loop per unit,
-    under the review round cap — over the **branch delta since the previous
-    `review` unit**, or since the branch base when it is the first, and each
-    later round over the fix commits of the round before it alone. The delta
-    is the run's own commits, its merge resolutions and each file that
-    conflicted in an update, however it was resolved; any other change of the
-    core branch that an update merged into the range is out of scope. The
-    executor records the delta of each round in the unit's `range`
+    which ends by the review loop of
+    `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md` — over the **branch delta
+    since the previous `review` unit**, or since the branch base when it is the
+    first, and each later round over the fix commits of the round before it
+    alone. The delta is the run's own commits, its merge resolutions and each
+    file that conflicted in an update, however it was resolved; any other
+    change of the core branch that an update merged into the range is out of
+    scope. The executor records the delta of each round in the unit's `range`
     (`from`, `to`). A review unit that covers `edit` units alone runs the
     security half only — `/security-review` and the security reviewer —
     since the wave review has already judged those units against their files.
@@ -501,12 +503,23 @@ The rules for each key — JSON has no comments, so they sit here:
   closes: `unit` is the id of an existing unit, or `""` for a plan-level gap;
   `stage` names the stage that found it, or `""`; `text` is an unanswered
   question (starting `QUESTION Q<n>: `), a stop answer (starting
-  `STOPPED: `), or how the run closed a point — a run takes no assumption;
-  `state` is `open` or `closed`. The next id is `G<n>`, one past the
+  `STOPPED: `), or how the run closed a point — a run takes no assumption
+  — or a small finding that a review loop leaves open; `severity` is
+  `critical`, `high`, `medium` or `small`, per
+  `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`. An older entry may have none
+  and reads as `medium`; `plan.mjs append` refuses a new one without it;
+  `state` is `open`, `closed` or `accepted`. The next id is `G<n>`, one past the
   highest. Only `open` entries count in the `gaps` of the plan's row in
   `docs/plans/index.json` and keep the folder live; a person who rules on one
-  sets its `state` to `closed` and adds the ruling to its `text`. The durable
-  copy, and the only one: a run files no `docs/memory/gaps/` record.
+  sets its `state` to `closed` and adds the ruling to its `text`. The row's
+  `gaps` is `null` or
+  `{open, critical, high, medium, small, moved_to}`, `open` the sum of the four
+  counts; `validate` wants all four or none, and a row with an `open` above `0`
+  and no counts reads as that many medium gaps. An entry is the durable copy, and
+  the only one, with one exception: a gap that the user accepts has its `state`
+  set to `accepted`, its `text` ended with the user's reason, and one record
+  `docs/memory/gaps/<date>-<slug>-accepted.md`, the one `gaps` record that a run
+  writes (*Accepting a gap* of `gap-severity.md`).
   Reconciled into the blueprint (/vwf:blueprint) and a re-plan (/vwf:plan) at
   cycle end.
 - **`overrides`** — `[]` at approval; an `all` run's `override:` block, one

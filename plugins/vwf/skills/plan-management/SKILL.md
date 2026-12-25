@@ -6,8 +6,9 @@ description: The one owner of docs/plans/ bookkeeping — the plan index
   them — the next pick, the resolution of a folder's requires list, priority
   derivation, the listing. Invoked by /vwf:plan and /vwf:change-plan at
   hand-off, by /vwf:execute at claim, status changes and landing, and by a
-  session when the user asks to unclaim, archive or list plans — never typed.
-argument-hint: "[add <folder> | claim <folder> | unclaim <folder> | status <folder> <state> [detail] | complete <folder> | archive [folder] [--force] | next | resolve <folder> | priority <folder | requires…> | list]"
+  session when the user asks to unclaim, archive or list plans, or to accept
+  a gap of a landed one — never typed.
+argument-hint: "[add <folder> | claim <folder> | unclaim <folder> | status <folder> <state> [detail] | complete <folder> | accept <folder> <gap id>… [reason] | archive [folder] [--force] | next | resolve <folder> | priority <folder | requires…> | list]"
 model: sonnet
 user-invocable: false
 disable-model-invocation: false
@@ -26,7 +27,7 @@ disable-model-invocation: false
 
 ## What it owns, and what it does not
 
-Four things, and nothing else, are written here:
+Six things, and nothing else, are written here:
 
 - the **rows** of the base repo's `docs/plans/index.json` — the one plan index
   every vwf command reads to find a plan;
@@ -35,13 +36,19 @@ Four things, and nothing else, are written here:
 - the **run paths** of every plan folder — its `run`, the worktree and the
   action log a run uses, set at `claim` and reset at `unclaim`;
 - the **move** that retires a folder into `docs/plans/archived/`, and the
-  prune of old action logs that follows it.
+  prune of old action logs that follows it;
+- the **decision on an open gap outside a run** — the entry's `state` and the
+  end of its `text`, and for an accepted one its record,
+  `docs/memory/gaps/<date>-<slug>-accepted.md` in the base repo;
+- the **implementation stamp** of a blueprint doc that only an accepted gap
+  held back — step 4 of `accept`, and no other edit of a blueprint doc.
 
 The rest of a plan folder stays with whoever writes it. The folder's content —
 every other key of `index.json`, the prose of `index.md`, and every unit file
 — is the planners' (`/vwf:plan`, `/vwf:change-plan`). The run fields — each
 unit's `status`, `commit`, `rounds` and `range`, the `gaps`, `stages` and
-`overrides` lists — are `/vwf:execute`'s, written in the worktree per unit.
+`overrides` lists — are `/vwf:execute`'s, written in the worktree per unit;
+the one thing this skill writes there is the decision on a gap, above.
 The backlog — a project on the base repo's forge — is `/vwf:backlog`'s, which
 this skill calls and never edits.
 
@@ -51,7 +58,7 @@ verb below names the commit its edit rides: the planner's approval commit for
 `claim` and `complete`, the same-shaped `… unclaimed` commit of whoever asked
 for `unclaim`, `/vwf:execute`'s final `docs:` commit in the worktree for the
 landing's `status` and `archive`, and the commit of the session that asked for
-a standalone `archive`. Every one of those commits that lands on the
+a standalone `accept` or `archive`. Every one of those commits that lands on the
 integration branch outside a run's worktree is a core-branch write, through the
 `git:land:*` tasks (*A write to a core branch* of
 `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`): the verb's edits are made in that
@@ -66,6 +73,7 @@ write's worktree, never in the main checkout, and never as a direct commit.
 | Archived     | `<target-repo>/docs/plans/archived/`                                                      |
 | The script   | `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/scripts/plan.mjs`                           |
 | Folder shape | `${CLAUDE_PLUGIN_ROOT}/assets/templates/plan-folder.md`                                   |
+| Gap rules    | `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md` — the categories and the accepted record   |
 | Membership   | `${CLAUDE_PLUGIN_ROOT}/assets/membership.md`                                              |
 | Backlog      | a project on the base repo's forge, never a path — `done` or `partial` via `/vwf:backlog` |
 | The contract | `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/references/plan-index.md`                   |
@@ -148,17 +156,19 @@ in, cleaned up, never a direct commit (*A write to a core branch* of
 `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`).
 A run branch never touches it, which is what lets two sessions land in
 parallel without a conflict on it; the contract's *Writing a row* is the
-procedure — `claim`, `unclaim` and `complete` are the verbs that edit it, and
-they edit it in that write's worktree. `claim` and `unclaim` also edit one key
+procedure — `claim`, `unclaim` and `complete`, and a standalone `accept` or
+`archive`, are the verbs that edit it after `add`, and they edit it in that
+write's worktree. `claim` and `unclaim` also edit one key
 of the folder there, its `run` — the worktree and log paths, written at claim
 and reset to `{}` at unclaim — in the same commit as the row: the run's
 worktree does not exist yet at claim, and no longer exists at unclaim. A folder's `status`
 and the move are edited **wherever the folder is** — a worktree during a run,
 a core-branch write's worktree otherwise. A verb that edits both,
 invoked from a run's worktree, does the folder half and says the row is left
-for the landing's `complete`. `unclaim` is the one verb that edits both halves
-outside a run: by its own precondition the run's worktree no longer exists, so
-it edits both in its core-branch write's worktree.
+for the landing's `complete`. `unclaim`, `accept` and a standalone `archive`
+edit both halves outside a run, in a core-branch write's worktree: `unclaim`
+because by its own precondition the run's worktree no longer exists, the other
+two because the folder has landed or never will.
 
 ## The format test
 
@@ -230,8 +240,9 @@ the sweep removed it — gets no edit, and the report names it. Then:
 5. for each `gaps_of` entry that has a row,
    `set docs/plans/index.json plans.<basename>.gaps '<value>' --json` —
    `<basename>` the entry's basename, never the raw path — with the value
-   `{"open": 0, "moved_to": [<basenames>]}` — the row's current `moved_to`
-   list with this folder's basename added at its end.
+   `{"open": 0, "critical": 0, "high": 0, "medium": 0, "small": 0, "moved_to": [<basenames>]}`
+   — the row's current `moved_to` list with this folder's basename added at
+   its end.
 
 The edit rides the planner's approval commit.
 
@@ -365,12 +376,17 @@ The contract's *Writing a row — the completion* plus *The sweep*: in a
 core-branch write's worktree, cut from the integration branch's tip after
 the merge has landed, count the
 entries of the folder's `gaps` list whose `state` is `open` —
-`plan.mjs get <folder>/index.json gaps` — and on the row:
+`plan.mjs get <folder>/index.json gaps` — for each category, and on the row:
 
 - `set docs/plans/index.json plans.<basename>.status COMPLETE` — `plan.mjs`
   stamps the row's `ended` in the same write;
 - `set docs/plans/index.json plans.<basename>.gaps '<value>' --json` with
-  `{"open": <n>, "moved_to": []}`, `<n>` `0` when none is open;
+  **the row's counts**,
+  `{"open": <n>, "critical": <c>, "high": <h>, "medium": <m>, "small": <s>, "moved_to": []}`
+  — `<n>` the sum of the four, each `0` when none is open. An entry's
+  category is its `severity`; an entry without one counts as `medium`. A
+  `closed` or an `accepted` entry is not counted. A row whose `moved_to` is
+  not empty keeps its `gaps` as they are: a later plan has those gaps;
 - `set docs/plans/index.json plans.<basename>.folder <path>` with
   `docs/plans/archived/<basename>` when that directory exists on disk in the
   folder's repo — the landing's `archive` moved it — and leave `folder` at the
@@ -381,18 +397,100 @@ then run the sweep. Report the edit for the caller's
 the index re-applies the same row in a new write until it lands, and never
 re-picks.
 
+### `accept <folder> <gap id>… [reason]`
+
+Accept open gaps of a **landed** plan: the user decided to live with them.
+**On the user's word only** — a session invokes it when the user asks, and
+`archive` calls it for each gap the user accepts there. `/vwf:execute` never
+invokes it: a run writes an acceptance itself, in its own worktree. The
+categories, the text and the record are those of *Accepting a gap* in
+`${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`. The gap ids are the unbroken
+run of `G<n>` arguments right after the folder. Everything from the first other
+word on is the reason, a `G<n>` in it included: `accept <folder> G1 covered by
+G2` accepts `G1` alone.
+
+**Landed** has one test, used here and by `archive`: the folder's `index.json`
+at the tip of the integration branch of the repo that holds the folder —
+`git show 'origin/<integration>:<folder>/index.json'` after a
+`git fetch origin`, or the local branch with no remote, piped into
+`plan.mjs get - units` — has at least one unit whose `status` is `green`. A run
+writes that only on its own branch, so its code is merged. The worktree of the
+finished run may still exist.
+
+**Values in the commands** of `accept` and `archive`. A gap's text can quote
+the repo, and a path or a branch name can come from a cloned one, so none goes
+to the shell bare or in double quotes:
+
+- **a gap's `text`**, with the reason at its end, follows *Free text in a value*
+  of `${CLAUDE_PLUGIN_ROOT}/skills/execute/references/plan-files.md`: single
+  quotes, each `'` written as `'\''`, and no backslash, newline or other control
+  character. When the reason or the old text holds one, word that part again
+  without it and keep its meaning, its prefix and its mark;
+- **a branch name, a path or a commit message** — `<integration>`, `<folder>`,
+  `<basename>` and the record's path among them, in the `git show` above, a
+  `set`, a `get` and the `mv` alike — follows *Values in a command* of
+  `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`: the branch name is checked before
+  use, and the whole word that holds the value is in single quotes;
+- **the record** is written with the Write tool, never through the shell.
+
+**Refuse**, in one line, before any edit and for the whole call:
+
+- a folder that did not land — name the resume of its run,
+  `/vwf:execute <folder>`, which asks there;
+- an archived folder;
+- a folder whose row has a non-empty `moved_to` — name the plan that has its
+  gaps;
+- an id the `gaps` list does not hold, or whose `state` is not `open` — except
+  an `accepted` one whose second step failed, below;
+- an open entry whose `text` holds the mark `[security]` or `[breaking-api]` —
+  name the resume, `/vwf:execute <folder>`: only the answer to a run's
+  question accepts one.
+
+**The edits**, for each id, in a core-branch write's worktree:
+
+1. the entry — `set <folder>/index.json gaps.<id>.text '<text>'`, the text as
+   it was with the user's reason at its end, or `accepted, no reason given`,
+   quoted per *Values in the commands* above, then
+   `set <folder>/index.json gaps.<id>.state accepted`. The entry changes
+   in place; no second entry is made;
+2. the record — one new file `docs/memory/gaps/<date>-<slug>-accepted.md` in
+   the base repo, with the lines *Accepting a gap* gives. A name that is taken
+   puts a number before the suffix, `<date>-<slug>-2-accepted.md`;
+3. the row — when its `status` reads `COMPLETE`, write the row's counts again,
+   as `complete` does;
+4. the stamp — for each doc of the folder's `covers` that the gap names, or
+   whose acceptance criterion it names, a missing harness standing for each
+   criterion that it runs: set the doc's `implementation:` frontmatter stamp
+   to `complete`, unless the folder has another open critical, high or medium
+   gap for that doc. Each criterion that did not pass has an entry, so the
+   entries are the record. A change plan has no `covers`, so no stamp.
+
+**A folder in a member repo** takes two writes: step 1 in the member first,
+then steps 2 to 4 in the base. When the second write does not land, the report
+says so and gives the same `accept` command to run again. That call finds the
+id `accepted` with no record in the base whose `Source plan` is this folder and
+whose first line and `Subject` state this gap, and does only steps 2 to 4 for
+it, with the reason the entry's text ends in.
+
+Nothing is committed here. The caller's message is
+`docs: accept gaps — <folder name>`, the same in both repos. Report each
+accepted gap with its category, its record's path and each stamp set, and the
+counts that stay open.
+
 ### `archive [folder] [--force]`
 
-Retire a plan folder. **Never delete** — archive. `--force` overrides the one
-refusal in step 2, and nothing else.
+Retire a plan folder. **Never delete** — archive. `--force` overrides the
+backlog refusal in step 2, and nothing else: it never skips a question about a
+gap.
 
 **The declared preference "do not ask".** A caller that cannot wait on a
 person — `/vwf:execute` at its landing — invokes `archive <folder>` declaring
-the preference *do not ask*. With it, the verb asks nothing: a completion
-warning in step 2 neither archives nor asks — the verb returns each warning to
-its caller and stops, the folder left live and the row as the caller set it —
-and a destination collision in step 3 takes the suffix. Without it, the verb
-asks as below: a person asked to archive, and is there to answer.
+the preference *do not ask*. With it, the verb asks nothing: an open gap or a
+completion warning in step 2 neither archives nor asks — the verb returns the
+gap counts and each warning to its caller and stops, the folder left live and
+the row as the caller set it — and a destination collision in step 3 takes the
+suffix. Without it, the verb asks as below: a person asked to archive, and is
+there to answer.
 
 **1. Resolve which plan(s).**
 
@@ -409,7 +507,7 @@ asks as below: a person asked to archive, and is there to answer.
     is offered; a `RUNNING` row belongs to a live `/vwf:execute` run, so it is
     shown marked *in flight* and left out of the offer; a `COMPLETE` row is
     offered only while its `folder` still points under `docs/plans/` — a
-    landing whose gap list was empty and whose `archive` returned no
+    landing that left no gap open and whose `archive` returned no
     completion warning moved the folder and re-pointed the row under
     `archived/`, so that row is not offered — it is swept, or waits on a
     `requires`; a landing with an open gap or a completion warning left the
@@ -425,8 +523,46 @@ asks as below: a person asked to archive, and is there to answer.
   offer the consent-gated clone; on decline, skip that plan and say so — moving
   a folder in a repo you do not have is not something to fake.
 
-**2. Completion check.** Before moving, verify each plan is actually complete.
-**Warn and ask to proceed** — never refuse, save the one refusal below; under
+**2. Completion check.** Before moving, verify each plan is actually complete:
+first the refusals, which edit nothing — the backlog refusal at the end of this
+step among them — then the gaps, then the warnings.
+
+**The gaps — each open one needs a decision.** The folder moves only when no
+gap is open. A folder whose row has a non-empty `moved_to` and an `open` of `0`
+has had its gaps taken by a later plan: skip this part. Under *do not ask*,
+return the open count for each category and move nothing over an open gap, and
+do nothing else of this part — the caller is a run whose merge has not landed.
+Otherwise apply the *landed* test of `accept`:
+
+- **The folder did not land.** Find a worktree of its run as `unclaim`'s
+  *liveness* precondition does. When one exists, **refuse**, and name the
+  resume, `/vwf:execute <folder>`. With none, and with an open gap, ask one
+  question: close all open gaps because the plan did not land, or stop? A stop
+  ends the verb with nothing edited. On a yes, edit nothing yet: ask the
+  warnings below first, and a no there also ends the verb with nothing edited.
+  Once the user proceeds, set the `state` of every open entry to `closed`, a
+  marked one included, with `closed, the plan did not land` at the end of its
+  `text`, quoted per *Values in the commands* of `accept`, then move the folder
+  in step 3, in the same write.
+- **The folder landed.** When an open entry's `text` holds the mark
+  `[security]` or `[breaking-api]`, **refuse**, and name the resume,
+  `/vwf:execute <folder>`. Then:
+  1. set the folder's row, when it has one, to `COMPLETE` when it does not yet
+     read so — a branch a person merged by hand — and write the row's counts,
+     as `complete` does, its `folder` at the live path. A later plan can then
+     take the gaps through its `gaps_of`;
+  2. show the count for each category, then ask about each open gap, one at a
+     time, the highest category first: accept it, or fix it in a new plan?
+     While small gaps are open, a third answer accepts all small gaps at once;
+  3. each accepted gap goes through `accept`, with the reason the user gave, in
+     this verb's own write;
+  4. a gap to fix stays `open`. When one is left, the folder **stays live** and
+     the verb ends here, with no warning asked: report the counts and the
+     planner command that takes the gaps, naming the folder in its request —
+     `/vwf:change-plan the open gaps of <folder>`, or for a cycle plan
+     `/vwf:plan <slice>`.
+
+**The warnings.** **Warn and ask to proceed** — never refuse; under
 *do not ask*, warn and return without moving — when any of these are
 unfinished:
 
@@ -437,8 +573,6 @@ unfinished:
   unit, naming it and its status; the folder is the record of the run, so a
   `pending`, `running`, `failed`, `unresolved` or `skipped` unit is work that
   never finished;
-- its `gaps` list has an **`open` entry** — one whose `state` is `open` —
-  for either kind of plan; a `closed` entry never warns;
 - an unarchived plan's `requires` names this plan **and** this plan's
   `status.state` is not `COMPLETE`. An unarchived plan is any `APPROVED` or
   `RUNNING` row of the index, or any folder still sitting directly under
@@ -458,7 +592,7 @@ Under *do not ask*, surface it to the caller instead: the warnings are the
 verb's return, nothing moves, and the caller reports the archive request to
 make later.
 
-**The one refusal — a backlog list that contradicts itself.** Read the
+**The backlog refusal — a list that contradicts itself.** Read the
 `backlog` list of `index.json` — the ids the plan **finishes** — and its
 `backlog_pieces` list — the ids it lands **a piece of**. A `- Bnn:` Parked
 line is a line under the `## Parked` heading of the folder's `index.md` that
@@ -475,13 +609,13 @@ drop the Parked lines once nothing is left. Closing it `Done` would close an
 item the folder itself says is open. `archive <folder> --force` archives
 anyway, and every id the refusal named is then landed as a piece — `partial`,
 **never** `done` (step 3's *Close the backlog items*). `--force` overrides this
-refusal and nothing else: the warnings above are still shown and still asked —
-or, under *do not ask*, still returned.
+refusal and nothing else: the gaps and the warnings above are still shown and
+still asked — or, under *do not ask*, still returned.
 
 **3. Move (never delete).** Move the whole directory —
-`mv docs/plans/<date>-<name> docs/plans/archived/<date>-<name>` — unit files,
-`index.json` and all. Never a file at a time: the folder is one object, and a
-half-moved one is a plan the executor cannot read. Create `archived/` if
+`mv 'docs/plans/<date>-<name>' 'docs/plans/archived/<date>-<name>'` — unit
+files, `index.json` and all. Never a file at a time: the folder is one object,
+and a half-moved one is a plan the executor cannot read. Create `archived/` if
 absent. A plan never changes repo when archived — it is retired where it was
 written: a cycle folder moves within its **target repo**, a change folder
 within the base.
@@ -493,23 +627,23 @@ Then set **only the status** of the moved `index.json`:
 - otherwise `set … status.state ARCHIVED` and
   `set … status.detail 'ARCHIVED <date> — not run; was <previous state>'`.
 
-Nothing else in the folder changes — not a unit file, not a run field, not
-the `consent`.
+Nothing else in the folder changes — not a unit file, not a run field beyond
+the gap decisions of step 2, not the `consent`.
 
 Then **the folder's row**, per *Where each verb runs*. When this verb runs
-outside a run — in its core-branch write's worktree — apply the landing edit to the row in the base repo's
-`docs/plans/index.json` — the same edit `complete` makes: set the row's
-`status` to `COMPLETE` — already so on a plan `/vwf:execute` landed with open
-gaps and left live — its `gaps` to `{"open": <n>, "moved_to": []}` when it is
-still `null`, and its `folder` to `docs/plans/archived/<basename>`, then run
-the contract's *sweep* — remove every `COMPLETE` row whose `folder` points
-under `docs/plans/archived/` and that no `APPROVED` or `RUNNING` row's
-`requires` names; a `COMPLETE` row whose `folder` is still a live path is
-never swept, since its folder has not moved. A folder with no row gets none —
-archiving does not start listing it. The index is the base's whatever repo
-the folder moved in. When this verb runs inside a **worktree** — the
-landing's call — move the folder only and report that the row is left for
-`complete`, since the index never rides a run branch.
+outside a run — in its core-branch write's worktree — apply the landing edit to
+the row in the base repo's `docs/plans/index.json` — the same edit `complete`
+makes: set the row's `status` to `COMPLETE` — already so on a plan
+`/vwf:execute` landed with open gaps and left live — its `gaps` to the row's
+counts, all `0` here, unless its `moved_to` is not empty, and its `folder` to
+`docs/plans/archived/<basename>`, then run the contract's *sweep* — remove every
+`COMPLETE` row whose `folder` points under `docs/plans/archived/` and that no
+`APPROVED` or `RUNNING` row's `requires` names; a `COMPLETE` row whose `folder`
+is still a live path is never swept, since its folder has not moved. A folder
+with no row gets none — archiving does not start listing it. The index is the
+base's whatever repo the folder moved in. When this verb runs inside a
+**worktree** — the landing's call — move the folder only and report that the row
+is left for `complete`, since the index never rides a run branch.
 
 **Close the backlog items.** Either kind carries a `backlog` list — the ids it
 finishes — and a `backlog_pieces` list — the ids it lands a piece of. Two
@@ -537,7 +671,10 @@ move fails, halt and report — do not delete or overwrite.
 **4. Report and mark archived.** Report the moved paths, the row edit made or
 left for `complete`, and the commit message the caller should use —
 `docs: archive plan <name>` for a standalone archive, a core-branch write; at a
-landing the move rides `/vwf:execute`'s final `docs:` commit. The folder's
+landing the move rides `/vwf:execute`'s final `docs:` commit. When the folder
+did not move, the message is `docs: accept gaps — <folder name>` if a gap was
+accepted, and `docs: plan gaps — <folder name>` if only the row's counts were
+written; with no edit at all there is nothing to commit. The folder's
 `index.json` is the record of the run.
 
 **5. Prune old logs.** Last, and only when this archive moved a folder into
@@ -604,11 +741,14 @@ asked, never hand-edited.
 ### `list`
 
 Print the rows — `plan.mjs get docs/plans/index.json plans` — ordered by
-`priority` then folder, each `RUNNING` row marked *in flight*, each
-`COMPLETE` row whose `folder` is still a live path marked *awaiting archive*
-— then the folders directly under the current repo's `docs/plans/` whose
-`index.json` reads either `type` with no row, marked *unindexed*. An absent
-index or an empty `plans` list is a one-line answer, not an error.
+`priority` then folder, each `RUNNING` row marked *in flight*, each `COMPLETE`
+row whose `folder` is still a live path marked *awaiting archive* with its open
+gaps for each category, such as *open 3: high 1, small 2*, or the plans its
+`moved_to` names — a row with an `open` above `0` and no category counts reads
+as that many `medium` — then the folders directly under the current repo's
+`docs/plans/` whose `index.json` reads either `type` with no row, marked
+*unindexed*. An absent index or an empty `plans` list is a one-line answer, not
+an error.
 
 ## Who calls it
 
@@ -628,15 +768,23 @@ carrying the procedure:
 | `/vwf:execute`                  | on a green landing with no open gap, declaring *do not ask*        | `archive <folder>`                 |
 | `/vwf:execute`                  | after the merge lands                                              | `complete <folder>`                |
 | a session, on the user's word   | the user asks to unclaim a stale plan                              | `unclaim <folder>`                 |
+| a session, on the user's word   | the user asks to accept a gap of a landed plan                     | `accept <folder> <gap id>… [reason]` |
 | a session, on the user's word   | the user asks to retire a folder, or to see the queue              | `archive [folder]`, `list`         |
 
 ## What this skill never does
 
 - **Commit.** Every verb writes and stops; the caller commits, on the commit
   each verb names.
-- **Edit a unit file, a run field or any doc.** The folder's `status`, the
-  index rows and the move — nothing else in the folder, and nothing outside
-  it.
+- **Edit a unit file, a run field or any doc.** The folder's `status` and
+  `run`, the index rows and the move — nothing else in the folder, and nothing
+  outside it. The one exception is a gap decided outside a run: `accept` and
+  `archive` set the entry's `state` and the end of its `text`, write the
+  accepted record, and set the implementation stamp that only that gap held
+  back — the one edit of a blueprint doc this skill makes.
+- **Archive over an open gap.** Each one is accepted, closed because the plan
+  did not land, or taken by a later plan first; `--force` does not change that.
+- **Accept a gap unasked.** Only the user accepts one, and never here one with
+  the mark `[security]` or `[breaking-api]`.
 - **Rewrite a whole file.** Every change is one `plan.mjs set`, `append`,
   `remove` or `rewave` — one field or one list entry for each write, except
   `rewave`, which moves units and rebuilds `waves` in one write and is a

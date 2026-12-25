@@ -23,8 +23,11 @@
 // `set` sets one field: the value is a string, or JSON with --json. A missing
 // key on an object is created, at the end of the object; a list entry must
 // already exist. `append` adds one entry to the list at the path; an object
-// entry must carry an `id` the list does not hold. `remove` deletes the one
-// list entry the path names by its `id`; it never removes a key of an object.
+// entry must carry an `id` the list does not hold. An `append` to the `gaps` of
+// a plan folder's file also refuses an entry with no `severity`, exit 1, and
+// writes nothing; `validate` accepts an older entry without one. `remove`
+// deletes the one list entry the path names by its `id`; it never removes a
+// key of an object.
 //
 // `rewave` moves each named unit to its wave and rebuilds `waves` as
 // W1 ... W<n> in one validated write, n the highest wave of any unit: an
@@ -109,6 +112,7 @@ import {
 } from "./lib/queue.mjs";
 import {
   isPlanIndex,
+  SEVERITY,
   validate,
 } from "./lib/schema.mjs";
 import { YamlError } from "./lib/yaml.mjs";
@@ -406,6 +410,19 @@ switch (verb) {
     const doc = load(file);
     const value = parseValue(file, path, raw, true);
     at(file, path, () => append(doc, split(path), value));
+    if (
+      path === "gaps"
+      && !isPlanIndex(file)
+      && isObject(value)
+      && !Object.hasOwn(value, "severity")
+    ) {
+      fail(
+        file,
+        `gaps.${value.id}.severity`,
+        `is missing; a new gap is one of ${SEVERITY.join(", ")}`,
+        1,
+      );
+    }
     write(file, doc);
     break;
   }

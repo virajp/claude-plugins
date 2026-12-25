@@ -10,7 +10,12 @@ Prepare the landing commit when all of these hold:
 
 - Every unit is `green`.
 - Every unit gate, wave gate and plan gate line and every orchestrator gate passed.
-- The gap list holds no blocking gap.
+- The gap list holds no **blocking gap**. At a landing, that is an open critical or high gap, or an open entry of any
+  category whose text starts with `QUESTION` or `STOPPED`. The one exception is the entry of an update conflict
+  ([update.md](update.md)): it is `medium`, and the merge of the landing meets the same conflict. Any other open medium or
+  small gap does not stop the landing: the folder stays live, and the report shows the count for each category and the
+  archive request. The categories are `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`; an entry with no `severity` reads as
+  `medium`.
 
 **Under an `all` override reading `hold landing`**, do none of the steps below. Invoke
 `plan-management status <folder> RUNNING 'RUNNING — green, held to land at the end of the all run on <branch>'`
@@ -28,7 +33,7 @@ The steps:
    - on `yes`: `plan-management status <folder> COMPLETE 'COMPLETE <date> — <commits>'`
    - on `no`: `plan-management status <folder> RUNNING 'RUNNING — ready to land by hand on <branch>'`
 3. **The folder**. The gap list is **empty** when it has no `open` entry, whatever number of `closed`
-   ones. On `yes`, with an empty gap list, invoke `plan-management archive <folder>` in the worktree.
+   and `accepted` ones. On `yes`, with an empty gap list, invoke `plan-management archive <folder>` in the worktree.
    Pass the declared preference **do not ask**.
    - **Archived**: it moves the folder to `docs/plans/archived/`, and leaves the `COMPLETE` status as
      written. It closes the `backlog` ids through `/vwf:backlog done`, records the `backlog_pieces` ids
@@ -65,7 +70,7 @@ Then act on that consent:
     `mise x -- mise run git:land:open -- 'vwf-complete-<plan name>' --into '<integration>'`. A `warning` it returns (a
     worktree setup that failed) is printed and carried to the final report. Then invoke
     `plan-management complete <folder>` in the `worktree` of its result, never as a direct commit. It sets the row's `status` `COMPLETE` and its `gaps` to the count of `open` entries in the
-    consolidated gap list. It re-points the row's `folder` under `archived/` when step 3 moved the folder, and
+    consolidated gap list, in total and for each category. It re-points the row's `folder` under `archived/` when step 3 moved the folder, and
     leaves it at the live path otherwise. It runs the sweep, per *Writing a row — the completion*
     and *The sweep* in `plan-index.md`.
   - Before that commit is made, make the **release-levels write** below in the same worktree, right after
@@ -169,7 +174,8 @@ The person re-runs `/vwf:execute <folder>`, whose resume loops the affected unit
 
 ## Gap reconciliation (after the landing) — with `covers`
 
-Whatever the landing decision, list each gap in the consolidated gap list with the command that closes it, and offer nothing.
+Whatever the landing decision, list each open gap in the consolidated gap list, the highest category first, with the command
+that closes it, and offer nothing.
 
 **Never silently rewrite either doc.**
 
@@ -177,8 +183,9 @@ Whatever the landing decision, list each gap in the consolidated gap list with t
 - Plan holes → `/vwf:plan`, to re-derive the slice against the now-updated blueprint.
 
 Whoever closes a gap sets the entry's `state` to `closed` with the ruling, so a later cycle's read of the folder sees it as
-closed. Say too that once no entry reads `open`, the `plan-management archive <folder>` request retires the folder that stayed live.
-The person makes that request in prose, never by a typed command.
+closed. The user can also accept a gap, with the `plan-management accept` request or at the archive. Say too that once no
+entry reads `open`, the `plan-management archive <folder>` request retires the folder that stayed live. The person makes that
+request in prose, never by a typed command.
 
 ## Chain forward — with `covers`
 

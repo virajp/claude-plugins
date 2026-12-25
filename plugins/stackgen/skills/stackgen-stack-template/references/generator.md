@@ -194,11 +194,11 @@ the composition's single consent gate and landing. Generation is
    the generated artifacts, the citation list, and the verdict table from
    step 4; it returns `NO GAPS` or a numbered gap list. Loop generation on
    the gaps until clean — under the **convergence guard**: reviewer rounds
-   are capped, **default 4**, mirroring vwf's execute-stage rule, because
-   a reviewer and a generator can trade findings forever. It is a
-   **gate**: when the cap is reached with gaps still open, stop looping
-   and report the residual gaps to the user — a run that cannot come clean
-   is never landed quietly, and never iterated indefinitely either.
+   are capped, **default 4**, because a reviewer and a generator can trade
+   findings forever. It is a **gate**: when the cap is reached with gaps
+   still open, stop looping and report the residual gaps to the user — a
+   run that cannot come clean is never landed quietly, and never iterated
+   indefinitely either.
 6. **Materialize.** Hand the clean component to
    [the materializer](materializer.md) alongside the composition's
    pack-sourced components — its dry-run consent gate is where the user

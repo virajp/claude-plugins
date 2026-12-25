@@ -91,7 +91,10 @@ said was not ready; §5 (release) does not fire while one is present.
 **Recall.** Per `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`, read
 `docs/memory/gaps/` and `docs/memory/problems/` for still-open items — a
 criterion already known-failing is reported as **known**, not rediscovered.
-Skip silently if a folder is absent.
+A gap record whose name ends in `-accepted` is a settled decision, which §4
+reads, and not a still-open item, unless its text holds the user's contrary
+decision with no later acceptance: that gap is open. Skip silently if a folder
+is absent.
 
 ### 2. Health pass
 
@@ -131,9 +134,23 @@ harness is a gap).
 
 ### 4. Report & route
 
-Present: per-project health, then per-criterion results. Route every failure per
-the **feedback routing** (`/vwf:feedback`'s rules — this command's failures are
-just automated feedback):
+**Accepted criteria first.** A `FAIL` or `NOT-COVERED` criterion counts as
+**passed** when a `docs/memory/gaps/` record whose name ends in `-accepted` has
+a `Subject` that names that criterion and its flow, or the missing harness that
+runs it. Read the record's text first: one that holds the user's contrary
+decision, with no later acceptance, does not count, here or for the harness
+below. Write no new record for a passed criterion, route nothing, and name it in
+the report as accepted, with its record.
+
+The verifier's single line `n/a — <what's missing>` names no criterion, so read
+it by the harness: when each missing harness of that line has such a record,
+its `Subject` naming it, every criterion of §3 counts as **passed**, with the
+same report and no new record. A missing harness with no such record is routed
+below.
+
+Present: per-project health, then per-criterion results. Route every other
+failure per the **feedback routing** (`/vwf:feedback`'s rules — this command's
+failures are just automated feedback):
 
 - **Criterion FAIL** (behavior regression) → write a `docs/memory/gaps/` file;
   offer the fix path now — `/vwf:blueprint <flow|entity>` if the blueprint is
@@ -145,8 +162,8 @@ just automated feedback):
   `conventions.md#incidents` alert-condition table (the incident-response
   foundation) when one exists, and offer `/vwf:feedback incident` to file the
   incident and its postmortem stub.
-- **NOT-COVERED / no harness** → a testing gap; write a `docs/memory/gaps/`
-  file and offer a plan step next cycle.
+- **NOT-COVERED / no harness** (the `n/a` line) → a testing gap; write a
+  `docs/memory/gaps/` file and offer a plan step next cycle.
 - **`QUESTION Q<n>:`** (a criterion untestable as written, from §3's
   verifier return, with its `OPTIONS Q<n>:` and `WHY Q<n>:` lines) → write
   each question, its options and its why as one `docs/memory/gaps/` record per
@@ -167,7 +184,9 @@ irreversible release) leaves only the fix-forward routes; say so.
 ### 5. Release (production only)
 
 Runs only when this run targeted the **release environment** (§1) **and** both
-passes came back clean (every probed project healthy, every criterion `PASS`).
+passes came back clean (every probed project healthy, every criterion `PASS` or
+accepted per §4, an `n/a` return for an accepted missing harness included — an
+accepted one does not hold the release).
 Only then, read [Release freeze](references/release-freeze.md) and follow it —
 the confirmation prompt, the per-`service` snapshot into `apis/released/`, the
 per-entity `schema.yaml` snapshot into its sibling `entities/` dir (same copy

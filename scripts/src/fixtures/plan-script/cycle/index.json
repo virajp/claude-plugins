@@ -138,7 +138,15 @@
       "unit": "U1",
       "stage": "code",
       "text": "the token lifetime is unstated; assumed 15 minutes",
+      "severity": "medium",
       "state": "open"
+    },
+    {
+      "id": "G2",
+      "unit": "",
+      "stage": "",
+      "text": "the audit log has no owner",
+      "state": "closed"
     }
   ],
   "overrides": [],

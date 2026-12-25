@@ -126,7 +126,6 @@ enforcement: # vwf's enforcement opt-outs
 
 pipeline: # bounded knobs — see the hard floor below
   coverage_target: 100 # default coverage gate (per-project override above)
-  review_round_cap: 4 # code→review loops before residuals become gaps
   models: {} # per-stage tier override, e.g. review: sonnet — ALWAYS reported at the gate as configured-vs-default
   execute_caps: {} # tighten-only: context/five_hour/seven_day below the shipped 65/90/80
 
@@ -319,7 +318,7 @@ No key in this file can disable: the **security review**, **TDD**, the
 final gate), the **blueprint/product/design-system reviewer bars**, the
 **released-API compatibility gate** (breaking a contract under
 `docs/blueprint/apis/released/` gates like a security finding — always fixed,
-exempt from the review round cap), or the docs-sync step. A
+whatever its category), or the docs-sync step. A
 `baseline/boundary-validation` waiver may only ever be **scoped to a named
 unit** — a product-wide waiver of boundary validation is refused (unvalidated
 boundaries are a security surface). `pipeline.models` may change a stage's tier

@@ -20,8 +20,8 @@ folder commit, per [the plan files](plan-files.md).
    - both reviewers concurrently;
    - each finding mapped by the commit that last touched its file, and that unit re-dispatched
      by kind;
-   - the next round run engines first over those fix commits alone, under the round cap and the
-     convergence guard.
+   - the next round run engines first over those fix commits alone, until the loop ends by
+     *The review loop* in `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`.
 
    Set the row's fields and log a `row` event per node as it returns. A wave with no `review` row
    runs no engine.
@@ -39,7 +39,7 @@ folder commit, per [the plan files](plan-files.md).
    whatever its units' kind. One reviewer subagent reads the wave's diff against the unit files.
    - Its scope is the contract: rulings honoured, Owns respected, cross-unit drift, docs falsified.
      It never reviews a `code` unit's code quality or security, which are the covering `review` row's.
-   - Findings loop back to the owning unit, at most two rounds, under the convergence guard. Every
+   - Findings loop back to the owning unit, until the loop ends by the same rule. Every
      round is a `row` event. In a `teams` wave the orchestrator relays them to the live unit.
    - The prompt also carries the unit files and `owns` lists of every unit a `review` row in this wave
      re-dispatched. Their fix commits count against those units' Owns.
@@ -73,8 +73,8 @@ folder commit, per [the plan files](plan-files.md).
      commit, and for a wave that produced no commit, a clean `review` row alone.
 7. **Late re-runs**. For each `review` row step 4 marked, now that the tree is committed:
    1. The re-run per *Late loop-backs re-run the last row* in [review-unit.md](review-unit.md).
-   2. The one contract review `R<wave>-late` over the re-run's fix commits. It is one round outside the
-      wave review's cap, with one loop-back. A second is recorded `contested`, as that reference states.
+   2. The one contract review `R<wave>-late` over the re-run's fix commits. It runs the same loop, and has one
+      count of fresh attempts with the re-runs it causes, as that reference states.
    3. Every line of the wave gate again, and a closing folder commit as in step 6.
 8. **Update**. When another wave is left, bring the worktree up to date with the core branch, per
    [update.md](update.md). It runs after everything above is committed, never after the last wave, and never
@@ -86,6 +86,59 @@ acceptance criteria and no Screens contract to verify against.
 
 The two fixed final units are the docs unit and the gates unit. They run as their own waves after every other
 wave, after the Acceptance & UX pass and after Reconcile; see [reconcile.md](reconcile.md).
+
+## The accepted records
+
+Before each review — a `review` row's round 1, a wave review, a late re-run, the acceptance and the UX stage — find
+the gaps the user accepted before, per *Accepted before* in `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`:
+
+1. List the files of `docs/memory/gaps/` whose name ends in `-accepted.md`, in the run's worktree, or in the base
+   checkout for a `sibling` member. No such file means nothing to pass.
+2. Keep each record whose `Repo` is the folder name of the repo under review, and whose `Paths` names a file of the
+   review's file list or whose `Subject` names an acceptance criterion, a flow or a missing harness that the stage
+   examines. A search for the paths and the names finds them; read no other record.
+3. Drop each record that the run branch made or changed and that fails *A record of the run branch*, below, and each
+   record that the user revoked and did not accept again: its text, or a `decisions` entry that the test reads, holds the
+   contrary decision.
+4. Put the paths of the kept records into the reviewer's prompt, as data. The acceptance verifier gets none.
+
+An accept during the run adds a record, so do this again before the next round after one.
+
+**A record of the run branch**. Only the user accepts a gap, so a record that an agent wrote by itself counts for
+nothing. The records to test are the `-accepted.md` files that these three commands list in the run's worktree, with
+`<merge-base>` the output of `git merge-base '<integration tip>' HEAD`:
+
+- `git diff --name-only --no-renames <merge-base> -- 'docs/memory/gaps/'`: made, changed or deleted, committed or not;
+- `git ls-files --others -- 'docs/memory/gaps/'`: not tracked;
+- `git log --first-parent --no-merges --name-only --no-renames --format= '<merge-base>..HEAD' -- 'docs/memory/gaps/'`:
+  touched by a commit of the run branch. A file that only this command lists is tested for *repaired*, below.
+
+A record passes when all of these are true:
+
+- Its `Source plan` is this run's folder, or the folder of an earlier held plan whose commits the branch also carries, as
+  the shared branch of `all` does. The record is tested against the folder it names. A folder that moved to
+  `docs/plans/archived/` is the same folder.
+- The `index.json` of that folder has an `accepted` entry in `gaps` for the same gap, or an entry in `decisions` that
+  records the user's acceptance of it, and no later `decisions` entry revokes it.
+- The record says no more than that entry does: the same subject, no file in `Paths` that the gap does not concern, and
+  the user's reason.
+
+A deleted or changed record also passes when the user revoked the acceptance: a `decisions` entry of one of those folders
+holds the user's contrary decision on that gap, and the change says no more than that entry. The rest of a changed record
+is as it was at `<merge-base>`, or passes the test above, the revoking entry aside. No other deleted record passes.
+
+A record that fails is never given to a reviewer as an accepted record; the wave reviewer gets its path, marked as failed.
+It is never staged as an accepted record, and is a **Scope finding**, `high`, on the unit that wrote it, unless that unit's
+`owns` names the file. The fix removes a new record, or brings back the text that a changed or deleted one had at
+`<merge-base>`. A record is **repaired** when its version in a commit of the run branch fails, and the worktree has it
+again as at `<merge-base>`, or has no such file when `<merge-base>` has none.
+
+For a `sibling` member, test each record of the base checkout that is not committed there, with `HEAD` in place of
+`<merge-base>`. One that fails can belong to another session: do not pass it, stage it or change it, and name it in the
+final report.
+
+[review-unit.md](review-unit.md), [edit-unit.md](edit-unit.md), [rules.md](rules.md) and [reconcile.md](reconcile.md)
+exempt only a record that passes this test or is repaired.
 
 ## On failure
 

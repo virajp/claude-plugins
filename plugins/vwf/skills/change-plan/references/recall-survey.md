@@ -11,7 +11,8 @@ Before asking anything, read what is already decided:
   `gaps` list from `index.json`. An old-format folder, with an `index.md` and no
   `index.json`, carries all three in its `index.md`, the gaps in its *Run log*
   and its gaps section. The request is often one of those items coming due, and
-  a gap the last run surfaced is a fact.
+  a gap the last run surfaced is a fact. An entry whose `state` is `closed` or
+  `accepted` is settled, not open work.
 - The backlog, through `/vwf:backlog list` — the prioritised list of work that
   cannot be picked up now, a project on the base repo's forge.
   - It is product-level: a session in a member repo reads the base's project,
@@ -38,12 +39,17 @@ Before asking anything, read what is already decided:
   - The `priority` key of the rows a new plan will require, of either kind, is
     what §5's derived priority stands on.
   - A row whose `gaps.open` is above `0` is a landed plan with gaps that no plan
-    took yet. A request that takes them puts its folder on `gaps_of`, unasked.
-    A request that does not take them stops at halt H5 in `SKILL.md`: a landed
-    plan's gaps close before the next plan starts — interview item 2b.
+    took yet. A request that takes them puts its folder on `gaps_of`, unasked,
+    and takes every open gap, small included. A request that does not take them
+    stops at halt H5 in `SKILL.md` when one is critical, high or medium: a
+    landed plan's blocking gaps close before the next plan starts. When all are
+    small, say one line, with the folder and the count, and continue. Interview
+    item 2b owns the rule.
 - The `docs/memory/decisions/` and `docs/memory/gaps/` folders, by the recall
   rule of `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`. Skip silently when a folder
-  is absent.
+  is absent. Skip a `gaps/` record whose name ends in `-accepted`: it is a
+  settled decision, not a hole to close, unless its text holds the user's
+  contrary decision with no later acceptance: that gap is open.
 
 A standing decision the request contradicts is a **reversal**. Name it as one in
 the interview, never as a fresh choice.
