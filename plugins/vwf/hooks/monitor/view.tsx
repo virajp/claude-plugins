@@ -28,6 +28,7 @@ import {
   sessionLine,
   SEVERITIES,
   shortName,
+  str,
   time,
   whoOf,
 } from "./plan";
@@ -296,7 +297,7 @@ export function drawTimeline(ui: GraphicUi, p: Timeline) {
   const { Box, Text, Button, Svg } = ui;
   const { plan, now, shown } = p;
   const state = plan.replay;
-  const name = nameOf(plan.folder);
+  const name = flat(nameOf(plan.folder));
   const units = state.units;
   const isEnded = plan.phase === "ended";
   const done = shown.filter((one) => FINISHED.includes(one)).length;
@@ -668,7 +669,7 @@ export function drawTimeline(ui: GraphicUi, p: Timeline) {
       </Box>
 
       {state.partial && <Text dimColor size="caption">The log is over 4 MiB: the pane read its tail only.</Text>}
-      {p.problem !== undefined && <Text size="footnote" color={FILL["red"]!}>{p.problem}</Text>}
+      {p.problem !== undefined && <Text size="footnote" color={FILL["red"]!}>{flat(p.problem)}</Text>}
 
       {resume !== undefined && (
         <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap="sm">
@@ -900,8 +901,8 @@ export function drawChip(
   );
 }
 
-/** One line of a text from a plan file. */
-const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+/** One line of a text from a plan file or of a folder name, with no control character. */
+const flat = (text: string) => str(text).replace(/\s+/g, " ").trim();
 
 const LETTERS: Record<GapSeverity, string> = { critical: "C", high: "H", medium: "M", small: "S" };
 const HUES: Record<GapSeverity, string> = { critical: "red", high: "yellow", medium: "blue", small: "gray" };

@@ -1,0 +1,11 @@
+```json
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1536,
+    "summary": "When the model starts `/vwf:execute next` in a session whose earlier plan is paused, the pane stays on the old plan and never follows the newly claimed one. The new `isOwnGoing` clause in `isSame` returns true for any last-started plan of this session whose row is `RUNNING` and whose phase is not `ended`; an H4 pause leaves both the row and the folder state `RUNNING`, so a paused plan fits. `start` is then skipped and `isQueue` is never set. Fix: count the call as a repeat only when the going plan is the one that this `next` opening claimed (for example, keep the claimed folder and its run.start time on the run), and otherwise start a new wait.",
+    "failure_scenario": "The user types `/vwf:execute docs/plans/A`. A unit agent dies, and the run pauses with A's row still `RUNNING`. The user then writes \"run the next plan instead\", and the model calls the Skill tool with `next`. `r.mode` is `docs/plans/A`, so `isShown` is false, but `isOwnGoing` finds A `RUNNING` with phase `live` or `paused` and returns true. `start` does not run. Plan B is claimed and runs, while the pane keeps `named = A` and shows \"paused or stopped\". Before this change the mode mismatch made the hook call `start`, and the pane moved to B at the claim.",
+    "severity": "important"
+  }
+]
+```

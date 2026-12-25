@@ -1,0 +1,69 @@
+# Security review: `cd304e44..d021bdea`
+
+**No HIGH or MEDIUM vulnerabilities found.**
+
+Scope: the branch delta in the worktree, read with `git diff cd304e44..HEAD`,
+because the diff that the engine collected came from the main checkout, which
+lacks this branch. The newest range, `1f06b371..d021bdea`, was also read by
+itself. One identification sub-task ran. It reported no candidate, so no
+false-positive filter sub-task ran. The review was a static read: no code and
+no test ran.
+
+Paths below are in `plugins/vwf/hooks/monitor/`.
+
+## Newest range, `1f06b371..d021bdea`
+
+- The only production file it changes is `register.tsx`. It moves the global
+  liveness state into a `Probe` object for each command, and adds `isOwnGoing`
+  and `forgotten`.
+- It adds no new kind of sink. `isOwnGoing` (`register.tsx:1422`) reuses
+  `lookAt` and `loadPlan`, with the same reads and checks as the rest.
+
+## Flows and sinks checked
+
+- Subprocesses: every call passes an argv array, with no shell string.
+  - `git` (`register.tsx:513`) runs only fixed `rev-parse` arguments.
+  - `tail -c 4000000 <path>` (`register.tsx:610`) takes a path from the plan's
+    `run.log`. `logOf` returns only a path that starts with `/`, so it cannot
+    be read as an option.
+  - `claude agents --json --all` (`register.tsx:773`) has fixed arguments, and
+    no candidate binary comes from the repository.
+  - `ps -p <pid>` (`register.tsx:810`) takes only positive integers, which
+    `sessionOf` (`plan.ts`) checks.
+- Clipboard commands: all go through `copy` (`register.tsx:269-275`).
+  `openerOf` accepts only an 8-digit hex id or `local_<uuid>`. `resumeOf`
+  accepts only `docs/plans/[archived/]<plain name>`, with no spaces, newlines,
+  shell characters or further slashes.
+- File reads: an untrusted `folder`, `run.worktree`, `run.log` or member path
+  can point outside the repository, as before this change. The content is parsed
+  as plan or log JSON and shown only in the local user's own pane. No write,
+  delete, network or model-prompt sink was found in the three production files.
+- Run file: read below `$HOME/Library/Caches/vwf/<nameOf(base)>/`. `nameOf`
+  gives one path part, and `readRunFile` rejects a file whose `root` is another
+  repository.
+- Terminal output: `str()` (`plan.ts`) strips the C0 and C1 characters, except
+  newline and tab, from the index, folder, log and run-file fields that are
+  drawn.
+- SVG markup: takes only computed numbers and constant colours, no plan text.
+- Object keys from plan ids: a fresh local object or a `Map`, with no reach to
+  a shared prototype.
+- Roles and `isHidden`: choose what the same local user sees. They are not an
+  authorization boundary.
+- Secrets: a pattern search of the added lines found none.
+
+## Below the bar, not a finding
+
+Some strings skip `str()`: member folder names from `repo.toml` (`archivedOf`,
+and `node.member` in the graph), raw directory names in the "old format" text
+of `loadNamed`, and paths in the "Cannot read ..." messages. A hostile
+repository would need a directory whose name holds escape bytes, and the effect
+is at most a garbled pane, unless the host's `Text` passes escapes through. The
+"old format" case is older than this change; the member name in the graph is
+new. To wrap these strings in `str()` would be cheap hardening.
+
+## Not checked
+
+- The host engine is not in this repository: whether `$.ui.*` and `Text`
+  sanitize control characters, how `$.process.run` resolves `claude` on PATH,
+  and whether `$.fs` limits paths.
+- The Markdown, plan-state and engine-log changes were not read in full.

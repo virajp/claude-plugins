@@ -993,6 +993,12 @@ test("D6: a line that passes a column has an empty place in it", async () => {
   expect(graph.edges.find((edge) => edge.from === A && edge.to === "2026-01-07-g")!.places).toEqual([0, 1, 1]);
 });
 
+test("D9: a member folder name has no control character in a node", async () => {
+  const id = "2025-01-01-old";
+  const graph = layout([planRow(A, "APPROVED", [id])], { archived: [{ id, member: "api\u001b[31m\u009b" }] });
+  expect(graph.nodes[0]).toMatchObject({ id, member: "api[31m" });
+});
+
 test("D6: complete plans show as a parent or as a plan of the run, else in the list", async () => {
   const rows = [
     planRow(A, "COMPLETE"),

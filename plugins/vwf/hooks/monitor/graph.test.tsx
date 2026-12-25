@@ -1252,6 +1252,146 @@ test("D3: the skill next again keeps the view while the claimed plan runs, whate
   await ui.unmount();
 });
 
+/** A session that started a plan, with what moves that plan and claims the next one. */
+async function claims($: Engine, on: On) {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on);
+  on("tool.call", () => ({ result: "ok" }) as never);
+  await $.session.start({ cwd: MAIN, surface: "terminal", isInteractive: true });
+  const log = async (id: string, text: string) => {
+    w.files[`${CACHE}/${id}.jsonl`] = text;
+    await clock.advance(3500);
+  };
+  const claim = async (minutes: number) => {
+    w.files[`${MAIN}/docs/plans/index.json`] = index([ALPHA, GAMMA].map((id) => ({ id, status: "RUNNING" })));
+    w.files[`${MAIN}/docs/plans/${GAMMA}/index.json`] = folder(GAMMA, "RUNNING");
+    await log(GAMMA, start(ME, minutes));
+  };
+  const shows = async (ui: Awaited<ReturnType<typeof pane>>, id: string) => {
+    expect(await ui.find({ type: "Text", text: new RegExp(`Title of ${id}`) })).toBeDefined();
+    expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+  };
+  const waits = async (ui: Awaited<ReturnType<typeof pane>>) =>
+    expect(await ui.find({ type: "Text", text: /^Waiting for the claim$/ })).toBeDefined();
+
+  return { clock, log, claim, shows, waits };
+}
+const runEnd = (minutes: number) => JSON.stringify({ ts: at(minutes), session: ME, event: "run.end" }) + "\n";
+
+test("D3: the skill next after a pause of a plan that its folder started waits for the new claim", async ($, on) => {
+  const { log, claim, shows, waits } = await claims($, on);
+  await execute($, `docs/plans/${ALPHA}`);
+  await log(ALPHA, start(ME, 0));
+  const ui = await pane($);
+  await shows(ui, ALPHA);
+  await log(ALPHA, start(ME, 0) + runEnd(0));
+  await skill($, "next");
+  await waits(ui);
+  await claim(1);
+  await shows(ui, GAMMA);
+  await ui.unmount();
+});
+
+test("D3: the skill next waits also when the plan that a folder started still runs", async ($, on) => {
+  const { log, claim, shows, waits } = await claims($, on);
+  await execute($, `docs/plans/${ALPHA}`);
+  await log(ALPHA, start(ME, 0));
+  await skill($, "next");
+  const ui = await pane($);
+  await waits(ui);
+  await claim(1);
+  await shows(ui, GAMMA);
+  await ui.unmount();
+});
+
+test("D3: the skill next after a pause of the claimed plan is a new wait", async ($, on) => {
+  const { clock, log, claim, shows, waits } = await claims($, on);
+  const ui = await pane($);
+  // With a run.end, right after it; with none, after the ten minutes of a pause.
+  for (const isEnd of [true, false]) {
+    await execute($, "next");
+    const minutes = (await clock.now() - NOW) / 60_000;
+    await claim(minutes);
+    await shows(ui, GAMMA);
+    await skill($, "next");
+    await shows(ui, GAMMA);
+    if (isEnd) {
+      await log(GAMMA, start(ME, minutes) + runEnd(minutes));
+    } else {
+      await clock.advance(11 * 60_000);
+    }
+    await skill($, "next");
+    await waits(ui);
+  }
+  await ui.unmount();
+});
+
+test("D3: a press or /vwf-monitor before the claim does not lose which plan next claimed", async ($, on) => {
+  const { claim, shows } = await claims($, on);
+  await monitor($);
+  await execute($, "next");
+  const ui = await pane($);
+  await ui.press({ key: "graph" });
+  await claim(0);
+  await skill($, "next");
+  expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
+  await monitor($, OLD);
+  await skill($, "next");
+  await shows(ui, OLD);
+  await ui.unmount();
+});
+
+test("D3, D11: the last state of an old run does not lose which plan next claimed", async ($, on) => {
+  const { ui, w, clock } = await ended($, on);
+  const now = (await clock.now() - NOW) / 60_000;
+  await execute($, "next");
+  w.files[`${MAIN}/docs/plans/index.json`] = index([{ id: GAMMA, status: "RUNNING" }]);
+  w.files[`${MAIN}/docs/plans/${GAMMA}/index.json`] = folder(GAMMA, "RUNNING");
+  w.files[`${CACHE}/${GAMMA}.jsonl`] = start(ME, now);
+  await clock.advance(3500);
+  expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+  await ui.press({ key: "graph" });
+  expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
+  await skill($, "next");
+  expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
+  await ui.unmount();
+});
+
+test("D9: no escape byte of a folder name or a typed name is drawn", async ($, on) => {
+  mock.clock(on, { now: NOW });
+  const odd = "2026-10-04-odd\u001b[31m";
+  const w = world(on, {
+    files: files({
+      [`${MAIN}/.config/vwf.yaml`]: "config_format: 27\n",
+      [`${MAIN}/.config/bootstrap/repo.toml`]: "[members.api]\nfolder = \"../api\u001b[31m\"\ntype = \"sibling\"\n",
+      [`/api\u001b[31m/docs/plans/archived/${API}/index.json`]: folder(API, "COMPLETE", { run: {} }),
+      [`${MAIN}/docs/plans/archived/${odd}/index.json`]: folder(odd, "COMPLETE", { title: "", run: {} }),
+      // The archived plan of the member is a parent, so its box has the member.
+      [`${MAIN}/docs/plans/index.json`]: index([{ id: GAMMA, status: "APPROVED", requires: [API] }]),
+    }),
+  });
+  for (const surface of ["terminal", "desktop"] as const) {
+    const ui = await pane($, surface);
+    const isClean = async (text: string) => {
+      const all = await drawn(ui);
+      expect(all).toContain(text);
+      expect(all).not.toContain("\\u001b");
+    };
+    await monitor($);
+    await ui.press({ key: "more" });
+    await isClean("api[31m");
+    await isClean("2026-10-04-odd[31m");
+    // The folder is found by its raw name, and the pane draws it with no escape.
+    await monitor($, "odd\u001b[31m");
+    expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+    await isClean("2026-10-04-odd[31m");
+    await monitor($, "no\u001b[31m-such");
+    await isClean("No plan named no[31m-such.");
+    await ui.unmount();
+  }
+  expect(w.ran).toEqual([]);
+});
+
 test("a run that an older version stored is dropped, and draws nothing before that", async ($, on) => {
   mock.clock(on, { now: NOW });
   world(on);

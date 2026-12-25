@@ -246,8 +246,8 @@ function isObject(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A string field, control characters stripped; "" when absent. */
-function str(value: unknown): string {
+/** A string field, control characters stripped; "" when absent. Also for each other text that is drawn. */
+export function str(value: unknown): string {
   return typeof value === "string" ? value.replace(CONTROL, "") : "";
 }
 
@@ -806,6 +806,9 @@ export function replay(
   if (lastAt !== undefined) {
     state.lastAt = lastAt;
   }
+  if (lastStart >= 0 && lastEnd > lastStart) {
+    state.isOver = true;
+  }
   if (lastTool !== undefined) {
     state.lastTool = lastTool;
   }
@@ -1200,7 +1203,10 @@ export function layout(
   rows: PlanIndexRow[],
   options: { archived?: { id: string; member?: string }[]; inRun?: string[] } = {},
 ): Graph {
-  const archived = new Map((options.archived ?? []).map((one) => [str(one.id), one.member]));
+  const archived = new Map((options.archived ?? []).map((one) => [
+    str(one.id),
+    one.member === undefined ? undefined : str(one.member),
+  ]));
   const all = new Map<string, GraphNode>();
   for (const row of rows) {
     const id = nameOf(row.folder);

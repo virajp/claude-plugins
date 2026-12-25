@@ -86,6 +86,11 @@ export type Run = {
   plan?: PlanRun;
   /** An opening by /vwf:execute next: the claim changes the pane to its plan. */
   isQueue?: boolean;
+  /**
+   * When the last /vwf:execute next opened the pane, through each later view and
+   * /vwf-monitor: a plan that this session started since is the one it claimed.
+   */
+  nextAt?: number;
   /** The graph of all plans, read while it is open. */
   graph?: Graph;
   /** The summary of each plan in `graph`, by its id. */
@@ -393,6 +398,8 @@ export type Replay = {
   session?: string;
   /** Each run.start of the part of the log that was read, in its order. */
   starts: RunStart[];
+  /** A run.end follows the last run.start: the run paused, stopped or landed. */
+  isOver?: boolean;
   /** The wave-review agents, by name (`R2`, `R2-late`, `R-late`). */
   reviews: Record<string, ReplayAgent>;
   /** The ids of the agents with an agent.start and no agent.end. */

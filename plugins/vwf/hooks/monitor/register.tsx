@@ -53,6 +53,7 @@ import {
   sessionLine,
   sessionOf,
   stateOf,
+  str,
   time,
   whoOf,
 } from "./plan";
@@ -245,8 +246,8 @@ function notify($: $, before: PlanRun | undefined, after: PlanRun | undefined) {
   if (!wasGoing || before.phase === after.phase && before.replay.state === after.replay.state) {
     return;
   }
-  const title = after.replay.title || nameOf(after.folder);
-  const name = nameOf(after.folder);
+  const name = str(nameOf(after.folder));
+  const title = after.replay.title || name;
   const units = after.replay.units;
   const done = units.filter((unit) => FINISHED.includes(unit.status)).length;
   if (after.replay.state === "BLOCKED") {
@@ -464,11 +465,15 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
     if (named !== undefined) {
       value.named = named;
     }
+    if (!isExecute && before?.nextAt !== undefined) {
+      value.nextAt = before.nextAt;
+    }
     if (isExecute) {
       value.waiting = "claim";
       value.waitStartedAt = now;
       if (named === undefined) {
         value.isQueue = true;
+        value.nextAt = now;
       }
     }
 
@@ -712,6 +717,9 @@ async function startsOf($: $, base: string, row: PlanIndexRow): Promise<RunStart
 
   return starts;
 }
+
+/** True for a plan that this session started after an opening; the log can be a little early. */
+const isSince = (own: { at: number }, opened: number) => own.at >= opened - 1000;
 
 /** The plan index, the run file, and what this session is by them. */
 type Scene = {
@@ -1180,6 +1188,14 @@ function cleared(r: Run): Run {
   return next;
 }
 
+/** The last state of an ended run, with the claim of the last `next`, which can be later than that state. */
+function lastState(r: Run, frozen: Run): Run {
+  const next: Run = { ...frozen };
+  delete next.nextAt;
+
+  return r.nextAt === undefined ? next : { ...next, nextAt: r.nextAt };
+}
+
 /** What the pane shows at this read (D1, D3, D4, D11). */
 async function view(
   $: $,
@@ -1205,7 +1221,7 @@ async function view(
 
   // /vwf:execute next: the plan whose last run.start names this session.
   if (next.isQueue) {
-    if (own !== undefined && own.at >= r.startedAt - 1000) {
+    if (own !== undefined && isSince(own, r.startedAt)) {
       next.named = nameOf(own.folder);
       delete next.isQueue;
       delete next.line;
@@ -1268,7 +1284,7 @@ async function view(
       }
     }
     if (role.kind !== "parent" && next.frozen !== undefined) {
-      return next.frozen;
+      return lastState(next, next.frozen);
     }
     // The run of this parent ended, by all.json or with it: the last state stays.
     const isOver = next.isParent === true
@@ -1418,17 +1434,26 @@ async function show($: $, change: (value: Run) => Run) {
   await poke($, true);
 }
 
-/** True while the last plan that this session started still runs, whatever the pane shows. */
-async function isOwnGoing($: $): Promise<boolean> {
+/**
+ * True while the plan that the last `next` claimed still runs, whatever the
+ * pane shows. A plan that its folder started is no such claim, and a run that
+ * paused is over.
+ */
+async function isClaimGoing($: $, { nextAt }: Run): Promise<boolean> {
+  if (nextAt === undefined) {
+    return false;
+  }
   const cwd = await $.session.cwd();
   const { base, rows, own } = await lookAt($, (await baseOf($, cwd)) ?? cwd);
-  const row = rows.find((one) => one.folder === own?.folder);
+  const row = own !== undefined && isSince(own, nextAt) ? rows.find((one) => one.folder === own.folder) : undefined;
   if (row?.status !== "RUNNING") {
     return false;
   }
   const found = await loadPlan($, base, row);
 
-  return found.kind === "plan" && found.plan.phase !== "ended";
+  return found.kind === "plan"
+    && found.plan.replay.isOver !== true
+    && (found.plan.phase === "live" || found.plan.phase === "question");
 }
 
 /** The run without the last state of an ended one, which a /clear drops. */
@@ -1520,7 +1545,7 @@ export const register: Register = (on) => {
     // The typed command opened it already, or an earlier call of the skill did.
     // Each all can be a new run, so it always starts over with the live graph.
     const isAll = named === undefined && args.trim().split(/\s+/)[0] === "all";
-    // Each next is a new wait, but the one that still waits or whose plan still runs.
+    // Each next is a new wait, but the one that still waits or whose claimed plan still runs.
     const token = args.trim().split(/\s+/)[0] || "next";
     const isSame = async () => {
       if (isAll || r === null || r.endedAt !== undefined) {
@@ -1529,11 +1554,9 @@ export const register: Register = (on) => {
       if (named !== undefined) {
         return !r.isFrozen && r.named === named;
       }
-      const isShown = !r.isFrozen
-        && r.mode === token
-        && (r.isQueue === true ? r.waiting !== undefined : r.plan !== undefined && r.plan.phase !== "ended");
+      const isWaiting = !r.isFrozen && r.mode === token && r.isQueue === true && r.waiting !== undefined;
 
-      return isShown || (token === "next" && await isOwnGoing($).catch(() => false));
+      return isWaiting || (token === "next" && await isClaimGoing($, r).catch(() => false));
     };
     if (e.skill === SKILL && !await isSame()) {
       await start($, args, true, () => void open($));
@@ -1685,7 +1708,7 @@ export const register: Register = (on) => {
         {isTerminal && <Text dimColor>{"  Esc closes · ctrl+x tab, then a hotkey"}</Text>}
       </Box>
     );
-    const problem = r?.problem !== undefined && <Text color="red">{cut(r.problem, width)}</Text>;
+    const problem = r?.problem !== undefined && <Text color="red">{cut(str(r.problem), width)}</Text>;
 
     if (!r) {
       return (
@@ -1699,7 +1722,7 @@ export const register: Register = (on) => {
       return (
         <Box flexDirection="column">
           {buttons}
-          <Text>{r.message}</Text>
+          <Text>{str(r.message)}</Text>
           <Text dimColor>The pane closes in 10 s.</Text>
         </Box>
       );
@@ -1710,7 +1733,7 @@ export const register: Register = (on) => {
         const isRunning = await isRunGoing($);
         await show($, (value) => {
           if (value.frozen !== undefined && !isRunning) {
-            return value.frozen;
+            return lastState(value, value.frozen);
           }
           const next = cleared(value);
           delete next.named;
@@ -1816,7 +1839,7 @@ export const register: Register = (on) => {
     const reviews = Object.entries(state.reviews);
     const isResumable = (state.state === "BLOCKED" || p.phase === "paused") && resumeOf(p.folder) !== undefined;
     const counts = gapCounts(p.row, [...state.gaps, ...state.accepted]);
-    const name = nameOf(p.folder);
+    const name = str(nameOf(p.folder));
 
     const showAgent = async (label: string, agent: AgentRun | undefined) => {
       if (!agent) {
@@ -1911,7 +1934,7 @@ export const register: Register = (on) => {
         <Text bold>{fit(state.title || name, width)}</Text>
         <Text dimColor>
           {fit(
-            `${name} · ${state.state || "…"} · ${phase} · ${r.mode}`,
+            `${name} · ${state.state || "…"} · ${phase} · ${str(r.mode)}`,
             width,
           )}
         </Text>
