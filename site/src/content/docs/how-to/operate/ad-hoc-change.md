@@ -313,8 +313,8 @@ it is gone, ask the session to unclaim it — its worktree must be gone first �
 and the plan is runnable again.
 
 From there it needs you only for what the plan missed, so stay near it. It
-creates one worktree (or, under `all` with the shared worktree answered yes,
-reuses the run's), runs the plan's unit gate and wave gate once as a preflight
+creates one worktree (or, under `all`, reuses the one worktree that every plan
+of the run shares), runs the plan's unit gate and wave gate once as a preflight
 (a red line here is the branch's problem, not the plan's, and it says so rather
 than fixing it), then works wave by wave: every unit in a wave — all `edit`
 units, in a change plan — dispatched at once as its own subagent, a reviewer
