@@ -34,6 +34,23 @@
         "B110"
       ],
       "backlog_pieces": []
+    },
+    {
+      "id": "2026-12-25-plan-graph",
+      "folder": "docs/plans/2026-12-25-plan-graph",
+      "kind": "change",
+      "title": "Plans form a graph, without a priority",
+      "target_repo": null,
+      "priority": 30,
+      "status": "APPROVED",
+      "started": "",
+      "ended": "",
+      "gaps": null,
+      "requires": [
+        "2026-12-24-gap-severity"
+      ],
+      "backlog": [],
+      "backlog_pieces": []
     }
   ]
 }
