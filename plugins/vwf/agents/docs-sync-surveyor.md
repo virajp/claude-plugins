@@ -25,7 +25,9 @@ context to compare them.
   `git log`) or the caller's diff summary;
 - the **doc inventory** — the files you may report against (READMEs,
   `CLAUDE.md`, `docs/` guides, any `docs_sync.include` extras). Nothing
-  outside it is ever a finding.
+  outside it is ever a finding;
+- optionally **`MODE: survey-only`** — the findings are recorded for a later
+  plan to correct, so the list must be whole.
 
 ## Method
 
@@ -40,6 +42,7 @@ context to compare them.
 4. **Detect broad drift.** When a single doc accumulates more than ~10
    findings, stop enumerating it and report the one line
    `BROAD DRIFT: <path>` instead — the orchestrator regenerates it wholesale.
+   In survey-only mode, skip this step: enumerate every finding of every doc.
 
 ## Boundaries
 
@@ -64,3 +67,13 @@ BROAD DRIFT: <path>   # or "none"
 
 `FINDINGS: none` when nothing is contradicted. Cap at 25 findings; if more,
 list the 25 most misleading and add `... and <N> more`.
+
+In survey-only mode there is no cap and no `BROAD DRIFT:` line. Return every
+finding, and name the heading it is under and the correction:
+
+```text
+SCOPE: <range or one-line summary>
+FINDINGS:
+- <file:line> — <heading> — falsified — "<the claim, abbreviated>" — <the correction>
+- <file:line> — <heading that should carry it> — omission — <the capability> — <the correction>
+```

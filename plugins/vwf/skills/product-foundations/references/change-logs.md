@@ -15,9 +15,11 @@ notes. Cross-cutting token: `changelog: keepachangelog-fastlane`.
 - **Execute drafts, release finalizes.** When an executed plan changes
   user-visible app behavior in a `frontend` project, execute's docs-sync step
   appends a draft entry to `[Unreleased]` (user-facing language, not commit
-  prose). At release, the human reviews/edits the accumulated drafts, cuts the
-  version section, and the store metadata is derived from it. Nothing
-  user-facing ships undocumented; nothing reaches the store unreviewed.
+  prose). When one request gives several plans, an earlier plan's draft is a
+  line of its `docs-owed.md`, and the last plan appends it. At release, the human
+  reviews/edits the accumulated drafts, cuts the version section, and the store
+  metadata is derived from it. Nothing user-facing ships undocumented; nothing
+  reaches the store unreviewed.
 - Entries describe **user-visible behavior** (features, fixes, changes a user
   would notice) — internal refactors, dependency bumps, and backend-only changes
   don't get entries.

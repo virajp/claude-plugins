@@ -37,6 +37,10 @@ resource-cap handoff. The record is the account that survived all three intact. 
   `subject`, `message` and `remedy`, all three on every event, a value that starts with `--` carrying a
   leading space: a server `code:lsp:check` could not resolve, or the check that could not run. An earlier
   start's events are not listed, so a server fixed before the latest start leaves the report
+- for an earlier plan of a request with several plans, whose docs unit's `owns` holds the `docs-owed.md` of its own folder:
+  the path of that `docs-owed.md`, and the plan that corrects it. That plan is the `APPROVED` or `RUNNING` row of the base
+  repo's `docs/plans/index.json`, at the integration branch's tip, whose `requires` names this folder and whose docs unit's
+  `owns` holds `docs/plans/**/<this folder's name>/docs-owed.md`. With no such row, say that no plan corrects the list yet
 - the execution mode the run used, from the action log's `execution` event, and the reason when it fell
   back from what the plan recorded
 - the worktree path, and whether it is still locked, with the command `git worktree unlock '<path>'` when the run does
