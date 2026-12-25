@@ -2,12 +2,15 @@
 
 ## The call
 
+With `--parent`, first send HELLO, per *Messages* in [sessions.md](sessions.md), when
+this session did not send it while it waited.
+
 After the session question, the whole start of a run is one call, from the main
 checkout (any directory inside the base repo or a member; the script resolves the
 base per `${CLAUDE_PLUGIN_ROOT}/assets/membership.md`):
 
 ```sh
-node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/start.mjs '<folder|next>' --branch '<integration>' [--member-branch '<integration>'] [--worktree '<repo-relative path>']
+node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/start.mjs '<folder|next>' --branch '<integration>' [--member-branch '<integration>'] [--worktree '<repo-relative path>'] [--parent <session id>]
 ```
 
 Before the call, check each integration branch name, a member's too, and each path,
@@ -17,20 +20,19 @@ section holds for each command below, with `claim.branch`, `claim.repo` and
 `claim.url` checked as the result is read.
 
 The claim sets up a worktree and runs every hook over the whole tree, once per
-repo it lands on, which takes minutes. Run the call in the background and wait
-for its end; a runner waits with `TaskOutput`. A call killed at a shorter limit
-can stop in the middle of a claim.
+repo it lands on, which takes minutes. It also takes the landing lock, per *The
+landing lock* in [sessions.md](sessions.md), and waits up to 30 minutes for it.
+Run the call in the background and wait for its end. A call killed at a shorter
+limit can stop in the middle of a claim.
 
-`<folder|next>` is the argument: a folder or its `index.json`, or `next`. A runner
-under `all` passes the folder it was handed. `--branch` is necessary: the base
-repo's integration branch, per *The integration branch* in
+`<folder|next>` is the argument: a folder or its `index.json`, or `next`. `--branch`
+is necessary: the base repo's integration branch, per *The integration branch* in
 `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` — the script never assumes a name.
 `--member-branch` is the member repos' integration branch, necessary only when
 the run reads a member — a folder whose row names a `target_repo`, or a `requires`
 entry found only in a member; without it that read is refused. `--worktree` sets
-the folder's `run.worktree` in place of the default `<dir>/<plan name>`; a runner
-under an `all` override passes the shared worktree's path
-([all.md](../workflows/all.md)).
+the folder's `run.worktree` in place of the default `<dir>/<plan name>`. `--parent`
+is the `--parent` of this run, when it has one.
 
 In order, it:
 
@@ -56,7 +58,10 @@ In order, it:
    for the final report;
 7. runs the claim phase when the run is fresh — `plan.mjs claim`, per
    *Writing a row — the claim* in
-   `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/references/plan-index.md`.
+   `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/references/plan-index.md`. It takes
+   the landing lock first, and under it compares the local integration branch with
+   its remote: a branch that is behind is pulled, and one that is ahead or diverged
+   stops the claim. It releases the lock after the claim.
 
 A fresh run takes its checks before its log start, so a stop before the claim leaves
 no log run open; its checks markers follow the log start and carry the true times.
@@ -77,21 +82,35 @@ usage or internal error, with nothing on stdout — report the stderr line and s
 | ---------------- | -------------------------------------------------------------------------------------------------- |
 | `result`         | `ready`, `pending` (the claim waits on a pull request), `refused`, `blocked` or `nothing`          |
 | `mode`           | `fresh`, `resume`, or `null` when no folder was resolved                                           |
-| `folder`         | the folder, repo-relative                                                                          |
+| `folder`         | the folder, repo-relative; with `completion`, the path where it is now, live or below `docs/plans/archived/` |
+| `completion`     | `true` on the resume of a plan whose row reads `RUNNING` and whose folder has the status `COMPLETE` in a commit, live or archived, at the tip, on the local integration branch or in the worktree: its landing is not complete. Changes with no commit do not count. With no worktree, the result is `refused`, and `message` names the steps to do by hand |
+| `merged`         | `true` when the finished folder is at the tip of `origin` or on the local integration branch, `false` when only the worktree has it; `null` when `completion` is `false` |
 | `kind`           | the row's `kind`, `cycle` or `change`                                                              |
 | `has_code_unit`  | whether a `units` entry has `kind` `code`                                                          |
 | `has_covers`     | whether the folder has `covers`: a cycle plan, whose blueprint-bound steps run                     |
 | `projects`       | the plan's projects the checks were scoped to                                                      |
 | `findings`       | each `{rule, severity, project, subject, message, remedy}`: the rows of the checks phase: the `blocking` rows, and the `degraded` `lsp-check` rows of `code:lsp:check`; no other `degraded` row is kept. A `blocking` row stops every run; an `lsp-check` row stops a plan with a `code` unit only; `project` is `null` on a repo-level row |
 | `open_questions` | `null` on a fresh run; on a resume, `{gaps, events, stopped_outside}`: the ids of the open `QUESTION` gaps, the `question` events with no `answer`, and `true` when the log's last `run.start` has no `run.end` |
-| `claim`          | the `plan.mjs claim` result, `{claimed: true, commit}` (a `warning` beside it when the landing left one: a worktree setup that failed, a worktree it could not remove, or the task's output when the claim landed but the task's restoring checkout failed) or `{claimed: false, kind, reason}`, `kind` one of `lost`, `member-failed`, `failed` (with `unpushed: true` when the merge commit was not pushed), or `pr` with `url`, `branch` and `repo` on a pending claim; `null` when no claim ran |
+| `claim`          | the `plan.mjs claim` result, `{claimed: true, commit}` (a `warning` beside it when the landing left one: a worktree setup that failed, a worktree it could not remove, or the task's output when the claim landed but the task's restoring checkout failed) or `{claimed: false, kind, reason}`, `kind` one of `lost`, `locked` with the `holder`, `held`, `busy`, `member-failed`, `failed` (with `unpushed: true` when the merge commit was not pushed, and with `attempted: false` beside it when the local integration branch was already ahead of its remote or diverged, so no claim was made), or `pr` with `url`, `branch` and `repo` on a pending claim; `null` when no claim ran |
+| `parent`         | the session id of `--parent`, or `null`                                                            |
 | `message`        | one line for the user                                                                              |
 
 Hold `mode`, `folder`, `has_code_unit` and `has_covers` for every gate below.
 
 ## Acting on the result
 
-- **`ready`** → print `message`, and continue to [Setup](setup.md). A `claim`
+With a live parent, each end below that stops the run also sends STATE, per *Messages*
+in [sessions.md](sessions.md): `stopped` for the claim kind `busy` and for
+`unpushed: true`, else `failed`. The claim kinds `locked` and `held` are no end: the
+run makes the call again, per *The claim* below. Only when the run stops on one of
+them, for example at an open merge that it must leave, does it send `stopped`.
+
+- **`ready` with `completion: true`** → print `message`, send READY to a live parent,
+  and go straight to *A landing that is not complete* in [land.md](land.md), with
+  `merged` and `folder` from the result. Skip the format check, the recall, Setup, the
+  units and the `open_questions`.
+- **`ready`** → print `message`, send READY to a live parent, and continue to
+  [Setup](setup.md). A `claim`
   `warning` is printed as it is; the claim landed, and the run continues in its
   own worktree. On a resume with a non-empty
   `open_questions`, ask each per [questions.md](questions.md) before Setup —
@@ -101,7 +120,8 @@ Hold `mode`, `folder`, `has_code_unit` and `has_covers` for every gate below.
   step 3 of *Resume* in [blocking.md](blocking.md).
 - **`pending`** → print `message`, wait for the claim's pull request, then go on
   as *The claim* below says: to Setup on `MERGED`, a stop on `CLOSED`.
-- **`refused`** → print `message` and stop. It names the refusal and its fix, in
+- **`refused`** → for the claim kinds `locked` and `held`, act as *The claim* below
+  says. Else print `message` and stop. It names the refusal and its fix, in
   the words of [folder.md](../workflows/folder.md). Under `next` it names the picked
   folder too.
 - **`blocked`** → print `message`, then each finding with its remedy, and stop.
@@ -164,23 +184,38 @@ in one line:
 - `CLOSED` → the claim did not land: log
   `event stop --reason 'claim pull request closed'` and `end --outcome claim-failed`, report it, and stop.
 
-A runner under `all` cannot be notified, so it waits with the watch in the
-foreground, as `git-rules.md` says for a subagent.
-
-A claim that does not land otherwise is one of two outcomes, and `start.mjs` closes
+A claim that does not land otherwise is one of these outcomes, and `start.mjs` closes
 the log for each with an `event stop` and an `end`:
 
-- **Lost** (`kind` `lost`): another session claimed the row first. Under `next`,
+- **Locked** (`kind` `locked`): a live run still held the landing lock after 30
+  minutes. Send the NEEDS-YOU of *Taking it* in [sessions.md](sessions.md), then make
+  the same call again. There is no limit on these calls.
+- **Held** (`kind` `held`): a dead run holds the lock, with an open merge or a merge
+  that has no completion. Take the lock, do the steps of *A dead lock* in
+  [sessions.md](sessions.md), release it, then make the same call again.
+- **Busy** (`kind` `busy`): the write conflicted five times, each time with the change
+  of another row. The row still reads `APPROVED`. Print `message` and stop.
+- **Lost** (`kind` `lost`): another session claimed the row first. A conflict on the
+  index is a lost claim only when the row of this plan no longer reads `APPROVED` at
+  the new tip; else the script makes the claim again, five times at most, the landing
+  in a member too. A conflict in the main checkout is aborted there. Under `next`,
   `start.mjs` ends the log with `--outcome claim-lost` and picks again on its own;
   under a named folder, the result is `refused`.
 - **Failed** (`kind` `failed` or `member-failed`): a commit, the
   `git:merge:<integration>` task or its push failed for another reason, its hook
   pass included; the claim's worktree and branch are removed. A `failed` claim
-  with `unpushed: true` left its merge commit on the local integration branch:
-  its `message` gives `git push origin <integration>`, which the person runs
-  from the main checkout, and the claim is never retried. The result is
-  `refused` under `next` and a named folder alike, with no re-pick, and the log
-  ends with `--outcome claim-failed`. When the member's landing fails after the
+  with `unpushed: true` is one of two cases. Send its `message` as NEEDS-YOU in both:
+  - **With `attempted: false`**, no claim was made, and the row still reads
+    `APPROVED`: the local integration branch was ahead of its remote, or the two had
+    diverged. The `message` names the repo and what the person does there: the push,
+    after a merge of the remote branch when they diverged. It then says to run
+    `/vwf:execute <folder>` again, which makes the claim.
+  - **With no `attempted`**, the claim left its merge commit on the local integration
+    branch. The `message` gives `git push origin <integration>`, which the person runs
+    from the main checkout, and the claim is never retried.
+
+  The result is `refused` under `next` and a named folder alike, with no re-pick,
+  and the log ends with `--outcome claim-failed`. When the member's landing fails after the
   base row is `RUNNING`, the claim puts that row back to `APPROVED` in a second
   landing, `docs: plan queue — <folder> unclaimed`, and the kind is `failed`. It
   is `member-failed` only when that landing fails too: the base row still reads
@@ -196,8 +231,8 @@ A resume whose row already reads `RUNNING` takes no claim; one whose row reads
 the `checks` and `claim` phase markers. From here log each phase, gate line, commit,
 review round, row, gap and stop at the point that reference names. The log is one
 append-only file for each plan, at the folder's `run.log`. It is outside the repo,
-and is never committed. A log call never stops the run. Under `all`, each runner's
-`start.mjs` starts its own folder's log, and the loop logs nothing.
+and is never committed. A log call never stops the run. Under `all`, each plan
+session's `start.mjs` starts its own folder's log, and the parent logs nothing.
 
 **No active run**. When a `log.mjs event` or `run` call prints
 `log.mjs: no active run in session <id>` during a run, the session's marker is

@@ -43,12 +43,11 @@ one entry per project the units touch, `NONE` entries included. Each has `id` th
 Decide the run's mode once, on a fresh run and a resume alike. Read the folder's key with
 `plan.mjs get <folder>/index.json execution`. A `get` that exits with `no key execution` reads as `solo`.
 
-The mode is `teams` only when all three of these hold:
+The mode is `teams` only when both of these hold:
 
 - The key reads `teams`.
 - `printenv CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` prints `1`. Read the flag, because with the flag off an `Agent` call with a `name` still succeeds, and
   only its `SendMessage` fails.
-- The run is not a runner under `all`, per *Runner mode* in [all.md](../workflows/all.md).
 
 Otherwise the mode is `solo`, and **the run never stops for this**. A unit file depends on no peer, so a plan recorded `teams` lands the same way.
 

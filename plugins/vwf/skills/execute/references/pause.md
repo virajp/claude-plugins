@@ -11,14 +11,18 @@ and pause table in `SKILL.md`. Do not guess past one.
    unit's edits that H4 leaves uncommitted.
 2. Append the folder's `gaps`, each entry with its `severity`.
 3. State precisely what is needed.
-4. Log the stop and end the action log, per [the action log](action-log.md).
-5. **Emit the exact resume command**, and stop.
+4. Release the landing lock when the run holds it, per *The landing lock* in
+   [sessions.md](sessions.md).
+5. Log the stop and end the action log, per [the action log](action-log.md).
+6. **Emit the exact resume command**, and stop. A run with a live parent sends it in a
+   STATE message, per *Messages* in [sessions.md](sessions.md).
 
 The lock of the worktree stays, so the cleanup cannot remove it.
 
 The resume command is always `/vwf:execute <folder>`, run by a person in a fresh
-session. This holds after a **resource-cap** pause too. There, `/vwf:handoff`
-wrote the reserved `next` handoff first. `/vwf:recall next` may point the person at
+session, with `--parent <session id>` after it while the parent of the run is live.
+This holds after a **resource-cap** pause too. There, `/vwf:handoff`
+wrote a handoff first. `/vwf:recall` of its name may point the person at
 that command but never launches it — the run must start in a fresh context. The resume
 reads the folder's `index.json` and `git log`, per the Resume check in
 [setup.md](setup.md).
@@ -59,11 +63,15 @@ On the injected cap directive:
    `plan-management status <folder> RUNNING 'RUNNING — paused at unit <n> for context'`.
    The index row stays `RUNNING` — a pause is the folder's detail, not the queue's.
 5. Run `/vwf:handoff prefer: the one thread is this plan's run`, which writes the
-   reserved `next` handoff, a snapshot of the state.
-6. Stop with the launch line `/vwf:execute <folder>`.
+   reserved `next` handoff, a snapshot of the state. A run with `--parent` never writes
+   `next`, because two sessions would overwrite it: it runs
+   `/vwf:handoff <plan folder basename> prefer: the one thread is this plan's run`, and
+   its STATE message names that handoff.
+6. Stop with the resume command.
 
-The person re-runs it in a fresh session. `/vwf:recall next` surfaces the handoff and the
-launch line, but cannot invoke this skill.
+The person re-runs it in a fresh session. `/vwf:recall next`, or `/vwf:recall` with the
+name of the plan's handoff, surfaces the handoff and the launch line, but cannot invoke
+this skill.
 
 **The contract vwf states, for whoever provides the hook:**
 

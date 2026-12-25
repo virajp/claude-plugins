@@ -31,8 +31,8 @@ resource-cap handoff. The record is the account that survived all three intact. 
   written them, each key it raised in `.config/bootstrap/releases.toml` through `bootstrap config`,
   from and to, and each key it moved, as *moved from `.config/releases.yaml`: `<key>` `<level>`*.
   For a folder whose `release_levels` is `[]`, the one line *old-shape folder — no release levels
-  recorded*. When a `bootstrap config` call failed after the merge, the hand step: the exact
-  `config set` lines and the completion command, per *The release-levels write* in [land.md](land.md)
+  recorded*. When a `bootstrap config` call failed after the merge, what was not written: the exact
+  `config set` lines, and the resume command that writes them, per *The release-levels write* in [land.md](land.md)
 - for a plan with no `code` unit, each `lsp-check` event of the action log after its last `run.start`, its
   `subject`, `message` and `remedy`, all three on every event, a value that starts with `--` carrying a
   leading space: a server `code:lsp:check` could not resolve, or the check that could not run. An earlier
@@ -44,8 +44,9 @@ resource-cap handoff. The record is the account that survived all three intact. 
 - the execution mode the run used, from the action log's `execution` event, and the reason when it fell
   back from what the plan recorded
 - the worktree path, and whether it is still locked, with the command `git worktree unlock '<path>'` when the run does
-  not merge, the path per *Values in a command* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`
-- the updates between waves that moved or failed, from the action log's `update` and `update.result` events, and, by
+  not merge, or when the push of its completion write was refused, the path per *Values in a command* in
+  `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`
+- the updates between waves and at the landing that moved or failed, from the action log's `update` and `update.result` events, and, by
   name, the last update of the run when it failed, per [update.md](update.md)
 - each `warning` of a push that failed or of a removal that was refused
 - once the cleanup has run, one line for each item it removed, and one for each item it kept or failed on, with the
@@ -53,7 +54,16 @@ resource-cap handoff. The record is the account that survived all three intact. 
 - the action log's path, the folder's `run.log`, and its `log.mjs summary`. The summary reports each run
   of the plan (one `run.start` to the next, the pause between them not counted) and the totals. The
   totals are the phases, the agents and the parallel factor, the gates by tier
-- each after-landing step and its outcome, once After landing has run
+- each after-landing step and its outcome, once After landing has run, or *left to the parent*, or *left to a new
+  parent* with its command, per [after-landing.md](after-landing.md)
+- when the completion write is on the local integration branch and its push was refused: the push command, then each
+  after-landing step with its command, plan step and default step, as *to run by hand after the push*, and the removal
+  of the worktree, per *The completion write* in [land.md](land.md). This report has no resume command, because
+  `start.mjs` refuses a plan whose row reads `COMPLETE`
+- the work done for a dead run, per *A dead lock* in [sessions.md](sessions.md): the merge aborted, the completion
+  written, and each of its after-landing steps as *not proved*
+- on a landing that stopped after the status commit, each backlog id that is already closed, per [land.md](land.md)
+- each decision passed to another plan of the run, and each one taken from another plan
 
 With `covers`, also:
 

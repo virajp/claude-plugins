@@ -33,7 +33,7 @@ Two writers append to it:
 
 - The **hooks** in `hooks/hooks.json` write every tool call and subagent: start, end, duration, agent id. They write
   on the machine's clock, with nothing for you to do. When a subagent stops, the hook copies the `GAP:`, `UNRESOLVED:`
-  and `QUESTION Q<n>:` lines of its last message, a runner's `QUESTION Q<n> <owner>:` among them, into `agent.end`'s
+  and `QUESTION Q<n>:` lines of its last message into `agent.end`'s
   `gaps` list, each as a plain string with no class. `QUESTION: none` is not copied. A copied line says what the agent
   returned, never whether a question is open.
 - **You** write what only the orchestrator knows, through the script below.
@@ -62,7 +62,8 @@ that phrase alone. The printed report gives the full reason. The JSON on stdin (
 usual JSON escapes.
 
 - **Once the folder is read and not refused:** `start --folder <folder> --mode fresh`, `<folder>` the copy the run read.
-  On a resume, the call is `start --folder <the worktree copy of the folder> --mode resume`. `start.mjs` makes this call
+  On a resume, the call is `start --folder <the worktree copy of the folder> --mode resume`. A run with a parent adds
+  `--parent <session id>`. `start.mjs` makes this call
   ([claim.md](claim.md)), not you.
   - The value of `--mode` is `fresh` or `resume` only. Another value exits 2 and writes nothing.
   - The `start` call reads `<folder>/index.json`. It appends one `plan.snapshot` event, `{folder, units}`, right after
@@ -82,8 +83,8 @@ usual JSON escapes.
 - **Every gate line:** `run --tier <tier> --unit <id> --wave <n> -- <the gate line>`, the tier one of `unit`, `wave`,
   `plan`, `preflight`. Drop a key that does not apply.
 - **Every commit on a unit's behalf:** `run --event commit --unit <id> -- <the commit command>`.
-- **Each update between waves:** `run --event update --wave <n> -- mise x -- mise run git:worktree:update`, whose stdout passes
-  unchanged, per [update.md](update.md). Drop `--wave` at Setup. Then, for each repository whose `result` is not `current`,
+- **Each update between waves and at the landing:** `run --event update --wave <n> -- mise x -- mise run git:worktree:update`, whose stdout passes
+  unchanged, per [update.md](update.md). Drop `--wave` at the landing. Then, for each repository whose `result` is not `current`,
   `event update.result --path '<path>' --result <result> --before <sha> --after <sha> --reason '<phrase>'`, `--before` and
   `--after` only when the entry has them. The `<phrase>` is fixed for each `result`, because the shell would expand the text
   of the task. Never copy the entry's `reason` or `warning` into the call:
@@ -112,11 +113,12 @@ usual JSON escapes.
   `decision` the `D<n>` of that entry.
 - **A stop** — a pause, a block, a refusal after `start`: `event stop --reason '<why>' --resume '/vwf:execute <folder>'`,
   then `end --outcome paused` or `end --outcome blocked`. A stop that an update caused takes the fixed `<why>` of *A stop
-  that an update caused* in [update.md](update.md). `start.mjs` closes a stop of its own the same way: a block on
+  that an update caused* in [update.md](update.md). A run with a live parent then sends STATE, per *Messages* in
+  [sessions.md](sessions.md). `start.mjs` closes a stop of its own the same way: a block on
   the checks with `end --outcome blocked`, a lost claim with `end --outcome claim-lost` (before a re-pick under `next`),
   and a claim that failed otherwise with `end --outcome claim-failed`.
 - **The landing, after the last after-landing step:** `end --outcome complete`, or `end --outcome ready` when
-  `consent.merge` read `false`.
+  the branch was left to land by hand.
 
 The phases, in run order: `checks`, `claim`, `worktree`, `preflight`, `wave` (with `--wave <n>`), `acceptance`, `ux`,
 `reconcile`, `final-waves`, `plan-gate`, `land`, `after-landing`. `start.mjs` writes the first two; Setup writes
@@ -168,8 +170,8 @@ key exits non-zero and writes nothing. Like every log call, it never stops the r
   `index.json` gap. Then `log.mjs` writes the next `L<n>`, with `state` `open`. That id is one past the highest `L` id in the log,
   or `L1` when none. Never read the log for an `L` or `G` id: `log.mjs` writes the one, the folder holds the other.
 - **`question`**: `id` (`Q<n>`, plan-wide), `unit` (the owner: `U<n>` when the question is about a unit, else `W<n>`, `setup`,
-  `renders`, `acceptance`, `ux` or `reconcile`), `text` (the question), `options` (the raw `OPTIONS` text) and `why` (the `WHY`
-  text), all required and not empty. A resume or a fresh runner asks again from these, and fills `rejected` from `options`.
+  `renders`, `acceptance`, `ux`, `reconcile` or `landing`), `text` (the question), `options` (the raw `OPTIONS` text) and `why` (the `WHY`
+  text), all required and not empty. A resume asks again from these, and fills `rejected` from `options`.
 - **`answer`**: `id` (the `Q<n>` it answers) and `decision` (the `D<n>` of the `decisions` entry that records it), both required.
 
 A `question` event with no later `answer` of the same id is an **open question**. Only these two events say which questions are

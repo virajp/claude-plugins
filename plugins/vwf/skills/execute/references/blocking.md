@@ -41,7 +41,8 @@ point blocks silently and none proceeds on a guess.
 
 Either way the run stops **once**, at the final report. It lists what was not answered — each open
 `QUESTION Q<n>: ` and `STOPPED: ` gap — together, with the resume command. The resume asks each
-question again under its own id.
+question again under its own id. A run with a live parent then sends STATE `failed`, per *Messages* in
+[sessions.md](sessions.md).
 
 ## The mechanical re-dispatch
 
@@ -64,6 +65,10 @@ pause. It stays `RUNNING`, the claim this session holds, and carries none of thi
 
 ## Resume
 
+When the start result has `completion: true`, only the landing is not complete: take none of the steps below, and follow
+*A landing that is not complete* in [land.md](land.md). The worktree of the run is there: it is removed only after the
+completion write, and without it `start.mjs` refuses.
+
 A re-run against `BLOCKED` or `RUNNING`:
 
 1. Confirm that the worktree in the status line exists. If it does not, the run cannot resume: report it and
@@ -84,7 +89,7 @@ A re-run against `BLOCKED` or `RUNNING`:
    - every `open` gap whose `text` starts `QUESTION Q<n>: `;
    - every `question` event in the plan's action log with no `answer` event of the same id.
 
-   Leave a question of an update conflict with a `W<n>` owner to the first update, as that section says.
+   Leave a question of an update conflict, whose owner is `W<n>` or `landing`, to the first update, as that section says.
    Record each answer, and close its gap. A `STOPPED: ` gap stays `open` until a person rules on it in the unit file or
    the `decisions` list of `index.json`. If none is there, stop and name it. Once it is ruled on, it closes when the
    work it names passes: the unit or the stage is green, or the gate of the wave is. The gap of a dead agent closes the
@@ -102,6 +107,8 @@ A re-run against `BLOCKED` or `RUNNING`:
      conflicted, however it was resolved, or got a resolution of its own, with no later row that covers the unit. Find
      it with `git log --first-parent --merges --format=%H <to>..HEAD`, and its files with the two merge commands of
      *scope* in [review-unit.md](review-unit.md), `git diff-tree --cc` and `git merge-tree --write-tree`. When it is not clear that the re-run was done, run it again.
+   - A merge commit after the last wave in which a file that no `review` row covers conflicted owes the wave review of
+     *At the landing* in [update.md](update.md). When it is not clear that it was done, the landing runs it again.
    - `index.json` holds no late loop's `to`, and the action log is never read to decide a resume, save the open
      questions of step 3. So a late re-run already done runs once more — a repeat, never a skip.
    - The test is by ancestry, never by recency, so a resume after a row's main loop that already reviewed the commit
@@ -111,7 +118,7 @@ A re-run against `BLOCKED` or `RUNNING`:
    stamps nothing. The unit's next `running` clears its `ended` and keeps its first `started`. A `failed` wave goes
    `running` again the same way when it re-runs, per [the plan files](plan-files.md).
 6. Re-run the preflight, run the update once per [update.md](update.md), then continue from the first wave with a
-   pending unit. With no such wave, run no update. The preflight decides the execution mode again, and no teammate of an
+   pending unit. With no such wave, run no update here: the landing makes its own. The preflight decides the execution mode again, and no teammate of an
    earlier session survives: a `teams` wave starts its team anew, per [edit-unit.md](edit-unit.md).
    - `review` rows run in `units` order, each ranged from the previous row in `units` order that reached `green`.
    - A plan-level stage whose entry in `stages` reads `green` or `skipped` already ran, and is not run again.
@@ -120,4 +127,5 @@ A re-run against `BLOCKED` or `RUNNING`:
    - The `gaps` list and the action log's lines from the earlier attempt stay. A unit's `rounds` continues from the value
      recorded, so the final report shows the whole history.
 
-The user edits the plan and re-runs `/vwf:execute <folder>`. Nothing else is needed to resume.
+The user edits the plan and re-runs `/vwf:execute <folder>`, with `--parent <session id>` while the parent of the run
+is live. Nothing else is needed to resume.

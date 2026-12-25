@@ -55,7 +55,6 @@ node ${CLAUDE_PLUGIN_ROOT}/skills/plan-management/scripts/plan.mjs <verb> …
 - One entry of `decisions` per answer the user gave, per [questions.md](questions.md).
 - Each of the four `stages`: its `state` `running` as it starts, then `green`,
   `failed` or `skipped`.
-- Under `all`, one entry of `overrides`.
 
 Never set the plan's own `status.state` and `status.detail` here — they are the
 `plan-management status` verb's, and the plan index is `plan-management`'s.

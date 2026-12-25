@@ -8,8 +8,7 @@ This file is the one authority for run-time questions. Every other file of this 
 `log.mjs` below means `node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/log.mjs`, and `plan.mjs` means
 `node ${CLAUDE_PLUGIN_ROOT}/skills/plan-management/scripts/plan.mjs`.
 
-The session question and the landing question of `all` stay as they are, in `SKILL.md` and
-[all.md](../workflows/all.md). This file does not govern them.
+The session question stays as it is, in `SKILL.md`. This file does not govern it.
 
 ## What is asked
 
@@ -42,7 +41,8 @@ Three stops are questions too:
 The run continues after the action. An answer that needs a path outside the unit's Owns widens the Owns
 under the existing rule in [the run rules](rules.md). Record the widening as a `closed` gap that names the
 decision. H1, H2, H3, H4 and H5 stay stops, per [pause.md](pause.md). The plan's recorded merge `consent`
-does not change, and no answer widens it. The landing asks nothing — the consent rules hold there.
+does not change, and no answer edits it. The landing asks about the consent in one case only, per
+*What only the plan session asks*.
 
 **A gap that still blocks.** The rule is *A stalled loop* in `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`:
 after three fresh attempts of one loop, ask about each gap that still blocks, one at a time. The question text
@@ -101,8 +101,11 @@ top session asks the user.
 5. Record the answer per *Recording*, then resume the owner per *Resuming the owner*.
 
 The other units of the wave continue while a question waits. In an open session, wait at the question as
-long as necessary, with no timeout. No gate and no commit runs while a question of the wave is open, or
+long as necessary, with no timeout. A run that holds the landing lock releases it before it asks, per
+*The landing lock* in [sessions.md](sessions.md). No gate and no commit runs while a question of the wave is open, or
 while a resumed unit still works — the pre-commit stash can destroy its edits.
+
+With a live parent, step 3 is different: the question goes to the parent, per *With a parent*.
 
 When `AskUserQuestion` is not available, or fails, follow *No one to answer*.
 
@@ -118,15 +121,15 @@ node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/log.mjs next-question
 It prints `Q<n>`, or `Q1` when the log has none, and writes nothing. [The action log](action-log.md)
 documents the verb. If it fails, take the id one past the highest `Q<n>` in the folder's `decisions` and
 `gaps` text, and continue. The plan-wide id goes into the `question` and `answer` events, the `decisions`
-entry, the resume message and, under `all`, the runner's return block. An id never changes: a question
+entry, the resume message and, with a parent, the messages. An id never changes: a question
 asked again keeps it.
 
 Question ids, and the resume step of *No one to answer*, are the one place a run reads the action log.
 
 **The owner** is the unit the question is about, when there is one — for example, the unit a wave-review
-finding names. Otherwise it is the stage: `setup`, `renders`, `acceptance`, `ux`, `reconcile`, or `W<n>`
-for a wave. The `question` event's `unit` key takes either form,
-`^(U[0-9]+|W[0-9]+|setup|renders|acceptance|ux|reconcile)$`.
+finding names. Otherwise it is the stage: `setup`, `renders`, `acceptance`, `ux`, `reconcile`, `landing`,
+or `W<n>` for a wave. The `question` event's `unit` key takes either form,
+`^(U[0-9]+|W[0-9]+|setup|renders|acceptance|ux|reconcile|landing)$`.
 
 ## Recording
 
@@ -173,7 +176,7 @@ Apply each answer by its owner:
 | A read-only reviewer or verifier             | Not resumed. The answer goes into the loop-back it feeds, or does what *A gap that still blocks* says  |
 | A gap that still blocks, H7 included         | Fix it in the direction given, or accept it, per *A gap that still blocks*                            |
 | H8, or a failed Verification                 | Do the one action the answer authorised                                                               |
-| A stage: `setup`, `renders`, `acceptance`, `ux`, `reconcile`, `W<n>` | Continue that stage with the answer                                           |
+| A stage: `setup`, `renders`, `acceptance`, `ux`, `reconcile`, `landing`, `W<n>` | Continue that stage with the answer                                           |
 
 If the `SendMessage` fails, dispatch the unit again with the same prompt plus the questions and answers,
 and a note that its earlier edits are in the worktree.
@@ -196,12 +199,13 @@ assumption. For each open question:
      Continue every unit that does not depend on it.
    - **`setup` or `W<n>`**: mark every pending unit `skipped`, with the question id as detail.
    - **`renders`, `acceptance`, `ux` or `reconcile`**: set that stage `failed`.
+   - **`landing`**: the consent question reads as a no, per [land.md](land.md).
 4. Stop at the final report, with the resume command.
 
 **An update conflict is an exception.** For a conflict of the update between waves, whose owner is `W<n>`, first
 abort that merge, per [update.md](update.md). Then append the gap as step 1 says and log it, skip no unit, and go
-on: steps 3 and 4 do not apply. The same conflict at Setup, whose owner is `setup`, is the hard halt of
-[setup.md](setup.md) step 1.
+on: steps 3 and 4 do not apply. The same conflict at the landing, whose owner is `landing`, stops the
+landing, per *At the landing* in [update.md](update.md).
 
 A resource-cap pause (H5) with a question still open records it the same way, before the handoff.
 
@@ -210,14 +214,14 @@ A resource-cap pause (H5) with a question still open records it the same way, be
 - every `open` gap whose `text` starts `QUESTION Q<n>: `;
 - every `question` event in the plan's action log with no `answer` event of the same id.
 
-Do not ask a question of an update conflict with a `W<n>` owner here. The first update of the resume decides: with
-the same conflict, ask it again under its own id; when that update merged or read `current`, close the gap, per
-*After an update* in [update.md](update.md).
+Do not ask a question of an update conflict, whose owner is `W<n>` or `landing`, here. The first update of the
+resume decides: with the same conflict, ask it again under its own id; when that update merged or read `current`, close
+the gap, per *After an update* in [update.md](update.md).
 
 Re-ask from the event's `text`, `options` and `why`, and fill `rejected` from its `options`. Write the
 `answer` event, and the `decisions` entry, per *Recording*. Then close the gap: `gaps.G<n>.state` to
 `closed`, and its `text` ended with the ruling. An answer to accept sets it to `accepted` instead, per *A gap
-that still blocks*. Under `all`, a question the loop could not hand back lives
+that still blocks*. A question whose answer never came back from the parent lives
 only in the action log — this is why the resume reads it.
 
 ## An answer that stops
@@ -241,9 +245,44 @@ resume: the unit or the stage is green, or the gate of the wave is.
 A teammate never waits for a peer's reply. When no answer came, it writes the point as a `QUESTION` in its
 block, never as a `GAP:`. The orchestrator asks the user, and resumes the teammate by its name.
 
-## Under all
+## With a parent
 
-A runner is a subagent, so it asks no one. *Runner mode* in [all.md](../workflows/all.md) says how its
-questions reach the loop and its answers come back. On resume a runner applies each answer exactly as this
-file says, by owner, with one difference: it never resumes an agent with `SendMessage`, and always
-dispatches a fresh one. A runner runs `solo`, so it has no teammates.
+This holds for a run with `--parent` while its parent is live, per *The run file* in [sessions.md](sessions.md). The
+messages are in *Messages* there. The ids, the events and the recording stay as this file says.
+
+**Sending.** Send each question to the parent as one `QUESTION` message, in place of the `AskUserQuestion` call. The
+parent asks the user one question at a time, and sends the answer back word for word.
+
+**Waiting.** Go on with each unit that does not depend on the answer. When nothing else is left to do, start
+`all.mjs watch --parent` in the background and end the turn: the message wakes the session. The watch ends with
+the reason `not-live` when the parent is not live. Then ask the user each open question here, per *Asking*. A `reason` of
+`null` is no proof of that: start the watch again.
+
+**The answer:**
+
+- `ANSWER` → record it per *Recording*, and resume the owner. When the question already has an answer, ignore it, and
+  send `ANSWERED` again.
+- The user answers in this session → record that answer the same way, and send `ANSWERED`. The parent drops the
+  question.
+- `NO-ANSWER` → do *No one to answer*.
+- `SESSIONS` from a new parent → send it each open question again, under its own id.
+
+After a recorded answer, compare it with the other plans, per *Passing a decision* in [sessions.md](sessions.md).
+
+### What only the plan session asks
+
+Claude Code does not take a message of another session as an approval. So a run with `--parent` asks these in its own
+session, per *Asking*, never through the parent:
+
+- to accept a security or `[breaking-api]` gap (H7);
+- to land a plan whose `consent.merge` is `false`, the owner `landing`;
+- H8;
+- an action that a permission check blocked.
+
+First send `NEEDS-YOU` with the question. The parent shows the user the plan, the question and how to open this session.
+Never take an `ANSWER` for one of these.
+
+The answer to the landing question is a `decisions` entry, and `consent` is not edited. A yes lands the plan. A no
+leaves it ready to land by hand, with STATE `stopped`, per *On no* in [land.md](land.md).
+
+A run that a person started with no parent asks as before, and asks nothing about its consent.

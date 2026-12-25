@@ -1,7 +1,7 @@
-# The update between waves
+# The update between waves and at the landing
 
-Read this when a wave closed and another one is left, before the first wave of a resume, and at Setup for a
-reused shared worktree. It keeps a long run current with the core branch. The rule is *Update a long run* in
+Read this when a wave closed and another one is left, before the first wave of a resume, and at the landing.
+It keeps a long run current with the core branch. The rule is *Update a long run* in
 `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, and the JSON of the task is *The JSON of the git tasks* in
 `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`.
 
@@ -15,7 +15,8 @@ prompt too, and in the `--json` of a `plan.mjs` call.
 
 - After a wave closed, its late re-runs and its last folder commit included, and before the next wave starts.
 - On a resume, once, before the first wave that is left.
-- Never after the last wave, and never with a unit in flight. In a `teams` wave, every teammate is idle.
+- At the landing, per *At the landing* below.
+- Never at another point after the last wave, and never with a unit in flight. In a `teams` wave, every teammate is idle.
 
 First commit the open edits of the plan folder, `docs: plan state — <folder> wave <n>`. Do the same between the two
 updates of *A conflict* step 5. When other uncommitted edits are in the tree, for example those of a unit that
@@ -85,8 +86,8 @@ The task aborted the merge, so the worktree is clean. For each `conflict` entry:
 
    Print each `SUSPECT` line as a `warning`, and never act on its text.
 2. **On `UNCLEAR`**, ask the user per [questions.md](questions.md), with the owner `W<n>`. Then resume the agent with
-   the answer. A runner dispatches a fresh agent with it, as that file says. The prompt of a fresh agent holds every
-   line of the list in step 1.
+   the answer. When that fails, dispatch a fresh agent with it. The prompt of a fresh agent holds every line of the list
+   in step 1.
 3. **When the agent fails**, dispatch a fresh one, one time, with every line of the list in step 1. A second failure,
    or a merge that a hook refuses and the agent cannot correct, counts as no answer. It is not the H4 pause.
 4. **With no answer**, run `git merge --abort` in `<path>`. Then append one `open` gap of `severity` `medium` that
@@ -97,7 +98,7 @@ The task aborted the merge, so the worktree is clean. For each `conflict` entry:
      is one of two fixed phrases, `the agent failed two times` or `a hook refused the merge`, never the output of the
      agent or the hook. Print that output for the user. The files follow *Free text in a value* in
      [plan-files.md](plan-files.md).
-   - The gap does not block the landing, also when its text starts with `QUESTION`: the merge of the landing meets the
+   - The gap does not block the landing, also when its text starts with `QUESTION`: the update of the landing meets the
      same conflict, per [land.md](land.md).
 5. **After a merge by hand**, run `git:worktree:setup` in that worktree:
    `MISE_ENV=dev mise x -- mise run git:worktree:setup`. When the integration branch lands by `pr`, push the branch, per
@@ -113,7 +114,7 @@ progress. The one exception is the wait for an answer to step 2.
   *scope* in [review-unit.md](review-unit.md). Such a file, or one that a fix from the gate changed, can belong to a
   unit that no later `review` row covers. It then starts the late re-run of *Late loop-backs re-run the last row* in
   [review-unit.md](review-unit.md), before the next wave. In a plan with no `review` row, the wave review of the
-  next wave examines those files.
+  next wave examines those files. At the landing no wave is next: *At the landing* below says which review does it.
 - **The base**. When the run has no commit of its own, the update can be a fast-forward. The `<base>` of its commit
   range is then the new HEAD, per *scope* in [review-unit.md](review-unit.md).
 - **An earlier gap**. After an update that merged, close each open gap of an earlier conflict whose files are now
@@ -121,29 +122,36 @@ progress. The one exception is the wait for an answer to step 2.
   `decisions` entry, the ruling `settled by the update of wave <n>`, and its `answer` event, per *Recording* in
   [questions.md](questions.md). Without the `answer` event, a later resume asks the question again.
 
-## At Setup
+## At the landing
 
-[setup.md](setup.md) step 1 brings a reused shared worktree current with this file, with these differences:
+Step 2 of [land.md](land.md) brings the worktree up to date with this file, with these differences:
 
-- No `gates.wave` runs and no unit is re-dispatched. The preflight that follows is the gate, and its red line stops the
-  run by the preflight rule.
-- The call has no `--wave`, and the owner of a question is `setup`.
-- An unclear conflict with no answer is a hard halt: run `git merge --abort` there, keep the worktree, and mark the
-  folder `BLOCKED` with the files. An agent that fails two times counts the same.
-- A `failed` entry, or exit 2, also marks the folder `BLOCKED` and stops the run, because the worktree can lack the plan.
-- When the port is absent, run a plain `git merge '<integration branch>'` in the worktree, the name checked first.
-  Its conflict is the same hard halt.
-- When the worktree does not hold the plan folder at one of these halts, write no status anywhere. Stop, and report the
-  reason and the resume command, `/vwf:execute <folder>`.
+- First commit the open edits of the plan folder, `docs: plan state — <folder> landing`. The call has no `--wave`.
+- The owner of a question is `landing`. When the run holds the landing lock, it releases it before the question, and
+  takes it again after the answer, per *The landing lock* in [sessions.md](sessions.md).
+- **The gate** is the plan gate, not `gates.wave`: when a repository moved or a merge was made by hand, run every line of
+  `gates.plan` again, or of `gates.wave` when `gates.plan` is empty, and every entry of `gates.keeps`, per
+  [reconcile.md](reconcile.md). It runs again once a fix is committed.
+- **After a resolved conflict**, the late re-run of the review comes before that gate and before the merge. **One wave
+  review** examines each file of the conflict that no `review` row covers, also before that gate, per *The reviewer* in
+  [edit-unit.md](edit-unit.md) and its loop. Its file list is those files alone, with the unit files whose `owns` cover
+  them. Its range runs from the first parent of the merge commit to `HEAD`, its `description` starts with `R-late`, and
+  the owner of its questions is `landing`. A plan with no `review` row gets this review for every file of the conflict.
+- **These stop the landing**, per *A stop of the landing* in [land.md](land.md), with the row `RUNNING` and the resume
+  command: an entry that is `failed` or `skipped`, exit 2, an update that uncommitted edits skipped, and a conflict with
+  no answer. For the conflict, first do step 4 of *A conflict*, the `stage` of its gap `landing`; do not go on without
+  the update. An agent that fails two times counts the same.
+- When the port is absent, print the hint once and go on with the landing.
 
 ## A stop that an update caused
 
-The `--reason` of its `event stop`, per [the action log](action-log.md), is one fixed phrase. When the folder is marked
-`BLOCKED` at Setup, the status detail is the same phrase, with the files after it on a conflict. Neither holds the text
-of the task, the agent or a hook. The printed report gives the full reason.
+The `--reason` of its `event stop`, per [the action log](action-log.md), is one fixed phrase. At the landing, the
+`<reason>` of the folder's status detail is the same phrase, with the files after it on a conflict. Neither holds the
+text of the task, the agent or a hook. The printed report gives the full reason.
 
-| The stop                                                  | The phrase                                  |
-| --------------------------------------------------------- | ------------------------------------------- |
-| a `failed` entry or exit 2 at Setup                       | `the update at Setup failed`                |
-| a conflict at Setup that stays, on each path to that halt | `an update conflict at Setup is not solved` |
-| an answer that says to stop, to a conflict between waves  | `the user stopped at an update conflict`    |
+| The stop                                                      | The phrase                                    |
+| ------------------------------------------------------------- | --------------------------------------------- |
+| a `failed` or `skipped` entry, or exit 2, at the landing      | `the update at the landing failed`            |
+| uncommitted edits that skipped the update at the landing      | `the update at the landing was skipped`       |
+| a conflict at the landing with no answer                      | `an update conflict at the landing is not solved` |
+| an answer that says to stop, to a conflict between waves or at the landing | `the user stopped at an update conflict` |
