@@ -1,0 +1,69 @@
+# Security review: 0bde3807..e45abb72 (U4-late1, round 1)
+
+No HIGH or MEDIUM vulnerability found. No candidate reached the false-positive
+filter step.
+
+Scope: the engine preloaded the diff of the main checkout (`develop`), which is
+not the review target. The review read the range above in the worktree instead.
+The only executable change is in `all.mjs` (`isSession` and a refusal in
+`open`). The rest is instruction files, a test, plan state and a log. The review
+read the files and ran nothing.
+
+## Seen, but excluded from the findings
+
+None of these is rated MEDIUM. Paths are below `plugins/vwf/skills/execute/`,
+with the line numbers of the review sub-task, at e45abb72.
+
+1. **The session id in the body of a `desktop` HELLO is not proved.**
+   `references/sessions.md:192-194`, `scripts/all.mjs:343`.
+   - Only test 2 covers the id of a `local_` sender. It cannot see an id from
+     outside the run, or that of an entry whose `session` is still empty.
+   - It is older than the range, and needs another local session of the same
+     user. Inferred worst effect: a message goes to the wrong session.
+2. **An unknown session can take over a `stopped` or `failed` plan.**
+   `references/sessions.md:206`. By design, per the recorded ruling (Q4), and the
+   parent names the replacement to the user.
+3. **A `cli` sender now matches by a short id.**
+   `references/sessions.md:160-169` and `192-194`.
+   - A HELLO needed equality before. The text gives no minimum length.
+   - `from-session` comes from the host, not from the body, and an id of two
+     sessions of the run matches no sender. Abuse needs a prefix collision or a
+     forged host field.
+4. **An after-landing command keeps a backslash or a `-` at its start.**
+   `references/sessions.md:106-113`, `workflows/all.md`, *When a plan landed*,
+   step 1.
+   - The quote form `'\''` is correct in bash and zsh. In fish, `\'` and `\\` in
+     single quotes are escapes, so a command with a backslash could change or
+     leave its quotes.
+   - No privilege is gained: the user approved the command, it comes from the
+     folder at the integration tip, never from a message, and it runs anyway.
+     This is a point of correctness, only when the shell of the agent is fish.
+5. **The new refusal of `open` depends on its inputs.**
+   `scripts/all.mjs:249-251` and `276`. A desktop session whose entry has no
+   HELLO yet, and that gives no `--ref`, is not recognised. CLI flags are
+   trusted, and the check is a guard against misuse that did not exist before.
+
+## Checked
+
+- `isSession` and `open`: the change only adds a refusal. An empty `ref` matches
+  nothing. The check runs before the takeover write, which still needs unchanged
+  file text under the guard. `--session` and `--ref` keep their limits.
+- Injection and paths: the range adds no process spawn, file path or `eval`.
+  `after` stores its command as JSON data.
+- The sender rules: each kind but HELLO is bound to the entry of the plan that it
+  names, or to the present parent. A HELLO from the parent or from the session of
+  another plan is refused, with a prefix test in both directions.
+- `all.md` now points to those rules. The prompt of a waiting session has the
+  same test of the parent, and refuses an id that is also that of an entry.
+- A command in a message is never run.
+- Secrets: a pattern search of the added lines, and a read of the plan state and
+  the log with long lines cut at 900 characters, found none.
+
+## Limits
+
+- The review assumes that the host sets `from-session`, and that a sender cannot
+  forge it.
+- The form of `from-session` for `cli`, and the length and uniqueness of the
+  short ids of `claude --bg`, were not checked.
+- `start.mjs`, `log.mjs`, `land.md` and `questions.md` were not read. The range
+  does not change them.

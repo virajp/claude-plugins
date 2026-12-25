@@ -235,8 +235,9 @@ changed the list, send `SESSIONS`.
   `(Recommended)`.
 - Send the answer back **word for word** as `ANSWER`, then `set '<plan>' running` when that plan has no
   other open question.
-- When `AskUserQuestion` is not available or fails, send `NO-ANSWER` for each open question. The session
-  then does *No one to answer* of [questions.md](../references/questions.md).
+- When `AskUserQuestion` is not available or fails, send `NO-ANSWER` for each open question, then
+  `set '<plan>' running` when that plan has no other open question. The session then does *No one to answer*
+  of [questions.md](../references/questions.md).
 - Never answer for the user, and never settle a question from the plan of another session.
 
 Four things never come here as a question, because Claude Code does not take a message of another
