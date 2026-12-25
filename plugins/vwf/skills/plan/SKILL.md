@@ -593,7 +593,7 @@ In this order.
      the `plan-management` edit rides this write and that skill never commits;
      step 2 changed nothing in the tree
    - land it:
-     `mise x -- mise run git:land:close -- vwf-approve-<slice> --into <integration> --message "docs: plan — <slice> — approved, awaiting execution"`.
+     `mise x -- mise run git:land:close -- vwf-approve-<slice> --into <integration> --message 'docs: plan — <slice> — approved, awaiting execution'`.
      The approve in §6 is the user's consent to this merge and push; do not
      ask again
    - a `pr` result waits on its pull request per that section, then runs
