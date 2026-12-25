@@ -22,6 +22,8 @@ resource-cap handoff. The record is the account that survived all three intact. 
   entry, with the finding that caused it
 - every `accepted` entry of `gaps`, with its category, the user's reason and its record. Name each acceptance criterion
   that counts as passed because it was accepted
+- for a `sibling` member, each `-accepted.md` of the base checkout that fails *A record of the run branch* in
+  [waves.md](waves.md), found by running that test again now, as a file the run did not pass, stage or change
 - each review loop that stalled, with its fresh attempts and the answer each question of it was given
 - **model downgrades**, named on the nodes that ran under them
 - the unit gate, wave gate, plan gate and orchestrator gate results

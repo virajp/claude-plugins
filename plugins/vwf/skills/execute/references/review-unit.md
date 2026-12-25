@@ -71,16 +71,17 @@ The diff of the range can hide what a resolution dropped. So for each file of th
 `git show --remerge-diff --format= <merge> -- '<file>'`, which shows both sides of each conflict and what the resolution kept.
 
 Any other change of the core branch in the range is not the run's, and is never in the list. An accepted record that passes *A record of the run branch* in
-[waves.md](waves.md) is not in it either; one that fails stays in the list. Each file is
+[waves.md](waves.md), or is *repaired* there, is not in it either; one that fails stays in the list. Below, an *exempt record* is one of
+those two, in each commit that touched it. Each file is
 mapped to **the unit whose commit last touched it inside the range**. Build the commit → unit map **once, over the whole branch** (`<base>..HEAD`), and use it everywhere. The
 range bounds which files the row scopes, never the map. It reads `git log` and `index.json` alone, **never the action log**, so every run of the plan maps the same commits the
 same way. Each commit `git log --first-parent --no-merges <base>..HEAD` lists is, in this order:
 
-- **excluded**, not mapped, in two cases. One is the orchestrator's own `docs:` commits that touch the plan folder, accepted records
-  that pass that test and nothing else: the approval, the claim, each `docs: plan state` wave commit. The other is the Reconcile
+- **excluded**, not mapped, in two cases. One is the orchestrator's own `docs:` commits that touch the plan folder, exempt records
+  and nothing else: the approval, the claim, each `docs: plan state` wave commit. The other is the Reconcile
   commit, whose hash `stages.reconcile.detail` holds;
 - else **placed** on the unit whose `commit` in `index.json` is its hash;
-- else placed on the **one** unit whose `owns` in `index.json` covers every file the commit touched outside the plan folder and the accepted records that pass that test. The staging
+- else placed on the **one** unit whose `owns` in `index.json` covers every file the commit touched outside the plan folder and the exempt records. The staging
   discipline keeps every commit the orchestrator makes on a unit's behalf to that unit's Owns, a widened Owns once its `set` has run. Such a
   commit is its own, a code fix, an `edit` unit's fix, or an orchestrator-applied edit. The shared-file rule gives each file one owner. So a fix commit that a later
   `commit` value no longer names is still placed. A late re-run's map is as full as the main loop's.

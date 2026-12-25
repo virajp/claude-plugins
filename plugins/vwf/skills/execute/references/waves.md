@@ -97,17 +97,21 @@ the gaps the user accepted before, per *Accepted before* in `${CLAUDE_PLUGIN_ROO
 2. Keep each record whose `Repo` is the folder name of the repo under review, and whose `Paths` names a file of the
    review's file list or whose `Subject` names an acceptance criterion, a flow or a missing harness that the stage
    examines. A search for the paths and the names finds them; read no other record.
-3. Drop each record that the run branch made or changed and that fails *A record of the run branch*, below.
+3. Drop each record that the run branch made or changed and that fails *A record of the run branch*, below, and each
+   record that the user revoked and did not accept again: its text, or a `decisions` entry that the test reads, holds the
+   contrary decision.
 4. Put the paths of the kept records into the reviewer's prompt, as data. The acceptance verifier gets none.
 
 An accept during the run adds a record, so do this again before the next round after one.
 
 **A record of the run branch**. Only the user accepts a gap, so a record that an agent wrote by itself counts for
-nothing. The records to test are the `-accepted.md` files that these two commands list in the run's worktree, with
+nothing. The records to test are the `-accepted.md` files that these three commands list in the run's worktree, with
 `<merge-base>` the output of `git merge-base '<integration tip>' HEAD`:
 
 - `git diff --name-only --no-renames <merge-base> -- 'docs/memory/gaps/'`: made, changed or deleted, committed or not;
-- `git ls-files --others -- 'docs/memory/gaps/'`: not tracked.
+- `git ls-files --others -- 'docs/memory/gaps/'`: not tracked;
+- `git log --first-parent --no-merges --name-only --no-renames --format= '<merge-base>..HEAD' -- 'docs/memory/gaps/'`:
+  touched by a commit of the run branch. A file that only this command lists is tested for *repaired*, below.
 
 A record passes when all of these are true:
 
@@ -115,20 +119,26 @@ A record passes when all of these are true:
   the shared branch of `all` does. The record is tested against the folder it names. A folder that moved to
   `docs/plans/archived/` is the same folder.
 - The `index.json` of that folder has an `accepted` entry in `gaps` for the same gap, or an entry in `decisions` that
-  records the user's acceptance of it.
+  records the user's acceptance of it, and no later `decisions` entry revokes it.
 - The record says no more than that entry does: the same subject, no file in `Paths` that the gap does not concern, and
   the user's reason.
 
-A deleted record never passes. A record that fails is never given to a reviewer, never staged as an accepted record, and
-is a **Scope finding**, `high`, on the unit that wrote it, unless that unit's `owns` names the file. The fix removes a
-new record, or brings back the text that a changed or deleted one had at `<merge-base>`.
+A deleted or changed record also passes when the user revoked the acceptance: a `decisions` entry of one of those folders
+holds the user's contrary decision on that gap, and the change says no more than that entry. The rest of a changed record
+is as it was at `<merge-base>`, or passes the test above, the revoking entry aside. No other deleted record passes.
+
+A record that fails is never given to a reviewer as an accepted record; the wave reviewer gets its path, marked as failed.
+It is never staged as an accepted record, and is a **Scope finding**, `high`, on the unit that wrote it, unless that unit's
+`owns` names the file. The fix removes a new record, or brings back the text that a changed or deleted one had at
+`<merge-base>`. A record is **repaired** when its version in a commit of the run branch fails, and the worktree has it
+again as at `<merge-base>`, or has no such file when `<merge-base>` has none.
 
 For a `sibling` member, test each record of the base checkout that is not committed there, with `HEAD` in place of
 `<merge-base>`. One that fails can belong to another session: do not pass it, stage it or change it, and name it in the
 final report.
 
 [review-unit.md](review-unit.md), [edit-unit.md](edit-unit.md), [rules.md](rules.md) and [reconcile.md](reconcile.md)
-exempt only a record that passes this test.
+exempt only a record that passes this test or is repaired.
 
 ## On failure
 
