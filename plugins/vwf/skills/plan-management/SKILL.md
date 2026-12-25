@@ -411,11 +411,27 @@ G2` accepts `G1` alone.
 
 **Landed** has one test, used here and by `archive`: the folder's `index.json`
 at the tip of the integration branch of the repo that holds the folder —
-`git show origin/<integration>:<folder>/index.json` after a `git fetch origin`,
-or the local branch with no remote, piped into `plan.mjs get - units` — has at
-least one unit whose `status` is `green`. A run writes that only on its own
-branch, so its code is merged. The worktree of the finished run may still
-exist.
+`git show 'origin/<integration>:<folder>/index.json'` after a
+`git fetch origin`, or the local branch with no remote, piped into
+`plan.mjs get - units` — has at least one unit whose `status` is `green`. A run
+writes that only on its own branch, so its code is merged. The worktree of the
+finished run may still exist.
+
+**Values in the commands** of `accept` and `archive`. A gap's text can quote
+the repo, and a path or a branch name can come from a cloned one, so none goes
+to the shell bare or in double quotes:
+
+- **a gap's `text`**, with the reason at its end, follows *Free text in a value*
+  of `${CLAUDE_PLUGIN_ROOT}/skills/execute/references/plan-files.md`: single
+  quotes, each `'` written as `'\''`, and no backslash, newline or other control
+  character. When the reason or the old text holds one, word that part again
+  without it and keep its meaning, its prefix and its mark;
+- **a branch name, a path or a commit message** — `<integration>`, `<folder>`,
+  `<basename>` and the record's path among them, in the `git show` above, a
+  `set`, a `get` and the `mv` alike — follows *Values in a command* of
+  `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`: the branch name is checked before
+  use, and the whole word that holds the value is in single quotes;
+- **the record** is written with the Write tool, never through the shell.
 
 **Refuse**, in one line, before any edit and for the whole call:
 
@@ -434,7 +450,8 @@ exist.
 
 1. the entry — `set <folder>/index.json gaps.<id>.text '<text>'`, the text as
    it was with the user's reason at its end, or `accepted, no reason given`,
-   then `set <folder>/index.json gaps.<id>.state accepted`. The entry changes
+   quoted per *Values in the commands* above, then
+   `set <folder>/index.json gaps.<id>.state accepted`. The entry changes
    in place; no second entry is made;
 2. the record — one new file `docs/memory/gaps/<date>-<slug>-accepted.md` in
    the base repo, with the lines *Accepting a gap* gives. A name that is taken
@@ -525,7 +542,8 @@ Otherwise apply the *landed* test of `accept`:
   warnings below first, and a no there also ends the verb with nothing edited.
   Once the user proceeds, set the `state` of every open entry to `closed`, a
   marked one included, with `closed, the plan did not land` at the end of its
-  `text`, then move the folder in step 3, in the same write.
+  `text`, quoted per *Values in the commands* of `accept`, then move the folder
+  in step 3, in the same write.
 - **The folder landed.** When an open entry's `text` holds the mark
   `[security]` or `[breaking-api]`, **refuse**, and name the resume,
   `/vwf:execute <folder>`. Then:
@@ -595,9 +613,9 @@ refusal and nothing else: the gaps and the warnings above are still shown and
 still asked — or, under *do not ask*, still returned.
 
 **3. Move (never delete).** Move the whole directory —
-`mv docs/plans/<date>-<name> docs/plans/archived/<date>-<name>` — unit files,
-`index.json` and all. Never a file at a time: the folder is one object, and a
-half-moved one is a plan the executor cannot read. Create `archived/` if
+`mv 'docs/plans/<date>-<name>' 'docs/plans/archived/<date>-<name>'` — unit
+files, `index.json` and all. Never a file at a time: the folder is one object,
+and a half-moved one is a plan the executor cannot read. Create `archived/` if
 absent. A plan never changes repo when archived — it is retired where it was
 written: a cycle folder moves within its **target repo**, a change folder
 within the base.
