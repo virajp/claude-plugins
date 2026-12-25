@@ -24,8 +24,12 @@ Run these in order.
      Print a `warning` it returns, a worktree setup that failed, and go on.
    - **Move** into the `worktree` of its JSON, at the same paths, exactly the
      plan folder and each parked record this interview wrote to
-     `docs/memory/gaps/`, so the main checkout no longer carries them. Then the
-     row: read it from the main checkout with
+     `docs/memory/gaps/`, so the main checkout no longer carries them. **Write**
+     there one `docs/memory/gaps/<date>-<slug>-accepted.md` for each gap the
+     user accepted in the rulings review, from its `decisions` entry, per
+     *Accepting a gap* of `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`, so the
+     record and the folder land together. Then the row: read it from the main
+     checkout with
      `plan.mjs get docs/plans/index.json plans.<basename>`, append it in the
      worktree with `plan.mjs append docs/plans/index.json plans --json '<row>'`,
      and restore the main checkout's index with
@@ -45,6 +49,13 @@ Run these in order.
      integration branch yet. A `failed` with `unpushed: true` is reported with
      `git push origin <integration>`, run from the main checkout, and the write
      is never retried.
+
+## List the small gaps that were settled
+
+When the rulings review returned small gaps, print one line for each that you
+settled: the gap, the ruling and the rejected alternative, from its `decisions`
+entry. Print nothing when there were none. The list comes before the ending
+that Output in `SKILL.md` gives.
 
 ## Check that nothing at this priority is left to plan
 

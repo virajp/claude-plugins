@@ -42,14 +42,19 @@ finishing id goes on `backlog` — landing sets it `Done`; a piece id goes on
 written as `- Bnn: <piece>` Parked lines in `index.md`, at least one per piece
 id (section F). The last plan of a chain moves the id to `backlog`.
 
-2b. **Gaps of a landed plan.** **Stated.** A landed plan's gaps close before
-the next plan starts. When a row of `docs/plans/index.json` has a `gaps.open`
-above `0` and the request does not take those gaps, stop before item 3: name
-each such folder and its open gaps, and print the planner command that plans
-them first. When the request takes them — it names the folder or its gaps —
-each such folder goes on `index.json`'s `gaps_of`, unasked; at hand-off
-`plan-management add` sets that row's `gaps` to an `open` of `0`, with this
-folder in `moved_to`.
+2b. **Gaps of a landed plan.** **Stated.** A landed plan's blocking gaps —
+critical, high and medium, per `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md` —
+close before the next plan starts. A row of `docs/plans/index.json` has
+blocking gaps when the sum of its `gaps` counts `critical`, `high` and
+`medium` is above `0`; a row with an `open` above `0` and no counts reads as
+that many medium gaps. When a row has blocking gaps and the request does not
+take them, stop before item 3: name each such folder and its open gaps, and
+print the planner command that plans them first. A row whose open gaps are all
+small stops nothing: say one line, with the folder and the count, and continue.
+When the request takes the gaps — it names the folder or its gaps — each such
+folder goes on `index.json`'s `gaps_of`, unasked, and the plan takes every open
+gap of it, small included; at hand-off `plan-management add` sets that row's
+`open` and its four counts to `0`, with this folder in `moved_to`.
 
 3. **Non-goals.** What the user is explicitly not asking for, especially the
    adjacent thing the survey found. Goes to *Out of scope* with the reason.
@@ -231,16 +236,30 @@ breaks either, names one id on both lists, or names a `source` id on neither.
     `DRAFT` — dispatch a fresh `plan-rulings-reviewer` subagent with the
     folder path and the repo root alone. It returns `NO GAPS` or a numbered
     `GAPS:` list — the cases the rulings leave open, which the run would
-    otherwise stop to ask as questions. Ask the user each gap **one at a
-    time**, the same way as A–E, and write each answer into the folder before
-    the next question: a new or amended entry of `decisions`, quoted in the
-    unit file it reaches, a unit's `owns` widened, or a Parked line. An
-    answer that a case is accepted or out of scope is a ruling too, and goes
-    into `decisions`. An answer that changes the wave of a unit is written with
+    otherwise stop to ask as questions — each rated by
+    `${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`.
+    - **A critical, high or medium gap** is blocking. Ask the user each one,
+      **one at a time**, the same way as A–E.
+    - **A small gap** is never asked. Settle it yourself, and write the ruling
+      and its rejected alternative into `decisions`. The hand-off lists each.
+
+    Write each answer into the folder before the next question: a new or
+    amended entry of `decisions`, quoted in the unit file it reaches, a unit's
+    `owns` widened, or a Parked line. An answer that a case is out of scope is
+    a ruling too, and goes into `decisions`. So does an answer that accepts
+    the gap: its entry names the category, and says `accepted` with the user's
+    reason, or `accepted, no reason given`. The hand-off writes the accepted
+    record, per *Accepting a gap* of that file; until then only the entry
+    exists. An answer that changes the wave of a unit is written with
     one `plan.mjs rewave <file> <unit>=<wave>...` call — after a `set` of
     its `waits` when the unit moves above wave 1 — never by a whole-file
-    rewrite. Then dispatch a fresh reviewer again, over the changed
-    folder. Loop until it returns `NO GAPS`, **four rounds at most**. When
-    round four still returns gaps, show the list and have the user rule on
-    each one or accept it as an open gap, written into `decisions` — never
-    hand off with an unread list.
+    rewrite.
+
+    After a round with a blocking gap, dispatch a fresh reviewer again, over
+    the changed folder. The loop ends when a round returns only small gaps,
+    once they are settled, or `NO GAPS`. There is no round cap. When three
+    rounds in a row do not reduce the number of blocking gaps, show the list
+    and ask once, before the gaps of that round: **continue** the rounds, or
+    **accept** the gaps that are open, which ends the loop. After a continue,
+    ask this again only when three more rounds in a row bring no reduction.
+    Never hand off with an unread list.

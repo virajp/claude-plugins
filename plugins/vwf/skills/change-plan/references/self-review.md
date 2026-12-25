@@ -47,7 +47,9 @@ Then check:
 ## The rulings review
 
 Then run item 20 of `${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md`, which owns
-the loop: a fresh `plan-rulings-reviewer` over the `DRAFT` folder, four rounds
-at most. These are the last questions the plan gets before the run —
-`/vwf:execute` asks only what the plan missed, and each such question is the
-planner's miss.
+the loop: a fresh `plan-rulings-reviewer` over the `DRAFT` folder, round after
+round, until only small gaps or none are left. Ask the user about each critical,
+high and medium gap, and settle each small one yourself, as a `decisions` entry.
+Three rounds in a row with no reduction are halt H4 in `SKILL.md`. These are the
+last questions the plan gets before the run — `/vwf:execute` asks only what the
+plan missed, and each such question is the planner's miss.
