@@ -97,7 +97,7 @@ Each iteration, in order:
    *resource cap*. The hook pauses a running runner the same way it pauses execute today, and that runner returns `STOPPED`. A
    runner's own context is not measured, only the session's figures the hook reads. The 5-hour and 7-day figures are
    account-wide.
-2. **Pick**. Run `plan.mjs pick --branch <integration>`, with `--member-branch` as [claim.md](../references/claim.md) says (the loop's re-pick: it picks and claims nothing; the runner's `start.mjs` claims). Exit 1,
+2. **Pick**. Run `plan.mjs pick --branch '<integration>'`, with `--member-branch` as [claim.md](../references/claim.md) says, each name checked first per *Values in a command* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` (the loop's re-pick: it picks and claims nothing; the runner's `start.mjs` claims). Exit 1,
    `{nothing: [{folder, waits}]}`:
    - when a `waits` entry names a plan this run holds, run *The landing phase* now, then go back to step 1;
    - otherwise the loop ends, stop reason each `APPROVED` row and what it waits on, or that the index is
@@ -171,9 +171,9 @@ It lands the held list, in the order the plans were held. An empty list lands no
 On any end other than `STOPPED` or a **No** at the landing phase, first run *The landing phase*, when the held list is not empty. Then:
 
 1. **The shared worktree**. When every held plan landed and no plan stopped, unlock it, then remove it from the main checkout with
-   `mise x -- mise run git:worktree:delete -- <branch>`, asking nothing. When the integration branch lands by `pr`,
+   `mise x -- mise run git:worktree:delete -- '<branch>'`, asking nothing. When the integration branch lands by `pr`,
    unlock it and leave it: it stays for review corrections, and a later cleanup removes it. Otherwise it stays locked: name its
-   path, its branch and the command `git worktree unlock <path>`. A failed removal is a warning, not a stop.
+   path, its branch and the command `git worktree unlock '<path>'`. A failed removal is a warning, not a stop.
 2. **A stop lands nothing**. On a `STOPPED` end, the held plans stay held, on the shared branch under the stopped plan's commits.
    The loop does nothing more by itself: the person decides what comes next. Print the recommended next steps, in this order:
    - resume the stopped plan in a fresh session with its `RESUME:` command. Say that its landing merges the shared branch, so it
@@ -207,7 +207,7 @@ A runner is the orchestrator `SKILL.md` describes, for the one folder it was han
 after-landing steps. It covers every stop too, each the stop those files already define. What differs is only this:
 
 - **The folder is given**. The runner resolves the folder it was handed, as `/vwf:execute <folder>` would: one
-  `start.mjs <folder> --branch <integration>` call, the flags as [claim.md](../references/claim.md) says. Under a `shared worktree: <branch>` override it passes that worktree's repo-relative path
+  `start.mjs '<folder>' --branch '<integration>'` call, the flags and their check as [claim.md](../references/claim.md) says. Under a `shared worktree: <branch>` override it passes that worktree's repo-relative path
   as `--worktree`, so the claim's `run.worktree` names the shared worktree. It never runs `next` or `all`, and takes no second plan
   when its own lands or stops.
 - **Its plan runs `solo`**, whatever the folder's `execution` reads. A runner can start teammates, but it ends its turn before their reports arrive. The reason in the `execution` event is

@@ -7,8 +7,14 @@ checkout (any directory inside the base repo or a member; the script resolves th
 base per `${CLAUDE_PLUGIN_ROOT}/assets/membership.md`):
 
 ```sh
-node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/start.mjs <folder|next> --branch <integration> [--member-branch <integration>] [--worktree <repo-relative path>]
+node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/start.mjs '<folder|next>' --branch '<integration>' [--member-branch '<integration>'] [--worktree '<repo-relative path>']
 ```
+
+Before the call, check each integration branch name, a member's too, and each path,
+per *Values in a command* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`. A bad
+value is a stop: make no call, and name the key and the repo that gave it. The same
+section holds for each command below, with `claim.branch`, `claim.repo` and
+`claim.url` checked as the result is read.
 
 The claim sets up a worktree and runs every hook over the whole tree, once per
 repo it lands on, which takes minutes. Run the call in the background and wait
@@ -152,7 +158,7 @@ never a pull request. The log stays open. Wait for the pull request per *A write
 a core branch* in `git-rules.md` — one background watch, the URL told to the user
 in one line:
 
-- `MERGED` → `mise x -- mise run git:land:finish -- <claim.branch> --into <integration>`
+- `MERGED` → `mise x -- mise run git:land:finish -- '<claim.branch>' --into '<integration>'`
   in `<claim.repo>`, then go on to Setup as on `ready`. The row is `RUNNING` at
   the tip. A `{finished: false, reason, command}` result keeps the branch: print
   its `command` for the user, and go on.

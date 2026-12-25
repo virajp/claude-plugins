@@ -131,6 +131,10 @@ These rules hold on every run. `execute-stages.md` below means
   On each mid-run call, declare *isolate without a question*, *commit only* and *the caller updates
   the work branch itself*. Without them, the question after a commit fires on every unit commit and
   stalls the run.
+- **Each value in a command**. A branch name, a `ref`, a path or a message from a config value, the plan
+  folder or the output of a task follows *Values in a command* in `git-rules.md`: checked before its first
+  use, and in single quotes, never bare. This holds for every command of these files, for each call of a
+  vwf script, and for each command printed for the user.
 - **The push of the run branch**. The landing model of the integration branch decides, per *Commit*
   in `git-rules.md`. Under `pr`, the branch is pushed when it is made and after each commit; a push
   that fails is a warning. Under `direct-merge` or `direct-commit`, it stays local until the landing.
@@ -149,10 +153,10 @@ These rules hold on every run. `execute-stages.md` below means
     once more in its place.
 - **One commit per unit, staged to its Owns**. Commit every green unit, of either kind, on
   its own, in wave order. Its Owns is its `owns` list in `index.json`.
-  1. Stage exactly that unit's Owns: `git add -- <every owned path>`, which stages a deletion
-     as readily as an edit.
+  1. Stage exactly that unit's Owns: `git add -- '<owned path>' …`, with every owned path,
+     which stages a deletion as readily as an edit.
   2. Read `git diff --cached --stat`. For any path outside that unit's Owns, run
-     `git reset -q HEAD -- <path>` before committing. A path another unit staged is that
+     `git reset -q HEAD -- '<path>'` before committing. A path another unit staged is that
      unit's, and rides its own commit.
   3. Commit with the unit file's commit line, per *Commit* in `git-rules.md`.
   4. `set` the short hash into `units.<id>.commit`.

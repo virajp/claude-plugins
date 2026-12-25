@@ -69,11 +69,14 @@ read-only: instruct it to edit nothing. Its prompt carries:
   `owns` is `[]`, and its fix commits are attributed to the re-dispatched units' `owns`. Pass each unit file with its unit's
   `owns` from `index.json`;
 - the file list of the wave: the union that *scope* in [review-unit.md](review-unit.md) defines, over `<last green commit>..HEAD`.
-  So the run's own commits and its merge resolutions are in it, and the changes of the core branch are not. The reviewer reads
-  those files with `git diff <last green commit>..HEAD -- <files>` inside the worktree; the orchestrator does not read the diff.
+  So the run's own commits, its merge resolutions and each file that conflicted in an update are in it, and the other changes of the
+  core branch are not. The reviewer reads those files with `git diff <last green commit>..HEAD -- '<file>' …` inside the worktree, each
+  path per *Values in a command* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`; the orchestrator does not read the diff. Give the merge
+  commit beside each file that a merge put in the list: the reviewer also reads that file with the `--remerge-diff` command of *scope*,
+  because the diff of the range can hide what a resolution dropped.
   The `edit` units are not committed yet, so the list also holds every file of `git status --porcelain --untracked-files=all`.
   The reviewer reads those edits with `git diff HEAD`, and reads an untracked file whole, because that diff does not show it.
-  An update between waves does not move that start, so a resolution by hand is in the review of the next wave;
+  An update between waves does not move that start, so each file that conflicted is in the review of the next wave;
 - the `decisions` and `shared_files` lists of `index.json`.
 
 The prompt also says that findings on a `code` unit's code quality or security belong to the `review` row that covers the code

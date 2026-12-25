@@ -101,8 +101,10 @@ Per-stage dispatch contract:
   `review` row id for its main loop, `<row-id>-late<n>` for its n-th late
   re-run — and **round number**, the **plan folder path** and the plan's
   **`covers` doc names** for the gap lines it returns, the row's **scope** —
-  the range `<from>..<to>`
-  and the file list it yields, never a unit — the unit files, each with its
+  the range `<from>..<to>` and the file list, never a unit: the files of the
+  run's own commits, of its merge resolutions, and each file that conflicted in
+  an update, however it was resolved, with the merge commit beside each file
+  that a merge put in the list — the unit files, each with its
   unit's `owns` from `index.json`, of every unit the row covers — its
   `depends_on`, followed transitively, the
   same set preflight counted — plus, when a unit the row covers is `code`,

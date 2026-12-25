@@ -50,7 +50,8 @@ reviews, to `HEAD`:
 - Else from `<base>`, the HEAD of the worktree when the run started its first wave. When an update
   ([update.md](update.md)) fast-forwards a run that has no commit of its own, `<base>` is the new HEAD. A resume finds it
   from git: the parent of the oldest commit that
-  `git log --first-parent --no-merges --format=%H <integration tip>..HEAD -- <folder>` lists, or HEAD when it lists none.
+  `git log --first-parent --no-merges --format=%H '<integration tip>..HEAD' -- '<folder>'` lists, or HEAD when it lists none.
+  Each name and path in a command of this file follows *Values in a command* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`.
 
 Rows never run out of order: a failed, unresolved or skipped row skips every later row too, per [blocking.md](blocking.md).
 
@@ -59,9 +60,17 @@ The row's **file list** covers the run's own changes only, because the branch al
 - the files of the run's own commits: `git log --first-parent --no-merges --name-only --format= <from>..<to>`;
 - the files that a merge resolved differently from both its parents: for each merge commit of
   `git log --first-parent --merges --format=%H <from>..<to>`, the output of
-  `git diff-tree --cc -r --name-only --no-commit-id <merge>`.
+  `git diff-tree --cc -r --name-only --no-commit-id <merge>`;
+- each file that conflicted in a merge, also one that the resolution took whole from one side, which the command above does not
+  list. For each of the same merge commits, make the merge again from its two parents, which changes no file of the worktree:
+  `git merge-tree --write-tree --name-only --no-messages '<merge>^1' '<merge>^2'`. The first line of its output is a tree id, not a
+  file. Exit 0 means no conflict, and so no file. Exit 1 with a tree id means that each later line is a file that conflicted. With
+  no tree id on stdout, the command itself failed: never read that as no conflict.
 
-A change of the core branch in the range is not the run's, and is never in the list. Each file is mapped to **the unit whose commit last
+The diff of the range can hide what a resolution dropped. So for each file of the last two lists, the reviewers also read
+`git show --remerge-diff --format= <merge> -- '<file>'`, which shows both sides of each conflict and what the resolution kept.
+
+Any other change of the core branch in the range is not the run's, and is never in the list. Each file is mapped to **the unit whose commit last
 touched it inside the range**. Build the commit → unit map **once, over the whole branch** (`<base>..HEAD`), and use it everywhere. The range bounds
 which files the row scopes, never the map. It reads `git log` and `index.json` alone, **never the action log**, so every run of the plan maps
 the same commits the same way. Each commit `git log --first-parent --no-merges <base>..HEAD` lists is, in this order:
@@ -75,7 +84,7 @@ the same commits the same way. Each commit `git log --first-parent --no-merges <
   `commit` value no longer names is still placed. A late re-run's map is as full as the main loop's.
 
 **Refuse at map time**, with its hash and files named, a commit that no unit's `owns` covers whole, or that two units' `owns` split. A commit
-no one unit answers for cannot be reviewed. A merge commit is not on that list, and is never refused. A file that only a merge resolved goes
+no one unit answers for cannot be reviewed. A merge commit is not on that list, and is never refused. A file that only a merge put in the list goes
 to the unit that last touched it on that list, else to the unit whose `owns` covers it, else it is `(unmapped)`. The reviewers receive the map.
 
 **The one rule for a finding on a file whose unit the row does not cover**. The planners write every row to cover every earlier unit no earlier
@@ -142,7 +151,7 @@ In **one message**, dispatch `execute-code-reviewer` and `execute-security-revie
 security-only row dispatches `execute-security-reviewer` alone, per the rule at the top of this file. Pass:
 
 - the loop id, the round number and the plan folder path;
-- the range and the file list as the scope;
+- the range and the file list as the scope, with the merge commit beside each file that a merge put in the list;
 - the unit files of every unit the row **covers**, each with its unit's `owns` from `index.json` (a unit file carries no header lines). The row covers every unit its
   `depends_on` names directly or transitively through the units they name, the same set the fresh-run refusals counted. These are the rulings the code is reviewed against;
 - the file list's unit map, which lets a reviewer label each finding with the unit whose commit last touched its file;
@@ -220,8 +229,9 @@ A fix that lands **after the last `review` row covering its unit** is code no en
 It can also come from a fix-first loop-back at the final report. Before the run proceeds past it, re-run that row **in
 full over the fix delta**: the loop-back's own fix commits and nothing later.
 
-An update between waves ([update.md](update.md)) starts the same re-run. The trigger is a conflict resolution, or a fix after the update,
-that lands after the last `review` row covering its unit.
+An update between waves ([update.md](update.md)) starts the same re-run. The trigger is a merge with a conflict, or a fix after the update,
+that lands after the last `review` row covering the unit of a file that conflicted or was fixed. It does not matter how the conflict was
+resolved: a file taken whole from one side counts too.
 
 A re-run the wave review triggered waits until the wave's green `edit` units are committed ([waves.md](waves.md) step 6). It runs at step 7, with the gate lines run again after it. So the
 engines see a committed tree, the same guarantee as the row's first run.
@@ -245,7 +255,8 @@ in step 1. Then engines first, both reviewers — the security half alone on a s
 
 **On a resume**. No field holds a late loop's range, and `git log` cannot tell a late loop that finished from one still pending. So rebuild the range from `git log` and the map alone. Its `from` is the parent
 of the oldest commit after the row's `range.to` that the map places on a unit the row covers. Its `to` is the newest such commit. A merge
-commit after `range.to` that resolved a file of a covered unit is such a commit too, its first parent the parent. When it is not clear that
+commit after `range.to` is such a commit too, its first parent the parent, when one of the two merge lists of step 1 gives a file of a covered
+unit for it. When it is not clear that
 the re-run was done, it runs again. A late re-run already done **repeats**, never skips, per [blocking.md](blocking.md)'s resume.
 
 **The contract review**. After the re-run, one contract review runs over the re-run's fix commits with the fixed units' files, per [edit-unit.md](edit-unit.md)'s reviewer section. Start its `description` with `R<wave>-late`

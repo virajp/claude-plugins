@@ -109,8 +109,9 @@ folder in `moved_to`.
 10a. **Review placement.** Where the review unit(s) — `kind` `review` — go:
 the unit that runs `/code-review` and `/security-review` plus the two
 reviewers over the branch delta since the previous review unit or the branch
-base — the run's own commits and its merge resolutions, never a change of the
-core branch that an update merged. No code unit triggers a review by itself, and
+base — the run's own commits, its merge resolutions and each file that
+conflicted in an update, never another change of the core branch that an update
+merged. No code unit triggers a review by itself, and
 `execute` infers none.
 *Cycle plans:* default is **one** review unit, after the last code unit and
 before the docs unit, covering every code unit. An earlier one is offered

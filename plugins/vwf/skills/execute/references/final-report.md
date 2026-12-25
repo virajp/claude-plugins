@@ -35,8 +35,8 @@ resource-cap handoff. The record is the account that survived all three intact. 
   start's events are not listed, so a server fixed before the latest start leaves the report
 - the execution mode the run used, from the action log's `execution` event, and the reason when it fell
   back from what the plan recorded
-- the worktree path, and whether it is still locked, with the command `git worktree unlock <path>` when the run does
-  not merge
+- the worktree path, and whether it is still locked, with the command `git worktree unlock '<path>'` when the run does
+  not merge, the path per *Values in a command* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`
 - the updates between waves that moved or failed, from the action log's `update` and `update.result` events, and, by
   name, the last update of the run when it failed, per [update.md](update.md)
 - each `warning` of a push that failed or of a removal that was refused

@@ -37,9 +37,15 @@ high-severity issues.
    the range — and the unit files —
    each `NN-<unit>.md` in the plan folder under `docs/plans/` — of every unit
    the row covers, several units, not one. The scope is **the file list**, not
-   every change of the range: it holds the run's own commits and its merge
-   resolutions. The branch also merges the core branch, and a change of the core
-   branch in that range is out of scope. A unit file carries no header
+   every change of the range: it holds the run's own commits, its merge
+   resolutions and each file that conflicted in a merge, also one that the
+   resolution took whole from one side. For a file that the dispatch gives with
+   a merge commit, also read
+   `git show --remerge-diff --format= <merge> -- '<file>'`, the path per
+   *Values in a command* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`: it shows
+   both sides of the conflict, so a security fix that the resolution lost is a
+   finding. The branch also merges the core branch, and any other change of the
+   core branch in that range is out of scope. A unit file carries no header
    lines: read each covered unit's `owns`, `kind` and `depends_on` from its
    entry in the `units` list of the folder's `index.json`. Read those unit
    files, the rulings — the `decisions` list of `index.json` — its

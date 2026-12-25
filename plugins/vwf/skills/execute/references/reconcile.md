@@ -39,7 +39,8 @@ skipped**:
 
 1. **The docs unit** invokes `vwf:docs-sync` over the run's branch delta, in its standalone mode,
    `${CLAUDE_PLUGIN_ROOT}/skills/docs-sync/SKILL.md`. Its prompt gives the range explicitly,
-   `<merge-base>..HEAD`, `<merge-base>` the output of `git merge-base <integration tip> HEAD`, so the
+   `<merge-base>..HEAD`, `<merge-base>` the output of `git merge-base '<integration tip>' HEAD`, the
+   branch name checked per *Values in a command* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, so the
    changes of the core branch stay out. It applies its findings, plus every
    `DOCS FALSIFIED:` line the units returned.
 2. **The gates unit** runs the generators the plan names, and passes the full wave gate. It bumps

@@ -96,10 +96,10 @@ A re-run against `BLOCKED` or `RUNNING`:
    - The exception is a `code` or `edit` unit it covers whose `commit` is **not an ancestor of** the row's
      `range.to`. That value is the `to` its main loop recorded. The test is that `git merge-base --is-ancestor <commit> <to>` fails. That is a
      **pending late re-run**, run before continuing, per *Late loop-backs re-run the last row* there.
-   - A second case owes the same re-run: a merge commit after the row's `range.to` that resolved a file of a covered
-     unit, with no later row that covers the unit. Find it with
-     `git log --first-parent --merges --format=%H <to>..HEAD`, and its files with
-     `git diff-tree --cc -r --name-only --no-commit-id <merge>`. When it is not clear that the re-run was done, run it again.
+   - A second case owes the same re-run: a merge commit after the row's `range.to` in which a file of a covered unit
+     conflicted, however it was resolved, or got a resolution of its own, with no later row that covers the unit. Find
+     it with `git log --first-parent --merges --format=%H <to>..HEAD`, and its files with the two merge commands of
+     *scope* in [review-unit.md](review-unit.md), `git diff-tree --cc` and `git merge-tree --write-tree`. When it is not clear that the re-run was done, run it again.
    - `index.json` holds no late loop's `to`, and the action log is never read to decide a resume, save the open
      questions of step 3. So a late re-run already done runs once more — a repeat, never a skip.
    - The test is by ancestry, never by recency, so a resume after a row's main loop that already reviewed the commit

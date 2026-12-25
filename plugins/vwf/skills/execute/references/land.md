@@ -2,7 +2,9 @@
 
 `plan-index.md` below means
 `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/references/plan-index.md`, and `git-rules.md` means
-`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`.
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`. Each branch name, path and message in a command below, and in a
+command printed for the user, follows *Values in a command* there: checked before its first use, and in single
+quotes.
 
 Prepare the landing commit when all of these hold:
 
@@ -49,7 +51,7 @@ Then act on that consent:
   *The two paths* in `git-rules.md`, with the preferences *land and keep the worktree*, in every case, and *the
   caller updates the work branch itself*. The consent was recorded in the plan, so nothing asks again.
   - The worktree stays locked through the merge. After a green direct landing, unlock it, then remove it at once
-    from the main checkout with `mise x -- mise run git:worktree:delete -- <branch>`. Under the `pr` landing,
+    from the main checkout with `mise x -- mise run git:worktree:delete -- '<branch>'`. Under the `pr` landing,
     unlock it only: it stays for review corrections, and the cleanup removes it after the pull request merges. A
     refused removal is a warning.
   - Under an `all` shared-worktree override, do neither: the shared worktree stays, locked. The next plan reuses
@@ -60,7 +62,7 @@ Then act on that consent:
     main checkout is left mid-merge.
   - When the landing returns, open the completion write from the main checkout of the base repo, per *A write to a
     core branch* in `git-rules.md`:
-    `mise x -- mise run git:land:open -- vwf-complete-<plan name> --into <integration>`. A `warning` it returns (a
+    `mise x -- mise run git:land:open -- 'vwf-complete-<plan name>' --into '<integration>'`. A `warning` it returns (a
     worktree setup that failed) is printed and carried to the final report. Then invoke
     `plan-management complete <folder>` in the `worktree` of its result, never as a direct commit. It sets the row's `status` `COMPLETE` and its `gaps` to the count of `open` entries in the
     consolidated gap list. It re-points the row's `folder` under `archived/` when step 3 moved the folder, and
@@ -68,21 +70,21 @@ Then act on that consent:
     and *The sweep* in `plan-index.md`.
   - Before that commit is made, make the **release-levels write** below in the same worktree, right after
     `complete` edits the row, and before the row edit is committed. When a `bootstrap config` call of that
-    write fails, abandon the write with `mise x -- mise run git:land:abandon -- vwf-complete-<plan name>`, so the
+    write fails, abandon the write with `mise x -- mise run git:land:abandon -- 'vwf-complete-<plan name>'`, so the
     partial `.config/bootstrap/releases.toml` goes with it, and stop per that section's last step. An abandon that is
     refused is reported with its `reason`. Otherwise
-    `mise x -- mise run git:land:close -- vwf-complete-<plan name> --into <integration> --message "docs: plan queue — <folder> complete"`,
+    `mise x -- mise run git:land:close -- 'vwf-complete-<plan name>' --into '<integration>' --message 'docs: plan queue — <folder> complete'`,
     from the main checkout, lands the row and the raised levels together. A conflict on the index abandons the write
     and makes it again, the same row and the same raise, until it lands, and never re-picks; a conflict is the
     only result retried. A `failed` result stops and is reported with its reason; one with `unpushed: true` also
-    reports `git push origin <integration>`, run from the main checkout, and is never retried. A `pr` result
+    reports `git push origin '<integration>'`, run from the main checkout, and is never retried. A `pr` result
     waits on the pull request per that section, then runs
-    `mise x -- mise run git:land:finish -- vwf-complete-<plan name> --into <integration>`; a `{finished: false, reason,
+    `mise x -- mise run git:land:finish -- 'vwf-complete-<plan name>' --into '<integration>'`; a `{finished: false, reason,
     command}` result is reported with its `command`, and the landing goes on.
   - After the completion lands, run the cleanup per *Cleanup* in `git-rules.md`, asking nothing. Skip it under an `all`
     shared-worktree override, where the loop's exit runs it. Its rows go to the final report.
 - **no** → stop with the worktree path and the branch name, and say the branch is ready to land by hand. The
-  worktree stays locked: print `git worktree unlock <path>` beside the branch, for after the hand merge. Say too
+  worktree stays locked: print `git worktree unlock '<path>'` beside the branch, for after the hand merge. Say too
   that the index row stays `RUNNING` until the hand merge is followed by asking the session to archive the folder.
   That request is `plan-management archive <folder>`, made in the worktree of a `git:land:open` write, never as a
   direct commit. It moves the folder, and applies the same row edit and sweep. No typed command does this. Ask nothing further.

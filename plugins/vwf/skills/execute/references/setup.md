@@ -80,7 +80,8 @@ two, each call from the directory the step runs in, per
    - *the caller updates the work branch itself*.
 
    *The integration branch* there says which branch that is; this skill never assumes
-   a name. All later work and commits happen here. **No unit gets
+   a name. Check it, the branch name and each path per *Values in a command* there,
+   before their first use in a command of this step. All later work and commits happen here. **No unit gets
    `isolation: "worktree"`** — units in a wave own disjoint paths. Record the worktree
    path in the folder's status line.
 
