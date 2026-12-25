@@ -1,0 +1,447 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "The monitor shows the plan graph, and the documents of the plan system",
+  "requires": [
+    "docs/plans/2026-12-24-gap-severity",
+    "docs/plans/2026-12-25-plan-graph",
+    "docs/plans/2026-12-25-parallel-sessions"
+  ],
+  "source": [
+    "B121"
+  ],
+  "backlog": [
+    "B121"
+  ],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-25 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all",
+      "mise x -- mise run p:plugins:check",
+      "mise x -- pnpm vitest run",
+      "claude plugin test plugins/vwf"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "mise x -- pnpm vitest run",
+      "claude plugin test plugins/vwf",
+      "mise x -- mise run p:site:check"
+    ],
+    "keeps": []
+  },
+  "after_landing": [],
+  "release_levels": [
+    {
+      "id": "vwf",
+      "level": "MINOR",
+      "reason": "Gap categories, the plan graph, one session for each plan, and the graph view; the highest owed level of the four plans."
+    },
+    {
+      "id": "stackgen",
+      "level": "PATCH",
+      "reason": "Owed by the first of the four plans."
+    },
+    {
+      "id": "site",
+      "level": "PATCH",
+      "reason": "The manual describes the new plan system; the highest owed level of the four plans."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The data of the graph",
+      "wave": 1,
+      "file": "01-graph-data.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/hooks/monitor/plan.ts",
+        "plugins/vwf/hooks/monitor/plan.test.ts",
+        "plugins/vwf/types/index.d.ts"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "The views and the roles",
+      "wave": 2,
+      "file": "02-views.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/vwf/hooks/monitor/register.tsx",
+        "plugins/vwf/hooks/monitor/view.tsx",
+        "plugins/vwf/hooks/monitor/plan.ts",
+        "plugins/vwf/hooks/monitor/plan.test.ts",
+        "plugins/vwf/types/index.d.ts",
+        "plugins/vwf/hooks/monitor/project.ts",
+        "plugins/vwf/hooks/monitor/*.test.tsx",
+        "plugins/vwf/hooks/monitor/project.test.ts",
+        "plugins/vwf/skills/execute/references/action-log.md",
+        "plugins/vwf/skills/execute/references/plan-files.md",
+        "plugins/vwf/assets/templates/plan-folder.md",
+        "plugins/vwf/assets/bootstrap-contract.md"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "It draws the types and calls the functions of U1.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "Review: the monitor",
+      "wave": 3,
+      "file": "03-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U4",
+      "title": "The website manual for the four plans",
+      "wave": 4,
+      "file": "04-site-manual.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "site/src/content/docs/**"
+      ],
+      "depends_on": [
+        "U3"
+      ],
+      "waits": "The manual describes the reviewed state of the monitor.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "The other documents for the four plans",
+      "wave": 5,
+      "file": "05-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "CLAUDE.md",
+        "readme.md",
+        ".claude/docs/**",
+        ".claude/skills/vwf-plugin/**",
+        ".claude/skills/plugin-authoring/**",
+        "docs/plans/migrate.md",
+        "docs/plans/**/2026-12-24-gap-severity/docs-owed.md",
+        "docs/plans/**/2026-12-25-plan-graph/docs-owed.md",
+        "docs/plans/**/2026-12-25-parallel-sessions/docs-owed.md",
+        "docs/memory/decisions/2026-12-25-plan-monitor.md"
+      ],
+      "depends_on": [
+        "U4"
+      ],
+      "waits": "It marks the three lists after U4 corrected its lines.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U6",
+      "title": "Generated files, gates and the real test",
+      "wave": 6,
+      "file": "06-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "plugins/stackgen/stacks/inventory.md",
+        "plugins/vwf/skills/execute/scripts/**",
+        "plugins/vwf/skills/execute/workflows/**",
+        "plugins/vwf/skills/execute/references/**",
+        "scripts/src/execute-*.test.ts"
+      ],
+      "depends_on": [
+        "U5"
+      ],
+      "waits": "The gates and the real test need all files.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W6",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "plugins/vwf/types/index.d.ts",
+      "why": "U2 draws the types that U1 declares",
+      "owner": "U1"
+    },
+    {
+      "id": "S2",
+      "file": "plugins/vwf/hooks/monitor/plan.ts",
+      "why": "U2 calls its new functions roleOf and layout",
+      "owner": "U1"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Which session sees what",
+      "ruling": "The user: the details of a plan are visible only in the session where the plan runs, and only the parent session gets the view with all plans. A session has one of three roles, by $.session.id(): parent, when it is the session of the parent in all.json of this base repo and that run has not ended; plan, when the last run.start of the log of a plan whose row reads RUNNING, or COMPLETE and not archived, names this session, the latest one when there are several; none, for each other session. A session that is both is parent until that run ends, and plan after it. A log with no run.start in the part that was read gives no role; the session of its last line is not used. The role is read again at each refresh, so a new parent that took a run over gets the graph, and the old one loses it: its pane then shows the line that names the new parent. The same line replaces an idle graph in the role none when a parent starts. An all.json with another root counts as missing.",
+      "rejected": "Show the running plan in every session, as today.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "The row above the prompt",
+      "ruling": "In the role none it shows the project block and the worktree block and nothing else: no plan and no Monitor button. The user chose this. In the role plan it shows the plan of this session as today, with the counts of D5, and the Monitor button. In the role parent it shows the counts of the plans of the run: `<n> running` (running and paused), `<n> waiting` (ready too), `<n> done`, then `<n> failed` in red and `<n> need you` in the color of a question when they are not 0, and the button. A plan that starts counts as running. The plans of the run are those in all.json, and those that all can start later: the row reads APPROVED, and each open ancestor is itself a plan of the run and not failed. After a plan with consent.end_all_run true, only those in all.json count.",
+      "rejected": "Hide the whole row; leave the button.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "What opens by itself",
+      "ruling": "/vwf:execute <folder> opens the details of that plan, as today. /vwf:execute next opens one line, `Waiting for the claim`, and then the details of the plan that it claimed; with no claim after the ten minutes of today, the line changes to `No plan was claimed` and the pane stays, as today. The plan that it claimed is the one whose last run.start names this session, not only a new RUNNING row. A folder that runs in another live session gives the line of D4. When all is refused because another parent lives, the pane shows the line that names that parent. When all stops before it opens the run file, the pane keeps the idle graph. /vwf:execute all opens the graph. The list of all plans no longer shows, in any session.",
+      "rejected": "Keep the list beside the graph.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "/vwf-monitor by hand",
+      "ruling": "With the name of a plan: when the plan runs in another live session, one line, `<plan> runs in the session <name>`, and no details. The user chose this. This also holds in the parent, where the summary of D7 is there. When the plan does not run, or its session is not live, the details open in each session. With no name: the plan of this session, or in the parent the graph. In the role none, when a live parent exists, one line, `/vwf:execute all runs in the session <name>`; else the graph, with no summary of a plan that runs, except the name of its session. The user chose this. live comes from `claude agents --json --all`, read once at the command by $.process.run, by the rule of all.mjs: any row of the id with a pid whose process exists, which `ps -p <pid>` tests. When that command fails, the session counts as live, and the line adds that the module could not test it; it tries claude, then /opt/homebrew/bin/claude, then ~/.local/bin/claude. The session of a plan is the one of its entry in all.json, else the last run.start; a RUNNING plan with neither counts as live with the name unknown. With no name in all.json the line shows the first 8 characters of its id. A live parent is one of a run that has not ended. When a plan whose details are open in the role none starts in another live session, the pane changes to that line at the next refresh: the last run.start then names another session, and that one counts as live with no new call. The line stays until the user types the command again. A name that fits no plan, or a folder that cannot be read, gives one line with the problem. The line and the details have a button back to the graph when the graph was open before.",
+      "rejected": "Open any plan in any session.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "Gap counts",
+      "ruling": "The user: the number of gaps for each category. Each view shows the open gaps as four counts, `C 0 · H 1 · M 0 · S 2`, critical in red, high in yellow, medium in blue, small in gray, and dim at 0. The graph, the summary and the row above the prompt use the same text; the row above the prompt leaves out the counts at 0. The counts of a plan that has a folder come from the gaps of its index.json, in the worktree while it runs; else from gaps of its row. When moved_to of the row is not empty, the row holds. An entry with no severity counts as medium, and a row with open above 0 and no counts counts as that many medium, as plan 1 rules. Accepted gaps are not in the counts; the details and the summary show `<n> accepted` when there is one. The details group the gaps by category, the highest first.",
+      "rejected": "One total, as today.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "The graph",
+      "ruling": "The user chose columns with lines. A plan is in the column after the last of its parents that are in the graph, and in the first column with none, so plans in one column can run at the same time. In the graph are each plan that is not complete, each plan of the run, and each direct parent of those that is complete. The other complete plans are one line at the end, `<n> more complete plans`, which opens a list of names; a name opens its details. A line goes from a plan to each parent that is not already an ancestor through another parent. In a column the order is by date, then by name. A loop or an unknown parent, which plan.mjs refuses, gets the column after all others and a red text, and a plan that waits for one goes there too. An archived folder with no row is a complete plan. A line that passes a column of boxes goes through an empty place in that column, which layout reserves. Each box shows a sign and the name with no date; the state in words, with `wave 2 of 4` and the units while it runs; and the counts of D5. all.json gives a state only while its run has not ended, and only for a plan whose log has no run.start of another session after the started of its entry. The state comes from the first of these that fits: done, the row reads COMPLETE or the folder is archived; needs you, question in all.json or a question in the log that waits now (isWaiting); failed, the folder reads BLOCKED or all.json says failed; paused, the row reads RUNNING and all.json says stopped, or phaseOf gives paused as today; running, the row reads RUNNING or all.json says running; starting, all.json says starting; ready, no parent is open; else waits for <n>, the number of its open direct parents. waiting in all.json counts as nothing. A DRAFT row does not exist. A plan of a member shows the name of the member.",
+      "rejected": "An indented tree; a graph library, because the module has no dependency.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "The summary",
+      "ruling": "A press on a box opens a summary under the graph, and a second press closes it: the title, the state and its detail, all parents by name, wave, units, the time, the counts, and the accepted ones. For a plan with an entry in all.json: the name of its session, its host, and a button that copies what opens it, `claude attach <id>` in a terminal or the app link `claude://claude.ai/epitaxy/<ref>` on the desktop. The button shows only when the short id is 8 hexadecimal characters, or the ref is `local_` and a UUID. A plan that a user started by hand shows `started by hand`, the first 8 characters of the session id, and no button. The units show only as a count. No single unit, no agent and no gap text show there.",
+      "rejected": "Open the full details from the graph.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "How it is drawn",
+      "ruling": "On the desktop surfaces a box is a bordered Box of one fixed height, with the name as a Button of one line and Text lines below it. The boxes are in columns, and between two columns an Svg strip draws the lines, because a Svg takes no press. In the terminal the same columns come with box-drawing characters. When a column gets less than 22 characters, or on the desktop when there are more than six columns, the graph becomes a list, indented by two characters for each column and at most 12, where a plan names its parents.",
+      "rejected": "One Svg for everything; a horizontal scroll.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "What the module reads",
+      "ruling": "docs/plans/index.json of the base repo, the folder of each plan in the graph, the log of a plan for its details, for the role, for an open question and for the time of its last line, the names in docs/plans/archived/ of the base repo and of each member, which count as complete plans, and all.json at ~/Library/Caches/vwf/<repo>/; VWF_LOG_ROOT is not used, as today. It never writes one of them. The state `needs you` comes from the state question in all.json, or from an open question in the log. A file that is missing or cannot be read gives the graph without the sessions, and all.json with an unknown format gives a line that says so. Text from these files is drawn as text, with the control characters removed as today.",
+      "rejected": "Call all.mjs at each refresh.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "The timer",
+      "ruling": "As today, one read each 5 seconds for the row, and the throttle of the pane. In the role none, and with no pane open, the timer reads, beside the files of the project and worktree blocks as today, only all.json, the index, and for the RUNNING rows the key run of the folder and the log, each only when its size or time changed. For a COMPLETE row it does this once in a session.",
+      "rejected": "A file watcher.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "The end of a run",
+      "ruling": "The pane of the parent stays open and stops its reads when all ends, with the last state on it, until the user closes it or a /clear. The row of the parent goes at the end of the run. The rule for a plan session stays: its last status shows until its folder is archived or a /clear.",
+      "rejected": "Close the pane.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "The parked points of backlog item B121",
+      "ruling": "The missing earlier plans in all mode: D6 shows them. p:plugins:check does not run the tests of the module, because CI has no claude command; they stay a gate line in each plan that changes the module, and U5 writes this into the plugin-authoring skill when it is not there.",
+      "rejected": "Run them in the checker when claude is on the path.",
+      "units": [
+        "U2",
+        "U5"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "The documents of the four plans",
+      "ruling": "This is the last of the four plans, so it corrects the documents for all of them, by the rule of the second plan. The user: in case of multiple plans, move docs and common edits to the last plan. U4 corrects the lines of the three docs-owed.md that name site/, and U5 each other line; each also covers what this plan changes. U5 then puts `Corrected by 2026-12-25-plan-monitor` first in each of the three files. A line that is no longer true at the time is left out, and U5 names it in its report.",
+      "rejected": "Correct them in each plan.",
+      "units": [
+        "U4",
+        "U5"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "The levels",
+      "ruling": "vwf MINOR, stackgen PATCH and site PATCH, or a higher one that a docs-owed.md names; U5 then names it in its report, and the orchestrator sets it with plan.mjs. The plan releases nothing. Release nothing before it lands.",
+      "rejected": "A release step.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "The real test",
+      "ruling": "The third plan left its real test to this one. U6 does it in a scratch repo: a clone of this repo in a new folder with the name vwf-real-test-<HHMM>, with a local bare clone vwf-real-test-<HHMM>-origin.git beside it as its only remote, both in the temporary folder of the session. The name of the clone is important: log.mjs names the cache folder after it. Before the test, U6 runs all.mjs open and close in the clone, and makes sure that the run file is now below ~/Library/Caches/vwf/vwf-real-test-<HHMM>, else it stops. So the tasks are there. In the clone U6 runs mise trust, pnpm install --frozen-lockfile and pre-commit install, and no setup task, because setup:ai can change the plugins of this Mac. It removes the trust of mise at the end; the trust of Claude Code for the deleted folder stays, and the report says so. In the clone, U6 first empties after_landing of .config/vwf.yaml, because that command would change the vwf of this Mac, and replaces the plans of the index with three small plans, committed on develop: the third has the two others as parents, each has one unit that writes one file, and the first leaves one point open on purpose. U6 then returns a QUESTION: the user accepts the trust prompt of the clone, agrees to mise trust there, and agrees to answer in the parent session. U6 starts the parent with `claude --bg --name vwf-real-test --permission-mode auto` and the setting of the third plan for the worktree, with the prompt /vwf:execute all. The QUESTION before it already gives the user the command `claude attach vwf-real-test`, which takes the name. These must be true: two sessions run at the same time; the third starts after both landed; the question shows in the parent and the answer arrives; an answer that touches a file of the other plan reaches it; two landings do not overlap; no lock and no worktree stay; a question of a background session with nobody attached arrives, and a session that is idle for 15 minutes still gets a message. At the end U6 stops only the sessions of the test, and deletes the clone, the bare clone and the one folder ~/Library/Caches/vwf/vwf-real-test-<HHMM>, by these full names. The test uses the installed vwf, which must be the one of the third plan: U6 finds its path with `claude plugin list --json` and looks for execute/scripts/all.mjs there. When it is not there, the same QUESTION asks the user to run `mise run p:plugins:local` in the main checkout first. The test on the desktop and the look of the graph need the user: the final report gives the steps, and they do not hold the landing. U6 waits two hours at most; a test that is then not complete is a failure. A failure is a gap with its category. U6 corrects one of critical or high in the files of execute that it owns, with a script test that failed before, and the late review of the run covers the change. It does not do the real test again, because the sessions load the installed vwf and not the corrected files. The gap then goes to medium, with the text that the correction is not proved, and the final report gives the steps to repeat the test after the landing. For a critical or high failure that U6 cannot correct, and for a no to the test, it returns a QUESTION: accept the gap, or not. When the user does not accept it, the plan stops with no landing. A no to the test is a gap of the category high.",
+      "rejected": "A test only by hand; no test; a new empty repo, which has no landing tasks.",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Review and execution mode",
+      "ruling": "One review of U1 and U2, code and security, because the module runs in each session of the user. teams, the default.",
+      "rejected": "Security only; solo.",
+      "units": [
+        "U3"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
