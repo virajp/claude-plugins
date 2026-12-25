@@ -10,7 +10,7 @@
   "execution": "teams",
   "status": {
     "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-24 16:48 in .worktrees/git-workflow-to-bootstrap"
+    "detail": "RUNNING — ready to land by hand on git-workflow-to-bootstrap"
   },
   "consent": {
     "merge": false,
