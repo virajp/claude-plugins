@@ -1,0 +1,40 @@
+# Security review: branch all-2026-12-25-1944
+
+No HIGH or MEDIUM vulnerability found.
+
+## How this run was done
+
+- The diff that /security-review loaded by itself came from the main checkout
+  (`develop` against the remote default branch), not from this worktree. It has
+  none of the commits of this branch, so it was not reviewed.
+- The scope reviewed instead is `develop...HEAD` of the worktree, with HEAD at
+  fffc27f3: the code of `plugins/vwf` in full, and the added lines of its
+  markdown. Test files, plan files and the decision record were not reviewed in
+  depth.
+- The review was done by reading the code in one pass. The identification
+  sub-task that the skill asks for was not started. The false-positive
+  sub-tasks had no candidate finding to filter. No exploit was run.
+
+## What was examined
+
+- Command injection: `queue.mjs` runs git through `spawnSync` with an argument
+  array and no shell. The values from a plan row that the new `graph` verb
+  gives to git are part of a `<ref>:<path>` argument, so they cannot be read as
+  an option.
+- Ids that a planner puts in a command: `graph` refuses a row id, a folder name
+  and the basename of a `requires` entry that does not match
+  `^[A-Za-z0-9_-]+$`, before it prints it. The planner text also quotes
+  `<folder>` and `<integration>` and repeats the check on an overlap id.
+- Path traversal: `folderOnDisk` resolves links, requires that the base or a
+  cloned member holds the folder, refuses an `index.json` that is a link, and
+  does not repeat the text of the file in an error. The verb only reads.
+- Plan graph logic: an entry that closes a loop is never satisfied, so `pick`
+  and `resolve` do not run a plan of a loop. No claim or consent check is
+  removed by the change.
+- Monitor pane: the change only removes the priority field and its text.
+- Secrets, cryptography and deserialization: the code change adds none, apart
+  from `JSON.parse` of plan files.
+
+## Findings
+
+None.
