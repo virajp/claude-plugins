@@ -54,8 +54,8 @@
       "title": "Execute all runs one Claude session for each plan",
       "target_repo": null,
       "priority": 40,
-      "status": "APPROVED",
-      "started": "",
+      "status": "RUNNING",
+      "started": "2026-12-25T17:12:29.795Z",
       "ended": "",
       "gaps": null,
       "requires": [
