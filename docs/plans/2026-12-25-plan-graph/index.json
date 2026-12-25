@@ -97,9 +97,9 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-25T15:48:53.266Z",
-      "ended": "2026-12-25T16:25:16.814Z",
+      "ended": "2026-12-25T16:31:47.336Z",
       "commit": "aae8c745",
-      "rounds": 3
+      "rounds": 4
     },
     {
       "id": "U3",
@@ -124,7 +124,7 @@
       "status": "green",
       "started": "2026-12-25T15:48:53.342Z",
       "ended": "2026-12-25T16:25:16.950Z",
-      "commit": "9e2a1582",
+      "commit": "b0b0fe25",
       "rounds": 2
     },
     {
@@ -143,9 +143,9 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-25T15:48:53.413Z",
-      "ended": "2026-12-25T16:04:57.120Z",
+      "ended": "2026-12-25T16:31:47.410Z",
       "commit": "ac670fd1",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "U5",
@@ -162,14 +162,14 @@
         "U4"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-25T16:09:25.739Z",
-      "ended": "",
+      "ended": "2026-12-25T16:27:52.901Z",
       "commit": "",
-      "rounds": 1,
+      "rounds": 2,
       "range": {
-        "from": "73e6477df52bfa8ed8e93bc9a01c1d215d5e00f8",
-        "to": "9c10aa601db3341117a1352fc739195dfc1dbebb"
+        "from": "9c10aa601db3341117a1352fc739195dfc1dbebb",
+        "to": "b0b0fe25eb9f07f0c7decd686287a36bb29ef2e3"
       }
     },
     {
@@ -455,9 +455,17 @@
       "id": "G1",
       "unit": "U4",
       "stage": "",
-      "text": "R1 round 2, table convention: plugins/vwf/skills/plan-management/SKILL.md:815, the caller table writes graph <folder>, but both planners run the script directly, plan.mjs graph <folder>",
+      "text": "R1 round 2, table convention: the caller table of plan-management/SKILL.md wrote graph <folder> for a direct script call · settled: fixed in wave 2",
       "severity": "small",
-      "state": "open"
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U1",
+      "stage": "",
+      "text": "D6 gives exit 2 to a usage or a git error; graph now also exits 2 on an unsafe plan id in the index or in requires · settled: read as refused bad input, the fix of a security finding of row U5 round 1",
+      "severity": "small",
+      "state": "closed"
     }
   ],
   "overrides": [

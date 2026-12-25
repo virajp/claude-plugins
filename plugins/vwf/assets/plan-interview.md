@@ -363,15 +363,17 @@ node ${CLAUDE_PLUGIN_ROOT}/skills/plan-management/scripts/plan.mjs graph '<folde
 `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` gives, checked first per *Values in
 a command* there, which also has the quoting of `<folder>`. Add
 `--member-branch '<integration>'` when the product has members with a repo of
-their own. The verb reads only, and exits `0` also with a loop or an unknown
-parent, so read its output:
+their own. The verb reads only. Exit `2`, for example on an unsafe id in a row
+or in `requires`, means do not hand off: quote the error to the user. It exits
+`0` also with a loop or an unknown parent, so read its output:
 
 1. **`loop` is not `null`, or a `parents` entry has `known` `false`** — do not
    hand off. Correct `requires`, and run it again. `add` refuses both.
-2. **`overlaps`** — each `<id>` comes from the integration tip, so look at it
-   first, per *Values in a command* there: an id with a character outside
-   `[A-Za-z0-9_-]` is a stop. Run nothing with it, and name it to the user. Then
-   append `docs/plans/<id>` to `requires` for each entry, with
+2. **`overlaps`** — each `<id>` comes from the integration tip. The script
+   already exits `2` on an unsafe one; as a second guard, look at it first, per
+   *Values in a command* there: an id with a character outside `[A-Za-z0-9_-]`
+   is a stop. Run nothing with it, and tell the user. Then append
+   `docs/plans/<id>` to `requires` for each entry, with
    `plan.mjs append '<folder>/index.json' requires --json '"docs/plans/<id>"'`.
    Then append one `decisions` entry that names each new parent and the `files`
    that overlap, its `units` `[]`, and tell the user in one line.

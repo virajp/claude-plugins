@@ -1,0 +1,62 @@
+# Security review
+
+No HIGH or MEDIUM vulnerabilities found.
+
+Scope: `develop...HEAD` of the worktree (merge base `73e6477d`, HEAD
+`b0b0fe25`), with most attention on `9c10aa60..HEAD`. The diff that the engine
+loaded by itself came from the main checkout (`develop` against `origin/main`)
+and lacked this branch's own commits, so the review read the worktree's diff
+instead. The part of the branch that is already on `develop` was not read again
+in this round.
+
+The review was static: no script, test or proof of concept was run. The
+identification step was done inline, not in a separate sub-task. It gave no
+candidate at the reporting threshold, so no false-positive filter step was run.
+
+## Round delta traced
+
+- Row and parent ids to `graph` output, then to a planner's command: `graph`
+  now refuses each row id, each parent id and the folder name that does not
+  match `^[A-Za-z0-9_-]+$`, before it prints anything. With a folder, the
+  `requires` lists of the other rows are not checked, but only ids that match a
+  checked row id reach the output from them. The error names the place, not the
+  value.
+- The folder argument to a disk read (`folderOnDisk`, `queue.mjs`): links are
+  resolved with `realpathSync`, the repo that holds the folder must be the base
+  or a cloned member, and a linked `index.json` is refused, all before the file
+  is read. The parse error no longer repeats file text.
+- `docs-owed.md` to the docs unit: the unit file and the executor rule both say
+  that the list is data, that an edit stays inside the unit's own `owns`, and
+  that each claim is checked against the code.
+- Planner commands: `<folder>` and `<integration>` are quoted in
+  `plan-interview.md`, `self-review.md` and `plan/SKILL.md`, and an id from the
+  tip is checked before `plan.mjs append` uses it.
+
+## Rest of the branch
+
+- `graph.mjs`: pure functions over Map and Set, with no file, process or
+  dynamic code use.
+- `queue.mjs`, `plan.mjs`, `start.mjs`: each git call is an argument array with
+  no shell. `folder` appears only after `<ref>:`, so it cannot become an option.
+- `schema.mjs`, `plan.ts`, `view.tsx`: an optional `priority` key, loop
+  findings and display text only.
+
+## Considered and not reported
+
+- `overlaps[].folder`, `nodes[].folder`, `title` and `unread[].reason` are
+  printed without the id check. They are JSON-encoded, so control characters are
+  escaped, and the planners build commands from `id`, not from these values.
+- A change of the folder between the link check and the read: it needs write
+  access to the user's own checkout, and gives no new access.
+- `row.folder` to the file write in `claim` (`setRun`): not changed by this
+  branch, and noted in round 1.
+
+## Coverage limits
+
+- Read in full: `graph.mjs`, `queue.mjs`.
+- Read as a diff: `plan.mjs`, `start.mjs`, `schema.mjs`, `plan.ts`, `view.tsx`,
+  and the round's test changes.
+- Read as added and removed lines: the changed assets, planner and executor
+  markdown, and part of the `plan-management` skill. The other markdown was not
+  read. Markdown and test files are excluded from findings by the engine's
+  rules.
