@@ -200,7 +200,10 @@ a `gaps` record, per *What a record holds*.
 looks for gaps to close, or for work still open, skips a record whose name ends
 in `-accepted`; a review reads it so as not to report the gap again. The record
 is durable: no pass closes it or deletes it. When the user later decides the
-contrary, the record is deleted, or that decision is written in it.
+contrary, the record is deleted, or that decision is written in it. A record
+whose text holds the user's contrary decision, with no later acceptance, no
+longer counts as an accepted gap for any reader, a recall that skips `-accepted`
+records included: whatever its name says, the gap is open again.
 
 **Parked scope — out-of-scope points raised during elicitation.** What a Q&A
 answer surfaces *beyond the current pass's scope* (per the elicitation

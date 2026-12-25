@@ -135,8 +135,10 @@ harness is a gap).
 **Accepted criteria first.** A `FAIL` or `NOT-COVERED` criterion counts as
 **passed** when a `docs/memory/gaps/` record whose name ends in `-accepted` has
 a `Subject` that names that criterion and its flow, or the missing harness that
-runs it. Write no new record for it, route nothing, and name it in the report
-as accepted, with its record.
+runs it. Read the record's text first: one that holds the user's contrary
+decision, with no later acceptance, does not count, here or for the harness
+below. Write no new record for a passed criterion, route nothing, and name it in
+the report as accepted, with its record.
 
 The verifier's single line `n/a — <what's missing>` names no criterion, so read
 it by the harness: when each missing harness of that line has such a record,
