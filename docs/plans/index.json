@@ -54,10 +54,17 @@
       "title": "Execute all runs one Claude session for each plan",
       "target_repo": null,
       "priority": 40,
-      "status": "RUNNING",
+      "status": "COMPLETE",
       "started": "2026-12-25T17:12:29.795Z",
-      "ended": "",
-      "gaps": null,
+      "ended": "2026-12-25T20:21:54.386Z",
+      "gaps": {
+        "open": 3,
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "small": 3,
+        "moved_to": []
+      },
       "requires": [
         "2026-12-25-plan-graph"
       ],
