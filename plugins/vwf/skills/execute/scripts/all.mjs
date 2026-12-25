@@ -28,12 +28,16 @@
 // host is desktop or cli. session is the full id, empty before hello; ref is
 // what opens the session. Both have letters, digits, _ and - only, with no - at
 // the start; a name has no control character and no backslash. state is starting,
-// waiting, running, question, landed, failed or stopped. Only the parent calls open, add, hello, set, note,
-// after, close and watch without --parent; each session can call the others.
+// waiting, running, question, landed, failed or stopped. Only the parent calls
+// open, add, hello, set, note, after, close and watch without --parent; each
+// session can call the others.
 //
 // open    → {opened: true, kept, run[, warning]}, or {opened: false, reason,
-//           parent, root} while another parent is live. kept is true when it
-//           took over the run of a parent that ended.
+//           parent, root} while another parent is live, or when this session
+//           has an entry in the open run, whatever its state: the run then needs
+//           a new session. An entry is this session by its session id, by an
+//           equal ref, or, with the host cli, by a ref that starts the session
+//           id. kept is true when it took over the run of a parent that ended.
 // name    → {name}: vwf <plan name> <4 hex characters>, 59 characters at most
 // add     → {session}: the new entry; one with no --ref is a refused start,
 //           its state failed. It replaces the entry of the plan; notes stay.
@@ -64,7 +68,9 @@
 // lock    → {locked: true[, held: true][, replaced: {plan, session}]} or
 //           {locked: false, holder[, dead: true, reason]}. held says that this
 //           session had it already; replaced names the owner of a dead lock.
-//           A dead lock of another root is not replaced.
+//           A dead lock of another root is not replaced. With no session id
+//           and no claude process with a known start, nothing identifies the
+//           session: exit 2, with the reason on stderr and no JSON.
 // unlock  → {unlocked: true}, also with no lock, or {unlocked: false, holder}.
 //           --force is for the user: it removes the lock of another session.
 //
@@ -239,6 +245,11 @@ function entryOf(run, plan) {
 
 // --- the verbs -----------------------------------------------------------------
 
+/** Whether an entry is the session with this full id and ref. A cli ref is the start of the id. */
+const isSession = (entry, session, ref) =>
+  entry.session === session
+  || (entry.ref !== "" && (entry.ref === ref || (entry.host === "cli" && session.startsWith(entry.ref))));
+
 /** Each verb returns [exit code, value]. */
 function open(args) {
   const { flags } = parse(args, 0, { session: true, host: true, ref: true });
@@ -261,6 +272,12 @@ function open(args) {
       if (live === null) {
         warning = `claude agents failed, so nothing shows whether the parent ${old.parent.session} still runs`;
       }
+    }
+    const own = isOpen(old) ? old.sessions.find((s) => isSession(s, session, ref)) : undefined;
+    if (own) {
+      return refuse(
+        `this session has the plan ${own.plan} of the run in ${old.root}: type /vwf:execute all in a new session`,
+      );
     }
     const kept = isOpen(old) && old.root === root;
     if (isOpen(old) && !kept && old.sessions.some((s) => isLive(rows, s))) {

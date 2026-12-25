@@ -377,6 +377,57 @@ describe("open beside another run", () => {
     expect(run().parent.session).toBe(TWO);
   });
 
+  describe("from a session that has an entry in it", () => {
+    const refused = () => ({
+      status: 1,
+      json: {
+        opened: false,
+        reason: `this session has the plan ${A} of the run in ${base}: type /vwf:execute all in a new session`,
+        parent: { session: PARENT },
+      },
+    });
+    /** An open run, its parent ended, with an entry of plan A that has no HELLO. */
+    function added(host: string, ref: string) {
+      open();
+      all(["add", A, "--name", "vwf alpha 0001", "--host", host, "--ref", ref]);
+    }
+
+    it("refuses its full id, in any state, also when claude fails", () => {
+      started();
+      for (const state of ["running", "landed"]) {
+        all(["set", A, state]);
+        const before = readFileSync(file(), "utf8");
+        for (const rows of [[live(ONE)], null]) {
+          agents(rows);
+          expect(open(ONE)).toMatchObject(refused());
+        }
+        expect(readFileSync(file(), "utf8")).toBe(before);
+      }
+    });
+
+    it("refuses a cli entry whose ref starts its id, with no HELLO", () => {
+      added("cli", ONE.slice(0, 8));
+      expect(all(["open", "--session", ONE, "--host", "cli"])).toMatchObject(refused());
+      expect(open(TWO).json).toMatchObject({ opened: true, kept: true });
+    });
+
+    it("refuses a desktop entry with its ref, with no HELLO", () => {
+      added("desktop", "local_2");
+      const from = (ref: string) => all(["open", "--session", ONE, "--host", "desktop", "--ref", ref]);
+      expect(from("local_2")).toMatchObject(refused());
+      expect(from("local_22").json).toMatchObject({ opened: true, kept: true });
+    });
+
+    it("does not count a refused start, or a run that ended", () => {
+      open();
+      all(["add", A, "--name", "vwf alpha 0001", "--host", "cli"]);
+      expect(all(["open", "--session", ONE, "--host", "cli"]).json).toMatchObject({ opened: true, kept: true });
+      all(["hello", A, TWO]);
+      all(["close"]);
+      expect(open(TWO).json).toMatchObject({ opened: true, kept: false, run: { sessions: [] } });
+    });
+  });
+
   it("goes on with a warning when claude fails", () => {
     started();
     agents(null);
