@@ -191,11 +191,11 @@
         "U5"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T16:38:49.171Z",
+      "ended": "2026-12-25T16:48:43.474Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U7",
@@ -233,8 +233,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-25T16:38:49.093Z",
       "ended": ""
     },
     {
@@ -426,28 +426,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T16:38:48.600Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T16:38:48.723Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T16:38:48.833Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T16:38:48.943Z"
     }
   },
   "gaps": [
