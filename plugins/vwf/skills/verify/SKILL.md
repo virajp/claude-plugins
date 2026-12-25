@@ -91,8 +91,10 @@ said was not ready; §5 (release) does not fire while one is present.
 **Recall.** Per `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`, read
 `docs/memory/gaps/` and `docs/memory/problems/` for still-open items — a
 criterion already known-failing is reported as **known**, not rediscovered.
-A gap record whose name ends in `-accepted` is not a still-open item: it is a
-settled decision, which §4 reads. Skip silently if a folder is absent.
+A gap record whose name ends in `-accepted` is a settled decision, which §4
+reads, and not a still-open item, unless its text holds the user's contrary
+decision with no later acceptance: that gap is open. Skip silently if a folder
+is absent.
 
 ### 2. Health pass
 
