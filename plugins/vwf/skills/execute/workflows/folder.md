@@ -31,8 +31,10 @@ gates, and the landing. Pass `--parent` on to `start.mjs`. What differs is in
 
 When the parent is not live, the run goes on as a run with no parent, save one point:
 while another session of the run lives, it still runs no after-landing step. It
-reports them, and a new parent gets them from the `STATE` that is sent again. It
-takes no second plan when its own lands or stops.
+reports them. The `STATE` that is sent again tells a new parent only which
+after-landing line it has, and that parent takes the steps from the folder at the
+integration branch's tip, per *When a plan landed* in [all.md](all.md). It takes no
+second plan when its own lands or stops.
 
 ## Finding the plan
 
