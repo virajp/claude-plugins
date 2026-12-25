@@ -55,7 +55,7 @@ it. When a planning decision is genuinely open, elicit it following the
 | Plan           | `<target-repo>/docs/plans/<date>-<HHMM>-<slice>/` — **the repo whose code it changes**; `index.json`, `index.md` and one `NN-<unit>.md` per unit |
 | Plan index     | `docs/plans/index.json` (base repo) — its `plans` list, one row per plan folder of either kind, written only by `plan-management` (`${CLAUDE_PLUGIN_ROOT}/skills/plan-management/references/plan-index.md`) |
 | Plan template  | `${CLAUDE_PLUGIN_ROOT}/assets/templates/plan-folder.md` — the `index.json` keys, the `index.md` sections, the unit file shape |
-| Plan script    | `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/scripts/plan.mjs` — `get`, `set`, `append`, `remove`, `rewave` and `validate` over both JSON files |
+| Plan script    | `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/scripts/plan.mjs` — `get`, `set`, `append`, `remove`, `rewave` and `validate` over both JSON files, and `graph`, which reads the plans as a graph |
 | Interview      | `${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md`                                    |
 | Backlog        | a project on the base repo's forge, never a path — read at §2 via `/vwf:backlog list`; marked planned via `/vwf:backlog` |
 | Membership     | `${CLAUDE_PLUGIN_ROOT}/assets/membership.md`                                        |
@@ -113,7 +113,10 @@ its id into §7's `index.json`, so the item is marked planned rather than
 planned twice — on `source` always, and on `backlog` when this element
 finishes the item, on `backlog_pieces` when it lands one piece of it;
 interview item 2a settles which. A `Bnn` id in `$ARGUMENTS` is always such an
-id.
+id. Look for the open lists of owed documents too, the `docs-owed.md` files of
+earlier plans that no plan corrects yet, per *Open lists* of
+`${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md`; interview item 15 asks about
+each, once, and a chain asks only at its last plan.
 
 Derive the slice's dependency graph from the blueprint's typed links:
 
@@ -139,6 +142,13 @@ slice, is the **chain**.
   record it as an assumed decision of every downstream plan in the chain),
   or **abort**. A chain of length 1 (no unbuilt dependencies) proceeds without
   ceremony.
+- **Name the last plan** with the chain. It is the last element or, when the
+  chain spans repos, the last element in each repo. It has all the other
+  elements of its repo as parents, corrects the documents for all of them, and
+  holds each edit that two or more of them need and whose order does not matter.
+  *Several plans from one request* of
+  `${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md` owns what an earlier plan and
+  the last plan each write.
 
 **Member gate.** Before the stack gate, resolve which repo each chain project
 lives in, per `${CLAUDE_PLUGIN_ROOT}/assets/membership.md`. For every repo not on this
@@ -375,12 +385,10 @@ in `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`, and to *Parked* when §7 writes the
 folder — and what remains of an item this element
 lands one piece of goes there as a `- Bnn: <piece>` line, at least one per
 `backlog_pieces` id, naming the chained folder where one already covers the
-piece. The **priority** (item 12) is stated as a fact, never asked: no folder
-exists yet, so invoke `plan-management priority <requires…>` with the
-`requires` entries item 12 settled — folder basenames, possibly none — and
-state what it returns: `10 + max` over the `priority` of every unarchived
-`requires` row in the base repo's `docs/plans/index.json`, or `10` when the
-plan requires none of them — and which row it stands on. Item 10a places the
+piece. The **parents** (item 12) are stated as a fact, never asked: the chain
+gives them — this element's direct prerequisites, and for the last plan every
+other element of its repo — each with the reason this plan needs it. The
+self-review adds the plans whose owned paths overlap. Item 10a places the
 `review` unit(s) — one after the last code unit by default, an earlier one
 only on a ruling recorded in the `decisions` list. Item 10b writes
 `execution` — `teams`, unless the user asked for `solo` or a named technical
@@ -389,14 +397,16 @@ produce the consent: `merge` `true`, unasked, and the `after_landing` steps
 each carrying `run` — a step the survey proposes is `run` unasked, a step it
 cannot decide is asked, and one not confirmed `run` is dropped; a cycle plan carries no release step, as
 a release is always a hand step with `/release`. Item 18 — the **release
-levels** — is stated as a fact, never asked, as the priority is: one
+levels** — is stated as a fact, never asked, as the parents are: one
 `release_levels` entry per project the units touch, `NONE` included, each level
 derived from the change — breaks users → `MAJOR`, new behaviour → `MINOR`, a fix
 → `PATCH`, no user-visible change → `NONE` — with its reason. A slice lands
 blueprint behaviour, so its levels are normally `MINOR` or `MAJOR`, but that
-rule decides, not the habit; the user changes a level at the §6 gate. Item 18a
-writes `consent.end_all_run` `false`, unasked, on every plan: a user who runs
-`/vwf:execute all` means to run every plan.
+rule decides, not the habit; the user changes a level at the §6 gate. In a
+chain, an earlier plan writes `NONE` with a reason that starts with
+`owed: <level>`, and the last plan the highest level of each project over all
+the plans. Item 18a writes `consent.end_all_run` `false`, unasked, on every
+plan: a user who runs `/vwf:execute all` means to run every plan.
 
 ### 6. Present the shape — the approval gate (per chain element)
 
@@ -411,7 +421,8 @@ in a later wave waits, the failing test each names; the execution mode, with
 its reason; every new dependency
 (package, what for, which unit); the unit gate, the wave gate and the plan
 gate, the after-landing steps, the gates the orchestrator keeps, and the
-derived priority with its arithmetic; the consent, `merge` and
+parents, each with its reason, and whether this is an earlier plan or the last
+plan of the chain; the consent, `merge` and
 `end_all_run`; the release levels, each with
 its reason; the
 acceptance criteria the units cover; the blind spots, when any; the parked
@@ -478,7 +489,12 @@ by itself, and `/vwf:execute` refuses a plan whose code units no later
 `review` unit covers, or whose review units break either placement rule. The
 two fixed final units — the docs unit and the gates unit, `NN-gates.md`,
 which runs the generators the plan names and passes the full wave gate and
-bumps nothing — are written as the template says.
+bumps nothing — are written as the template says. In a chain, the docs unit of
+an earlier plan edits no document: it owns and writes `docs-owed.md` in its own
+plan folder. The docs unit of the last plan owns
+`docs/plans/**/<parent>/docs-owed.md` for each parent whose list it corrects,
+beside the documents — per *Several plans from one request* of
+`${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md`.
 
 **`backlog` and `backlog_pieces`.** `index.json` also carries two lists of
 the `Bnn` ids of the backlog project's items §2's recall matched to this
@@ -537,14 +553,22 @@ later `review` unit, every `review` unit's wave is strictly later than every
 unit it covers, it covers — directly or transitively — every earlier-wave
 unit no earlier review covers, of any kind, and a `review` unit placed before
 the last code unit names its reason; every unit's Verification names a gate
-line (a `review` unit has none, by shape); every `requires` entry resolves to
-a row or an archived folder — invoke `plan-management resolve <folder>` and
-treat an *unresolvable* entry as a finding; every id §2 matched is on
-`source`; no `gaps_of` entry names a row of the plan index that is not
-`COMPLETE`, or whose `gaps` is `null` or has `open` `0`; the derived priority
-matches what `plan-management priority <folder>` returns; every `consent` key
-carries an answer, and no `after_landing` entry carries a `mode` other than
-`run`; the launch line names this folder.
+line (a `review` unit has none, by shape); every `requires` entry is known and
+the folder is in no loop — run `plan.mjs graph <folder>`, per the next
+paragraph, and never hand off a folder with an unknown parent or a loop; every
+id §2 matched is on `source`; no `gaps_of` entry names a row of the plan index
+that is not `COMPLETE`, or whose `gaps` is `null` or has `open` `0`; in a
+chain, the docs unit's `owns`, the `requires` list and the `release_levels`
+have the shape of an earlier plan or of the last plan; every open list the user
+gave to this plan is on `requires`, in the docs unit's `owns` and in
+`release_levels`; every `consent` key carries an answer, and no `after_landing`
+entry carries a `mode` other than `run`; the launch line names this folder.
+
+Then run *Parents from an overlap* of
+`${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md`, which owns the command and
+what each part of its output needs: each waiting or running plan that owns a
+path of this one becomes a parent, with one `decisions` entry and one line to
+the user, and no question.
 
 Then the **rulings review**, item 20 of
 `${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md`: a fresh
@@ -563,16 +587,19 @@ question is the planner's miss.
 
 In this order.
 
-1. **Hand the folder to `plan-management`.** Invoke
+1. **Hand the folder to `plan-management`.** First run *Parents from an
+   overlap* of `${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md` one more time,
+   because the rulings review can widen an `owns`. Then invoke
    `plan-management add <folder>` — its `add` verb sets the folder's `status`
    to `APPROVED` with the date (until then it is `DRAFT` and `/vwf:execute`
    refuses it) and appends the folder's row to the `plans` list of the base
-   repo's `docs/plans/index.json`, `kind` `cycle`, deriving the priority
-   itself
+   repo's `docs/plans/index.json`, `kind` `cycle`
    (`${CLAUDE_PLUGIN_ROOT}/skills/plan-management/references/plan-index.md` is
    the shape). That skill edits the `status` key and the index; this one never
-   does. `add` refuses while the base repo's `docs/plans/index.md` exists —
-   the old plan format — and prints the migration message. Then stop here:
+   does. `add` refuses a loop and an unknown parent, in one line, and edits
+   nothing: correct `requires`, and invoke it again. It also refuses while the
+   base repo's `docs/plans/index.md` exists — the old plan format — and prints
+   the migration message. On that second refusal, stop here:
    the folder stays `DRAFT` and uncommitted, nothing below runs — mid-chain,
    the rest of the chain is not planned — and the output is the refusal as
    `add` printed it.
@@ -632,10 +659,10 @@ In this order.
 
 5. **Check that nothing is left to plan.** A launch block is a
    recommendation to execute, and planning finishes first: every item at the
-   priority is planned before anything runs. Compute the **check priority** —
-   the highest priority among this folder's `backlog` and `backlog_pieces`
-   ids, or, with no id, the highest priority that has an open item (`Backlog`,
-   `In progress` or `Partially done`). Invoke
+   check priority is planned before anything runs. Compute the **check
+   priority** — the highest priority among this folder's `backlog` and
+   `backlog_pieces` ids, or, with no id, the highest priority that has an open
+   item (`Backlog`, `In progress` or `Partially done`). Invoke
    `/vwf:backlog unplanned <priority>`, which lists the **unplanned** items at
    it — `Backlog`, or `Partially done` with no `Planned in:` line. Count too
    the elements of this session's own chain not yet planned. Then:
@@ -656,11 +683,11 @@ Run in a fresh context — a fresh session, or a runner that `all` dispatches:
 
 /vwf:execute docs/plans/<date>-<HHMM>-<slice>
 
-or let the queue pick it, by priority:
+or let the queue pick the oldest plan that can start:
 
 /vwf:execute next
 
-or run every runnable plan, highest priority first:
+or run every runnable plan, oldest first:
 
 /vwf:execute all
 ```

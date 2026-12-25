@@ -48,8 +48,10 @@ gate.
 **The keys.** `format` `1`; `type` `vwf-plan`; `title`; **`covers`** (the
 blueprint doc(s) this element implements — one path, or the cycle element's
 set; the list the `implementation:` stamp is written to); **`requires`** (the
-folder paths of this element's direct prerequisites in the chain, matched on
-the basename — `[]` for the first); **`source`** (the `Bnn` prefixes of the
+parents: the folder paths of this element's direct prerequisites in the chain,
+for the last plan every other element of its repo, the folder of each open list
+this plan takes, and each plan whose owned paths overlap — matched on the
+basename, `[]` when there is none); **`source`** (the `Bnn` prefixes of the
 backlog items this element was made for — the ids `$ARGUMENTS` named and the
 items §2's recall matched to the slice; each also sits on `backlog` or
 `backlog_pieces`, and the list is empty only when no item asked for the
@@ -74,7 +76,10 @@ the executor's behalf, and `requires` is never re-pointed by anyone.
 **`consent`** carries `merge` (the landing answer) and `end_all_run`.
 **`after_landing`** lists each confirmed step as `{id, step, mode, notes}`,
 `mode` always `run`. **`release_levels`** has one `{id, level, reason}` per
-project the units touch, the project name as `id`, `NONE` included.
+project the units touch, the project name as `id`, `NONE` included. In a
+chain, an earlier plan writes `NONE` for each project that its units or its owed
+documents touch, with a reason that starts with `owed: <level>`; the last plan
+writes the highest level of each project over all the plans.
 **`dependencies`** lists each new third-party package as
 `{id, package, purpose, preferred_over, unit}`. **`decisions`** lists each
 assumed decision as `{id, decision, ruling, rejected, units}`.
@@ -100,7 +105,12 @@ Commit line's type is one the repo's convention file allows. A harness
 bootstrap unit orders before the units whose verification depends on it;
 expand / backfill / contract units order as `delta-checks.md` spells them.
 Waves are ordering only — `execute` runs the units serially. The docs unit
-and the gates unit close the list, as the template says. A `review` unit has
+and the gates unit close the list, as the template says. In a chain, the docs
+unit of an earlier plan owns `docs-owed.md` in its own plan folder and edits no
+document, and the docs unit of the last plan owns
+`docs/plans/**/<parent>/docs-owed.md` for each parent whose list it corrects,
+beside the documents — *Several plans from one request* of
+`${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md`. A `review` unit has
 `owns` `[]`, a non-empty `depends_on` and a `range` of
 `{"from": "", "to": ""}`; no other unit has a `range`.
 

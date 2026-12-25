@@ -70,7 +70,10 @@ tree.
       count, a list of names, a "planned" or "not yet", a retired name, a
       described behaviour — grep the tree for it. Each hit outside every
       unit's `owns`, and outside the docs unit's reach, is a gap naming the
-      `file:line`.
+      `file:line`. In an **earlier plan** — one whose docs unit owns the
+      `docs-owed.md` of its own folder — an untrue passage of a document needs
+      no `owns` and is never a gap: the docs unit lists it, and a later plan
+      corrects it. A hit outside the documents still needs an owner.
 - [ ] **Gates and order.** Each gate line runs as written — the task exists
       (`mise tasks ls --hidden`), its flags exist, a `mise run <task>` with
       flags carries the `--` separator. A commit order a checker, a generator
