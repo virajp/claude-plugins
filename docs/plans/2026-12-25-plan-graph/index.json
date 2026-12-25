@@ -144,7 +144,7 @@
       "status": "green",
       "started": "2026-12-25T15:48:53.413Z",
       "ended": "2026-12-25T16:31:47.410Z",
-      "commit": "ac670fd1",
+      "commit": "9aeac8e3",
       "rounds": 3
     },
     {
@@ -227,9 +227,9 @@
     },
     {
       "id": "W2",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-25T16:09:25.665Z",
-      "ended": ""
+      "ended": "2026-12-25T16:38:25.139Z"
     },
     {
       "id": "W3",
@@ -466,6 +466,14 @@
       "text": "D6 gives exit 2 to a usage or a git error; graph now also exits 2 on an unsafe plan id in the index or in requires · settled: read as refused bad input, the fix of a security finding of row U5 round 1",
       "severity": "small",
       "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U4",
+      "stage": "",
+      "text": "R2-late, docs: plugins/vwf/skills/plan-management/SKILL.md:749, the graph section names a row id and a requires name for the unsafe-id exit 2, and leaves out the name of the named folder itself",
+      "severity": "small",
+      "state": "open"
     }
   ],
   "overrides": [
