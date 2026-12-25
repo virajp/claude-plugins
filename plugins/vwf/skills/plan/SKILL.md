@@ -554,7 +554,7 @@ unit it covers, it covers — directly or transitively — every earlier-wave
 unit no earlier review covers, of any kind, and a `review` unit placed before
 the last code unit names its reason; every unit's Verification names a gate
 line (a `review` unit has none, by shape); every `requires` entry is known and
-the folder is in no loop — run `plan.mjs graph <folder>`, per the next
+the folder is in no loop — run `plan.mjs graph '<folder>'`, per the next
 paragraph, and never hand off a folder with an unknown parent or a loop; every
 id §2 matched is on `source`; no `gaps_of` entry names a row of the plan index
 that is not `COMPLETE`, or whose `gaps` is `null` or has `open` `0`; in a

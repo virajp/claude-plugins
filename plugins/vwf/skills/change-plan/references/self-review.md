@@ -33,7 +33,7 @@ Then check:
   lists it in `docs-owed.md`.
 - Every `## Commit` line's type is one the repo's convention file allows.
 - Every `requires` entry is known, none is `DRAFT`, and the folder is in no loop.
-  Run `plan.mjs graph <folder>`, per *Parents from an overlap* below: an unknown
+  Run `plan.mjs graph '<folder>'`, per *Parents from an overlap* below: an unknown
   parent or a loop is a finding, and the folder is not handed off with one.
 - Every id §1 noted is on `source`. A folder made for a backlog item with
   `backlog` and `backlog_pieces` both empty is not approved.
