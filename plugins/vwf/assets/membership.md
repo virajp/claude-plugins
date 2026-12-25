@@ -185,7 +185,9 @@ Commands split cleanly by what they actually need:
    remote branch whose history **contains the recorded commit** — prefer
    `origin/develop`, then `origin/main`, then the one `origin/HEAD` names —
    and check it out **at the remote tip**: `git checkout -B <branch>
-   origin/<branch>`. The member is then current, the shaping commit lands
+   origin/<branch>`, the name first checked and quoted per *Values in a
+   command* of `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`. The member is then
+   current, the shaping commit lands
    ahead of the tip, and the base commits its gitlink to it at the end
    (members first, base last) — the gitlink moving forward is the expected
    outcome of the run, not drift. Where **no** remote branch contains the

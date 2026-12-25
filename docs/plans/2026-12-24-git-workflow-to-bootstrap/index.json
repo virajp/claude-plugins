@@ -75,9 +75,9 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-24T11:18:43.366Z",
-      "ended": "2026-12-24T18:27:41.396Z",
+      "ended": "2026-12-25T05:44:15.396Z",
       "commit": "0654606d",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "U2",
@@ -216,14 +216,14 @@
         "U5"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-24T20:16:39.850Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "061d8958d276b565503e0caddfc7d3a644398dad",
+        "to": "afc475ed75d71552cd381a4da196885f0ebaf2fb"
       }
     },
     {
@@ -294,8 +294,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-24T20:16:39.800Z",
       "ended": ""
     },
     {
@@ -590,6 +590,15 @@
       "rejected": "Leave it as a gap: stackgen stays unchanged and not released.",
       "units": [
         "U5"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "Q9: When a conflict of an update is resolved by taking one side whole, must the security review also examine that file?",
+      "ruling": "Review all of them: the list holds each file that conflicted, and a resume finds them again by a comparison of the merge with its two parents. A lost fix is then seen.",
+      "rejected": "Keep the D7 test; only when the side of the run was taken whole.",
+      "units": [
+        "U3"
       ]
     }
   ],

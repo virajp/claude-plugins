@@ -19,8 +19,41 @@ no plugin prefix? A subagent makes the same test for itself.
 Both paths run the same `git:*` tasks. vwf works on either one: never stop
 because the skill is absent, and never tell the user to install it.
 
-*A write to a core branch*, *The lock* and *Cleanup* hold on both paths: vwf
-does these itself, also when the skill is present.
+*Values in a command*, *A write to a core branch*, *The lock* and *Cleanup* hold
+on both paths: vwf does these itself, also when the skill is present.
+
+## Values in a command
+
+A branch name, a path or a message can come from a cloned repo, so a shell
+metacharacter in it can run as a command. This section covers every command of
+this file, each call of a vwf script that takes such a value, and each command
+printed for the user. The forms below show placeholders without their quotes.
+
+**A branch name** is each value of `repo.default_branch`, each entry of
+`repo.core_branches`, each declared or made name, and each `ref` or `branch` that
+a task prints. Check it where it is read, before any use, in this order:
+
+1. Look at the value in the output that gave it, with no shell command that holds
+   it. It has only letters, digits, `.`, `_`, `/` and `-`, and does not start with
+   `-`.
+2. Only then, `git check-ref-format --branch '<value>'` exits 0.
+
+When one check fails, stop, run nothing with the value, and name the config key,
+or the source, that gave it. The values of each member get the same check.
+
+**Quote.** Pass each value in single quotes, never bare and never in double
+quotes. Quote the whole word that holds it: `--from 'origin/<into>'`. A `'` in a
+message or a path follows the *Quote* rule in `## Passing values` of
+`${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`.
+
+- **A message** holds no backslash, newline or other control character, and does
+  not start with `-`: word it again without them. A commit body is one more `-m`.
+- **A path** with a backslash or a control character is a stop that names it.
+  Write a relative path that starts with `-` as `./-…`.
+- **A pull request URL** starts with `https://`, and has only letters, digits,
+  `.`, `_`, `/`, `:` and `-`. It then goes bare into the loop of *Waiting on a pull
+  request*, which can itself be in single quotes. Any other URL is not watched:
+  treat it as `null`.
 
 ## Declared preferences
 
@@ -63,6 +96,9 @@ mise x -- bootstrap config get repo.default_branch --json
 mise x -- bootstrap config get repo.core_branches --json
 ```
 
+Check each value that they give, per *Values in a command*, before anything uses
+it. A bad one is a stop: run nothing, and name the key and the repo.
+
 With both `develop` and `main`, work moves feature → `develop` → `main`; with
 one, each feature lands on that branch. A core branch that exists only on
 `origin` gets a local branch that tracks `origin/<b>` before anything lands on
@@ -80,9 +116,10 @@ mise x -- bootstrap config get repo.branches.<b>.landing --json
 | `direct-commit`                           | the same, and a commit made on `<b>` itself is also allowed        |
 | `pr`                                      | pushes the branch and opens a pull request; merges nothing locally |
 
-Check `<b>` first, per `## Passing values` of
-`${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`: a bad branch name gets no
-read, and the report names it. When a read fails, or its envelope's `ok` is
+`<b>` is a segment of this key, so it also needs the narrower name check of
+`## Passing values` of `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`, which
+allows no `.` and no `/`: a name that fails gets no read, and the report names it.
+When a read fails, or its envelope's `ok` is
 false, stop with the envelope's `errors` messages as bootstrap gives them, and
 land nothing: a model that cannot be read is not guessed.
 
@@ -171,7 +208,7 @@ Work from the root of the repository.
    that commit only when the user selected *commit and push*: when `origin`
    exists, push the branch that `git init` made; if not, report
    `not pushed: no remote`.
-6. `mise x -- git commit -m "<type>(<scope>): <description>"` — lowercase,
+6. `mise x -- git commit -m '<type>(<scope>): <description>'` — lowercase,
    imperative, below 72 characters, with no period at the end.
 7. When a hook fails, correct the cause and make a **new** commit.
 
@@ -256,7 +293,7 @@ four tasks:
 
 ```sh
 mise x -- mise run git:land:open -- <name> --into <b>
-mise x -- mise run git:land:close -- <name> --into <b> --message "<message>"
+mise x -- mise run git:land:close -- <name> --into <b> --message '<message>'
 mise x -- mise run git:land:abandon -- <name>
 mise x -- mise run git:land:finish -- <name> --into <b>
 ```
@@ -335,7 +372,7 @@ pull request, and wait for their word that it merged before `finish`.
 A run locks its worktree as soon as it exists, so that no cleanup removes it:
 
 ```sh
-git worktree lock --reason "vwf: <branch>" <path>
+git worktree lock --reason 'vwf: <branch>' <path>
 git worktree unlock <path>
 ```
 

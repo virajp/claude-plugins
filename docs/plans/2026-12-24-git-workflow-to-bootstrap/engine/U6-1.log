@@ -1,0 +1,58 @@
+# Security review: 061d8958..HEAD (git-workflow-to-bootstrap)
+
+No findings. The review found no HIGH or MEDIUM vulnerability that this delta
+adds. No candidate was raised, so there was nothing for the false-positive
+filter to remove.
+
+This was a static, read-only review by one sub-task. No test was run and no
+project code was executed.
+
+## Read
+
+In full:
+
+- plugins/vwf/skills/plan-management/scripts/lib/land.mjs
+- plugins/vwf/skills/plan-management/scripts/lib/queue.mjs
+- plugins/vwf/skills/plan-management/scripts/plan.mjs
+- plugins/vwf/skills/execute/scripts/start.mjs
+- plugins/vwf/skills/doctor/scripts/lib/membership.mjs
+- the deleted git-workflow/scripts/lib/land.mjs, as the baseline
+
+In part: doctor/scripts/lib/bootstrap.mjs, plan-management/scripts/lib/schema.mjs,
+assets/git-rules.md, the diff of assets/bootstrap-contract.md, and
+scripts/src/execute-start.test.ts. Outside this repo, in the bootstrap working
+copy at 7b98ef8: git-land-open.py, git-land-close.py and git-land-abandon.py in
+full, and land.py in part.
+
+## Data flows traced
+
+- Plan id, branch names and message to a child process: spawnSync with an
+  argument array and no shell; the task names are constants.
+- Option injection: refuseOption rejects an empty, non-string or `-`-leading
+  name; the values follow `--`; bootstrap checks the names again with
+  git check-ref-format --branch.
+- Plan id to worktree path: a basename with a constant prefix, so no traversal.
+- row.folder to the file write by planSet: predates the delta, and comes from
+  the committed plan index.
+- Task JSON: checked by exit code and shape; malformed output becomes a failure,
+  never a success.
+- Conflict files: used only in a path comparison.
+- Worktree and branch deletion: the vwf scripts no longer force-remove; the
+  bootstrap code that was read limits forced removal to marked landing branches.
+- Pushes and protected branches: each claim goes through git:land:close; a `pr`
+  landing is never treated as claimed; the executable code adds no --no-verify
+  and no force push.
+- Secrets: no credential in the executable or manifest changes.
+
+## Not checked
+
+- The git:land:* tasks are not committed in this repo, so the version that will
+  be synced here was not reviewed; only the bootstrap working copy was read.
+- In bootstrap: the end of close(), and abandon() and finish(), in land.py;
+  git-land-finish.py, git-worktree-update.py, git-worktree-clean.py and
+  worktree_checks.py.
+- The changed skill, agent and docs markdown, which the engine's rules exclude.
+  This includes the SKIP=no-commit-to-branch instruction in git-rules.md for the
+  first commit of an empty repo.
+- scripts/src/plan-queue.test.ts and the rest of the start tests (test-only).
+- The uncommitted change to the plan folder's index.json.

@@ -173,7 +173,9 @@ the command.
 ## The git ports
 
 Every git action of vwf that lands, cuts or removes a branch's worktree runs
-through bootstrap's git tasks, never raw git in their place:
+through bootstrap's git tasks, never raw git in their place. Check and quote each
+name and message in them per *Values in a command* of
+`${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`:
 
 - `git:merge:<branch>` — lands a branch on the core branch `<branch>`, under
   that branch's landing model, `repo.branches.<branch>.landing`:
