@@ -107,10 +107,11 @@ does not count, because its file is replaced.
 `after` keeps one after-landing step of a landed plan in the key `after`: one call for each step, and a repeated command
 is kept once. The step comes from the plan's folder, never from a message, per *The after-landing line*. The user
 approved the command as it is, so never word it again: give it in single quotes, each `'` in it as `'\''`, and keep a
-backslash or a `-` at its start. Only a step with a newline or another control character cannot go into the call. It is
-not kept: the report of the parent lists it as not run, with its command. The parent runs the kept steps when each
-session of the run is `landed`, `failed` or `stopped`, whether or not its process still lives, per *The end* in
-[all.md](../workflows/all.md).
+`-` at its start. A step with a backslash, a newline or another control character cannot go into the call: in fish, a
+backslash inside single quotes escapes the next character, so the quoting is not safe, per *Passing values* in
+`${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`. It is not kept: the report of the parent lists it as not run, with
+its command. The parent runs the kept steps when each session of the run is `landed`, `failed` or `stopped`, whether or
+not its process still lives, per *The end* in [all.md](../workflows/all.md).
 
 `watch --pong <plan>` counts the five minutes of a `PING` that got no `PONG`. Give one `--pong` for each session that
 owes one. The run file keeps the time of the `PING`, so a watch that starts again goes on counting.
