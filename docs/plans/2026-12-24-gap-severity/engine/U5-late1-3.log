@@ -1,0 +1,25 @@
+# Security review: `ba2bb8da..HEAD` (`fc4eb4d1`)
+
+**No HIGH or MEDIUM findings.** No candidate reached the confidence bar, so no false-positive filter pass was needed.
+
+Scope: the worktree's own branch delta, with the plan folder left out. The diff that the engine fills in by itself came from the main checkout, so it was not used. This was a static read: no script, test or gate was run.
+
+## This round's fix delta: `14592138..HEAD`
+
+One sentence of `plugins/vwf/skills/verify/SKILL.md` (Recall). An `-accepted` gap record whose text holds the user's contrary decision with no later acceptance is now read as an open gap. The change makes the rule stricter: a revoked acceptance no longer hides a gap from the recall. It adds no command, path or input.
+
+## What was checked in the branch delta
+
+- `plugins/vwf/skills/plan-management/scripts/plan.mjs`: `append` to `gaps` refuses an entry with no `severity`, before any write. No new file path, process or evaluation of input.
+- `plugins/vwf/skills/plan-management/scripts/lib/schema.mjs`: the severity values, the `accepted` state and the count rule. Validation only.
+- `plugins/vwf/skills/execute/scripts/log.mjs`: enum checks and one more column in the summary. The existing process calls use argument arrays and did not change.
+- Shell commands in the skill text (accept, archive, gap writes, the accepted-record test): free text is single-quoted and escaped, and branch names are checked before use.
+- Accepted-record names: limited to `[a-z0-9-]` with no leading `-`, so they give no path traversal or option injection.
+- Consent: only the user accepts a gap. Open `[security]` and `[breaking-api]` entries cannot be accepted through `accept` or `archive`.
+
+## Considered and rejected
+
+- `plugins/vwf/skills/verify/SKILL.md` §4 and §5 read a committed accepted record without the origin test of `waves.md`. A planted record needs merge rights to the integration branch, which already allow a change of the tests or the criteria. Hardening only.
+- `plugins/vwf/skills/execute/references/waves.md`: a record already on the core branch at the merge base is not tested for its origin. The same merge rights are needed.
+- Record text that reaches a reviewer's prompt: excluded by the engine's rules, and the text is read as data.
+- The removal of `review_round_cap`: resource use at most, which is excluded. Security findings were exempt from the cap before.

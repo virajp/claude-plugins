@@ -1,0 +1,66 @@
+# Security review: ba2bb8da..HEAD (HEAD 14592138), round 2 fix delta 17013f98..HEAD
+
+**No HIGH or MEDIUM vulnerability found.**
+
+## Scope and method
+
+The diff that the skill filled in by itself came from the main checkout
+(develop, at ba2bb8da), not from this worktree. It was not used. The review read
+the worktree's own delta with `git -C`.
+
+This was a static reading review: no test, script or exploit was run. The
+identification step was done directly by the engine runner, not in a separate
+sub-task as the skill asks, so there was no second, independent reader. It gave
+no candidate finding, so the false-positive filtering step had nothing to run on.
+
+The uncommitted change of `docs/plans/2026-12-24-gap-severity/index.json` and the
+untracked `engine/U5-late1-1.log` are outside the reviewed range. That earlier
+log was not read.
+
+## Fix delta of this round (44a4ac86, 14592138)
+
+Prose only, in four files, plus plan state in `index.json`. No executable code
+changed.
+
+- `plugins/vwf/agents/plan-rulings-reviewer.md`,
+  `plugins/vwf/assets/memory.md`, `plugins/vwf/skills/recall/SKILL.md`,
+  `plugins/vwf/skills/verify/SKILL.md`: a record that holds the user's contrary
+  decision, with no later acceptance, no longer counts as an accepted gap. Each
+  change narrows what an accepted record can suppress or pass, so none weakens a
+  gate. None adds a command, a path built from input, or a new trust in the text
+  of a record.
+
+## Executable delta of the branch
+
+- `plugins/vwf/skills/execute/scripts/log.mjs`: `severity` and the state
+  `accepted` are checked against fixed lists, and `severity` is one more column
+  of the summary. No process launch, file path or eval is added.
+- `plugins/vwf/skills/plan-management/scripts/lib/schema.mjs`: enum and integer
+  checks, and a check that the severity counts add up to `open`. Validation only.
+- `plugins/vwf/skills/plan-management/scripts/plan.mjs`: `append` to `gaps`
+  refuses an entry with no `severity` before it writes. The entry id is used only
+  in an error message.
+- The changed tests and fixtures are test-only, and excluded.
+
+## Paths from untrusted text to a sink
+
+1. Gap text to the shell in `accept` and `archive`: single quotes, each inner
+   quote escaped, no backslash or control character.
+2. Branch names, folders and paths to the shell: the whole word is in single
+   quotes, and the branch name is checked before use.
+3. The file name of an accepted record: lowercase letters, digits and `-` only,
+   no leading `-`, never copied from a path or gap text. The Write tool writes
+   the record.
+4. Acceptance of a security gap: only the user, as the answer to a run's
+   question. `accept` refuses a marked entry, and `archive` refuses one on a
+   landed folder.
+5. Records made on the run branch: tested against the plan's `index.json` before
+   a reviewer gets them or a commit stages them.
+
+## Considered and rejected
+
+- `/vwf:verify` and `plan-rulings-reviewer` read merged accepted records without
+  a provenance check, so a planted record could hide a matching finding or make a
+  failed acceptance criterion count as passed. The attacker must first get that
+  file merged. Confidence 3/10, below the threshold. This round's change does not
+  widen it.

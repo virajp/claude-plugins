@@ -1,0 +1,66 @@
+# Security review: ba2bb8da..17013f98, fix delta 8f3942a2..93a9079b
+
+**No HIGH or MEDIUM vulnerability found.** No candidate finding came out of the
+identification step, so the false-positive filtering step had nothing to run on.
+
+## Scope and method
+
+- The diff that the skill filled in by itself came from the main checkout
+  (`develop`), not this worktree. It was not used. The review read the
+  worktree's own delta.
+- Read in full: the fix commit 93a9079b, and the branch delta of the scripts, the
+  tests, `plan-management/SKILL.md`, `memory.md`, and the whole of
+  `gap-severity.md`.
+- Read as changed lines: the security reviewer agent, the `verify` skill, and the
+  `land`, `questions`, `blocking`, `pause`, `plan-files`, `setup`, `update` and
+  `code-unit` references of `execute`.
+- Not read again in this round, apart from the lines the fix commit changed: the
+  earlier branch changes of `waves.md`, `review-unit.md`, `edit-unit.md`,
+  `rules.md`, `reconcile.md`, `final-report.md`, `action-log.md`,
+  `acceptance-and-ux.md` and `execute-stages.md`, and the planner, blueprint,
+  recall and feedback changes. The logs U5-1 and U5-2 cover them.
+- The skill asks for a sub-task for the identification step. This round did that
+  step inline, in one context, so no independent second reader checked it.
+- It was a static review: no test, script or exploit was run.
+
+## The fix delta (93a9079b)
+
+The commit changes instruction text and plan state only; no script changes.
+
+1. **Shell values.** The new `git log` command in `waves.md` has its range and its
+   path in single quotes, and `<merge-base>` is a hash that git prints. No new
+   path from untrusted text to a shell.
+2. **The `repaired` state.** It exempts a record from the scope finding only when
+   the worktree has it again as at the merge base, or has no such file when the
+   merge base has none. The content that is exempt is thus the content that was
+   already on the integration branch, so a forged record cannot use this state
+   to reach a reviewer.
+3. **The wider list of records.** The third command also finds a record that a
+   commit of the run branch touched and a later one restored. It only adds
+   records to the test.
+4. **A revoked acceptance.** A deleted or changed record passes only with a
+   `decisions` entry that holds the user's contrary decision, and a revoked
+   record is dropped from the reviewer's prompt. Both make the reviews report
+   more, not less.
+5. **A `sibling` member.** A record of the base checkout that fails is not passed,
+   staged or changed, and the final report names it.
+
+## The executable delta of the branch
+
+- `plugins/vwf/skills/execute/scripts/log.mjs`: fixed lists for `severity` and
+  `state`, and one report column. No process, path or eval is added.
+- `plugins/vwf/skills/plan-management/scripts/lib/schema.mjs`: enum, integer and
+  sum checks only.
+- `plugins/vwf/skills/plan-management/scripts/plan.mjs`: `append` to `gaps`
+  refuses an entry with no `severity` before it writes. The id is used only in an
+  error message.
+
+## Considered and rejected
+
+- A run agent that forges both an accepted record and the matching `index.json`
+  or `decisions` entry passes the test of `waves.md`. It needs an agent that is
+  already subverted, and no concrete path from untrusted content was found.
+  Confidence 2/10.
+- An accepted record already on the integration branch is trusted, and
+  `/vwf:verify` counts its criterion as passed. An attacker must first get that
+  file merged. Confidence 3/10.
