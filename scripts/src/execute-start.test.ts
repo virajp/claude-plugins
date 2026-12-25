@@ -249,7 +249,6 @@ function row(id: string, over: Json = {}): Json {
     kind: "change",
     title: `Plan ${id}`,
     target_repo: null,
-    priority: 10,
     status: "APPROVED",
     started: "",
     ended: "",
@@ -415,7 +414,7 @@ describe("next", () => {
   });
 
   it("re-picks after a lost claim, closing the lost run's log", () => {
-    seed({ rows: [row(A, { priority: 1 }), row(B, { priority: 2 })] });
+    seed({ rows: [row(A), row(B)] });
     const race = join(root, "race.sh");
     writeFileSync(
       race,
@@ -438,7 +437,7 @@ describe("next", () => {
 
   it("refuses a picked plan that fails a refusal, with no re-pick", () => {
     seed({
-      rows: [row(A, { priority: 1 }), row(B, { priority: 2 })],
+      rows: [row(A), row(B)],
       build: (s) => folder(s, `docs/plans/${A}`, (d) => d.units[2].depends_on = ["U1"]),
     });
     const r = start(["next"]);
@@ -461,6 +460,14 @@ describe("the refusals", () => {
   it("refuses a COMPLETE folder", () => {
     seed({ rows: [row(A)], build: (s) => folder(s, `docs/plans/${A}`, (d) => d.status.state = "COMPLETE") });
     expect(start([`docs/plans/${A}`]).json.message).toMatch(/COMPLETE: nothing to do/);
+  });
+
+  it("refuses a plan in a loop, with the ids of the loop", () => {
+    seed({ rows: [row(A, { requires: [`docs/plans/${B}`] }), row(B, { requires: [`docs/plans/${A}`] })] });
+    const r = start([`docs/plans/${A}`]);
+    expect(r.status).toBe(1);
+    expect(r.json.message).toBe(`${A} is not runnable: loop: ${A}, ${B}`);
+    expect(existsSync(logs)).toBe(false);
   });
 
   it("refuses an APPROVED folder with no row", () => {
@@ -639,7 +646,6 @@ describe("a fresh run", () => {
       mode: "fresh",
       folder: `docs/plans/${A}`,
       kind: "change",
-      priority: 10,
       has_code_unit: true,
       has_covers: false,
       projects: [],
@@ -647,6 +653,7 @@ describe("a fresh run", () => {
       open_questions: null,
     });
     expect(r.json).not.toHaveProperty("lsp");
+    expect(r.json).not.toHaveProperty("priority");
     expect(r.json.claim).toMatchObject({ claimed: true });
     expect(rowAtOrigin(A).status).toBe("RUNNING");
     expect(atOrigin(`docs/plans/${A}/index.json`).run.worktree).toBe(".worktrees/shared");

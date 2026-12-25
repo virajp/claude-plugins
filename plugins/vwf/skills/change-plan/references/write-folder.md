@@ -70,10 +70,19 @@ These rules come from the plans that came before.
 - **`requires` names a folder by its basename** — write it as its
   `docs/plans/<date>-<name>` path as planned. `/vwf:execute` and the plan index
   match the basename alone, so the line is never re-pointed when the folder
-  moves to `docs/plans/archived/`.
+  moves to `docs/plans/archived/`. The entries are the parents: none, one or
+  many.
 - **The two last units are fixed** — the docs unit and the gates unit,
   `NN-gates.md`, each per the template's *The two fixed final units*. Nothing
   else touches docs, and no unit bumps a version.
+- **Several plans, one correction of the documents** — when the request gives
+  several plans, the docs unit of an earlier plan edits no document: it owns and
+  writes `docs-owed.md` in its own plan folder, beside its decision record. The
+  docs unit of the last plan owns `docs/plans/**/<parent>/docs-owed.md` for each
+  parent whose list it corrects, beside the documents, and the last plan owns the
+  common edits. *Several plans from one request* of
+  `${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md` owns what each unit file says,
+  and the `release_levels` of each plan.
 - **Every ruling is a `decisions` entry** — write one entry per ruling you made.
   It is the review surface.
 - **Out of scope and Parked are explicit `index.md` sections** — they hold what

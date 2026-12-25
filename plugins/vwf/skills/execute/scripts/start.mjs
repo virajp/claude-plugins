@@ -20,7 +20,7 @@
 // nothing else there; progress and warnings go to stderr:
 //
 //   {result: ready|pending|refused|blocked|nothing, mode: fresh|resume|null, folder,
-//    kind, priority, has_code_unit, has_covers, projects, findings,
+//    kind, has_code_unit, has_covers, projects, findings,
 //    open_questions, claim, message}
 //
 // findings holds the blocking rows and the degraded lsp-check rows of
@@ -454,6 +454,9 @@ function fetchCommand(member) {
 
 /** The text of one unsatisfied requires entry, per folder.md. */
 function entryText(rows, e) {
+  if (e.reason.startsWith("loop: ")) {
+    return e.reason;
+  }
   if (e.kind === "cycle") {
     const m = e.reason.match(/covers doc (\S+) reads implementation: (\S+)/);
     return m
@@ -636,7 +639,6 @@ function result(over) {
     mode: null,
     folder: null,
     kind: null,
-    priority: null,
     has_code_unit: null,
     has_covers: null,
     projects: [],
@@ -706,7 +708,6 @@ function start({ target, worktree, branch, memberBranch }) {
         return result({
           folder: picked?.folder ?? arg,
           kind: picked?.kind ?? null,
-          priority: picked?.priority ?? null,
           message: picked ? `picked ${picked.folder}: ${e.message}` : e.message,
         });
       }
@@ -718,7 +719,6 @@ function start({ target, worktree, branch, memberBranch }) {
       mode: f.mode,
       folder,
       kind: f.row.kind,
-      priority: f.row.priority,
       has_code_unit: units(f.doc).some((u) => u.kind === "code"),
       has_covers: Array.isArray(f.doc.covers),
       open_questions: f.openQuestions,

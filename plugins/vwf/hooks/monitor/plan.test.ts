@@ -171,7 +171,6 @@ const PLANS = (statuses: string[]) =>
       kind: "change",
       title: `Plan ${i}`,
       target_repo: null,
-      priority: i,
       status,
       gaps: null,
       requires: [],
@@ -220,7 +219,7 @@ test("strips control characters from a malformed JSON's problem", async () => {
 });
 
 test("orders the queue as the plan index picks", async () => {
-  const row = (name: string, status: string, priority: number, extra = {}) => ({
+  const row = (name: string, status: string, extra = {}) => ({
     id: name,
     folder: `docs/plans/${name}`,
     kind: "change",
@@ -229,24 +228,23 @@ test("orders the queue as the plan index picks", async () => {
     started: "",
     ended: "",
     target_repo: null,
-    priority,
     requires: [] as string[],
     ...extra,
   });
   const out = queueRows([
-    row("2026-01-01-done", "COMPLETE", 10, { ended: "2026-01-02T00:00:00.000Z" }),
-    row("2026-01-03-later", "COMPLETE", 10, { ended: "2026-01-04T00:00:00.000Z" }),
-    row("2026-01-05-b", "APPROVED", 20),
-    row("2026-01-04-a", "APPROVED", 20),
-    row("2026-01-06-first", "APPROVED", 10),
-    row("2026-01-07-wait", "APPROVED", 5, { requires: ["2026-01-08-run"] }),
-    row("2026-01-09-gone", "APPROVED", 30, { requires: ["2025-01-01-archived"] }),
-    row("2026-01-08-run", "RUNNING", 10),
+    row("2026-01-01-done", "COMPLETE", { ended: "2026-01-02T00:00:00.000Z" }),
+    row("2026-01-03-later", "COMPLETE", { ended: "2026-01-04T00:00:00.000Z" }),
+    row("2026-01-05-b", "APPROVED"),
+    row("2026-01-05-a", "APPROVED"),
+    row("2026-01-04-first", "APPROVED"),
+    row("2026-01-07-wait", "APPROVED", { requires: ["2026-01-08-run"] }),
+    row("2026-01-09-gone", "APPROVED", { requires: ["2025-01-01-archived"] }),
+    row("2026-01-08-run", "RUNNING"),
   ]);
   expect(out.map((one) => one.folder.slice(11))).toEqual([
     "2026-01-08-run",
-    "2026-01-06-first",
-    "2026-01-04-a",
+    "2026-01-04-first",
+    "2026-01-05-a",
     "2026-01-05-b",
     "2026-01-09-gone",
     "2026-01-07-wait",
@@ -267,7 +265,6 @@ test("the latest row, and a row made from a folder", async () => {
     started,
     ended,
     target_repo: null,
-    priority: 0,
     requires: [],
   });
   expect(latestRow([row("a", "", "")])).toBe(undefined);

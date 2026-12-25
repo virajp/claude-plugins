@@ -145,6 +145,10 @@ when a round is stalled, and when the user is asked. This section says only what
   plan's own stated outcome falsifies is in scope even when no unit file named it. Only rule 5: a finding under rules 1–4 in a
   nobody-owned path follows *A finding that maps to no unit* in [review-unit.md](review-unit.md), its question owned by `W<n>`. The
   rule-5 finding is no blocking gap of this loop, and nobody is asked about it.
+- **In an earlier plan of a request with several plans**, whose docs unit's `owns` holds the `docs-owed.md` of its own folder, that
+  rule-5 finding becomes one line of `docs-owed.md`. Hand the `DOCS FALSIFIED:` line to the docs unit in the same way, but do not widen
+  its `owns`, and record no gap for a widening. The unit writes the line, per *The docs unit of a request with several plans* in
+  [reconcile.md](reconcile.md), and the plan that corrects the list edits the document.
 - **The question**. Ask about each gap that still blocks after the third fresh attempt per [questions.md](questions.md). The wave
   proceeds to its gate once no question of the wave is open.
 - This loop reviews the contract: scope, rulings, completeness, docs. It does not review the code. The covering `review` row loops on

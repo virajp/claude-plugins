@@ -85,7 +85,9 @@ With `covers`, run the pass in [acceptance-and-ux.md](acceptance-and-ux.md). Wit
 acceptance criteria and no Screens contract to verify against.
 
 The two fixed final units are the docs unit and the gates unit. They run as their own waves after every other
-wave, after the Acceptance & UX pass and after Reconcile; see [reconcile.md](reconcile.md).
+wave, after the Acceptance & UX pass and after Reconcile; see [reconcile.md](reconcile.md). A docs unit whose
+`owns` holds the `docs-owed.md` of its own plan folder edits no document: it lists the untrue passages in that
+file, per *The docs unit of a request with several plans* there.
 
 ## The accepted records
 

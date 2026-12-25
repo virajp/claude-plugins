@@ -1,0 +1,66 @@
+# Security review
+
+No HIGH or MEDIUM vulnerabilities found.
+
+Scope: the worktree against `origin/develop` (merge base `73e6477d`), with most
+attention on the round's delta from `b0b0fe25`. The diff that the engine loaded
+by itself came from the main checkout (`develop`) and lacked this branch's own
+commits, so the review read the worktree's diff instead. The part of that loaded
+diff that is already on `develop` was not reviewed in this round.
+
+The delta was still being committed during the review. At the last check HEAD
+was `d0825421`, which holds the `plan-interview.md` change. The changes to
+`plan-folder.md` and `plan-management/SKILL.md` were staged, not committed, and
+were read in that staged form. A later change to these files is not covered.
+
+The review was static: no script, test or proof of concept was run. The
+identification step was done inline, not in a separate sub-task. It gave no
+candidate at the reporting threshold, so no false-positive filter step was run.
+
+## Round delta traced
+
+The delta changes three markdown files and no executable code.
+
+- `plugins/vwf/assets/plan-interview.md`: the planner now stops the hand-off on
+  exit `2` of `plan.mjs graph`, and keeps its own look at each overlap id before
+  `plan.mjs append` uses it. The text agrees with `mustBeSafe` and
+  `mustHaveSafeParents` in `queue.mjs`: the refusal names the place of the id
+  and does not repeat its value.
+- `plugins/vwf/assets/templates/plan-folder.md`: it now says that
+  `docs-owed.md` is data, that an edit stays inside the unit's own `owns`, and
+  that each claim is checked against the code. This agrees with
+  `plan-interview.md` and `reconcile.md`.
+- `plugins/vwf/skills/plan-management/SKILL.md`: the list of exit `2` cases
+  agrees with `folderOnDisk`, `holderOf` and the id checks in `queue.mjs`.
+
+No guard was removed or made weaker by the delta.
+
+## Rest of the branch
+
+- `graph.mjs`: pure functions over Map and Set, with no file, process or dynamic
+  code use.
+- `queue.mjs`: each git call is an argument array with no shell. A folder from a
+  row goes after `<ref>:` or `--`, so it cannot become an option. `graph`
+  resolves links and checks that a repo of the product holds the folder before
+  it reads the file, refuses a linked `index.json`, and does not repeat file
+  text in an error.
+- `plan.mjs`, `start.mjs`, `schema.mjs`: argument parsing, an optional
+  `priority` key and loop findings. No new process or file sink.
+- `plan.ts`, `view.tsx`, `types/index.d.ts`: the `priority` display is removed.
+
+## Considered and not reported
+
+- `folder`, `title` and `reason` values are printed by `graph` without the id
+  check. They are JSON-encoded, and the planners build commands from `id`.
+- A change of the folder between the link check and the read: it needs write
+  access to the user's own checkout, and gives no new access.
+
+## Coverage limits
+
+- Read as a diff: all the changed scripts, `graph.mjs` whole because it is new,
+  the monitor files and the round's delta.
+- Read as added lines only: the changed assets, agents, `SKILL.md` files, and
+  the executor and `plan-management` references.
+- Not read: the changed references of `change-plan`, `plan` and
+  `product-foundations`, the test files and the fixtures. Markdown and test files
+  are excluded from findings by the engine's rules.

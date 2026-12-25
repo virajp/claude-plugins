@@ -26,18 +26,18 @@ Before asking anything, read what is already decided:
   - Every id noted here is a **source** id, recorded on the `index.json`
     `source` list — the executor can then tell a plan made for an item from one
     made for none.
-  - The same read tells the interview which items share the plan's priority,
+  - The same read tells the interview which items share the check priority,
     which §8's check counts before it recommends `/vwf:execute`.
 - The base repo's `docs/plans/index.json` — the plan index, the one file where
-  every active plan of either kind, its status and its priority live. Read it
+  every active plan of either kind, its status and its parents live. Read it
   with
   `node ${CLAUDE_PLUGIN_ROOT}/skills/plan-management/scripts/plan.mjs get docs/plans/index.json plans`.
   - `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/references/plan-index.md` is
     the shape.
   - Like the backlog it is the base's alone, read from a member repo and never
     duplicated there.
-  - The `priority` key of the rows a new plan will require, of either kind, is
-    what §5's derived priority stands on.
+  - The rows, of either kind, are where the parents of interview item 12 come
+    from: each plan that the new one needs.
   - A row whose `gaps.open` is above `0` is a landed plan with gaps that no plan
     took yet. A request that takes them puts its folder on `gaps_of`, unasked,
     and takes every open gap, small included. A request that does not take them
@@ -45,6 +45,13 @@ Before asking anything, read what is already decided:
     landed plan's blocking gaps close before the next plan starts. When all are
     small, say one line, with the folder and the count, and continue. Interview
     item 2b owns the rule.
+- The open lists of owed documents, the `docs-owed.md` files of earlier plans
+  that no plan corrects yet, in the live and the archived folders of the base
+  and of each cloned member. *Open lists* of
+  `${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md` owns the test, which lists
+  wait for the last plan, and the one question for each other list, which
+  interview item 15 asks. A list of a repo that this plan does not change gets
+  one line in the report.
 - The `docs/memory/decisions/` and `docs/memory/gaps/` folders, by the recall
   rule of `${CLAUDE_PLUGIN_ROOT}/assets/memory.md`. Skip silently when a folder
   is absent. Skip a `gaps/` record whose name ends in `-accepted`: it is a
@@ -85,7 +92,8 @@ request:
   `plugins/`, the root docs. Every hit is a passage the change falsifies, and
   needs an owner in some unit's `owns` before the plan is written — the three
   plans that skipped this left the docs unit inheriting nobody-owned passages at
-  run time.
+  run time. In an earlier plan of several, a hit in a document needs no owner:
+  its docs unit lists it for the last plan.
 
 Instruct every Explore agent to return conclusions and `file:line` pointers
 only, never file contents, diffs or directory dumps. Hold the findings: they

@@ -7,8 +7,15 @@ split and the order — interview item 2 is stated, never asked. Plan one folder
 per piece, each through this whole procedure. One plan never swallows another.
 
 - A later piece that stands on an earlier one names it in its `index.json`
-  `requires` list. `/vwf:execute` halts until every required plan reads
-  `COMPLETE`.
+  `requires` list. `/vwf:execute` halts until every required plan is satisfied.
+- Choose the **last plan** at the split, and name it when you state the split.
+  It has all the other pieces as parents. It corrects the documents for all of
+  them, and holds each edit that two or more of them need and whose order does
+  not matter. When the pieces change different repos, choose one last plan in
+  each repo, with the other pieces of that repo as its parents.
+- *Several plans from one request* of
+  `${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md` owns what an earlier plan and
+  the last plan each write. A request with one plan keeps its docs unit as it is.
 - Plan the pieces one after another in this session. Each runs §3 to §8.
 - §8's ending for a piece that is not the last goes straight back to §3 for the
   next piece. Print no launch block until the last one is planned.

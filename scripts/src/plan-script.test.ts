@@ -1064,6 +1064,14 @@ describe("validate", () => {
     expect(r.status).toBe(0);
   });
 
+  it("accepts a row with and without priority", () => {
+    const doc = parse(index);
+    expect(doc.plans.map((r: Json) => "priority" in r)).toEqual([true, false]);
+    const r = plan(["validate", index]);
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+  });
+
   const indexCases: [string, (doc: Json) => void, string][] = [
     ["format is not 1", (d) => {
       d.format = 0;
@@ -1072,8 +1080,11 @@ describe("validate", () => {
       d.plans = {};
     }, "plans: must be a list"],
     ["a row lacks a key", (d) => {
-      delete d.plans[0].priority;
-    }, "plans.2026-10-24-plan-json-format.priority: is missing"],
+      delete d.plans[0].kind;
+    }, "plans.2026-10-24-plan-json-format.kind: is missing"],
+    ["a row's priority is not a number", (d) => {
+      d.plans[0].priority = "10";
+    }, "plans.2026-10-24-plan-json-format.priority: must be an integer"],
     ["a row's status is not valid", (d) => {
       d.plans[0].status = "DRAFT";
     }, "plans.2026-10-24-plan-json-format.status:"],
@@ -1138,6 +1149,86 @@ describe("validate", () => {
       expect(r.stderr).toContain(expected);
     },
   );
+});
+
+describe("a loop in the plan index", () => {
+  /** The plan index with one APPROVED row per name, each with its requires list. */
+  function graph(plans: Record<string, string[]>) {
+    const first = parse(index).plans[0];
+    const plan = (id: string, requires: string[]) => ({
+      ...first,
+      id,
+      folder: `docs/plans/${id}`,
+      requires: requires.map((r) => `docs/plans/${r}`),
+    });
+    writeFileSync(
+      index,
+      bytes({ format: 1, plans: Object.entries(plans).map(([id, requires]) => plan(id, requires)) }),
+    );
+    return plan;
+  }
+
+  it.each<[string, Record<string, string[]>, string[]]>([
+    ["of one", { a: ["a"] }, ["plans.a.requires: loop: a"]],
+    ["of two", { a: ["b"], b: ["a"] }, ["plans.a.requires: loop: a, b"]],
+    ["of three, in order", { a: ["c"], b: ["a"], c: ["b"] }, ["plans.a.requires: loop: a, c, b"]],
+    ["with a plan below it", { a: ["b"], b: ["c"], c: ["b"] }, ["plans.b.requires: loop: b, c"]],
+    ["beside a second one", { a: ["b"], b: ["a", "c"], c: ["b"] }, [
+      "plans.a.requires: loop: a, b",
+      "plans.b.requires: loop: b, c",
+    ]],
+  ])("is a finding: a loop %s", (_, plans, expected) => {
+    graph(plans);
+    const r = plan(["validate", index]);
+    expect(r.status).toBe(1);
+    expect(r.stderr.trim().split("\n")).toEqual(expected.map((e) => `${index}: ${e}`));
+  });
+
+  it("is no finding: two parents with one parent, and a parent with no row", () => {
+    graph({ a: ["gone"], b: ["a"], c: ["a"], d: ["b", "c"] });
+    expect(plan(["validate", index]).status).toBe(0);
+  });
+
+  it("refuses the set that makes one, and writes nothing", () => {
+    graph({ a: [], b: ["a"] });
+    const before = read(index);
+    const r = plan(["set", index, "plans.a.requires", "[\"docs/plans/b\"]", "--json"]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe(`${index}: plans.a.requires: loop: a, b\n`);
+    expect(read(index)).toBe(before);
+  });
+
+  it("refuses the append of a row that closes one", () => {
+    const row = graph({ a: ["b"] });
+    const before = read(index);
+    const r = plan(["append", index, "plans", "--json", JSON.stringify(row("b", ["a"]))]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("loop: a, b");
+    expect(read(index)).toBe(before);
+  });
+
+  it("lets a set, an append and a remove on another row pass while one exists", () => {
+    const row = graph({ a: ["b"], b: ["a"], c: [], d: [] });
+    expect(plan(["set", index, "plans.c.status", "RUNNING"]).status).toBe(0);
+    expect(plan(["set", index, "plans.a.status", "RUNNING"]).status).toBe(0);
+    expect(plan(["append", index, "plans", "--json", JSON.stringify(row("e", ["c", "a"]))]).status).toBe(0);
+    expect(plan(["remove", index, "plans.d"]).status).toBe(0);
+    expect(parse(index).plans.map((p: Json) => p.id)).toEqual(["a", "b", "c", "e"]);
+    expect(plan(["validate", index]).status).toBe(1);
+  });
+
+  it("refuses a second loop through the rows of an old one", () => {
+    graph({ a: ["b"], b: ["a"], c: ["b"] });
+    const r = plan(["set", index, "plans.b.requires", "[\"a\", \"c\"]", "--json"]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe(`${index}: plans.b.requires: loop: b, c\n`);
+  });
+
+  it("lets the edit that breaks one pass", () => {
+    graph({ a: ["b"], b: ["a"] });
+    expect(plan(["set", index, "plans.a.requires", "[]", "--json"]).status).toBe(0);
+    expect(plan(["validate", index]).status).toBe(0);
+  });
 });
 
 describe("usage", () => {

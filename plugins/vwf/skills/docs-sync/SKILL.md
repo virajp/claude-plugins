@@ -4,8 +4,9 @@ description: Reconcile the repo's human-facing docs — README, CLAUDE.md, docs/
   guides, per-project READMEs, the app changelog — with a change that landed,
   editing only what the change falsified. Runs at the end of every
   reality-changing vwf command, and standalone after ad-hoc work — pass a
-  commit range, or let it scope to the current branch's delta.
-argument-hint: "[<commit-range>]"
+  commit range, or let it scope to the current branch's delta. With --survey it
+  returns every finding and edits nothing.
+argument-hint: "[--survey] [<commit-range>]"
 model: sonnet
 
 disable-model-invocation: false
@@ -17,6 +18,10 @@ Bring every human-facing doc the change contradicts back in line with reality,
 and edit nothing else. The **when** — which runs must end here, and why
 `blueprint`/`plan` are exempt — is the contract in
 `${CLAUDE_PLUGIN_ROOT}/assets/docs-sync.md`; this skill is the procedure it names.
+
+**Survey-only mode.** When `$ARGUMENTS` starts with `--survey`, the rest is the
+optional commit range. Run §1 and §2, skip §3, and end as *Survey only* in §4
+says. Edit no file, write no changelog entry and commit nothing.
 
 ## 1. Resolve the change scope
 
@@ -45,6 +50,9 @@ README in the repo, `CLAUDE.md`, the human guides under `docs/` (excluding
 `docs/scratchpad/`), plus whatever `.config/vwf.yaml` `docs_sync.include`
 adds. The agent returns the contradicted passages as findings; it never edits.
 
+In survey-only mode, also tell the agent `MODE: survey-only`: it then returns
+every finding, with no limit on their number and no `BROAD DRIFT` line.
+
 ## 3. Apply — surgical or wholesale
 
 - **Surgical by default.** For each finding, read the passage and update only
@@ -66,9 +74,16 @@ adds. The agent returns the contradicted passages as findings; it never edits.
 
 - **Called by a run**: leave the edits in the caller's worktree — they land in
   the run's own commit flow, never a separate branch.
+- **Survey only** (`--survey`): return every finding, one line each:
+  `- <path> — <heading> — <what is untrue> — <the correction>`. When the *App
+  changelog* rule of §3 applies, the draft entry is one more line, its path the
+  app repo's `CHANGELOG.md`, its heading `[Unreleased]` and its correction the
+  entry's text. Leave nothing out and shorten no list. The caller decides where
+  the lines go; under `/vwf:execute` that is the plan's `docs-owed.md`.
 - **Standalone**: commit per `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` with
   a `docs:` message. In the main checkout, ask the user for a worktree first,
   then declare the answer and the branch name.
 
-Either way, end with the report line the asset mandates: which docs were
-synced, or the explicit `docs: nothing contradicted`. Never a silent skip.
+In every case, end with the report line the asset mandates: which docs were
+synced, or, in survey-only mode, `docs: <n> findings, none applied`, or the
+explicit `docs: nothing contradicted`. Never a silent skip.

@@ -10,6 +10,7 @@
 //   node plan.mjs validate <file>
 //   node plan.mjs pick --branch <name> [--member-branch <name>]
 //   node plan.mjs resolve <folder> --branch <name> [--member-branch <name>]
+//   node plan.mjs graph [<folder>] --branch <name> [--member-branch <name>]
 //   node plan.mjs claim <folder> --branch <name> [--member-branch <name>]
 //                       [--worktree <path>]
 //
@@ -57,12 +58,27 @@
 // the original, so an error leaves the file as it was. A write is
 // JSON.stringify(value, null, 2) plus one newline, in the file's own key order.
 //
-// `pick`, `resolve` and `claim` are the queue verbs (lib/queue.mjs), run from
+// A loop in the `requires` lists of the plan index is a finding, `loop: <ids>`,
+// its rows in order; a plan that names itself is a loop. `validate` reports
+// each one; `set`, `append` and `remove` refuse only an edit that makes a loop
+// that was not there.
+//
+// `pick`, `resolve`, `graph` and `claim` are the queue verbs (lib/queue.mjs), run from
 // any directory inside the base repo or a member; each reads the plan index at
 // the tip of the work branch, never the working copy, and prints one JSON
-// object on stdout. `pick` prints {pick: {folder, kind, priority}}, exit 0, or
-// {nothing: [{folder, waits}]}, exit 1. `resolve` prints {runnable, entries:
-// [{entry, kind, satisfied, reason}]}, exit 0 when runnable, else 1. `claim`
+// object on stdout. `pick` prints {pick: {folder, kind}}, exit 0, or
+// {nothing: [{folder, waits}]}, exit 1: the first plan that can start, by the
+// date prefix of its folder, then its name. `resolve` prints {runnable, entries:
+// [{entry, kind, satisfied, reason}]}, exit 0 when runnable, else 1. An entry
+// that closes a loop is not satisfied, its reason `loop: <ids>`. `graph` reads
+// only, and exits 0 also with a loop or an unknown parent. With no folder it
+// prints {nodes: [{id, folder, kind, title, status, parents: [{id, satisfied,
+// reason}], ready}], loops: [[id]]}. With a folder, read from the disk and
+// with or without a row, it prints {parents: [{id, known, satisfied, reason}],
+// loop: [id] or null, overlaps: [{id, folder, files: [{mine, theirs}]}],
+// unread: [{id, reason}]}: overlaps are the APPROVED and RUNNING plans of the
+// same repo that own a path the folder owns, its ancestors and descendants
+// left out, and unread the ones whose folder cannot be read. `claim`
 // runs the claim procedure of references/plan-index.md in the base's main
 // checkout — the row RUNNING and the folder's run, landed on the work branch
 // through bootstrap's git:land tasks (a worktree and branch, a commit, a merge,
@@ -76,8 +92,10 @@
 // names every member repo's work branch, necessary only when a verb reads a
 // member. The tip is origin/<branch> when the repo has an origin remote, else
 // the local <branch>. --worktree sets run.worktree in place of <dir>/<plan
-// name>. For pick and resolve, a repo with no tip or a folder with no row
-// (resolve): exit 2. For all three, no vwf repo: exit 2.
+// name>. For pick, resolve and graph, a repo with no tip, a folder with no row
+// (resolve), one that cannot be read from the disk or that no repo of the
+// product holds, or an id to print that is not a safe plan id (graph): exit 2.
+// For all four, no vwf repo: exit 2.
 //
 // Exit 0 on success. Exit 1 on a validation error, one finding per line on
 // stderr as `<file>: <path>: <message>`. Exit 2 on a usage error, a path the
@@ -105,6 +123,7 @@ import {
 } from "./lib/path.mjs";
 import {
   claim,
+  graph,
   pick,
   QueueError,
   resolve,
@@ -126,6 +145,7 @@ const USAGE = `usage:
   plan.mjs validate <file>
   plan.mjs pick --branch <name> [--member-branch <name>]
   plan.mjs resolve <folder> --branch <name> [--member-branch <name>]
+  plan.mjs graph [<folder>] --branch <name> [--member-branch <name>]
   plan.mjs claim <folder> --branch <name> [--member-branch <name>] [--worktree <path>]
 `;
 
@@ -160,8 +180,9 @@ function report(file, findings) {
   process.exit(1);
 }
 
-function write(file, doc) {
-  const findings = validate(file, doc);
+// `before` is the document as loaded, for the loops that were already there.
+function write(file, doc, before) {
+  const findings = validate(file, doc, before);
   if (findings.length > 0) {
     report(file, findings);
   }
@@ -329,8 +350,12 @@ function queue(verb, rest) {
     usage(`${verb} needs --branch <name>`);
   }
   const folder = args[0];
-  if (verb === "pick" ? args.length > 0 : args.length !== 1) {
-    usage(verb === "pick" ? "pick takes no folder" : `${verb} takes one folder`);
+  if (verb === "pick" ? args.length > 0 : verb === "graph" ? args.length > 1 : args.length !== 1) {
+    usage(
+      verb === "pick"
+        ? "pick takes no folder"
+        : `${verb} takes ${verb === "graph" ? "at most " : ""}one folder`,
+    );
   }
   const worktree = flags["--worktree"];
   const branches = { base: flags["--branch"], member: flags["--member-branch"] };
@@ -340,13 +365,15 @@ function queue(verb, rest) {
       ? pick({ base, branches })
       : verb === "resolve"
       ? resolve({ base, folder, branches })
+      : verb === "graph"
+      ? graph({ base, folder, cwd: process.cwd(), branches })
       : claim({ base, folder, worktree, branches });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     const ok = verb === "pick"
       ? result.pick !== undefined
       : verb === "resolve"
       ? result.runnable
-      : result.claimed;
+      : verb === "graph" || result.claimed;
     process.exit(ok ? 0 : 1);
   } catch (e) {
     if (e instanceof QueueError || e instanceof YamlError) {
@@ -358,7 +385,7 @@ function queue(verb, rest) {
 }
 
 const [verb, ...rest] = process.argv.slice(2);
-if (verb === "pick" || verb === "resolve" || verb === "claim") {
+if (["pick", "resolve", "graph", "claim"].includes(verb)) {
   queue(verb, rest);
 }
 const { args, flags } = parseArgs(verb, rest);
@@ -394,12 +421,13 @@ switch (verb) {
     }
     const [, path, raw] = args;
     const doc = load(file);
+    const before = structuredClone(doc);
     const value = parseValue(file, path, raw, flags.has("--json"));
     at(file, path, () => {
       set(doc, split(path), value);
       stamp(file, doc, split(path), value);
     });
-    write(file, doc);
+    write(file, doc, before);
     break;
   }
   case "append": {
@@ -408,6 +436,7 @@ switch (verb) {
     }
     const [, path, raw] = args;
     const doc = load(file);
+    const before = structuredClone(doc);
     const value = parseValue(file, path, raw, true);
     at(file, path, () => append(doc, split(path), value));
     if (
@@ -423,7 +452,7 @@ switch (verb) {
         1,
       );
     }
-    write(file, doc);
+    write(file, doc, before);
     break;
   }
   case "remove": {
@@ -432,8 +461,9 @@ switch (verb) {
     }
     const [, path] = args;
     const doc = load(file);
+    const before = structuredClone(doc);
     at(file, path, () => remove(doc, split(path)));
-    write(file, doc);
+    write(file, doc, before);
     break;
   }
   case "rewave": {

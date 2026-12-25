@@ -14,19 +14,18 @@ stated, not asked, is shown here, and this gate is where the user changes it.
    which unit. The user consents to a dependency here, and a unit adds none the
    plan does not name.
 5. The unit gate, the wave gate, the plan gate, the after-landing steps, the
-   gates the orchestrator keeps, and the derived priority.
+   gates the orchestrator keeps, and the parents.
 6. The consent — `merge` and `end_all_run` — and the release levels with their
-   reasons. State each as a fact, like the priority. The user may change any of
+   reasons. State each as a fact, like the parents. The user may change any of
    them here.
 7. The parked list.
 
-**The derived priority** is what `plan-management priority <requires…>` returns.
-Pass it the `requires` entries item 12 settled: folder basenames or none, since
-no folder exists before §6. State it as a fact with its arithmetic: `10 + max`
-over the `priority` of every unarchived `requires` row in the plan index, naming
-the row it stands on, or "requires nothing active → 10". Never ask it. The one
-thing that changes it is a required plan the user names here that the interview
-missed. Then run the verb again.
+**The parents** are the `requires` entries item 12 settled. State each as a fact,
+with the reason this plan needs it, or "no parent: it can start at once". Never
+ask them. The user may name here a parent the interview missed. Say that §7 can
+add a parent, when a waiting or running plan owns a path of this one. When the
+request gives several plans, say whether this one is an earlier plan or the last
+plan, and what the last plan holds.
 
 Then ask once: **approve**, **revise** or **abandon**. *Revise* names the
 section, or the stated default, to change. Only approve continues.

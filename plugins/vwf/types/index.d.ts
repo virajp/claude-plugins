@@ -106,7 +106,6 @@ export type PlanIndexRow = {
   started: string;
   ended: string;
   target_repo: string | null;
-  priority: number;
   /** The folder names of the plans it requires. */
   requires: string[];
 };
@@ -116,7 +115,6 @@ export type QueueRow = {
   folder: string;
   title: string;
   kind: string;
-  priority: number;
   status: string;
   started: string;
   ended: string;

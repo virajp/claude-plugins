@@ -3,9 +3,10 @@
 Read this when the argument is `all`, and when you are an `execute-runner` handed one folder and
 this skill's `SKILL.md`. The second half, *Runner mode*, is yours.
 
-`/vwf:execute all` runs every runnable plan, highest priority first, one at a time, each in its own
-runner subagent. A question a runner cannot settle is relayed: the runner returns it, the loop asks the
-user and resumes the runner with the answer, per *The loop* step 4. It stops at the first point it cannot settle.
+`/vwf:execute all` runs every runnable plan, one at a time, each in its own runner subagent. The order is the
+pick's: among the plans whose parents are all satisfied, the oldest date prefix first, then the folder name.
+A question a runner cannot settle is relayed: the runner returns it, the loop asks the user and
+resumes the runner with the answer, per *The loop* step 4. It stops at the first point it cannot settle.
 
 The session that typed it is **the loop**. It picks, dispatches, and keeps a one-line result per plan. It
 lands the held plans in its landing phase, and does nothing else. It never reads a unit report or a unit's
@@ -100,9 +101,10 @@ Each iteration, in order:
 2. **Pick**. Run `plan.mjs pick --branch '<integration>'`, with `--member-branch` as [claim.md](../references/claim.md) says, each name checked first per *Values in a command* in `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` (the loop's re-pick: it picks and claims nothing; the runner's `start.mjs` claims). Exit 1,
    `{nothing: [{folder, waits}]}`:
    - when a `waits` entry names a plan this run holds, run *The landing phase* now, then go back to step 1;
-   - otherwise the loop ends, stop reason each `APPROVED` row and what it waits on, or that the index is
-     absent or holds no rows. On a pick, `{pick: {folder, kind, priority}}`, print one line: the folder, its `kind` and its
-   `priority`. Print nothing of the other rows.
+   - otherwise the loop ends, stop reason each waiting plan, an `APPROVED` row, with the
+     parents that hold it, as its `waits` lists them, or that the index is absent or holds no rows.
+
+   On a pick, `{pick: {folder, kind}}`, print one line: the folder and its `kind`. Print nothing of the other rows.
 3. **Dispatch one runner**. Make one `Agent` call, `subagent_type: "vwf:execute-runner"` (the `execute-runner` agent). Start its `description` with `run-<n>` for
    the iteration's number, and give it no `name`: with agent teams on, a `name` makes the runner a teammate, and a teammate's named agents fail. Never pass `isolation: "worktree"`: the runner cuts its own, per Setup, or reuses the shared one. The prompt
    is two paths and the overrides block, and nothing else:
@@ -196,7 +198,7 @@ The `ENDS RUN:` column is not printed; a `yes` shows as the stop reason. The con
 - the branch to land by hand, and each held folder, after a **No** at the landing phase;
 - `/vwf:execute all` in a restarted session after an `ENDS RUN: yes`;
 - the stopped row's `RESUME:` after a cap (the runner's own `/vwf:handoff` wrote the reserved `next` handoff; the loop writes none);
-- nothing when no plan was runnable.
+- nothing when no plan was runnable: the stop reason prints each waiting plan with the parents that hold it.
 
 Below the table, print one line per after-landing step of the landing phase — ran, failed or not run — with its command. A run that dispatched no runner prints the stop reason alone.
 The exit asks nothing.

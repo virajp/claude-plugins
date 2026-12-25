@@ -79,7 +79,6 @@ usage or internal error, with nothing on stdout — report the stderr line and s
 | `mode`           | `fresh`, `resume`, or `null` when no folder was resolved                                           |
 | `folder`         | the folder, repo-relative                                                                          |
 | `kind`           | the row's `kind`, `cycle` or `change`                                                              |
-| `priority`       | the row's `priority`                                                                               |
 | `has_code_unit`  | whether a `units` entry has `kind` `code`                                                          |
 | `has_covers`     | whether the folder has `covers`: a cycle plan, whose blueprint-bound steps run                     |
 | `projects`       | the plan's projects the checks were scoped to                                                      |
@@ -114,8 +113,8 @@ Hold `mode`, `folder`, `has_code_unit` and `has_covers` for every gate below.
   log start, so it writes no log; on a resume it closes the log. With a
   `blocking` row beside it, the run takes the blocking stop, and `message`
   names both kinds of row. No consent applies.
-- **`nothing`** → print `message` and stop: no runnable plan, with each `APPROVED`
-  row and what it waits on, or that no approved plan was found.
+- **`nothing`** → print `message` and stop: no runnable plan, with each waiting
+  plan and the parents that hold it, or that no approved plan was found.
 
 ### Why the checks run before the claim
 

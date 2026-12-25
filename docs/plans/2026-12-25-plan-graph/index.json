@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-25 by the user"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-25 — 8f4edbc7, 58b08795, 9e2a1582, ac670fd1, 3fefcaef, aae8c745, b0b0fe25, d0825421, 9aeac8e3, b3d5053b"
   },
   "consent": {
     "merge": true,
@@ -74,11 +74,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-25T15:48:53.190Z",
+      "ended": "2026-12-25T16:25:16.677Z",
+      "commit": "3fefcaef",
+      "rounds": 2
     },
     {
       "id": "U2",
@@ -95,11 +95,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-25T15:48:53.266Z",
+      "ended": "2026-12-25T16:31:47.336Z",
+      "commit": "d0825421",
+      "rounds": 4
     },
     {
       "id": "U3",
@@ -121,11 +121,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-25T15:48:53.342Z",
+      "ended": "2026-12-25T16:25:16.950Z",
+      "commit": "b0b0fe25",
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -141,11 +141,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-25T15:48:53.413Z",
+      "ended": "2026-12-25T16:31:47.410Z",
+      "commit": "9aeac8e3",
+      "rounds": 3
     },
     {
       "id": "U5",
@@ -162,14 +162,14 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T16:09:25.739Z",
+      "ended": "2026-12-25T16:27:52.901Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "9c10aa601db3341117a1352fc739195dfc1dbebb",
+        "to": "b0b0fe25eb9f07f0c7decd686287a36bb29ef2e3"
       }
     },
     {
@@ -191,11 +191,11 @@
         "U5"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-25T16:38:49.171Z",
+      "ended": "2026-12-25T16:48:43.474Z",
+      "commit": "b3d5053b",
+      "rounds": 2
     },
     {
       "id": "U7",
@@ -211,37 +211,37 @@
         "U6"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T16:51:48.958Z",
+      "ended": "2026-12-25T16:54:26.573Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-25T15:48:53.152Z",
+      "ended": "2026-12-25T16:09:02.912Z"
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-25T16:09:25.665Z",
+      "ended": "2026-12-25T16:38:25.139Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-25T16:38:49.093Z",
+      "ended": "2026-12-25T16:51:27.117Z"
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-25T16:51:48.888Z",
+      "ended": "2026-12-25T16:58:34.609Z"
     }
   ],
   "shared_files": [
@@ -426,32 +426,66 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T16:38:48.600Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T16:38:48.723Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T16:38:48.833Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-25T16:38:48.943Z"
     }
   },
-  "gaps": [],
-  "overrides": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U4",
+      "stage": "",
+      "text": "R1 round 2, table convention: the caller table of plan-management/SKILL.md wrote graph <folder> for a direct script call · settled: fixed in wave 2",
+      "severity": "small",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U1",
+      "stage": "",
+      "text": "D6 gives exit 2 to a usage or a git error; graph now also exits 2 on an unsafe plan id in the index or in requires · settled: read as refused bad input, the fix of a security finding of row U5 round 1",
+      "severity": "small",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U4",
+      "stage": "",
+      "text": "R2-late, docs: plugins/vwf/skills/plan-management/SKILL.md:749, the graph section names a row id and a requires name for the unsafe-id exit 2, and leaves out the name of the named folder itself",
+      "severity": "small",
+      "state": "open"
+    }
+  ],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-12-25-1944; hold landing"
+    },
+    {
+      "id": "O2",
+      "text": "shared worktree: all-2026-12-25-1944; land: yes; skip after-landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-12-25-1944",
     "log": "~/Library/Caches/vwf/claude-plugins/2026-12-25-plan-graph.jsonl"

@@ -251,9 +251,7 @@ function messageOf(p: Timeline): string | undefined {
   if (plan.phase === "not-run") {
     const required = plan.row.requires.join(", ");
 
-    return `This plan did not run. Times will show after the claim. Priority ${plan.row.priority}.${
-      required ? ` Requires ${required}.` : ""
-    }`;
+    return `This plan did not run. Times will show after the claim.${required ? ` Requires ${required}.` : ""}`;
   }
   if (plan.phase === "paused") {
     return `No activity for 10 minutes. ${state.detail}`.trim();
@@ -1045,7 +1043,7 @@ export function drawList(ui: Ui, p: PlanList) {
                     onPress={() => p.pick(row.folder)}
                   />
                   <Text wrap="truncate" dimColor size="caption">
-                    {`${row.kind} · priority ${row.priority} · ${reasonOf(row)}`}
+                    {`${row.kind} · ${reasonOf(row)}`}
                   </Text>
                 </Box>,
               )}

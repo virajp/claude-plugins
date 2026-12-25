@@ -28,21 +28,36 @@ Then check:
   them.
 - Every unit's *Verification* names at least one gate line it must pass. A
   `review` unit has none, by shape.
-- Every hit of the retired-name grep sits inside some unit's `owns`.
+- Every hit of the retired-name grep sits inside some unit's `owns`. In an
+  earlier plan of several, a hit in a document needs no `owns`: the docs unit
+  lists it in `docs-owed.md`.
 - Every `## Commit` line's type is one the repo's convention file allows.
-- Every `requires` entry resolves to a row or an archived folder, and none is
-  `DRAFT`. Invoke `plan-management resolve <folder>`, and treat an
-  *unresolvable* entry as a finding.
+- Every `requires` entry is known, none is `DRAFT`, and the folder is in no loop.
+  Run `plan.mjs graph '<folder>'`, per *Parents from an overlap* below: an unknown
+  parent or a loop is a finding, and the folder is not handed off with one.
 - Every id §1 noted is on `source`. A folder made for a backlog item with
   `backlog` and `backlog_pieces` both empty is not approved.
 - No `gaps_of` entry names a row of the plan index that is not `COMPLETE`, or
   whose `gaps` is `null` or has `open` `0`.
-- The derived priority equals what `plan-management priority <folder>` returns.
 - Every project the units touch has a `release_levels` entry with a reason, and
   `consent` has no release key.
+- When the request gives several plans, the docs unit's `owns` and the
+  `release_levels` have the shape of an earlier plan or of the last plan, and the
+  last plan's `requires` names every other plan of the request in its repo.
+- Every open list the user gave to this plan has its folder on `requires`, its
+  `docs-owed.md` in the docs unit's `owns`, and its owed levels in
+  `release_levels`.
 - Every `consent` key carries an answer, and no `after_landing` entry carries a
   `mode` other than `run` — `/vwf:execute` asks only what the plan missed.
 - The launch line names this folder.
+
+## Parents from an overlap
+
+Then run *Parents from an overlap* of
+`${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md`, which owns the command and what
+each part of its output needs. Each waiting or running plan that owns a path of
+this one becomes a parent, with one `decisions` entry and one line to the user,
+and no question.
 
 ## The rulings review
 

@@ -63,7 +63,17 @@ list; empty is a valid answer, written `[]`.
 
 Derive a level for each project the units touch, never ask it, and give a
 one-line reason. Interview item 18 owns the mapping, and the template owns the
-`release_levels` entry shape. Item 18 is stated, as item 12's priority is.
+`release_levels` entry shape. Item 18 is stated, as item 12's parents are.
+
+When the request gives several plans, *Several plans from one request* of
+`${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md` owns the levels:
+
+- **An earlier plan** writes `NONE` for each project that its units or its owed
+  documents touch, with a reason that starts with `owed: <level>`.
+- **The last plan** reads those reasons, or the owed-level lines of a parent's
+  `docs-owed.md` when a reason has no `owed:`, and writes the highest level of
+  each project over all the plans. A plan that takes an open list does the same
+  for that list.
 
 No unit bumps a version and no plan releases. `/vwf:execute` raises each level
 in `.config/bootstrap/releases.toml`, through `bootstrap config`, at landing —

@@ -114,13 +114,13 @@ Run in a fresh context — a fresh session, or a runner that `all` dispatches:
 /vwf:execute docs/plans/<date>-<name>
 ```
 
-or let the queue pick it, by priority:
+or let the queue pick the oldest plan that can start:
 
 ```text
 /vwf:execute next
 ```
 
-or run every runnable plan, highest priority first:
+or run every runnable plan, oldest first:
 
 ```text
 /vwf:execute all

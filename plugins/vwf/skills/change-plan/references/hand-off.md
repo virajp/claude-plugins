@@ -2,11 +2,14 @@
 
 Run these in order.
 
-1. **Hand the folder to `plan-management`.** Invoke
+1. **Hand the folder to `plan-management`.** First run *Parents from an overlap*
+   of `${CLAUDE_PLUGIN_ROOT}/assets/plan-interview.md` one more time, because the
+   rulings review can widen an `owns`. Then invoke
    `plan-management add <folder>`.
    - It sets `status` to `APPROVED` with the date, and appends the row with
-     `kind` `change` and its derived priority. That skill's *add* verb owns both
-     edits.
+     `kind` `change`. That skill's *add* verb owns both edits.
+   - It refuses a loop and an unknown parent, in one line, and edits nothing.
+     Correct `requires`, and invoke it again.
    - Until then the folder is `DRAFT`, and `/vwf:execute` refuses it.
    - On a refusal for the old plan format, take halt H2 in `SKILL.md`.
 2. **Mark the backlog items planned.** When `backlog` or `backlog_pieces` names
