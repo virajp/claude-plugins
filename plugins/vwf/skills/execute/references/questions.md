@@ -135,9 +135,12 @@ highest:
     plan.mjs append <folder>/index.json decisions --json '{"id": "D45", "decision": "Q4: <the question>", "ruling": "<the answer>", "rejected": "<the options not taken>", "units": ["U3"]}'
 
 - `decision` is the question, led by its id.
-- `ruling` is the answer as the user gave it.
+- `ruling` is the answer in the user's words.
 - `rejected` is the options not taken, joined by `; `, or `none` for a free-text answer.
 - `units` is the owner unit, or `[]` for a stage owner.
+
+Word the question and the answer again only for the characters that *Free text in a value* of
+[the plan files](plan-files.md) forbids.
 
 The schema does not change. A question is open while its `question` event has no later `answer` event of
 the same id — that test alone tells open from answered.

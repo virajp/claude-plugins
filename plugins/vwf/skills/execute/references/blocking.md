@@ -52,7 +52,7 @@ carry is not mechanical, however small it looks.
 
 ## What the status line records
 
-Write the block with `plan-management status <folder> BLOCKED "<detail>"` in the worktree, the detail being:
+Write the block with `plan-management status <folder> BLOCKED '<detail>'` in the worktree, the detail being:
 
 `BLOCKED at wave <n> — U<a> unresolved: Q<n> <text>; U<b> failed: <gate line>; U<c>, U<d> skipped (depend on U<a>)`
 plus the worktree path. The lock of the worktree stays, so the cleanup cannot remove it.

@@ -13,7 +13,7 @@ Prepare the landing commit when all of these hold:
 - The gap list holds no blocking gap.
 
 **Under an `all` override reading `hold landing`**, do none of the steps below. Invoke
-`plan-management status <folder> RUNNING "RUNNING — green, held to land at the end of the all run on <branch>"`
+`plan-management status <folder> RUNNING 'RUNNING — green, held to land at the end of the all run on <branch>'`
 in the worktree, and commit it as one `docs:` commit there. Run no after-landing step. End the action log
 `end --outcome ready`, per [the action log](action-log.md), and return `OUTCOME: HELD`, per
 [`all` and runner mode](../workflows/all.md). The loop's landing phase lands the plan later, through a
@@ -25,8 +25,8 @@ The steps:
    `true` read as `yes` and `false` as `no`. Under an `all` override reading `land: yes`, read
    `yes` in its place. Never edit `consent` itself.
 2. **The status**. In the worktree, invoke:
-   - on `yes`: `plan-management status <folder> COMPLETE "COMPLETE <date> — <commits>"`
-   - on `no`: `plan-management status <folder> RUNNING "RUNNING — ready to land by hand on <branch>"`
+   - on `yes`: `plan-management status <folder> COMPLETE 'COMPLETE <date> — <commits>'`
+   - on `no`: `plan-management status <folder> RUNNING 'RUNNING — ready to land by hand on <branch>'`
 3. **The folder**. The gap list is **empty** when it has no `open` entry, whatever number of `closed`
    ones. On `yes`, with an empty gap list, invoke `plan-management archive <folder>` in the worktree.
    Pass the declared preference **do not ask**.
@@ -58,7 +58,7 @@ Then act on that consent:
     it, and the loop's exit removes it unless the run ends on a `STOPPED` plan.
   - A merge conflict is a hard halt: run no `git merge --abort` — the `git:merge:<integration>` task leaves the
     main checkout mid-merge for the user to resolve and commit, or abort — keep the worktree, invoke
-    `plan-management status <folder> BLOCKED "<the conflicting files>"` there, and report the files and that the
+    `plan-management status <folder> BLOCKED '<the conflicting files>'` there, and report the files and that the
     main checkout is left mid-merge.
   - When the landing returns, open the completion write from the main checkout of the base repo, per *A write to a
     core branch* in `git-rules.md`:

@@ -29,7 +29,7 @@ reads the folder's `index.json` and `git log`, per the Resume check in
 green unit. Leave the dead unit's edits uncommitted, and name them in the `gaps` entry
 and the pause report. Record the unit as **blocked**: its `status` set `failed`, its
 `why` in its `row` event's `detail` and in that `gaps` entry. Invoke
-`plan-management status <folder> RUNNING "RUNNING — paused at unit <n>: agent died"`.
+`plan-management status <folder> RUNNING 'RUNNING — paused at unit <n>: agent died'`.
 Then pause, and never proceed on a dead stage.
 
 **Resource caps (H5)**. A repo may **tighten** the caps, never loosen them, through
@@ -56,7 +56,7 @@ On the injected cap directive:
    [questions.md](questions.md). The resume asks it again under its own id.
 3. Commit what is green.
 4. Invoke
-   `plan-management status <folder> RUNNING "RUNNING — paused at unit <n> for context"`.
+   `plan-management status <folder> RUNNING 'RUNNING — paused at unit <n> for context'`.
    The index row stays `RUNNING` — a pause is the folder's detail, not the queue's.
 5. Run `/vwf:handoff prefer: the one thread is this plan's run`, which writes the
    reserved `next` handoff, a snapshot of the state.

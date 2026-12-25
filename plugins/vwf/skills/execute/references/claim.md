@@ -209,7 +209,7 @@ own exit code.
 ## The folder's status
 
 Once Setup step 1 has cut the worktree, invoke
-`plan-management status <folder> RUNNING "RUNNING since <ts> in <worktree>"` there.
+`plan-management status <folder> RUNNING 'RUNNING since <ts> in <worktree>'` there.
 The folder's `status` is the verb's. Every later change to it (a pause, a block, the
 landing) is the same verb with a different state and detail.
 
