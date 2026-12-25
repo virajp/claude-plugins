@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING — ready to land by hand on git-workflow-to-bootstrap"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-25 — merged by hand as 26190c7e"
   },
   "consent": {
     "merge": false,
