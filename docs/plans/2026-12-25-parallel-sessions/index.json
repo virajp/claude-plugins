@@ -16,7 +16,7 @@
   "execution": "teams",
   "status": {
     "state": "RUNNING",
-    "detail": "RUNNING — green, held to land at the end of the all run on all-2026-12-25-1944"
+    "detail": "RUNNING since 2026-12-26 01:32 in .worktrees/all-2026-12-25-1944 — landing"
   },
   "consent": {
     "merge": true,
@@ -112,9 +112,9 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-25T17:17:00.445Z",
-      "ended": "2026-12-25T19:30:19.229Z",
+      "ended": "2026-12-25T20:10:08.174Z",
       "commit": "dbb80ac3",
-      "rounds": 3
+      "rounds": 4
     },
     {
       "id": "U3",
@@ -129,9 +129,9 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "green",
+      "status": "running",
       "started": "2026-12-25T17:17:00.519Z",
-      "ended": "2026-12-25T19:21:43.494Z",
+      "ended": "",
       "commit": "e45abb72",
       "rounds": 3
     },
@@ -618,6 +618,10 @@
     {
       "id": "O1",
       "text": "shared worktree: all-2026-12-25-1944; hold landing"
+    },
+    {
+      "id": "O2",
+      "text": "shared worktree: all-2026-12-25-1944; land: yes; skip after-landing"
     }
   ],
   "run": {

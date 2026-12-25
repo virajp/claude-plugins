@@ -255,9 +255,11 @@ the row reads. When a later wake reads `COMPLETE`, go on here, with the after-la
    that a parent that ends in between loses no step. To keep one:
    `all.mjs after '<plan>' '<command>'`, one call for each step, in order. A repeated command is kept once.
    Never word a step again: the user approved it as it is. Give it in single quotes, a `'` in it as `'\''`.
-   A backslash or a `-` at the start stays. Only a step with a newline or another control character cannot go
-   into the call: do not keep it, give the `set` below the detail `'an after-landing step was not kept'`, and
-   *The end* reports it as not run.
+   A `-` at the start stays. A step with a backslash, a newline or another control character cannot go into
+   the call: in fish, a backslash inside single quotes escapes the next character, so the quoting is not safe,
+   per *Passing values* in `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`. Do not keep such a step, give
+   the `set` below the detail `'an after-landing step was not kept'`, and *The end* reports it as not run,
+   with its command.
    - **The body of the `STATE` has the line `after-landing steps: left to the parent`** → keep the steps of
      its folder, then `set '<plan>' landed`.
    - **It has the line `after-landing steps: ran in this session`** → keep none:
