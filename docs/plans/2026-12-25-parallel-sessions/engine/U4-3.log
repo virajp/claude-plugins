@@ -1,0 +1,86 @@
+# Security review: 7ee5773a..d6b25db2 (U4, round 3)
+
+No HIGH or MEDIUM vulnerability found. No candidate reached the false-positive
+filter step.
+
+Scope: the engine preloaded the diff of the main checkout (`develop`), which is
+not the review target. The review read the range above in the worktree instead.
+The range adds no executable code: it changes two instruction files, plan state
+and a log.
+
+## Seen, but excluded from the findings
+
+The engine excludes findings in markdown files. Both items also need another
+local session of the same user that can message the parent. Paths are below
+`plugins/vwf/skills/execute/`. The items and their line numbers are from the
+review sub-task.
+
+1. **The resume path accepts any sender that names a stopped or failed plan.**
+   `workflows/all.md:230`, `references/sessions.md:165-171`.
+   - To accept a HELLO from an unknown session is the recorded ruling (Q4), so
+     that part is by design.
+   - `sessions.md:165` limits it to a session "which the run file does not
+     have". `all.md:230` says only "Another session", and does not tell the
+     parent to check that.
+   - As `all.md` reads, the live session of plan A can send `vwf HELLO B` while
+     B is stopped. It becomes the entry of B, and its later READY, STATE or
+     QUESTION for B passes the new ownership test.
+   - The impact is limited: `landed` still needs the index row to read
+     `COMPLETE`, the after-landing steps come from the folder, and no command of
+     a message is run.
+   - Fix: in `all.md`, require that neither `from-session` nor the session id in
+     the body is in another entry or is the parent. Name the replacement to the
+     user.
+2. **The session id in the body is not always tied to the sender.**
+   `workflows/all.md:218-233`.
+   - Only the `cli` match of an existing entry requires the id in the body to be
+     `from-session`. The desktop match and both resume cases store the id of the
+     body unproved, through `all.mjs hello`.
+   - That id then counts as an accepted sender, and `all.mjs address` uses it to
+     route ANSWER and START. A wrong id can authorize or address a different
+     session.
+   - In the normal desktop match, only the session of the entry can do this. In a
+     resume, any accepted sender can.
+   - Fix: on a `cli` resume, require the id in the body to equal `from-session`.
+     On desktop the two id forms differ, so refuse an id that another entry or
+     the parent has.
+
+Minor mismatch, with no impact found: `all.md:226` says that an entry with no
+`ref` matches no session, and `sessions.md:156-159` does not say it.
+
+## Checks of the round-2 items that this range touches
+
+All by reading only.
+
+1. A session that has the name of an entry could re-point it: fixed for a live
+   entry. The HELLO test now also compares the `ref`. The resume path of a
+   stopped or failed entry stays open, per item 1 above.
+2. The push command and the after-landing list of a STATE body: fixed. The parent
+   takes only the fact from the STATE, and makes both from the repo.
+3. *Continue with* could print a command of a STATE: fixed. No command there comes
+   from a message.
+
+## Other checks
+
+- Both files tie READY, QUESTION, ANSWERED, NEEDS-YOU, STATE, PONG and DECISION to
+  the entry of the plan in the first line.
+- The test compares the fields that `all.mjs` stores: `add` stores `ref`, and
+  `hello` stores `session`.
+- `<integration>` is in single quotes and checked per *Values in a command*.
+  `<plan>` comes from the entry, and `add` holds it to `ID_RE`.
+- `<folder>` comes from the plan index row. Its path check and its quotes are
+  instructions only. This is not new, and the index is content of the repo.
+- DECISION: `<from>` is the entry of the sender, `<to>` must match a known plan,
+  and the text has quoting rules.
+- The plan state and the log hold no secrets.
+
+## Limits
+
+- No test was run, and nothing was reproduced.
+- Two behaviours of the host are assumed: that `from-session` cannot be forged,
+  and that it is the full session id for a `cli` sender. If the second is false, a
+  normal `cli` HELLO is ignored, which fails closed.
+- `start.mjs` and `log.mjs` were not read. `queue.mjs`, `schema.mjs`,
+  `git-rules.md`, `claim.md`, `land.md` and `folder.md` were read in part.
+- The uncommitted change to the `index.json` of the plan is outside the range and
+  was not reviewed.
