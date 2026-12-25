@@ -1,0 +1,77 @@
+# Security review: 215fc04f..453152bd
+
+No HIGH or MEDIUM vulnerabilities found at the reporting bar (confidence 8 or
+higher).
+
+Scope note: the engine rendered its git status, commit list and diff from the
+main checkout (develop at 215fc04f), which does not contain the commits under
+review. The review sub-task was therefore pointed at this worktree and at the
+range 215fc04f8ad91d450b4f98bc653eee105003054d..453152bd5ad59f6d8328c20e097de68c7cf59dfd.
+The older commits in the engine's rendered diff were not reviewed.
+
+The review was static and read-only. No tests or exploit attempts were run. No
+candidate reached the reporting bar, so no false-positive filter sub-tasks ran.
+
+Paths: EX is plugins/vwf/skills/execute, PM is
+plugins/vwf/skills/plan-management.
+
+## Candidates considered and rejected
+
+1. Command injection through plan, run-file or lock data (EX/scripts/all.mjs,
+   EX/scripts/start.mjs, PM/scripts/lib/queue.mjs): every subprocess uses an
+   argument array and no shell; refs are passed as refs/heads/... or
+   <ref>:<path>, so they cannot act as options.
+2. Path traversal in cache files: cacheDir() uses a basename; breakGuard()
+   checks the guard id before it goes into a file name; logTime() only stats a
+   path from the user's own cache; heldElsewhere() removes only names that
+   readdir returned.
+3. run.worktree from committed JSON used as a git cwd (resolveCompletion() in
+   start.mjs): a person who controls that JSON already controls the gate lines
+   and mise tasks that the run executes.
+4. Killing an unrelated process (stopWatch() in all.mjs): it kills the pid only
+   when its command line matches "all.mjs watch", at the same uid.
+5. Landing-lock bypass (unlock --force, CLAUDE_CODE_SESSION_ID as identity):
+   coordination between sessions of one user, not a security boundary. Any race
+   left is theoretical.
+6. Forged messages between sessions: receivers act only on a from-session in
+   the run file; the weaker HELLO match by plan and from-name applies only to a
+   stopped or failed entry; the sender is a local session of the same user.
+7. After-landing commands taken from a STATE message (EX/workflows/all.md,
+   "When a plan landed" and "The end"): the closest candidate. The parent runs
+   commands from the message body without comparing them with the committed
+   after_landing list. The sender is the user's own session, which can already
+   run commands, so no privilege boundary is crossed; the text is also in
+   markdown, which the engine excludes. Optional hardening, not a finding: read
+   the list from the folder at the integration tip, and use the message only
+   for which steps are left.
+8. Consent bypass through the parent (EX/references/questions.md): security and
+   [breaking-api] gaps, a landing with consent.merge false, and
+   permission-blocked actions are asked only in the plan session.
+9. Permission escalation by --permission-mode auto (EX/references/sessions.md):
+   on the desktop the parent stops unless it is in auto mode; a terminal parent
+   cannot read its mode and only prints a line; the claude --bg call is itself
+   subject to the parent's permission mode. A documented ruling (D3).
+10. Destructive git steps: abortMerge() runs only when MERGE_HEAD equals the tip
+    of the claim's own branch; worktree removal goes through a task documented
+    to refuse a dirty tree.
+11. Wider MCP allowlist (scripts/src/check.ts): two exact host prefixes in a
+    repo lint rule; it gives no runtime permission.
+12. Weak randomness (randomBytes(2) in all.mjs name()): a display-name suffix,
+    not a secret.
+13. Data exposure: the run file, lock and logs hold ids, pids, names, question
+    text and commands in the user's cache; no credentials are written.
+
+## Coverage
+
+- Read in full: EX/scripts/all.mjs, EX/scripts/lib/files.mjs,
+  EX/scripts/lib/sessions.mjs, EX/references/{sessions,claim,questions,after-landing}.md,
+  EX/workflows/all.md, the plan's index.md. EX/references/land.md except a few
+  lines near the start.
+- Whole diff read, not the whole file: EX/scripts/start.mjs, EX/scripts/log.mjs,
+  PM/scripts/plan.mjs, PM/scripts/lib/queue.mjs, scripts/src/check.ts,
+  plugins/vwf/assets/git-rules.md.
+- Changed lines only, for some files added lines only: the other changed skills,
+  references, workflows, assets and templates, and the plan's index.json (long
+  lines cut).
+- Not read: the deleted plugins/vwf/agents/execute-runner.md, and the changed
+  test files under scripts/src/.

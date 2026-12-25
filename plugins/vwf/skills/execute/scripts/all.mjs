@@ -26,8 +26,9 @@
 // name, host}, watch, after: [<command>], sessions: [{plan, session, ref, name,
 // host, state, detail, started, ended, reported}], notes: [{to, from, text}]}.
 // host is desktop or cli. session is the full id, empty before hello; ref is
-// what opens the session. state is starting, waiting, running, question,
-// landed, failed or stopped. Only the parent calls open, add, hello, set, note,
+// what opens the session. Both have letters, digits, _ and - only, with no - at
+// the start; a name has no control character and no backslash. state is starting,
+// waiting, running, question, landed, failed or stopped. Only the parent calls open, add, hello, set, note,
 // after, close and watch without --parent; each session can call the others.
 //
 // open    → {opened: true, kept, run[, warning]}, or {opened: false, reason,
@@ -171,12 +172,23 @@ function safe(what, value) {
   return value;
 }
 
+/** A session id or a ref: an id that a command cannot read as an option. */
+function safeSession(what, value) {
+  if (safe(what, value).startsWith("-")) {
+    throw new UsageError(`${what} must not start with -`);
+  }
+  return value;
+}
+
 function hostOf(value) {
   if (!HOSTS.includes(value)) {
     throw new UsageError(`--host is ${HOSTS.join(" or ")}`);
   }
   return value;
 }
+
+/** The value of --ref, "" with none. A person types it in a command later, so it is an id only. */
+const refOf = (value) => value === undefined ? "" : safeSession("--ref", value);
 
 // --- the run file --------------------------------------------------------------
 
@@ -230,8 +242,9 @@ function entryOf(run, plan) {
 /** Each verb returns [exit code, value]. */
 function open(args) {
   const { flags } = parse(args, 0, { session: true, host: true, ref: true });
-  const session = safe("--session", flags.session);
+  const session = safeSession("--session", flags.session);
   const host = hostOf(flags.host);
+  const ref = refOf(flags.ref);
   const root = base();
   const file = runFile(root);
   for (;;) {
@@ -254,7 +267,7 @@ function open(args) {
       return refuse(`a plan session of the run in ${old.root} is live`);
     }
     const name = rows === null ? "" : liveRows(rows, { session })[0]?.name ?? "";
-    const parent = { session, ref: flags.ref ?? "", name, host };
+    const parent = { session, ref, name, host };
     const run = kept
       ? { ...old, parent }
       : { format: 1, root, started: now(), ended: "", parent, watch: null, after: [], sessions: [], notes: [] };
@@ -285,12 +298,16 @@ function add(args) {
   if (flags.name === undefined) {
     throw new UsageError(USAGE);
   }
+  if (/[\p{Cc}\\]/u.test(flags.name)) {
+    throw new UsageError("--name must have no control character and no backslash");
+  }
+  const ref = refOf(flags.ref);
   const started = now();
-  const refused = flags.ref === undefined;
+  const refused = ref === "";
   const entry = {
     plan,
     session: "",
-    ref: flags.ref ?? "",
+    ref,
     name: flags.name,
     host,
     state: refused ? "failed" : "starting",
@@ -308,7 +325,7 @@ function add(args) {
 
 function hello(args) {
   const { values: [plan, session] } = parse(args, 2);
-  safe("the session id", session);
+  safeSession("the session id", session);
   return [
     0,
     change(runFile(base()), (run) => {
@@ -392,7 +409,7 @@ function address(args) {
   if (rows === null) {
     warn("claude agents failed");
   }
-  const who = { session: safe("the session id", session) };
+  const who = { session: safeSession("the session id", session) };
   const row = liveRows(rows ?? [], who)[0] ?? rows?.find((r) => r.sessionId === session);
   const found = typeof row?.name === "string" && row.name !== "" ? row.name : null;
   return [found === null ? 1 : 0, { name: found }];

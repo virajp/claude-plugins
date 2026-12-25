@@ -290,6 +290,61 @@ describe("the run file", () => {
     expect(readdirSync(join(logs, "harbor"))).toEqual(["all.json"]);
   });
 
+  it("ends with the names of both files at a dead guard with a leftover marker", () => {
+    open();
+    const before = readFileSync(file(), "utf8");
+    const guard = `${file()}.lock`;
+    writeFileSync(guard, JSON.stringify({ id: "0-0", pid: GONE, pid_started: null }));
+    writeFileSync(`${guard}.0-0`, "{}\n");
+    const r = all(["note", A, B, "t"], { VWF_GUARD_WAIT_MS: "200" });
+    expect(r).toMatchObject({ status: 2, json: null });
+    expect(r.stderr).toContain(`remove ${guard} and ${guard}.0-0`);
+    expect(readFileSync(file(), "utf8")).toBe(before);
+    rmSync(`${guard}.0-0`);
+    expect(all(["note", A, B, "t"]).status).toBe(0);
+  });
+
+  it("refuses a --ref that is no id, and a --name with a control character or a backslash", () => {
+    for (const ref of ["b1; id", "$(id)", "a b", "b1\n", "-b1"]) {
+      expect(all(["open", "--session", PARENT, "--host", "cli", "--ref", ref])).toMatchObject({
+        status: 2,
+        json: null,
+      });
+    }
+    expect(existsSync(file())).toBe(false);
+    open();
+    const add = (name: string, ref: string) => all(["add", A, "--name", name, "--host", "cli", "--ref", ref]);
+    for (
+      const [name, ref] of [
+        ["n", "b1; id"],
+        ["n", "$(id)"],
+        ["a\nb", "b1"],
+        ["a\u001b[2J", "b1"],
+        ["n", "-b1"],
+        ["a\\b", "b1"],
+      ] as const
+    ) {
+      expect(add(name, ref)).toMatchObject({ status: 2, json: null });
+    }
+    expect(run().sessions).toEqual([]);
+    expect(add("vwf it's alpha é", "local_1-a").json.session).toMatchObject({
+      name: "vwf it's alpha é",
+      ref: "local_1-a",
+    });
+  });
+
+  it("refuses a session id that starts with -", () => {
+    expect(all(["open", "--session", "-x", "--host", "cli"])).toMatchObject({ status: 2, json: null });
+    expect(existsSync(file())).toBe(false);
+    started();
+    for (const args of [["hello", A, "-x"], ["address", "-x"]]) {
+      const r = all(args);
+      expect(r).toMatchObject({ status: 2, json: null });
+      expect(r.stderr).toContain("must not start with -");
+    }
+    expect(entry().session).toBe(ONE);
+  });
+
   it("closes the run, and changes no ended run", () => {
     open();
     expect(all(["close"]).json.run.ended).not.toBe("");
@@ -497,6 +552,8 @@ describe("watch", () => {
     expect(ping()).toBeUndefined();
 
     log(31);
+    // The watch before can have dropped quiet, as the log was new; a new quiet would end this one.
+    edit((r) => r.sessions[0].reported = ["quiet"]);
     const watching = later(["watch", "--pong", A]);
     await until(() => ping() !== undefined);
     utimesSync(path, new Date(), new Date());
@@ -662,6 +719,56 @@ describe("the landing lock", () => {
     expect(all(["unlock", A, "--force"], as(TWO))).toMatchObject({ status: 0, json: { unlocked: true } });
     expect(existsSync(lockFile())).toBe(false);
     expect(all(["unlock", A], as(ONE))).toMatchObject({ status: 0, json: { unlocked: true } });
+  });
+
+  describe("with no session id", () => {
+    const none = { CLAUDE_CODE_SESSION_ID: "" };
+
+    /** The answer of each call of all.mjs, all from one process with the name claude. */
+    function fromClaude(...calls: string[][]) {
+      const host = join(root, "host");
+      mkdirSync(host, { recursive: true });
+      rmSync(join(host, "claude"), { force: true });
+      symlinkSync(process.execPath, join(host, "claude"));
+      const code = `const { spawnSync } = require("node:child_process");`
+        + `for (const a of ${JSON.stringify(calls)}) process.stdout.write(`
+        + `spawnSync(${JSON.stringify(process.execPath)}, [${
+          JSON.stringify(ALL)
+        }, ...a], { encoding: "utf8" }).stdout);`;
+      const r = spawnSync(join(host, "claude"), ["-e", code], {
+        cwd: base,
+        env: { ...env, ...none },
+        encoding: "utf8",
+      });
+      return r.stdout.trim().split("\n").map((l) => JSON.parse(l) as Json);
+    }
+
+    it("gives the lock to neither of two processes when ps fails", async () => {
+      const ps = join(root, "bin", "ps");
+      writeFileSync(ps, "#!/bin/sh\nexit 1\n");
+      chmodSync(ps, 0o755);
+      const both = await Promise.all([later(["lock", A], none), later(["lock", B], none)]);
+      for (const r of both) {
+        expect(r).toMatchObject({ status: 2, json: null, stderr: expect.stringMatching(/nothing identifies/) });
+      }
+      expect(existsSync(lockFile())).toBe(false);
+
+      held({ session: "nosession", pid: null });
+      expect(all(["unlock", A], none)).toMatchObject({ status: 1, json: { unlocked: false } });
+    });
+
+    it("knows its own lock by the claude process and its start", () => {
+      expect(fromClaude(["lock", A], ["lock", A], ["unlock", A])).toEqual([
+        { locked: true },
+        { locked: true, held: true },
+        { unlocked: true },
+      ]);
+    });
+
+    it("does not take the lock of another process for its own", () => {
+      held({ session: "nosession", pid: process.pid });
+      expect(fromClaude(["lock", A], ["unlock", A])).toMatchObject([{ locked: false }, { unlocked: false }]);
+    });
   });
 
   it("records the nearest ancestor with the name claude, and its start", () => {

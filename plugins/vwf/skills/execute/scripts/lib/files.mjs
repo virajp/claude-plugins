@@ -12,6 +12,7 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
+  existsSync,
   linkSync,
   mkdirSync,
   readFileSync,
@@ -35,7 +36,8 @@ import {
 export const ROOT = process.env.VWF_LOG_ROOT || join(homedir(), "Library", "Caches", "vwf");
 export const SESSION = process.env.CLAUDE_CODE_SESSION_ID || "nosession";
 
-const GUARD_WAIT = 15_000;
+/** The time to wait for a guard; a test shortens it. */
+const GUARD_WAIT = Number(process.env.VWF_GUARD_WAIT_MS) || 15_000;
 /** A lock with no pid is dead after this time. */
 const NO_PID_LIFE = 60 * 60 * 1000;
 const POLL = 1000;
@@ -111,21 +113,28 @@ function processGone({ pid, pid_started: started }) {
   return now !== null && now !== started;
 }
 
+/** The file that a process makes before it removes the guard that reads `text`. */
+function markerOf(guard, text) {
+  const id = parse(text)?.id;
+  return `${guard}.${/^[0-9a-f-]+$/.test(id ?? "") ? id : "unknown"}`;
+}
+
 /**
- * Remove a guard whose process is gone. Only the process that makes the one
- * file named by the id of that guard can remove it, so a guard that another
- * process made in the meantime is never removed.
+ * Remove a guard whose process is gone; false when it removed nothing. Only the
+ * process that makes the one file named by the id of that guard can remove it,
+ * so a guard that another process made in the meantime is never removed.
  */
 function breakGuard(guard, text) {
-  const id = parse(text)?.id;
-  const mark = `${guard}.${/^[0-9a-f-]+$/.test(id ?? "") ? id : "unknown"}`;
+  const mark = markerOf(guard, text);
   if (!create(mark, {})) {
-    return;
+    return false;
   }
   try {
-    if (readText(guard) === text) {
-      rmSync(guard, { force: true });
+    if (readText(guard) !== text) {
+      return false;
     }
+    rmSync(guard, { force: true });
+    return true;
   } finally {
     rmSync(mark, { force: true });
   }
@@ -138,12 +147,13 @@ export function guarded(file, fn) {
   const end = Date.now() + GUARD_WAIT;
   while (!create(guard, mine)) {
     const text = readText(guard);
-    if (text !== null && processGone(parse(text) ?? {})) {
-      breakGuard(guard, text);
+    if (text !== null && processGone(parse(text) ?? {}) && breakGuard(guard, text)) {
       continue;
     }
     if (Date.now() > end) {
-      throw new Error(`${guard} is held by another process; when none of all.mjs or start.mjs runs, remove it`);
+      const mark = text === null ? null : markerOf(guard, text);
+      const files = mark !== null && existsSync(mark) ? `${guard} and ${mark}` : guard;
+      throw new Error(`${guard} is held by another process; when none of all.mjs or start.mjs runs, remove ${files}`);
     }
     sleep(25);
   }
@@ -165,9 +175,19 @@ function isDead(lock) {
     : !(Date.now() - Date.parse(lock.at) < NO_PID_LIFE);
 }
 
-/** Whether this session holds the lock; with no session id, the pid decides too. */
-function isMine(lock, pid) {
-  return lock.session === SESSION && (SESSION !== "nosession" || lock.pid === pid);
+/** The claude process of this session: { pid, started }, null where ps does not give it. */
+function claudeProcess() {
+  const pid = claudePid();
+  return { pid, started: pid === null ? null : startedAt(pid) };
+}
+
+/** Whether a process with no session id is known by its pid and its start. */
+const isKnown = ({ pid, started }) => Number.isInteger(pid) && typeof started === "string";
+
+/** Whether this session holds the lock; with no session id, its process decides. */
+function isMine(lock, me) {
+  return lock.session === SESSION
+    && (SESSION !== "nosession" || (isKnown(me) && lock.pid === me.pid && lock.pid_started === me.started));
 }
 
 /**
@@ -182,17 +202,24 @@ function isMine(lock, pid) {
  * `onWait(holder)` at the start of each minute. A dead lock is replaced, except
  * one of another root, or one for which `look(holder)` gives a reason: that
  * result comes at once, with dead true.
+ * It throws when nothing identifies this session: no session id, and no claude
+ * process with a known start. Such a holder could not prove that the lock is its own.
  */
 export function takeLock({ base, plan, wait = 0, look = () => null, onWait = () => {} }) {
   const file = lockFile(base);
-  const pid = claudePid();
-  const started = pid === null ? null : startedAt(pid);
+  const me = claudeProcess();
+  if (SESSION === "nosession" && !isKnown(me)) {
+    throw new Error(
+      "nothing identifies this session, so it cannot take the landing lock: "
+        + "CLAUDE_CODE_SESSION_ID is empty, and ps shows no claude process above this one",
+    );
+  }
   const record = () => ({
     root: base,
     session: SESSION,
     plan,
-    pid,
-    pid_started: started,
+    pid: me.pid,
+    pid_started: me.started,
     at: new Date().toISOString(),
   });
   /** Replace the lock that reads `text`; false when it changed. */
@@ -230,7 +257,7 @@ export function takeLock({ base, plan, wait = 0, look = () => null, onWait = () 
       }
       continue;
     }
-    if (isMine(holder, pid)) {
+    if (isMine(holder, me)) {
       if (replace(text)) {
         return { locked: true, held: true };
       }
@@ -258,14 +285,14 @@ export function releaseLock({ base, plan, force = false }) {
   if (readText(file) === null) {
     return { unlocked: true };
   }
-  const pid = claudePid();
+  const me = claudeProcess();
   return guarded(file, () => {
     const text = readText(file);
     if (text === null) {
       return { unlocked: true };
     }
     const holder = parse(text);
-    if (holder === null || holder.plan !== plan || !(force || isMine(holder, pid))) {
+    if (holder === null || holder.plan !== plan || !(force || isMine(holder, me))) {
       return { unlocked: false, holder };
     }
     rmSync(file);

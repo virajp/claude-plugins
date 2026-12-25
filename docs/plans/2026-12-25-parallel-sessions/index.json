@@ -82,7 +82,7 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-25T17:17:00.372Z",
-      "ended": "2026-12-25T18:15:27.121Z",
+      "ended": "2026-12-25T18:53:41.250Z",
       "commit": "b8e24d98",
       "rounds": 2
     },
@@ -110,9 +110,9 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "green",
+      "status": "running",
       "started": "2026-12-25T17:17:00.445Z",
-      "ended": "2026-12-25T18:25:18.389Z",
+      "ended": "",
       "commit": "d4322da8",
       "rounds": 3
     },
@@ -129,9 +129,9 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "green",
+      "status": "running",
       "started": "2026-12-25T17:17:00.519Z",
-      "ended": "2026-12-25T18:25:18.474Z",
+      "ended": "",
       "commit": "5e262d3b",
       "rounds": 3
     },
@@ -149,14 +149,14 @@
         "U3"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-25T18:31:46.371Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "215fc04f8ad91d450b4f98bc653eee105003054d",
+        "to": "453152bd5ad59f6d8328c20e097de68c7cf59dfd"
       }
     },
     {
@@ -214,8 +214,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-25T18:31:46.330Z",
       "ended": ""
     },
     {
@@ -601,9 +601,9 @@
       "id": "G2",
       "unit": "U3",
       "stage": "",
-      "text": "rules.md:126 names only the unlock of the own worktree of the run, not that of a dead plan whose completion this run wrote (D32)",
+      "text": "rules.md:126 names only the unlock of the own worktree of the run, not that of a dead plan whose completion this run wrote (D32) · the fix of the U4 round 1 added it",
       "severity": "small",
-      "state": "open"
+      "state": "closed"
     }
   ],
   "overrides": [
