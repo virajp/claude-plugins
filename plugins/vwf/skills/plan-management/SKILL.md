@@ -119,7 +119,9 @@ The verbs below point at its sections rather than restate them.
   `{nothing: [{folder, waits}]}`, exit 1. `resolve` prints
   `{runnable, entries: [{entry, kind, satisfied, reason}]}`, exit 0 when
   runnable, else 1. `graph` prints the object of its verb below, exit 0, or
-  exit 2 on a usage or a git error. `claim` prints
+  exit 2 on a usage or a git error, on a folder that cannot be read from the
+  disk or that no repo of the product holds, and on an id to print that is not
+  a safe plan id. `claim` prints
   `{claimed: true, commit}`, exit 0 — a
   `warning` beside it when the landing left one — or
   `{claimed: false, kind, reason}`, exit 1, `kind` one of `lost`,
@@ -742,8 +744,10 @@ to nothing. Never re-points a `requires` entry.
 `plan.mjs graph [<folder>] --branch <integration>` implements it, with the
 options of `pick`. It reads only: the rows and the folders of the other plans
 at the integration branch's tip, a named folder from the disk. Return its
-object as printed. Exit 0, also with a loop or an unknown parent; exit 2 on a
-usage or a git error.
+object as printed. Exit 0, also with a loop or an unknown parent. Exit 2 on a
+usage or a git error, on a folder that cannot be read from the disk or that no
+repo of the product holds, and on a row `id` or a `requires` name to print with
+a character outside `[A-Za-z0-9_-]`.
 
 **With no folder**, the whole graph:
 
@@ -812,7 +816,7 @@ carrying the procedure:
 
 | Caller                          | When                                                               | Verb                               |
 | ------------------------------- | ------------------------------------------------------------------ | ---------------------------------- |
-| `/vwf:plan`, `/vwf:change-plan` | at self-review, and again immediately before `add`                 | `graph <folder>`                   |
+| `/vwf:plan`, `/vwf:change-plan` | at self-review, and again immediately before `add`                 | `plan.mjs graph <folder>`          |
 | `/vwf:plan`, `/vwf:change-plan` | at hand-off, once the folder is approved                           | `add <folder>`                     |
 | `/vwf:execute`                  | in its `next` and `all` modes, picking the plan                    | `plan.mjs pick` (via `start.mjs` under `next`) |
 | `/vwf:execute`                  | at Resolve, on the folder, through `start.mjs`                     | `plan.mjs resolve <folder>`        |
