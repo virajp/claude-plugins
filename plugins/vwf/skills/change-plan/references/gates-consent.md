@@ -83,4 +83,5 @@ that reads those levels.
 ## (d) Ending an `all` run
 
 Write `consent.end_all_run` `false`, unasked, on every plan (interview item
-18a). A user who runs `/vwf:execute all` means to run every plan.
+18a). After a plan that reads `true`, `/vwf:execute all` starts nothing more, and a
+user who runs it means to run every plan.

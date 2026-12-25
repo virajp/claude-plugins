@@ -54,6 +54,14 @@ message or a path follows the *Quote* rule in `## Passing values` of
   `.`, `_`, `/`, `:` and `-`. It then goes bare into the loop of *Waiting on a pull
   request*, which can itself be in single quotes. Any other URL is not watched:
   treat it as `null`.
+- **A session id, or a session `ref`,** has only letters, digits, `_` and `-`, and
+  does not start with `-`. Look at it as in step 1 of *A branch name*, before any
+  use.
+- **A session name** can come from a message. It holds no control character and no
+  backslash, and each `'` in it is written `'\''`, per that *Quote* rule.
+
+A `HELLO` message with a bad session id, `ref` or name is ignored, and named to the
+user.
 
 ## Declared preferences
 
@@ -271,6 +279,9 @@ model. There is no fallback merge: when the task is absent, stop with the hint o
    - Under **`pr`**: unlock it only. It stays for review corrections, and
      *Cleanup* removes it after the pull request merges.
 
+   A run of `/vwf:execute` does this step only after its completion write landed,
+   on both paths: a resume of its landing needs the worktree.
+
    A refused removal is a warning. Never remove the worktree or an unmerged
    branch by hand in its place.
 
@@ -285,6 +296,14 @@ checkout in the middle of the merge. Do not resolve it, and do not abort it: it 
 the user's to resolve and commit, or to abort. Keep the worktree, and report the
 files of `git diff --name-only --diff-filter=U` in the main checkout. The same
 holds for a submodule under a direct model.
+
+**`/vwf:execute` alone does it another way**, for its landing, its claim and its
+completion write. It merges under its landing lock, so a conflict in the main
+checkout can come only from a push that no lock covers. The session that began the
+merge aborts it with `git merge --abort`, puts the main checkout back on the branch
+that it had, updates its worktree and lands again. At the third conflict it aborts
+and stops; a claim stops at the fifth. The steps are in the references *land* and
+*claim* of the `execute` skill.
 
 After a direct landing of a branch that is also on `origin`, name that remote
 branch in the report, and do not delete it.
@@ -348,10 +367,11 @@ foreground loop or a call that blocks past the shell's limit:
 until state=$(mise x -- gh pr view <url> --json state --jq .state) && [ "$state" != OPEN ]; do sleep 60; done; echo "$state"
 ```
 
-The session is notified when it ends. A subagent that cannot be notified, such as
-an `execute-runner`, runs the same loop in the foreground, each call below the
+The session is notified when it ends. A subagent that cannot be notified
+runs the same loop in the foreground, each call below the
 shell's limit (`timeout 540 sh -c '<the loop>'`), again and again until the state
-is not `OPEN`. Tell the user in one line the URL, and that the write waits on it.
+is not `OPEN`. A run of `/vwf:execute` releases its landing lock during the wait.
+Tell the user in one line the URL, and that the write waits on it.
 Then:
 
 - `MERGED` → `finish`, then go on as after `landed: true`.
@@ -370,7 +390,9 @@ pull request, and wait for their word that it merged before `finish`.
 | `/vwf:execute` completion                                                | `vwf-complete-<plan name>` | `docs: plan queue — <folder> complete`                       |
 | `/vwf:plan`, `/vwf:change-plan` hand-off                                 | `vwf-approve-<plan name>`  | `docs: plan — <slice> — approved, …` / `docs: change plan — …` |
 
-`plan.mjs claim` reads a conflict on `docs/plans/index.json` as a lost claim.
+`plan.mjs claim` reads a conflict on `docs/plans/index.json` as a lost claim only
+when the row of its plan no longer reads `APPROVED` at the new tip. Else it makes
+the claim again, five times at most.
 
 ## The lock
 
@@ -388,27 +410,35 @@ Read `git worktree list --porcelain` first; it shows `locked <reason>`:
   on.
 - **Locked with another reason** → it is not vwf's. Leave it, and say so.
 
-The lock stays until the landing is green. The merge runs with the worktree
-locked, and only the removal after it unlocks (*Land*, step 4). A paused, blocked
-or stopped run, and a run that does not merge, keeps the lock.
+The lock stays until the completion write of the run landed. The merge and that
+write run with the worktree locked, and only *Land*, step 4, after them unlocks
+it. A paused, blocked or stopped run, and a run that does not merge, keeps the
+lock.
+
+**The worktree of a dead plan** is the one exception to whose lock it is: the
+session of `/vwf:execute` that wrote the completion of that plan unlocks and
+removes its worktree, right after that write landed. The steps are in *A dead
+lock* of the reference *sessions* of the `execute` skill.
 
 ## Update a long run
 
 A run stays current with the integration branch between its waves. The steps are
 in the reference *update* of the `execute` skill; the rule is:
 
-- After each wave closes, except the last, the run calls
+- After each wave closes, except the last, and at its landing, the run calls
   `mise x -- mise run git:worktree:update` in its worktree. The task merges and
   never rebases, so every recorded commit id stays correct.
 - Before it, the run commits the open edits of its plan folder. With other
   uncommitted edits in the tree, it runs no update until they are committed.
-- When a repository moved, the run runs `gates.wave` once before the next wave.
+- When a repository moved, the run runs `gates.wave` once before the next wave, and
+  the plan gate at the landing.
 - A run with no commit of its own can get a fast-forward. The base of its commit
   range is then the new HEAD.
 - **On a conflict**, one agent makes the merge by hand with the `ref` that the
   task names, and resolves each conflict whose intent is clear on both sides.
   When the intent is not clear, the run asks the user. With no answer, it aborts
-  that merge, records an open gap and goes on without the update.
+  that merge, records an open gap and goes on without the update. At the landing
+  it stops in place of going on.
 - An agent that fails two times, or whose merge a hook refuses and it cannot
   correct, counts as no answer. No merge stays open. The run closes the gap when a
   later update merges the same files.
@@ -427,8 +457,7 @@ of each member. Run it from the main checkout of the base repo, with no question
 mise x -- mise run git:worktree:clean
 ```
 
-It runs after a green landing, at the exit of `/vwf:execute all` — at each
-outcome, also after a stop or a no — and in `/vwf:handoff`. `/vwf:doctor` runs it
+It runs after a green landing and in `/vwf:handoff`. `/vwf:doctor` runs it
 with `-- --dry-run` only, and shows the rows as information. A locked worktree
 always stays.
 
@@ -455,6 +484,7 @@ is absent, print the hint of *The git ports* once, and go on.
   `SKIP=no-commit-to-branch` for that commit only. It skips no other hook.
 - `--amend` after a failed hook.
 - A change of the git config.
-- `git merge --abort` in the main checkout.
+- `git merge --abort` in the main checkout, except by `/vwf:execute` for a merge that
+  it began, or that a dead run left, under its landing lock (*Land*).
 - The deletion of an unmerged branch or of a remote branch by hand, or any other
   destructive command, unless the user asks for it.

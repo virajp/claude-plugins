@@ -15,8 +15,11 @@
 // (lib/land.mjs) — a worktree and local branch, a commit, a merge and a push,
 // the worktree and branch removed; a branch whose landing is pr gets a pull
 // request instead. A failed landing is never retried; one that left its merge
-// commit unpushed carries unpushed: true and the task's reason. In a repo with
-// no origin there is no fetch and no push.
+// commit unpushed carries unpushed: true and the task's reason. A conflict is
+// not a failure: a claim is made again from the new tip, five times at most,
+// unless the row no longer reads APPROVED there. A merge of the claim that
+// stopped in the main checkout is aborted first. In a repo with no origin
+// there is no fetch and no push.
 //
 // pick    → { pick: { folder, kind } } | { nothing: [{ folder, waits }] }
 // resolve → { runnable, entries: [{ entry, kind, satisfied, reason }] }
@@ -24,8 +27,9 @@
 //         | { parents, loop: [id] | null, overlaps: [{ id, folder, files }], unread: [{ id, reason }] }
 // claim   → { claimed: true, commit[, warning] }
 //         | { claimed: false, kind: pr, url, branch, repo, reason[, warning] }
-//         | { claimed: false, kind: lost|member-failed|failed, reason[, unpushed: true][, warning] }
-// A member landing that fails puts the base row back to APPROVED, kind failed;
+//         | { claimed: false, kind: lost|busy|member-failed|failed, reason[, unpushed: true][, warning] }
+// busy is the fifth conflict; the row still reads APPROVED. A member landing
+// that fails puts the base row back to APPROVED, kind failed or busy;
 // member-failed means that this failed too, and the row still reads RUNNING.
 // An entry that closes a loop (graph.mjs) is never satisfied: its reason is
 // `loop: <ids>`, so pick takes no row of a loop.
@@ -79,6 +83,8 @@ export class QueueError extends Error {
 
 export const REMOTE = "origin";
 const INDEX = "docs/plans/index.json";
+/** The times one landing of a claim is made when each meets a conflict. */
+const CLAIM_TRIES = 5;
 const PLAN = join(import.meta.dirname, "..", "plan.mjs");
 /** The word of an entry that matches no row and no folder. */
 const UNKNOWN = "unresolvable";
@@ -628,14 +634,64 @@ function planSet(cwd, file, path, value, json) {
   return r.status === 0 ? null : (r.stderr || r.error?.message || "plan.mjs set failed").trim();
 }
 
+/** Where the HEAD of the main checkout `dir` is: a branch, or a commit when detached. */
+function headOf(dir) {
+  const branch = git(dir, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  return branch.ok ? { branch: branch.out } : { commit: git(dir, ["rev-parse", "HEAD"]).out };
+}
+
+/**
+ * Abort the merge of `branch` that a landing left open in the main checkout
+ * `dir`, and go back to `head`. null when no merge of that branch is open there,
+ * else { warning }, a string when a step failed.
+ */
+function abortMerge(dir, branch, head) {
+  const merging = git(dir, ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"]);
+  if (!merging.ok || merging.out !== git(dir, ["rev-parse", `refs/heads/${branch}`]).out) {
+    return null;
+  }
+  const abort = git(dir, ["merge", "--abort"]);
+  if (!abort.ok) {
+    return { warning: `git merge --abort failed in ${dir}: ${abort.err}` };
+  }
+  const now = headOf(dir);
+  if (now.branch === head.branch && (head.branch !== undefined || now.commit === head.commit)) {
+    return { warning: null };
+  }
+  const back = git(dir, head.branch === undefined ? ["checkout", "--detach", head.commit] : ["checkout", head.branch]);
+  return { warning: back.ok ? null : `git checkout failed in ${dir}: ${back.err}` };
+}
+
+/**
+ * landOnce, made again from the new tip after each conflict, CLAIM_TRIES times
+ * at most: then kind busy. `lost()` reads the new tip and gives the reason why
+ * the claim is lost, or null.
+ */
+function landClaim({ lost = () => null, ...landing }) {
+  for (let i = 1;; i++) {
+    const { conflict, ...out } = landOnce(landing);
+    if (!conflict) {
+      return out;
+    }
+    const reason = lost();
+    if (reason !== null) {
+      return { ...out, kind: "lost", reason };
+    }
+    if (i === CLAIM_TRIES) {
+      return { ...out, kind: "busy", reason: `${CLAIM_TRIES} landings in a row met a conflict: ${out.reason}` };
+    }
+  }
+}
+
 /**
  * One queue commit on `into` of `dir`, through the git:land tasks: open makes a
  * worktree and local branch cut from the tip, `edit(worktree)` runs there, then
  * close commits, lands and cleans up. `edit` returns null, { lost: reason } or
- * { failed: reason }. A conflict on `contested` is a lost claim.
+ * { failed: reason }. A conflict on `contested`, or a merge of this branch that
+ * stopped in the main checkout, has conflict: true beside kind failed.
  * `verb` and `state` word the branch and the message: a claim, or its undo.
  */
-function landClaim(dir, into, id, contested, edit, verb = "claim", state = "running") {
+function landOnce({ dir, into, id, contested, edit, verb = "claim", state = "running" }) {
   const fail = (reason) => ({ claimed: false, kind: "failed", reason });
   let opened;
   try {
@@ -659,6 +715,7 @@ function landClaim(dir, into, id, contested, edit, verb = "claim", state = "runn
     const out = edited.lost ? { claimed: false, kind: "lost", reason: edited.lost } : fail(edited.failed);
     return left === null ? out : { ...out, warning: left };
   }
+  const head = headOf(dir);
   const r = close({ repo: dir, name: opened.branch, into, message: `docs: plan queue — ${id} ${state}` });
   const landWarning = [opened.warning, r.warning].filter(Boolean).join("; ");
   const keep = (out) => (landWarning ? { ...out, warning: landWarning } : out);
@@ -675,13 +732,19 @@ function landClaim(dir, into, id, contested, edit, verb = "claim", state = "runn
       reason: r.reason ?? `${into} lands through a pull request; the claim waits on it`,
     });
   }
+  const aborted = abortMerge(dir, opened.branch, head);
   const left = drop();
   // A conflict file is a path in the repo; an absolute one is in the worktree.
   const inRepo = (file) => relative(opened.worktree, resolvePath(opened.worktree, file));
-  const out = r.kind === "conflict" && r.files.some((file) => inRepo(file) === contested)
-    ? { claimed: false, kind: "lost", reason: `another session changed the same row of ${contested} first` }
-    : { ...fail(r.reason), ...(r.unpushed ? { unpushed: true } : {}) };
-  const warning = [r.warning, left].filter(Boolean).join("; ");
+  const conflict = aborted === null
+    ? r.kind === "conflict" && r.files.some((file) => inRepo(file) === contested)
+    : aborted.warning === null;
+  const out = {
+    ...fail(r.reason),
+    ...(conflict ? { conflict } : {}),
+    ...(r.unpushed ? { unpushed: true } : {}),
+  };
+  const warning = [r.warning, aborted?.warning, left].filter(Boolean).join("; ");
   return warning ? { ...out, warning } : out;
 }
 
@@ -740,34 +803,61 @@ export function claim({ base, folder, worktree, branches }) {
     return err === null ? null : { failed: err };
   };
 
-  const baseResult = landClaim(base, product.branches.base, id, INDEX, (wt) => {
-    const current = readJson(readFileSync(join(wt, INDEX), "utf8"));
-    const now = current?.plans?.find?.((r) => r && r.id === id);
-    if (!now || now.status !== "APPROVED") {
-      return { lost: `${id} is ${now ? now.status : "gone"} at the tip` };
-    }
-    const err = planSet(wt, INDEX, `plans.${id}.status`, "RUNNING", false);
-    if (err !== null) {
-      return { failed: err };
-    }
-    return member ? null : setRun(wt);
+  /** Why the claim is lost by the row of `index`, or null. */
+  const taken = (index) => {
+    const now = index?.plans?.find?.((r) => r && r.id === id);
+    return now?.status === "APPROVED" ? null : `${id} is ${now ? now.status : "gone"} at the tip`;
+  };
+
+  const baseResult = landClaim({
+    dir: base,
+    into: product.branches.base,
+    id,
+    contested: INDEX,
+    lost: () => {
+      try {
+        return taken(new Product(base, branches).index());
+      } catch (e) {
+        if (e instanceof QueueError) {
+          return null; // The next landing meets the same failure and gives it.
+        }
+        throw e;
+      }
+    },
+    edit: (wt) => {
+      const lost = taken(readJson(readFileSync(join(wt, INDEX), "utf8")));
+      if (lost !== null) {
+        return { lost };
+      }
+      const err = planSet(wt, INDEX, `plans.${id}.status`, "RUNNING", false);
+      if (err !== null) {
+        return { failed: err };
+      }
+      return member ? null : setRun(wt);
+    },
   });
   if (!baseResult.claimed || !member) {
     return baseResult;
   }
-  const memberResult = landClaim(folderDir, product.branches.member, id, folderIndex, setRun);
+  const memberResult = landClaim({
+    dir: folderDir,
+    into: product.branches.member,
+    id,
+    contested: folderIndex,
+    edit: setRun,
+  });
   const warning = [baseResult.warning, memberResult.warning].filter(Boolean).join("; ");
   if (memberResult.kind === "pr") {
     const out = { ...memberResult, reason: `the row is RUNNING at ${baseResult.commit}; ${memberResult.reason}` };
     return warning ? { ...out, warning } : out;
   }
   if (!memberResult.claimed) {
-    const undo = landClaim(
-      base,
-      product.branches.base,
+    const undo = landClaim({
+      dir: base,
+      into: product.branches.base,
       id,
-      INDEX,
-      (wt) => {
+      contested: INDEX,
+      edit: (wt) => {
         const current = readJson(readFileSync(join(wt, INDEX), "utf8"));
         const now = current?.plans?.find?.((r) => r && r.id === id);
         if (now?.status !== "RUNNING") {
@@ -776,13 +866,13 @@ export function claim({ base, folder, worktree, branches }) {
         const err = planSet(wt, INDEX, `plans.${id}.status`, "APPROVED", false);
         return err === null ? null : { failed: err };
       },
-      "unclaim",
-      "unclaimed",
-    );
+      verb: "unclaim",
+      state: "unclaimed",
+    });
     const why = `the member run commit failed: ${memberResult.reason}`;
     const out = {
       claimed: false,
-      kind: undo.claimed ? "failed" : "member-failed",
+      kind: undo.claimed ? memberResult.kind : "member-failed",
       reason: undo.claimed
         ? `${why}; the base row reads APPROVED again at ${undo.commit}`
         : `the row is RUNNING at ${baseResult.commit}, but ${why}; the row could not be put back: ${undo.reason}; make the plan-management unclaim ${id} request`,

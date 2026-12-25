@@ -1128,13 +1128,79 @@ describe("claim", () => {
     out: JSON.stringify({ landed: false, kind: "conflict", files, reason: `conflicts on ${files.join(", ")}` }),
   });
 
-  it("is lost on a conflict of the plan index", () => {
-    expect(closing(conflict(["notes.md", "docs/plans/index.json"]))).toMatchObject(LOST);
+  const BUSY = { claimed: false, kind: "busy" };
+  const closes = (dir: string) => calls(dir).filter(([verb]) => verb === "close");
+
+  it("is busy after five conflicts of the plan index, the row still APPROVED", () => {
+    const json = closing(conflict(["notes.md", "docs/plans/index.json"]));
+    expect(json).toMatchObject({ ...BUSY, reason: expect.stringMatching(/^5 landings .*conflicts on notes.md/) });
+    expect(closes(base)).toHaveLength(5);
+    expect(git(base, "branch", "--list", "vwf-claim-*")).toBe("");
   });
 
-  it("is lost on a conflict that names the plan index by its absolute path", () => {
+  it("reads a conflict that names the plan index by its absolute path", () => {
     const file = join(base, ".worktrees", "vwf-claim-example-change", "docs", "plans", "index.json");
-    expect(closing(conflict([file]))).toMatchObject(LOST);
+    expect(closing(conflict([file]))).toMatchObject(BUSY);
+  });
+
+  /** Another session's edit of this row, pushed at the first close: its rebase conflicts. */
+  function race(command: string) {
+    const file = join(root, "race.sh");
+    writeFileSync(
+      file,
+      `cd "${other}" && PLAN_NOW=2026-11-13T01:00:00.000Z ${command} && git commit -qam other && git push -q origin develop\n`,
+    );
+    return plan(base, ["claim", FOLDER], { RACE: file });
+  }
+
+  it("claims again after a conflict with the row still APPROVED", () => {
+    seed([row(ID)]);
+    const r = race(`node "${SCRIPT}" set docs/plans/index.json plans.${ID}.started 2026-11-12T00:00:00.000Z`);
+    expect(r.json).toMatchObject({ claimed: true });
+    expect(closes(base)).toHaveLength(2);
+    expect(claimed().row.status).toBe("RUNNING");
+  });
+
+  it("is lost after one conflict with the row RUNNING", () => {
+    seed([row(ID)]);
+    const r = race(`node "${SCRIPT}" set docs/plans/index.json plans.${ID}.status RUNNING`);
+    expect(r.json).toMatchObject({ ...LOST, reason: `${ID} is RUNNING at the tip` });
+    expect(closes(base)).toHaveLength(1);
+  });
+
+  it("aborts a merge of the claim that stopped in the main checkout, goes back to its branch, and claims again", () => {
+    seed([row(ID)], (s) => write(join(s, "notes.md"), "one\n"));
+    git(base, "checkout", "-q", "-b", "mine");
+    // The merge task: it goes to develop, and its merge conflicts there.
+    const file = join(root, "race.sh");
+    const wt = join(base, ".worktrees", "vwf-claim-example-change");
+    writeFileSync(
+      file,
+      [
+        `cd "${wt}" && echo two > notes.md && git commit -qam two`,
+        `cd "${base}" && git checkout -q develop && echo three > notes.md && git commit -qam three`,
+        "git merge -q vwf-claim-example-change",
+        `echo '{"exit":1,"out":"{\\"landed\\":false,\\"kind\\":\\"failed\\",\\"reason\\":\\"mid-merge\\"}"}' > .git/stub-close.json`,
+        "",
+      ]
+        .join("\n"),
+    );
+    const r = plan(base, ["claim", FOLDER], { RACE: file });
+    expect(r.json).toMatchObject({ ...FAILED, reason: "mid-merge" });
+    expect(closes(base)).toHaveLength(2);
+    expect(git(base, "status", "--porcelain")).toBe("");
+    expect(git(base, "symbolic-ref", "--short", "HEAD")).toBe("mine");
+  });
+
+  it("leaves a merge that is not of the claim open", () => {
+    seed([row(ID)]);
+    git(base, "checkout", "-q", "-b", "side");
+    git(base, "commit", "-q", "--allow-empty", "-m", "side");
+    git(base, "checkout", "-q", "develop");
+    git(base, "merge", "-q", "--no-ff", "--no-commit", "side");
+    canned(base, "close", { exit: 1, out: JSON.stringify({ landed: false, kind: "failed", reason: "mid-merge" }) });
+    expect(plan(base, ["claim", FOLDER]).json).toMatchObject(FAILED);
+    expect(git(base, "rev-parse", "MERGE_HEAD")).toBe(git(base, "rev-parse", "side"));
   });
 
   it("is failed on a conflict of another file", () => {
@@ -1387,6 +1453,16 @@ describe("the branch flags", () => {
     const r = plan(base, ["claim", FOLDER, "--member-branch", "trunk"]);
     expect(r.status).toBe(1);
     expect(r.json).toMatchObject({ claimed: false, kind: "failed" });
+    expect(baseRow().status).toBe("APPROVED");
+  });
+
+  it("claims the member again on a conflict, then is busy with the base row put back", () => {
+    const member = memberPlan();
+    const out = { landed: false, kind: "conflict", files: [`${FOLDER}/index.json`], reason: "conflicts" };
+    canned(member, "close", { exit: 1, out: JSON.stringify(out) });
+    const r = plan(base, ["claim", FOLDER, "--member-branch", "trunk"]);
+    expect(r.json).toMatchObject({ claimed: false, kind: "busy" });
+    expect(r.json.reason).toMatch(/5 landings.*the base row reads APPROVED again/);
     expect(baseRow().status).toBe("APPROVED");
   });
 

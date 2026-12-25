@@ -360,7 +360,7 @@ describe("log.mjs event question and answer", () => {
     expect(ev[1]).toMatchObject({ event: "answer", id: "Q1", decision: "D45" });
   });
 
-  it.each(["W2", "setup", "renders", "acceptance", "ux", "reconcile"])(
+  it.each(["W2", "setup", "renders", "acceptance", "ux", "reconcile", "landing"])(
     "accepts a question owned by %s",
     (unit) => {
       startRun();

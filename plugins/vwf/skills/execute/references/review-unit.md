@@ -243,7 +243,7 @@ A fix that lands **after the last `review` row covering its unit** is code no en
 It can also come from a fix-first loop-back at the final report. Before the run proceeds past it, re-run that row **in
 full over the fix delta**: the loop-back's own fix commits and nothing later.
 
-An update between waves ([update.md](update.md)) starts the same re-run. The trigger is a merge with a conflict, or a fix after the update,
+An update between waves or at the landing ([update.md](update.md)) starts the same re-run. The trigger is a merge with a conflict, or a fix after the update,
 that lands after the last `review` row covering the unit of a file that conflicted or was fixed. It does not matter how the conflict was
 resolved: a file taken whole from one side counts too.
 

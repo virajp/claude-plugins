@@ -123,7 +123,10 @@ These rules hold on every run. `execute-stages.md` below means
     `plan-management` verb that makes the edit.
   - The staging discipline below, whose `git add` and `git reset` are the plain commands
     that keep one unit's commit to its own Owns.
-  - The lock and the unlock of the run's worktree, per *The lock* there.
+  - The lock and the unlock of the run's worktree, per *The lock* there. The unlock and the removal
+    come after the completion write, never before it. Also the unlock of the worktree of a dead plan
+    whose completion this run wrote, right after that write, per *A dead lock* in
+    [sessions.md](sessions.md).
   - `git merge` and its `--abort`, which settle a conflict of an update in [update.md](update.md).
 
   On each mid-run call, declare *isolate without a question*, *commit only* and *the caller updates
@@ -246,14 +249,14 @@ The reason for each is on its line, and the correct action follows the semicolon
   but through `bootstrap config`, or set a level anywhere but the release-levels write on a merged
   landing; raise it there alone.
 - Take an assumption where the folder is silent; ask per [questions.md](questions.md). The session
-  question is asked before the run starts, and `all`'s landing question at its landing phase.
+  question is asked before the run starts, and the landing question of a plan session at its landing.
 - Write a lock file with Write, Edit, `sed` or a script, or let a unit do it. A lock file is the
   file a package manager or a toolchain manager writes to pin what it resolved. A lock file changes only as the
   output of the CLI that owns it, per the unit contract in
   `${CLAUDE_PLUGIN_ROOT}/assets/templates/plan-folder.md`. A gate fix or a landing that needs a new
   lock file runs that CLI.
 - Run an after-landing step on a landing that was not green, or merge past the integration branch;
-  list the step for the hand merge.
+  list the step with its command, per [after-landing.md](after-landing.md).
 - Edit `docs/plans/index.json` or a folder's `status` itself; every such edit is a `plan-management`
   verb. The index one and the claim's `run` edit happen only in the main checkout. Never edit a row
   but its own plan's, and the sweep the landing's `complete` applies.

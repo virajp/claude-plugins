@@ -1499,7 +1499,25 @@ describe("the technology-free vwf guard", () => {
     expect(check(root)).toEqual([]);
   });
 
-  it("exempts only the claude-artifacts server, not another bare prefix", () => {
+  // The desktop app's own servers (plan 2026-12-25-parallel-sessions).
+  it("passes vwf prose naming the session tools of the desktop app", () => {
+    const root = tree(
+      vwf({
+        "assets/sessions.md": "Call mcp__ccd_session__start_session, then "
+          + "mcp__ccd_session_mgmt__get_session.\n",
+      }),
+    );
+    expect(check(root)).toEqual([]);
+  });
+
+  it("flags another server of the desktop app", () => {
+    const root = tree(vwf({ "assets/sessions.md": "Call mcp__ccd_view__show_pane.\n" }));
+    expect(messages(check(root))).toEqual([
+      expect.stringContaining("(\"mcp__ccd_view__\")"),
+    ]);
+  });
+
+  it("exempts the named servers only, not another bare prefix", () => {
     const root = tree(
       vwf({
         "assets/design.md": "Call mcp__claude-artifacts__read_file, then "

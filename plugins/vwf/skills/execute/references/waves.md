@@ -117,15 +117,13 @@ nothing. The records to test are the `-accepted.md` files that these three comma
 
 A record passes when all of these are true:
 
-- Its `Source plan` is this run's folder, or the folder of an earlier held plan whose commits the branch also carries, as
-  the shared branch of `all` does. The record is tested against the folder it names. A folder that moved to
-  `docs/plans/archived/` is the same folder.
+- Its `Source plan` is this run's folder. A folder that moved to `docs/plans/archived/` is the same folder.
 - The `index.json` of that folder has an `accepted` entry in `gaps` for the same gap, or an entry in `decisions` that
   records the user's acceptance of it, and no later `decisions` entry revokes it.
 - The record says no more than that entry does: the same subject, no file in `Paths` that the gap does not concern, and
   the user's reason.
 
-A deleted or changed record also passes when the user revoked the acceptance: a `decisions` entry of one of those folders
+A deleted or changed record also passes when the user revoked the acceptance: a `decisions` entry of that folder
 holds the user's contrary decision on that gap, and the change says no more than that entry. The rest of a changed record
 is as it was at `<merge-base>`, or passes the test above, the revoking entry aside. No other deleted record passes.
 

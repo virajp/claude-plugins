@@ -27,14 +27,8 @@ skips both, each recorded `skipped` in `stages`.
 | engine     | Review engine    | opus   | `execute-engine`              | at each `review` row, once per engine, before `review` and `security`            |
 | acceptance | Acceptance (E2E) | sonnet | `execute-acceptance-verifier` | once, after all units                                                            |
 | ux         | UX Conformance   | opus   | `execute-ux-reviewer`         | once, after `acceptance`                                                         |
-| run        | One whole plan   | opus   | `execute-runner`              | once per plan, dispatched only by `/vwf:execute all`, never by a plain run       |
 
-The `run` row is not a stage within a plan and has no dispatch contract here:
-it is the runner `/vwf:execute all` dispatches for each plan it picks, which
-follows execute's own `SKILL.md` for that one folder and dispatches the stages
-above itself.
-
-The `engine` row has no dispatch contract here either: it is the agent a
+The `engine` row has no dispatch contract here: it is the agent a
 `review` row dispatches once per engine, and its contract is
 `${CLAUDE_PLUGIN_ROOT}/skills/execute/references/review-unit.md` and
 `${CLAUDE_PLUGIN_ROOT}/agents/execute-engine.md`.
@@ -287,7 +281,7 @@ schema. Every write is one `set` or `append` call, in the worktree, to
 | `waves[].status` | the unit statuses: `running` as the wave starts, `green` as it closes, `failed` when a unit in it failed or was skipped |
 | `gaps`           | one entry per unanswered question (`QUESTION Q<n>: `), stop answer (`STOPPED: `), recorded fact, small gap left by a loop, settled gap or accepted gap: `{id, unit, stage, text, state, severity}` |
 | `decisions`      | the planner's rulings, then one entry appended by the run per answer: `{id, decision, ruling, rejected, units}` |
-| `overrides`      | one entry per `override:` line an `all` run hands the runner: `{id, text}`                                     |
+| `overrides`      | entries of an earlier release, `{id, text}`; the key stays valid, and nothing writes it                        |
 | `stages`         | `renders`, `acceptance`, `ux` and `reconcile`, each `{state, detail}`: `pending`, `running`, `green`, `failed`, `skipped` |
 | `started`, `ended` | on every unit, wave and stage: never set by the run — `plan.mjs` stamps them on each `status` or `state` set     |
 

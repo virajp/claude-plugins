@@ -2,11 +2,12 @@
 // The start of one /vwf:execute run, in one call.
 //
 //   node start.mjs <folder|next> --branch <name> [--member-branch <name>]
-//                  [--worktree <repo-relative path>]
+//                  [--worktree <repo-relative path>] [--parent <session id>]
 //
 // --branch names the base repo's work branch and is necessary;
 // --member-branch names every member repo's work branch, necessary only when
-// the run reads a member. The tip of a repo is origin/<branch> when the repo
+// the run reads a member. --parent is the session of /vwf:execute all that
+// started this one; the result returns it. The tip of a repo is origin/<branch> when the repo
 // has an origin remote, else the local <branch>.
 //
 // Run from any directory inside the base repo or a member; the base is
@@ -19,9 +20,18 @@
 // started and ended. It prints one JSON object on stdout and
 // nothing else there; progress and warnings go to stderr:
 //
-//   {result: ready|pending|refused|blocked|nothing, mode: fresh|resume|null, folder,
-//    kind, has_code_unit, has_covers, projects, findings,
-//    open_questions, claim, message}
+//   {result: ready|pending|refused|blocked|nothing, mode: fresh|resume|null,
+//    parent, folder, completion, merged, kind, has_code_unit, has_covers,
+//    projects, findings, open_questions, claim, message}
+//
+// completion is true on one resume only: the row reads RUNNING, and the folder
+// reads COMPLETE in a commit, at its live path or archived, at the tip, on the
+// local work branch or in the run's worktree. Its landing began, and its
+// completion write did not land. No unit runs any more, so there is no checks
+// phase: projects and findings are empty. folder is then the path where the
+// folder is now. merged says whether the tip or the local work branch has that
+// status commit; it is null when completion is false. The resume needs the
+// run's worktree; without it the result is refused, and message says what to do.
 //
 // findings holds the blocking rows and the degraded lsp-check rows of
 // code:lsp:check (lsp-check D4, D17); no other degraded row is kept, and none
@@ -46,6 +56,25 @@
 // refused with the reason; one with claim.unpushed left its merge commit
 // unpushed, and the message gives the push command — never retried.
 //
+// The claim runs under the landing lock (lib/files.mjs), which this script takes
+// before it and releases after it. While another live session holds the lock it
+// waits, 30 minutes at most, and prints the holder on stderr each minute. Three
+// more refusals of the claim, each with the plan still APPROVED:
+//
+//   locked  the wait ended; claim.holder has the lock. Call again.
+//   held    the lock is dead, but its plan left work: an open merge in a main
+//           checkout, or a merge with no completion write; or it is of another
+//           checkout. The lock stays; claim.holder and claim.reason name it.
+//   busy    five landings of the claim in a row met a conflict.
+//
+// Under the lock, a local work branch with commits that origin does not have
+// refuses the claim as failed, with unpushed: true and attempted: false: no
+// merge was made.
+//
+// A marker of another session under active/ refuses a resume only while that
+// session is live, or when nothing shows whether it is; the marker of a session
+// that ended is removed.
+//
 // Exit 0 on ready, 1 on pending, refused, blocked or nothing, 2 on a usage or internal
 // error (nothing on stdout then). Every row and folder value comes from the
 // tip of the work branch; the working copy is only a fresh log start's --folder,
@@ -58,11 +87,10 @@ import {
   existsSync,
   readdirSync,
   readFileSync,
+  rmSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import {
   basename,
-  dirname,
   isAbsolute,
   join,
   relative,
@@ -94,13 +122,24 @@ import {
   parseYaml,
   YamlError,
 } from "../../plan-management/scripts/lib/yaml.mjs";
+import {
+  cacheDir,
+  releaseLock,
+  ROOT,
+  SESSION,
+  takeLock,
+} from "./lib/files.mjs";
+import {
+  agents,
+  isLive,
+} from "./lib/sessions.mjs";
 
 const USAGE = "usage: node start.mjs <folder|next> --branch <name> [--member-branch <name>] "
-  + "[--worktree <repo-relative path>]";
+  + "[--worktree <repo-relative path>] [--parent <session id>]";
 const LOG = join(import.meta.dirname, "log.mjs");
 const INDEX = "docs/plans/index.json";
-const ROOT = process.env.VWF_LOG_ROOT || join(homedir(), "Library", "Caches", "vwf");
-const SESSION = process.env.CLAUDE_CODE_SESSION_ID || "nosession";
+/** The seconds that one call waits for the landing lock (D8). */
+const LOCK_WAIT = Number(process.env.VWF_LOCK_WAIT_S ?? 30 * 60);
 const MIGRATE = "This repo uses the old plan format. Migrate it with "
   + "https://github.com/virajp/claude-plugins/blob/main/docs/plans/migrate.md";
 
@@ -199,12 +238,14 @@ function log(cwd, args, input) {
 }
 
 function logPath(repoDir, id) {
-  const common = git(repoDir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-  const repo = common.ok ? basename(dirname(common.out)) : basename(repoDir);
-  return join(ROOT, repo, `${id}.jsonl`);
+  return join(cacheDir(repoDir), `${id}.jsonl`);
 }
 
-/** Whether another session's marker under active/ names this log (D37 G7). */
+/**
+ * Whether another session's marker under active/ names this log (D37 G7), as
+ * isLive says of that session: null when nothing shows it. The marker of a
+ * session that is not live is removed.
+ */
 function heldElsewhere(file) {
   const dir = join(ROOT, "active");
   let names;
@@ -213,7 +254,7 @@ function heldElsewhere(file) {
   } catch {
     return false;
   }
-  return names.some((name) => {
+  const others = names.filter((name) => {
     if (name === SESSION || name === "nosession") {
       return false;
     }
@@ -223,6 +264,18 @@ function heldElsewhere(file) {
       return false;
     }
   });
+  if (others.length === 0) {
+    return false;
+  }
+  const rows = agents();
+  if (rows === null) {
+    return null;
+  }
+  const live = others.filter((session) => isLive(rows, { session }));
+  for (const name of others.filter((o) => !live.includes(o))) {
+    rmSync(join(dir, name), { force: true });
+  }
+  return live.length > 0;
 }
 
 /** The question events of the log with no later answer of the same id. */
@@ -480,9 +533,86 @@ function entryText(rows, e) {
     : e.reason;
 }
 
+const another = (id) =>
+  `another session is running ${id}; re-run once it lands, or make the plan-management unclaim ${id} request when that run is gone`;
+
+/** The run's worktree that a folder's index.json records, or null. */
+function worktreeOf(repoDir, doc) {
+  return typeof doc?.run?.worktree === "string" ? resolvePath(repoDir, doc.run.worktree) : null;
+}
+
+/** Refuse a resume while another live session has the run, or when nothing shows whether it lives. */
+function refuseHeld(id, logFile) {
+  const held = heldElsewhere(logFile);
+  if (held === null) {
+    throw new Refusal(
+      `another session has a run marker for ${id}, and claude agents failed, so nothing shows whether that session is live; re-run when \`claude agents --json --all\` works`,
+    );
+  }
+  if (held) {
+    throw new Refusal(another(id));
+  }
+}
+
+/** What a resume still has to ask: the open QUESTION gaps, and the log's questions. */
+function openQuestions(doc, logFile) {
+  const gaps = (Array.isArray(doc.gaps) ? doc.gaps : [])
+    .filter((g) => g?.state === "open" && /^QUESTION Q\d+: /.test(g.text ?? ""))
+    .map((g) => g.id);
+  return { gaps, events: unanswered(logFile), stopped_outside: stoppedOutside(logFile) };
+}
+
 /**
- * Resolve one folder: {id, row, repoDir, doc, folderDir, mode, logFile,
- * openQuestions}, or a Refusal.
+ * The resume of a RUNNING row whose landing is not complete (D29), or null when
+ * no status commit shows that the plan finished. `tipDoc` is the folder at its
+ * live path at the tip, or null.
+ */
+function resolveCompletion(repoDir, row, tipDoc) {
+  const { id } = row;
+  const complete = (dir, ref) => {
+    const at = finishedAt(dir, ref, row);
+    return at?.doc?.status?.state === "COMPLETE" ? at : null;
+  };
+  const tip = tipOf(repoDir);
+  const atTip = complete(repoDir, tip.ref);
+  const merged = atTip ?? complete(repoDir, `refs/heads/${tip.branch}`);
+  const wt = worktreeOf(repoDir, tipDoc ?? merged?.doc);
+  const present = wt !== null && existsSync(wt);
+  const at = (present ? complete(wt, "HEAD") : null) ?? merged;
+  if (at === null) {
+    return null;
+  }
+  const logFile = logPath(repoDir, id);
+  refuseHeld(id, logFile);
+  if (!present) {
+    const push = atTip === null && tip.remote
+      ? `run git push ${REMOTE} ${tip.branch} in ${repoDir}, then `
+      : "";
+    throw new Refusal(
+      `${id} is merged, but its row still reads RUNNING, and the run's worktree${
+        wt === null ? "" : ` ${wt}`
+      } does not exist, so the run cannot resume: ${push}make *The completion write* of the execute skill's land.md by hand, plan-management complete ${at.folder} with its release levels, in the worktree of a git:land:open write`,
+    );
+  }
+  return {
+    id,
+    row,
+    repoDir,
+    doc: at.doc,
+    folder: at.folder,
+    folderDir: join(wt, at.folder),
+    logCwd: wt,
+    mode: "resume",
+    completion: true,
+    merged: merged !== null,
+    openQuestions: openQuestions(at.doc, logFile),
+  };
+}
+
+/**
+ * Resolve one folder: {id, row, repoDir, doc, folderDir, logCwd, mode,
+ * openQuestions}, with {folder, completion, merged} beside them for a landing
+ * that is not complete, or a Refusal.
  */
 function resolveFolder(base, arg) {
   const id = basename(arg.replace(/\/+$/, "").replace(/\/index\.(md|json)$/, ""));
@@ -507,8 +637,16 @@ function resolveFolder(base, arg) {
   const notCommitted =
     `${id} is not on ${tip.branch}: run the planner again on it, or land it by hand with the git:land tasks, then re-launch`;
   const tipDoc = tipJson(repoDir, `${folder}/index.json`);
+  if (row?.status === "RUNNING") {
+    const landing = resolveCompletion(repoDir, row, tipDoc);
+    if (landing !== null) {
+      return landing;
+    }
+  }
   if (tipDoc === null) {
-    throw new Refusal(notCommitted);
+    throw new Refusal(
+      finishedAt(repoDir, tip.ref, { id, folder }) === null ? notCommitted : `${id} is archived: nothing to do`,
+    );
   }
   const state = tipDoc.status?.state;
   if (state === "DRAFT") {
@@ -531,22 +669,22 @@ function resolveFolder(base, arg) {
   }
 
   if (row.status === "RUNNING") {
-    const another =
-      `another session is running ${id}; re-run once it lands, or make the plan-management unclaim ${id} request when that run is gone`;
-    const wt = typeof tipDoc.run?.worktree === "string" ? resolvePath(repoDir, tipDoc.run.worktree) : null;
+    const wt = worktreeOf(repoDir, tipDoc);
     if (wt === null || !existsSync(wt)) {
-      throw new Refusal(another);
+      throw new Refusal(another(id));
     }
     const folderDir = join(wt, folder);
     const doc = readJsonFile(join(folderDir, "index.json"));
     if (doc === null) {
-      throw new Refusal(`${join(folderDir, "index.json")} cannot be read in the run's worktree`);
+      throw new Refusal(
+        `${
+          join(folderDir, "index.json")
+        } cannot be read in the run's worktree; when the landing moved the folder to docs/plans/archived/ and ended before its commit, commit that move there, then re-run`,
+      );
     }
     validated(doc, folderDir);
     const logFile = logPath(repoDir, id);
-    if (heldElsewhere(logFile)) {
-      throw new Refusal(another);
-    }
+    refuseHeld(id, logFile);
     const refusals = resumeRefusals(doc);
     if (refusals.length > 0) {
       throw new Refusal(
@@ -555,19 +693,7 @@ function resolveFolder(base, arg) {
         }; edit the folder in the worktree with plan.mjs (write a NN-review.md and append its units entry), then re-launch`,
       );
     }
-    const gaps = (Array.isArray(doc.gaps) ? doc.gaps : [])
-      .filter((g) => g?.state === "open" && /^QUESTION Q\d+: /.test(g.text ?? ""))
-      .map((g) => g.id);
-    return {
-      id,
-      row,
-      repoDir,
-      doc,
-      folderDir,
-      logCwd: wt,
-      mode: "resume",
-      openQuestions: { gaps, events: unanswered(logFile), stopped_outside: stoppedOutside(logFile) },
-    };
+    return { id, row, repoDir, doc, folderDir, logCwd: wt, mode: "resume", openQuestions: openQuestions(doc, logFile) };
   }
   if (row.status !== "APPROVED") {
     throw new Refusal(`${id}'s row reads ${row.status} at ${tipOf(base).ref}: nothing to run`);
@@ -591,6 +717,130 @@ function resolveFolder(base, arg) {
   return { id, row, repoDir, doc: tipDoc, folderDir, logCwd: repoDir, mode: "fresh", openQuestions: null };
 }
 
+// --- the claim -----------------------------------------------------------------
+
+/**
+ * Where the plan of `row` is finished at `ref` of `dir`, COMPLETE there or
+ * archived: { folder, doc }, else null. doc is null when it cannot be read. An
+ * archive that found its name taken has a number at its end; such a folder is
+ * this plan's only when its run names this plan's log.
+ */
+function finishedAt(dir, ref, row) {
+  const read = (folder) => {
+    const r = git(dir, ["show", `${ref}:${folder}/index.json`]);
+    try {
+      return r.ok ? JSON.parse(r.out) : null;
+    } catch {
+      return null;
+    }
+  };
+  const live = read(row.folder);
+  if (live !== null) {
+    return ["COMPLETE", "ARCHIVED"].includes(live.status?.state) ? { folder: row.folder, doc: live } : null;
+  }
+  const number = (name) => name.startsWith(`${row.id}-`) ? name.slice(row.id.length + 1) : "";
+  const names = git(dir, ["ls-tree", "--name-only", ref, "--", "docs/plans/archived/"]).out.split("\n").map((p) =>
+    basename(p)
+  );
+  const numbered = names
+    .filter((name) => /^\d+$/.test(number(name)))
+    .sort((a, b) => Number(number(b)) - Number(number(a)));
+  for (const name of numbered) {
+    const folder = `docs/plans/archived/${name}`;
+    const doc = read(folder);
+    if (typeof doc?.run?.log === "string" && basename(doc.run.log) === `${row.id}.jsonl`) {
+      return { folder, doc };
+    }
+  }
+  const folder = `docs/plans/archived/${row.id}`;
+  return names.includes(row.id) ? { folder, doc: read(folder) } : null;
+}
+
+/**
+ * The work that the owner of a dead lock left (D5), as a reason, or null: an
+ * open merge in a main checkout that its plan lands in, or its plan merged with
+ * the row still RUNNING. What cannot be read is a reason too.
+ */
+function leftBy(base, holder) {
+  try {
+    fetched.clear();
+    const row = tipJson(base, INDEX)?.plans?.find?.((r) => r?.id === holder.plan) ?? null;
+    const dirs = [base];
+    if (row?.target_repo) {
+      const dir = memberRepo(base, targetMember(base, row, row.id));
+      if (dir !== base) {
+        dirs.push(dir);
+      }
+    }
+    for (const dir of dirs) {
+      if (git(dir, ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"]).ok) {
+        return `a merge is open in ${dir}`;
+      }
+      if (row?.status === "RUNNING") {
+        const tip = tipOf(dir);
+        if ([tip.ref, `refs/heads/${tip.branch}`].some((ref) => finishedAt(dir, ref, row) !== null)) {
+          return `${row.id} is merged in ${dir}, and its row still reads RUNNING: its completion is not written`;
+        }
+      }
+    }
+    return null;
+  } catch (e) {
+    if (e instanceof Refusal) {
+      return e.message;
+    }
+    throw e;
+  }
+}
+
+/** Why the local work branch of `dir` cannot take a claim, or null: it has commits that origin does not have. */
+function unpushed(dir) {
+  fetched.delete(dir);
+  const { remote, full, branch } = tipOf(dir);
+  const local = `refs/heads/${branch}`;
+  if (!remote || !git(dir, ["rev-parse", "--verify", "--quiet", local]).ok) {
+    return null;
+  }
+  const count = (range) => Number(git(dir, ["rev-list", "--count", range]).out);
+  if (count(`${full}..${local}`) === 0) {
+    return null;
+  }
+  return count(`${local}..${full}`) === 0
+    ? `the local ${branch} of ${dir} is ahead of ${REMOTE}/${branch}: run git push ${REMOTE} ${branch} there`
+    : `the local ${branch} of ${dir} and ${REMOTE}/${branch} have diverged: merge ${REMOTE}/${branch}, then run git push ${REMOTE} ${branch} there`;
+}
+
+/** The claim under the landing lock: the plan.mjs claim result, or a refusal of this script. */
+function lockedClaim({ base, f, worktree }) {
+  const who = (h) => `${h.plan} (session ${h.session}, since ${h.at})`;
+  const lock = takeLock({
+    base,
+    plan: f.id,
+    wait: LOCK_WAIT,
+    look: (holder) => leftBy(base, holder),
+    onWait: (holder) => warn(`waiting for the landing lock of ${who(holder)}`),
+  });
+  if (!lock.locked) {
+    const { holder } = lock;
+    return lock.dead
+      ? { claimed: false, kind: "held", reason: `the landing lock of ${who(holder)} is dead: ${lock.reason}`, holder }
+      : { claimed: false, kind: "locked", reason: `the landing lock is held by ${who(holder)}`, holder };
+  }
+  if (lock.replaced) {
+    warn(`replaced the dead landing lock of ${lock.replaced.plan} (session ${lock.replaced.session})`);
+  }
+  try {
+    for (const dir of new Set([base, f.repoDir])) {
+      const reason = unpushed(dir);
+      if (reason !== null) {
+        return { claimed: false, kind: "failed", reason, unpushed: true, attempted: false };
+      }
+    }
+    return claim({ base, folder: f.row.folder, worktree, branches });
+  } finally {
+    releaseLock({ base, plan: f.id });
+  }
+}
+
 // --- the run -------------------------------------------------------------------
 
 function parseArgs(argv) {
@@ -601,6 +851,7 @@ function parseArgs(argv) {
   let worktree;
   let branch;
   let memberBranch;
+  let parent;
   const value = (i) => rest[i + 1] && !rest[i + 1].startsWith("--");
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === "--worktree" && worktree === undefined && value(i)) {
@@ -609,6 +860,8 @@ function parseArgs(argv) {
       branch = rest[++i];
     } else if (rest[i] === "--member-branch" && memberBranch === undefined && value(i)) {
       memberBranch = rest[++i];
+    } else if (rest[i] === "--parent" && parent === undefined && value(i)) {
+      parent = rest[++i];
     } else {
       throw new UsageError(USAGE);
     }
@@ -616,7 +869,7 @@ function parseArgs(argv) {
   if (branch === undefined) {
     throw new UsageError(USAGE);
   }
-  return { target, worktree, branch, memberBranch };
+  return { target, worktree, branch, memberBranch, parent };
 }
 
 /** The rows the result keeps: the blocking rows and the lsp-check rows (lsp-check D17). */
@@ -633,11 +886,17 @@ function lspText(rows) {
   return `LSP check: ${rows.map((r) => `${r.subject} — ${r.remedy}`).join("; ")}`;
 }
 
+/** The --parent of this call, or null. */
+let parentSession = null;
+
 function result(over) {
   return {
     result: "refused",
     mode: null,
+    parent: parentSession,
     folder: null,
+    completion: false,
+    merged: null,
     kind: null,
     has_code_unit: null,
     has_covers: null,
@@ -662,7 +921,8 @@ function oldFormat(base, target) {
   return dirs.some((d) => existsSync(join(d, "index.md")) && !existsSync(join(d, "index.json")));
 }
 
-function start({ target, worktree, branch, memberBranch }) {
+function start({ target, worktree, branch, memberBranch, parent = null }) {
+  parentSession = parent;
   const base = resolveBase(process.cwd());
   baseDir = base;
   branches = { base: branch, member: memberBranch };
@@ -714,7 +974,7 @@ function start({ target, worktree, branch, memberBranch }) {
       throw e;
     }
 
-    const folder = f.row.folder;
+    const folder = f.folder ?? f.row.folder;
     const base_ = {
       mode: f.mode,
       folder,
@@ -728,6 +988,19 @@ function start({ target, worktree, branch, memberBranch }) {
       log(f.logCwd, ["end", "--outcome", outcome]);
     };
 
+    const logStart = ["start", "--folder", f.folderDir, "--mode", f.mode, ...(parent ? ["--parent", parent] : [])];
+    if (f.completion) {
+      log(f.logCwd, logStart);
+      return result({
+        ...base_,
+        result: "ready",
+        completion: true,
+        merged: f.merged,
+        message: `${folder}: resume ready: the plan finished, and ${
+          f.merged ? "its completion is not written" : "its branch is not merged"
+        }`,
+      });
+    }
     const projects = projectsOf(base, f.row, f.doc);
     const fresh = f.mode === "fresh";
     let checks;
@@ -754,11 +1027,11 @@ function start({ target, worktree, branch, memberBranch }) {
           });
         }
       }
-      log(f.logCwd, ["start", "--folder", f.folderDir, "--mode", f.mode]);
+      log(f.logCwd, logStart);
       log(f.logCwd, ["event", "phase.start", "--phase", "checks", "--started", started]);
       log(f.logCwd, ["event", "phase.end", "--phase", "checks", "--ended", ended]);
     } else {
-      log(f.logCwd, ["start", "--folder", f.folderDir, "--mode", f.mode]);
+      log(f.logCwd, logStart);
       log(f.logCwd, ["event", "phase.start", "--phase", "checks"]);
       try {
         checks = runChecks({ cwd: base, projects });
@@ -804,7 +1077,7 @@ function start({ target, worktree, branch, memberBranch }) {
     }
 
     log(f.logCwd, ["event", "phase.start", "--phase", "claim"]);
-    const c = claim({ base, folder, worktree, branches });
+    const c = lockedClaim({ base, f, worktree });
     log(f.logCwd, ["event", "phase.end", "--phase", "claim"]);
     if (c.claimed) {
       const message = c.warning
@@ -835,9 +1108,12 @@ function start({ target, worktree, branch, memberBranch }) {
     const unclaim = c.kind === "member-failed" && !c.reason.includes("unclaim")
       ? `; make the plan-management unclaim ${f.id} request`
       : "";
-    const unpushed = c.unpushed
-      ? "; the merge commit is not pushed — push it as the reason says, never retry the claim"
-      : "";
+    let unpushed = "";
+    if (c.unpushed) {
+      unpushed = c.attempted === false
+        ? `; no claim was made — do what the reason says, then re-run /vwf:execute ${folder}`
+        : "; the merge commit is not pushed — push it as the reason says, never retry the claim";
+    }
     return result({
       ...base_,
       projects,

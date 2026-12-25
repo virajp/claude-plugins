@@ -387,8 +387,8 @@ The rules for each key — JSON has no comments, so they sit here:
   `false` — `true`, unasked (interview item 16), unless the user asks for
   `false`. `end_all_run` is always present and the planner writes it `false`,
   unasked (item 18a). A folder that reads `true` still works:
-  `/vwf:execute all` then stops after this plan and reports "restart, then
-  `/vwf:execute all`".
+  `/vwf:execute all` then starts nothing more after this plan lands, lets the
+  sessions that run finish, and reports "restart, then `/vwf:execute all`".
 - **`gates`** — the exact commands the planner states, one string per
   line; `[]` for none. `unit`: `/vwf:execute` runs every line once before each
   commit it makes on a unit's behalf — the unit's own commit and each fix
@@ -543,8 +543,8 @@ The rules for each key — JSON has no comments, so they sit here:
   writes (*Accepting a gap* of `gap-severity.md`).
   Reconciled into the blueprint (/vwf:blueprint) and a re-plan (/vwf:plan) at
   cycle end.
-- **`overrides`** — `[]` at approval; an `all` run's `override:` block, one
-  entry each, its lines joined by `; `. It never changes `consent`.
+- **`overrides`** — `[]` at approval, and nothing writes it. The key stays valid
+  for a folder that a run of an earlier release filled.
 - **`run`** — `{}` or exactly `{"worktree": …, "log": …}`, both non-empty
   strings; any other key or shape is a finding. The planner writes it `{}`.
   `plan-management`'s `claim` sets both keys in the claim commit, in the main
@@ -660,7 +660,7 @@ a `backlog_pieces` id with no such line and a `backlog` id with one.>
 This folder is already committed and pushed on the branch it was planned on, so
 the run's worktree — cut from the integration branch — can see it.
 
-Run in a fresh context — a fresh session, or a runner that `all` dispatches —
+Run in a fresh context — a fresh session, or a session that `all` starts —
 whichever kind the plan is:
 
 /vwf:execute docs/plans/<date>-<name>
@@ -669,7 +669,7 @@ or let the queue pick the oldest plan whose parents are all satisfied:
 
 /vwf:execute next
 
-or run every runnable plan, one at a time, the oldest first:
+or run every plan that can start, each in its own session:
 
 /vwf:execute all
 ```

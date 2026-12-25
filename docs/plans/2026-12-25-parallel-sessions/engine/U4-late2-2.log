@@ -1,0 +1,25 @@
+# Security review: no findings
+
+No HIGH or MEDIUM vulnerability was found at the required confidence (8 of 10 or more) in the fix delta `7a396977..f15ac2ae`.
+
+Scope: the fix delta only, read from the worktree `all-2026-12-25-1944`. The preamble of the engine collected its status and diff from the main checkout (`develop`), so the review took the delta from the worktree instead. The rest of the branch was not reviewed again in this round: its review is `U4-late2-1.log`.
+
+Method: a static read. The engine asks for a discovery sub-task. None was started, because the delta is a few lines of two markdown files: the delta was read directly. No candidate came up, so there was nothing for the false-positive sub-tasks to filter. No script was run and no proof of concept was made.
+
+## Examined
+
+- The diff of `plugins/vwf/skills/execute/references/sessions.md` and `plugins/vwf/skills/execute/workflows/all.md`, with the passages around the changes.
+- For context: *Passing values* in `plugins/vwf/assets/bootstrap-contract.md`, and the other places in `plugins/vwf/` that state the backslash rule.
+- The delta also holds the log of round 1 and the run state in the `index.json` of the plan. They have no executable code.
+
+## Assessment of the change
+
+- Before the fix, a step with a backslash went into the call `all.mjs after '<plan>' '<command>'`. In fish, a backslash inside single quotes escapes a quote or a backslash that follows it, so a step with `\` before a `'` could end the quoting early. The text after it could then run as a command.
+- After the fix, a step with a backslash, a newline or another control character does not go into the call. This is the *Refuse* rule of *Passing values*. For each other step, single quotes with `'` as `'\''` are safe in bash, zsh and fish.
+- The change fails closed: the step is not kept, the row gets a constant detail (`'an after-landing step was not kept'`), and the report names the step as not run. The step text does not go into the `set` call.
+- The source of the steps did not change: they come from the committed `after_landing` of the plan folder, never from a message.
+- The two files state the same rule, and no passage found in `plugins/vwf/` still tells the parent to keep a backslash.
+
+## Candidates rejected
+
+None. Findings in markdown files are also excluded by the review rules of the engine.

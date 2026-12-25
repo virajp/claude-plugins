@@ -14,9 +14,11 @@ first by the date prefix of the folder, the oldest first, then by the folder nam
 - **A refusal of the picked folder** (a fresh-run refusal, or `validate`): the result
   is `refused`, its `message` naming the picked folder and the refusal, the same as a
   named folder. Stop; there is no re-pick.
-- **A lost claim:** another session claimed the row first. The script closes that
+- **A lost claim:** another session claimed the row first, so it no longer reads
+  `APPROVED` at the tip. The script closes that
   log with the outcome `claim-lost` and picks again on its own; only a lost claim
-  re-picks. A claim that failed otherwise is `refused`, with no re-pick.
+  re-picks. A claim that failed otherwise is `refused`, with no re-pick: what its
+  kind asks for is in [claim.md](../references/claim.md).
 - **Nothing runnable:** the result is `nothing`. Stop with its `message`: each
   waiting plan, an `APPROVED` row, with the parents that hold it, or that the index is
   absent or holds no rows.

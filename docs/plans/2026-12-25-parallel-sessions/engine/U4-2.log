@@ -1,0 +1,57 @@
+# Security review: 453152bd..7ee5773a (U4, round 2)
+
+No HIGH or MEDIUM vulnerability found, neither new in this range nor left
+incomplete by it. No candidate reached the false-positive filter step.
+
+Scope: the engine preloaded the diff of the main checkout (`develop`), which is
+not the review target. The review read the range above in the worktree instead.
+
+## Checks of the round-1 items that this range touches
+
+"Ran" means a case run in a scratch directory by the review sub-task.
+"Read" means the code or the instructions were only read.
+
+1. Shell or option injection through a `ref`, a session id or a name: fixed.
+   `safeSession` and `refOf` in `all.mjs` cover `open`, `add`, `hello` and
+   `address`; `add` refuses a name with a control character or a backslash.
+   Ran: `-x`, `$(id)`, `local_x;id` and values with a newline are refused.
+   A name can still hold `'`, `$` and spaces; the scripts spawn with argument
+   arrays, and the instructions require quoting.
+2. Path traversal and unsafe file operations: sound. `markerOf` in
+   `lib/files.mjs` puts a guard id in a file name only when it matches
+   `[0-9a-f-]+`. Ran: an id of `../../evil` made no file outside the folder.
+3. Ownership of the landing lock: fixed. With no session id, the owner must
+   match by pid and start time, and `takeLock` throws when neither is known.
+   Ran: another session, and one with no session id, cannot lock or unlock.
+4. Removal of a dead guard: sound. It is removed only when its text is
+   unchanged and this process made the marker. Ran: a leftover marker ends at
+   the timeout with an error that names both files.
+5. Spoofed message sender: fixed, in agent instructions only (read). A plan
+   session accepts the control messages only from the present parent in the run
+   file.
+6. After-landing commands from a STATE body: fixed for each command that the
+   parent runs, in agent instructions only (read). The steps come from the
+   folder at the integration tip.
+7. Unlock of the worktree of a dead plan: sound (read).
+
+## Seen, but excluded from the findings
+
+These are in markdown instructions, and each sender is a local session of the
+same user, so no privilege boundary is crossed. Paths are below
+`plugins/vwf/skills/execute/`. The line numbers are from the review sub-task.
+
+- `workflows/all.md:290` and `:357`: after a refused completion push, the parent
+  passes on the push command and the after-landing list of the STATE body, for
+  the user to run by hand. The parent does not run them.
+- `workflows/all.md:349`: *Continue with* can print the command that a STATE gave.
+- `workflows/all.md:203-212` and `references/sessions.md:152`: when `from-name`
+  matches, the parent does not compare `from-session` with the `ref` of the
+  entry, so a local session with the same name could re-point an entry.
+
+## Limits
+
+- The vitest suite was not run.
+- The success paths of `all.mjs` (`open`, `add`, `hello`, `set`, `lock`) were not
+  run: the scratch repo has no `.config/bootstrap`. The lock and guard cases
+  called `lib/files.mjs` directly.
+- `git-rules.md`, `rules.md` and `folder.md` were read in part.

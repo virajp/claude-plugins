@@ -1,5 +1,8 @@
 # Format check, recall, setup
 
+A resume with `completion: true` in its start result does nothing of this file: it goes to
+*A landing that is not complete* in [land.md](land.md).
+
 ## Format Check
 
 With `covers`, before the first unit, run the preflight in
@@ -93,24 +96,10 @@ two, each call from the directory the step runs in, per
    **Lock the worktree** as soon as it exists, before the `plan-management status` call,
    per *The lock* in `git-rules.md`, with the reason `vwf: <branch>`. A resume locks a worktree
    that is not locked. For a `sibling` member, lock the member's worktree. The lock stays until
-   the landing is green; a pause, a block or a stop never unlocks it.
+   the completion write of the landing landed; a pause, a block or a stop never unlocks it.
 
-   **Under an `all` override**, the dispatch prompt's overrides block names a
-   `shared worktree: <branch>`, per [`all` and runner mode](../workflows/all.md). Then cut
-   no worktree of the plan's name: the runner passed that worktree's path to
-   `start.mjs --worktree`, so the claim's `run.worktree` already names it.
-   - When a worktree on that branch exists, reuse it. Stop when it is not clean. Then
-     bring it up to date, where the plan before it landed, per *At Setup* in
-     [update.md](update.md). A conflict that stays unclear with no answer is a hard halt: this
-     merge runs in the run's own worktree, never in the main checkout, so run
-     `git merge --abort` there, keep the worktree, and mark the folder `BLOCKED` with the
-     conflicting files. When the worktree does not hold the folder, write no status: stop, and
-     report the reason and the resume command.
-   - When none exists, create it with the same preferences, the branch named as given instead
-     of with the plan's name.
-
-   Record that path in the status line. Once the preflight below is green, append the
-   one `overrides` entry the reference describes.
+   With `--parent`, the session reads its notes here, before its first wave, per *Passing a
+   decision* in [sessions.md](sessions.md).
 
    **In a `multi-repo` product, the target member's own `type` decides which repo the
    worktree is of** — `bootstrap config get repo.members.<name>.type --json`, the member

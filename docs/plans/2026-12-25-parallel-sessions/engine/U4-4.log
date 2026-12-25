@@ -1,0 +1,61 @@
+# Security review: d6b25db2..0bde3807 (U4, round 4)
+
+No HIGH or MEDIUM vulnerability found. No candidate reached the false-positive
+filter step.
+
+Scope: the engine preloaded the diff of the main checkout (`develop`), which is
+not the review target. The review read the range above in the worktree instead.
+The range adds no executable code: it changes two instruction files, plan state
+and a log. The review read the files and ran nothing.
+
+## Seen, but excluded from the findings
+
+The engine excludes findings in markdown files. Both items also need another
+local session of the same user that can message the parent, and neither is rated
+MEDIUM. Paths are below `plugins/vwf/skills/execute/`. The items and their line
+numbers are from the review sub-task.
+
+1. **The session id in the body of a `desktop` HELLO is not proved.**
+   `workflows/all.md:221-227`, `references/sessions.md:162-164`.
+   - For a `local_` sender only test 2 applies. It cannot see the id of another
+     entry whose `session` is still empty, or of a session outside the run.
+     `all.mjs hello` stores the id with no check that it belongs to the sender.
+   - Inferred effect: `all.mjs address` can send the ANSWER or START of that
+     plan to the wrong session, and the HELLO of the real owner of the id then
+     fails test 2.
+   - The impact is limited: the recipient tests that the parent sent the
+     message, `landed` needs the index row to read `COMPLETE`, and the
+     after-landing steps come from the folder.
+   - Possible hardening: when the host can map a `local_` id to a session id,
+     compare the two. The review did not check that such a map exists.
+2. **An unknown session can take over a `stopped` or `failed` plan.**
+   `workflows/all.md:241`, `references/sessions.md:172`.
+   - This is by design, per the recorded ruling (Q4). The range adds a notice to
+     the user that names the plan, the old session and the new one.
+   - Inferred, minor: `from-name` can hold markdown characters and is shown in
+     the link `[<session name>](#<ref>)`, so a crafted name can give a
+     misleading link. The name check and the link form are older than the range.
+
+## Checked
+
+- Round 3, item 1 (takeover by the resume path): closed. A HELLO is refused when
+  `from-session` or the id in the body is that of the parent or of the entry of
+  another plan, in any state. A short `cli` ref is matched as a prefix, and the
+  test runs before the resume path.
+- Round 3, item 2 (the id in the body is not tied to the sender): closed for
+  `cli`, where the two must be equal. Closed only in part for `desktop`, per
+  item 1 above.
+- `DECISION` between plan sessions: the sender must own the plan in the first
+  line, and the recorded source comes from the entry.
+- An empty `ref` or session id matches no sender.
+- Command injection: no path found. The HELLO values are checked and quoted, and
+  `all.mjs` also limits the plan, the ref, the session id and the name.
+- The plan state and the log hold no secrets.
+
+## Limits
+
+- The review assumes that the host sets `from-session`, that a sender cannot
+  forge it, and that it is the full session id for `cli`. When the last one is
+  false, a normal `cli` HELLO is ignored, which fails closed.
+- `start.mjs`, `log.mjs` and `lib/files.mjs` were not read. The range does not
+  change them.

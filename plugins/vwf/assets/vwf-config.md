@@ -372,8 +372,8 @@ earlier than 65/90/80), never loosen.
   landing, after the plan's own After landing rows, as `run` steps — each
   command once, so one the plan also lists does not run twice — and a failure
   stops the rest. It never runs them on a landing that did not merge. Under
-  `/vwf:execute all` they are steps like the plan rows, so the "Deduped
-  after-landing steps" override covers them too. `change-plan` and `plan` never
+  `/vwf:execute all` they are steps like the plan rows: the parent session runs
+  each distinct one once, at the end of the run. `change-plan` and `plan` never
   propose a listed command as a plan step. The key is **additive**, so it
   needed no `config_format` bump.
 - **A stamped config with no registry is a legal state**, not drift. `setup`

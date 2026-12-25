@@ -265,8 +265,11 @@ set the folder's row from `APPROVED` to
 `RUNNING` — `set docs/plans/index.json plans.<basename>.status RUNNING`, the
 row's `status` alone — `plan.mjs` stamps the row's `started` in the same
 write; `kind` and `target_repo` are never edited. The write lands as
-`docs: plan queue — <folder> running`; a conflict on the index means another
-session claimed first, and the caller re-picks or stops; under a `pr`
+`docs: plan queue — <folder> running`. A conflict on the index is a lost claim
+only when the row no longer reads `APPROVED` at the new tip, and the caller then
+re-picks or stops; else the claim is made again, five times at most, and after
+the fifth conflict it is refused with the kind `busy`, the row still `APPROVED`.
+`/vwf:execute` holds the landing lock around the claim. Under a `pr`
 landing model `git:land:close` opens a pull request the claim waits on, and a
 landing the hooks refuse is `failed`. A row already `RUNNING`, or absent, is
 refused in one line.
@@ -278,8 +281,7 @@ After the row, in the same checkout, write the folder's run paths with one
   `<branch>` the plan's name (the `<name>` of `docs/plans/<date>-<name>/`,
   the `<slice>` of `docs/plans/<date>-<HHMM>-<slice>/`), `<dir>` the
   directory that holds the repo's worktrees (`.worktrees` wins over
-  `worktrees`; the default is `.worktrees`). Under an `all` override that
-  shares one worktree across plans, it is that shared worktree's path;
+  `worktrees`; the default is `.worktrees`);
 - `log` is the plan's action log. `<repo>` is the basename of the directory
   that holds the git common dir of the repo holding the folder — the name
   `log.mjs` derives. The `~` is written literally: no home path is
@@ -321,8 +323,7 @@ checkout. It normally names the run's worktree —
 `RUNNING since <ts> in <path>` — but whether it does or not, derive the run's
 worktree from `git worktree list --porcelain`: a listed path whose basename
 is the folder's basename, or whose branch is named for it, or which is the
-path the detail names — a run under `/vwf:execute all`'s shared worktree sits
-in an `all-<date>-<HHMM>` worktree named for neither. When such a worktree is
+path the detail names. When such a worktree is
 listed, **refuse**: print the path, the reason of its `locked` line when it has
 one — a run locks its worktree with `vwf: <branch>`, *The lock* of
 `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` — and the two lines the user runs,
@@ -404,8 +405,9 @@ entries of the folder's `gaps` list whose `state` is `open` —
 
 then run the sweep. Report the edit for the caller's
 `docs: plan queue — <folder> complete` write (`git:land:close`); a conflict on
-the index re-applies the same row in a new write until it lands, and never
-re-picks.
+the index re-applies the same row in a new write, and never re-picks. A conflict
+in the main checkout is aborted there and the write is made again. The third
+conflict, of the two kinds together, stops it (the contract's *Writing a row*).
 
 ### `accept <folder> <gap id>… [reason]`
 
@@ -818,7 +820,8 @@ carrying the procedure:
 | ------------------------------- | ------------------------------------------------------------------ | ---------------------------------- |
 | `/vwf:plan`, `/vwf:change-plan` | at self-review, and again immediately before `add`                 | `plan.mjs graph <folder>`          |
 | `/vwf:plan`, `/vwf:change-plan` | at hand-off, once the folder is approved                           | `add <folder>`                     |
-| `/vwf:execute`                  | in its `next` and `all` modes, picking the plan                    | `plan.mjs pick` (via `start.mjs` under `next`) |
+| `/vwf:execute`                  | in its `next` mode, picking the plan                               | `plan.mjs pick`, through `start.mjs` |
+| `/vwf:execute`                  | in its `all` mode, finding the plans that can start                | `plan.mjs graph`                   |
 | `/vwf:execute`                  | at Resolve, on the folder, through `start.mjs`                     | `plan.mjs resolve <folder>`        |
 | `/vwf:execute`                  | before the worktree is cut, through `start.mjs`                    | `plan.mjs claim <folder>`          |
 | `/vwf:execute`                  | at every status change — start, pause, block, landing              | `status <folder> <state> [detail]` |

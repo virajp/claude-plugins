@@ -1,0 +1,28 @@
+# Security review: no findings
+
+No HIGH or MEDIUM vulnerability was found at the required confidence (8 of 10 or more) in the changes of this branch.
+
+Scope: `git diff origin/develop...HEAD` in the worktree `all-2026-12-25-1944`, from `215fc04f` to `7a396977`. The preamble of the engine collected its status and diff from the main checkout (`develop`), so the review took the delta from the worktree instead.
+
+Method: a static read by one discovery sub-task. No script was run and no proof of concept was made. The discovery reported no vulnerability, so there was nothing for the false-positive sub-tasks to filter. A pattern scan of the added lines found no hardcoded secret in `docs/`, `plugins/`, `scripts/` or `.claude/`, and no `shell: true`, `execSync`, `exec(`, `eval(`, `new Function` or dynamic import in `plugins/` or `scripts/`.
+
+## Examined
+
+- In full: `plugins/vwf/skills/execute/scripts/all.mjs`, `lib/files.mjs`, `lib/sessions.mjs`.
+- Full diffs: `execute/scripts/start.mjs`, `execute/scripts/log.mjs`, `plan-management/scripts/lib/queue.mjs`, `plan-management/scripts/plan.mjs`, `scripts/src/check.ts`.
+- For context: `sessions.md`, `workflows/all.md`, `after-landing.md`, and the added lines of `land.md` and `git-rules.md`.
+- Not read: the changes to `claim.md` and `update.md`. Findings in markdown files are excluded by the review rules.
+
+## Candidates rejected
+
+1. Command or option injection through a subprocess (`git`, `ps`, `claude agents`, `mise`, `log.mjs`): each new call uses an argument array with no shell. Values from the repo reach git as `<ref>:<folder>/index.json`, so git cannot read them as options.
+2. Path traversal in the run file, lock and marker paths: `all.json` and `landing.lock` have fixed names below the cache folder. Plan and session ids are checked with `ID_RE`, and the guard id is limited to `[0-9a-f-]`.
+3. `row.folder` or `run.worktree` from a hostile plan index: `row.folder` has no character check in these scripts, and `run.worktree` can be an absolute path. They cross no new trust boundary, because a person who can commit a plan folder already controls the gate commands that the run executes.
+4. Printed shell commands: the branch comes from the trusted `--branch` flag. The folder is in an instruction for a person, and no script runs it.
+5. After-landing command execution: `all.mjs` stores the steps and never runs them. The parent takes them from the committed `after_landing` of the plan, not from a message.
+6. Message spoofing (HELLO, ANSWER, STATE): the acceptance rules are in markdown. They bind the sender to an entry of the run file. A fresh session can take over a stopped or failed plan by design, and it must be a session of the same local user.
+7. Landing lock bypass (`unlock --force`, replacement of a dead lock, a forged file): this needs write access as the same local user. The lock coordinates sessions and is not a security control.
+8. Kill of another process (`stopWatch`): the pid comes from the cache file of the user, and the command line of the process must match `all.mjs watch` first.
+9. `resolveCompletion` skips `validated(doc)`: a consistency gap with no proven security impact.
+10. `check.ts` permits two more `mcp__ccd_session*` prefixes: an exception of the authoring lint, which grants no runtime permission.
+11. Unsafe deserialization, eval, weak cryptography, secrets, XSS: the new code parses with `JSON.parse` only. `randomBytes(2)` makes only a suffix of a session name.
