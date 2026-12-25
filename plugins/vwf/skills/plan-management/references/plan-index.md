@@ -36,7 +36,6 @@ the script's layout — two-space indent, one trailing newline.
       "kind": "change",
       "title": "Plan folders become JSON",
       "target_repo": null,
-      "priority": 10,
       "status": "APPROVED",
       "started": "",
       "ended": "",
@@ -49,9 +48,14 @@ the script's layout — two-space indent, one trailing newline.
 }
 ```
 
-`format` is `1`. A row allows these keys and no other; `plan.mjs validate`
-reports an unknown key, a missing one, a wrong type and a value outside its
-set, and `set` and `append` refuse to write a file it would report.
+`format` is `1`. A row allows these keys and no other, save the ignored key
+below; `plan.mjs validate` reports an unknown key, a missing one, a wrong type
+and a value outside its set, and `set` and `append` refuse to write a file it
+would report. `validate` also reports a loop, which the writes treat by a
+narrower rule: *Loops and unknown parents*.
+
+A row written by an older vwf can hold one more key, `priority`, an integer. It
+stays valid and nothing reads it; `add` writes a row without it.
 
 ## The row
 
@@ -62,12 +66,11 @@ set, and `set` and `append` refuse to write a file it would report.
 | `kind`           | `cycle` or `change`, read from the folder's `index.json` `type` — `vwf-plan` is `cycle`, `vwf-change-plan` is `change`        |
 | `title`          | the `title` of the folder's `index.json`                                                                                      |
 | `target_repo`    | for a cycle plan, the member repo whose code it changes — the member its projects' `projects.<p>.repo` names in `.config/vwf.yaml`, resolved per `assets/membership.md`; `null` for a change plan, and for any plan in a `repo` or `monorepo` topology |
-| `priority`       | the derived integer — `10 + max(priority of every unarchived plan in its requires)`, or `10` when it requires none of them; never asked, never edited by hand |
 | `status`         | `APPROVED`, `RUNNING` or `COMPLETE` — nothing else                                                                            |
 | `started`        | `""`, or the ISO-8601 UTC time with milliseconds (`new Date().toISOString()`) the row went `RUNNING`; `add` writes `""`        |
 | `ended`          | `""`, or the time the row went `COMPLETE`; `add` writes `""`                                                                  |
 | `gaps`           | `null` until the plan lands; then the counts, `{"open": <n>, "critical": <c>, "high": <h>, "medium": <m>, "small": <s>, "moved_to": []}` — see *The gap counts*; once a later plan's `gaps_of` takes them, all five `0` and `"moved_to": [<basename>, …]`, each later plan's basename added at the end |
-| `requires`       | the **basenames** of the folder's `requires` entries; `[]` when it has none                                                   |
+| `requires`       | the plan's **parents** — the **basenames** of the folder's `requires` entries, one or many; `[]` when it has none             |
 | `backlog`        | the ids of the folder's `backlog` list — the `Bnn` prefixes of the backlog project's items, the ones the plan finishes        |
 | `backlog_pieces` | the ids of the folder's `backlog_pieces` list — the ones the plan lands a piece of                                            |
 
@@ -157,6 +160,10 @@ path first, so a later plan can take the gaps through `gaps_of`.
 
 ## Resolution
 
+Plans form a **graph**. The `requires` list of a plan names its **parents** —
+none, one or many — and a plan can start when every parent is **satisfied**, by
+the rule below. No other key holds the link.
+
 A `requires` entry matches a row, or an archived folder, by its **basename**:
 `docs/plans/X` and `docs/plans/archived/X` name the same plan, and a row's
 `id` is that basename. No skill ever re-points a `requires` entry.
@@ -182,6 +189,65 @@ An entry with no row and no folder anywhere — not under `docs/plans/`, not
 under `docs/plans/archived/`, in the base or in any cloned member — is a
 refusal, named.
 
+### Loops and unknown parents
+
+A **loop** is a chain of `requires` that comes back to the plan it started
+from; a plan that names itself is a loop. No plan of a loop can ever start.
+
+- `plan.mjs validate` on this file reports each loop as a finding, with its
+  rows in order.
+- `set`, `append` and `remove` refuse only an edit that makes a loop that was
+  not there, so an old loop does not stop the claim or the completion of
+  another plan.
+- The pick never takes a row in a loop, and `plan.mjs resolve` reads
+  `runnable` false for it: the entry that closes the loop reads `satisfied`
+  false with the reason `loop: <ids>`, so a named run refuses it too.
+
+An **unknown** parent matches no row and no folder, live or archived, in the
+base or in a cloned member.
+
+`add` refuses a folder that makes a loop or that names an unknown parent, in
+one line, and edits nothing.
+
+`plan.mjs graph` shows both: its two objects are under `graph` in
+`plan-management`.
+
+## The overlap of two plans
+
+Two plans that own the same path must not run at the same time, so the planner
+makes each plan that **overlaps** the new one a parent of it.
+`plan.mjs graph <folder> --branch <integration>` finds them, in its `overlaps`.
+
+**Which plans.** The `APPROVED` and `RUNNING` rows of the same repo, by
+`target_repo`, except the named folder itself, its parents and ancestors, and
+its descendants, which already wait for it. The `target_repo` of the named
+folder comes from the repo that holds it: `null` for the base, else the name of
+the member. A folder in the base is also compared with the rows of the members
+that have no repo of their own.
+
+**Which paths.** The `owns` of each unit, except of a unit whose `file` ends in
+`-docs.md` or `-gates.md`. Two entries overlap when they are equal, or when one
+holds the other:
+
+- an entry with a wildcard holds everything below its folder — its text before
+  the first wildcard, cut back to the last `/`. An empty folder part, as in
+  `**`, overlaps with everything;
+- an entry with no wildcard is one path, which holds everything below it when
+  it is a folder: `a/b` holds `a/b/c.md`, and two different files in one folder
+  do not overlap.
+
+A match that is too wide only makes a plan wait.
+
+**What the planner does.** It runs `graph` on the written folder at its
+self-review, appends the new parents to `requires`, writes one `decisions`
+entry with the files, and tells the user in one line; it does not ask. It runs
+`graph` one more time immediately before `add`, because the rulings review can
+widen an `owns`. A folder in `unread` gets one line of warning. A parent that
+comes from an overlap is satisfied by the same rule as any other.
+
+Two planners that hand off at the same time do not see each other. This is
+accepted: the landing then meets a merge conflict, which the run resolves.
+
 ## The pick
 
 `next` is taken by the one executor — `/vwf:execute next` reads this file
@@ -189,16 +255,16 @@ alone, rows of either kind, and `/vwf:execute all` takes it again after each
 plan its runner lands, until nothing is runnable:
 
 - **candidates** are `APPROVED` rows, `cycle` or `change`, whose every
-  `requires` entry is satisfied;
-- **order** is `priority` ascending, then the folder's date prefix ascending,
-  then folder name;
-- the pick prints the `folder`, its `kind` and its `priority`;
+  `requires` entry is satisfied and that are in no loop;
+- **order** is the folder's date prefix, the oldest first, then folder name;
+- the pick prints the `folder` and its `kind`;
 - a `RUNNING` row is **never** taken, by `next` or by `all` — resuming one is
   `/vwf:execute <folder>`, and a claim whose session is gone is released by
   `unclaim <folder>`, once the worktree it names is gone, in a commit on the
   integration branch;
 - a row waiting on an unsatisfied requirement is not a candidate;
-- nothing runnable → print each `APPROVED` row and what it waits on, and stop;
+- nothing runnable → print each `APPROVED` row and the parents that hold it, and
+  stop;
 - no file at the tip, or an empty `plans` list → say so and stop.
 
 The claim is the row set to `RUNNING`, committed and pushed **before** the
@@ -257,18 +323,19 @@ checkout: a repo still in the old format stops there, before either begins.
    - Neither a row nor a folder → the entry is **unresolvable**, and the plan
      that names it is refused, naming the entry and the plan. No skill
      re-points a `requires` entry; the user fixes the entry by hand.
-5. The candidates are the `APPROVED` rows whose every entry is satisfied, of
-   either kind. A `RUNNING` row is never a candidate, however stale — a
-   claim is released only by `unclaim <folder>`, once the worktree it names
-   is gone, in a commit on the integration branch — and a row waiting on a
-   `RUNNING` requirement is not one either.
-6. Order the candidates by `priority` ascending, then by the folder's date
-   prefix ascending, then by folder name. The first is the pick; print its
-   `folder`, `kind` and `priority`.
+   - The entry closes a loop → unsatisfied, whatever its kind, with the
+     reason `loop: <ids>`.
+5. The candidates are the `APPROVED` rows whose every entry is satisfied and
+   that are in no loop, of either kind. A `RUNNING` row is never a candidate,
+   however stale — a claim is released only by `unclaim <folder>`, once the
+   worktree it names is gone, in a commit on the integration branch — and a
+   row waiting on a `RUNNING` requirement is not one either.
+6. Order the candidates by the folder's date prefix, the oldest first, then by
+   folder name. The first is the pick; print its `folder` and `kind`.
 7. No candidate → print each `APPROVED` row with what it waits on
    — the requirement that is `APPROVED` or `RUNNING`, the `covers` doc not
-   yet `implementation: complete`, or the entry that resolves to nothing — and
-   stop.
+   yet `implementation: complete`, the loop it is in, or the entry that
+   resolves to nothing — and stop.
 
 For a **named** folder the same read applies to its one row:
 `plan.mjs get - plans.<basename>` over the same `git show`, resolve its

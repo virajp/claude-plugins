@@ -17,6 +17,11 @@ committed with it, creating the subfolder on the first review unit. The
 planner never writes it, and the `archive` verb of `plan-management` moves
 it with the folder.
 
+A plan whose request gave a later plan too gains `docs-owed.md` at run time:
+its docs unit writes the list of the documents that the plan makes untrue, and
+the last plan of the request corrects them (*Several plans from one request*,
+under *The two fixed final units*).
+
 **`index.json` holds every structured fact of the plan; `index.md` holds the
 prose.** `/vwf:execute` and `plan-management` read and write `index.json` only
 through `plan.mjs`:
@@ -341,8 +346,14 @@ The rules for each key — JSON has no comments, so they sit here:
   `N<n>` dependencies, `AC<n>` acceptance, `G<n>` gaps, `O<n>` overrides, and the
   project name for a release level.
 - **`format`** is `1`. **`type`** is `vwf-plan` or `vwf-change-plan`.
-- **`requires`** — the earlier plan folders this one stands on, e.g.
-  `docs/plans/2026-09-01-x`. **`gaps_of`** — the landed plan folders whose
+- **`requires`** — the plan's **parents**: none, one or many plan folders, e.g.
+  `docs/plans/2026-09-01-x`. The plan can start when every parent is satisfied,
+  per *Resolution* of
+  `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/references/plan-index.md`. A
+  parent is a plan this one stands on, a waiting or running plan that owns a
+  path this one owns too (*The overlap of two plans* there), or, for the last
+  plan of a request, each other plan of it. A loop and an unknown parent are
+  refused at hand-off. **`gaps_of`** — the landed plan folders whose
   gaps this plan takes; at hand-off `plan-management add` sets the `gaps` of
   their rows in `docs/plans/index.json` to an `open` of `0` and four severity
   counts of `0`, with this folder's basename in `moved_to`.
@@ -405,6 +416,11 @@ The rules for each key — JSON has no comments, so they sit here:
   highest wins, a key is never lowered — and a release is cut later, by hand.
   An empty list is an old-shape folder: it runs as written, and no level is
   set.
+  When one request gives several plans, each **earlier** plan writes `NONE` for
+  each project that its units or its owed documents touch, with a `reason` that
+  starts with `owed: <level>`. The **last** plan reads these reasons — or the
+  `- owed level:` lines of `docs-owed.md` when a reason has no `owed:` — and
+  writes the highest level of each project over all the plans.
 - **`dependencies`** — one entry per new package: its name, what for, the
   existing thing it was preferred over, the unit that adds it — or `[]`. A
   unit adds nothing not listed here.
@@ -412,7 +428,11 @@ The rules for each key — JSON has no comments, so they sit here:
   - `title` is the text of the unit file's H1 after `U<n> — `. `file` is the
     unit file's name in the folder. `model` is `opus` by default, a named
     tier, or `inherit` for the session's model. `owns` lists explicit paths;
-    the paths of one wave are disjoint.
+    the paths of one wave are disjoint. The docs unit's `owns` also shows the
+    part the plan has in a request of several plans: an earlier plan's holds
+    the `docs-owed.md` of its own folder, and a correcting plan's holds
+    `docs/plans/**/<parent>/docs-owed.md` for each parent whose list it
+    corrects, a pattern that also fits the archived path.
   - `depends_on` names units of a smaller `wave`. `waits` is the named reason
     the unit is not in wave 1 — it edits a path an earlier unit creates or
     moves, or its Verification needs an earlier unit's output. Every unit sits
@@ -476,8 +496,9 @@ The rules for each key — JSON has no comments, so they sit here:
   `/vwf:execute` sets a wave `running` as it starts, `green` as it closes, and
   `failed` when a unit in it failed or was skipped.
 - **`shared_files`** — each file two units would touch: every generated file
-  (owner: the gates unit), every human-facing doc (owner: the docs unit), and
-  any other, with why it collides and the unit that owns it.
+  (owner: the gates unit), every human-facing doc (owner: the docs unit — in an
+  earlier plan of a request it lists them and nobody edits them), and any other,
+  with why it collides and the unit that owns it.
 - **`decisions`** — the assumed decisions, to confirm or override at review:
   the question, the ruling, the rejected alternative, the units it reaches.
   A run appends one entry per answer the user gives to a run question, per
@@ -644,11 +665,11 @@ whichever kind the plan is:
 
 /vwf:execute docs/plans/<date>-<name>
 
-or let the queue pick it, by priority:
+or let the queue pick the oldest plan whose parents are all satisfied:
 
 /vwf:execute next
 
-or run every runnable plan, highest priority first:
+or run every runnable plan, one at a time, the oldest first:
 
 /vwf:execute all
 ```
@@ -737,6 +758,34 @@ also lands here, as a
 
 Its `depends_on` names every other unit save the gates unit, since it
 documents the whole delta.
+
+**Several plans from one request.** When one request gives two or more plans,
+the **last** one has all the others as parents. It holds the corrections of the
+documents for all of them, and each edit that two or more of them need and whose
+order does not matter. When the plans change different repos, this holds for each
+repo apart: the last plan of a repo has the other plans of that repo as parents,
+and holds the documents and the common edits of that repo. A request with one
+plan keeps its docs unit as above.
+
+- **An earlier plan** keeps its docs unit, `NN-docs.md`, which edits no
+  document. It runs the survey-only mode, `/vwf:docs-sync --survey`, and writes
+  `docs-owed.md` in its own plan folder from the findings and every
+  `DOCS FALSIFIED:` line. It still writes its own decision record. Its `owns`
+  holds that `docs-owed.md`, and no document.
+- **The last plan's** docs unit reads each `docs-owed.md` that its `owns` names,
+  live or archived, and of no other parent. It corrects each line that is still
+  true, and puts the line `Corrected by <folder name>` first in that file. When
+  one of those parents has no `docs-owed.md` yet, the unit returns a QUESTION.
+
+`docs-owed.md` has one line for each untrue passage — path, heading, what is
+untrue, the correction — a changelog entry that is due included, and one line
+for each project with its owed release level:
+
+    - `readme.md` — The workflow — says that `next` asks for a folder — it picks the oldest plan that can start
+    - owed level: api MINOR — a new verb
+
+The unit always writes the file: with no finding it holds only the owed levels,
+and the correcting plan marks it all the same.
 
 **Gates.** Its `depends_on` names the docs unit alone. It runs the generators
 the plan names and passes the full wave gate. It bumps no version — the plan's

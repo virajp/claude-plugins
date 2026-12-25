@@ -3,12 +3,12 @@ name: plan-management
 description: The one owner of docs/plans/ bookkeeping — the plan index
   docs/plans/index.json, every plan folder's status in its index.json, and the
   move into docs/plans/archived/; and the one implementation of the reads on
-  them — the next pick, the resolution of a folder's requires list, priority
-  derivation, the listing. Invoked by /vwf:plan and /vwf:change-plan at
+  them — the next pick, the resolution of a folder's requires list, the graph
+  of the plans, the listing. Invoked by /vwf:plan and /vwf:change-plan at
   hand-off, by /vwf:execute at claim, status changes and landing, and by a
   session when the user asks to unclaim, archive or list plans, or to accept
   a gap of a landed one — never typed.
-argument-hint: "[add <folder> | claim <folder> | unclaim <folder> | status <folder> <state> [detail] | complete <folder> | accept <folder> <gap id>… [reason] | archive [folder] [--force] | next | resolve <folder> | priority <folder | requires…> | list]"
+argument-hint: "[add <folder> | claim <folder> | unclaim <folder> | status <folder> <state> [detail] | complete <folder> | accept <folder> <gap id>… [reason] | archive [folder] [--force] | next | resolve <folder> | graph [folder] | list]"
 model: sonnet
 user-invocable: false
 disable-model-invocation: false
@@ -79,8 +79,9 @@ write's worktree, never in the main checkout, and never as a direct commit.
 | The contract | `${CLAUDE_PLUGIN_ROOT}/skills/plan-management/references/plan-index.md`                   |
 
 The contract — `references/plan-index.md` beside this file — is the index's
-shape and every procedure over it: the keys of a row, the priority derivation,
-`requires` resolution, the pick, reading the queue, writing a row, the sweep.
+shape and every procedure over it: the keys of a row, `requires` resolution,
+loops and unknown parents, the overlap of two plans, the pick, reading the
+queue, writing a row, the sweep.
 The verbs below point at its sections rather than restate them.
 
 **Every read and every write goes through the script**, called as
@@ -103,24 +104,28 @@ The verbs below point at its sections rather than restate them.
   waves. The plan index has no waves, and `rewave` refuses it;
 - `plan.mjs validate <file>` examines a file against its schema and prints
   `<file>: valid`;
-- `plan.mjs pick`, `plan.mjs resolve <folder>` and
-  `plan.mjs claim <folder> [--worktree <path>]` are the **queue verbs**: the
-  `next` pick, the resolution of a folder's `requires` and the claim, each run
-  from any directory inside the base repo or a member. Each takes
+- `plan.mjs pick`, `plan.mjs resolve <folder>`, `plan.mjs graph [<folder>]`
+  and `plan.mjs claim <folder> [--worktree <path>]` are the **queue verbs**:
+  the `next` pick, the resolution of a folder's `requires`, the graph of the
+  plans and the claim, each run from any directory inside the base repo or a
+  member. Each takes
   `--branch <integration>`, necessary — the base repo's integration branch, per
   *The integration branch* of `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md` — and
   `--member-branch <integration>`, the member repos' one, necessary only when
   the verb reads a member. Each reads the plan index at the tip of that branch
   — `origin/<integration>` with an `origin` remote, else the local branch —
   never the working copy, and each printing one JSON object. `pick` prints
-  `{pick: {folder, kind, priority}}`, exit 0, or
+  `{pick: {folder, kind}}`, exit 0, or
   `{nothing: [{folder, waits}]}`, exit 1. `resolve` prints
   `{runnable, entries: [{entry, kind, satisfied, reason}]}`, exit 0 when
-  runnable, else 1. `claim` prints `{claimed: true, commit}`, exit 0 — a
+  runnable, else 1. `graph` prints the object of its verb below, exit 0, or
+  exit 2 on a usage or a git error. `claim` prints
+  `{claimed: true, commit}`, exit 0 — a
   `warning` beside it when the landing left one — or
   `{claimed: false, kind, reason}`, exit 1, `kind` one of `lost`,
   `member-failed`, `failed` (with `unpushed: true` when the merge commit was
-  not pushed). `/vwf:execute` reaches all three through its `start.mjs`.
+  not pushed). `/vwf:execute` reaches `pick`, `resolve` and `claim` through its
+  `start.mjs`.
   `unclaim` and `complete` stay procedures the model follows.
 
 A path is dot-separated keys, and a segment after a list chooses the entry by
@@ -212,7 +217,11 @@ The planner's hand-off. Refuse in one line, editing nothing:
   never started;
 - when `plan.mjs validate <folder>/index.json` is red — quote its findings;
 - when `status.state` does not read `DRAFT`: it was handed off already, or
-  never came from a planner.
+  never came from a planner;
+- when `plan.mjs graph <folder> --branch <integration>` shows a `loop`, or an
+  entry of `parents` whose `known` is false — name the plans of the loop in
+  order, or each unknown parent (the contract's *Loops and unknown parents*).
+  An exit 2 is a refusal too: quote its error.
 
 Read `type`, `title`, `requires`, `backlog`, `backlog_pieces` and `gaps_of`
 from the folder's `index.json`. Before step 1, examine each `gaps_of` entry
@@ -223,21 +232,20 @@ the sweep removed it — gets no edit, and the report names it. Then:
 
 1. set the folder's status — `set <folder>/index.json status.state APPROVED`
    and `set <folder>/index.json status.detail 'APPROVED <date> by the user'`;
-2. derive the priority, the `priority` rule below;
-3. when the base repo's `docs/plans/index.json` is absent, write it once with
+2. when the base repo's `docs/plans/index.json` is absent, write it once with
    the Write tool, exactly `{"format": 1, "plans": []}` in the script's own
    layout — two-space indent, one trailing newline;
-4. `append docs/plans/index.json plans --json '<row>'`, with every key of the
+3. `append docs/plans/index.json plans --json '<row>'`, with every key of the
    contract's *The row*: `id` the folder's basename, `folder` its path
    relative to its repo root, `kind` from `type` — `vwf-plan` is `cycle`,
    `vwf-change-plan` is `change` — `title`, `target_repo` per membership (the
    member whose code a cycle plan changes under `multi-repo`, the one each
    changed project's `projects.<p>.repo` names; `null` for a
    change plan, and for any plan in a `repo` or `monorepo` topology),
-   `priority`, `status` `APPROVED`, `started` and `ended` `""`, `gaps`
-   `null`, `requires` the basenames of the folder's `requires` entries,
+   `status` `APPROVED`, `started` and `ended` `""`, `gaps` `null`,
+   `requires` the basenames of the folder's `requires` entries, its parents,
    `backlog` and `backlog_pieces` as the folder lists them;
-5. for each `gaps_of` entry that has a row,
+4. for each `gaps_of` entry that has a row,
    `set docs/plans/index.json plans.<basename>.gaps '<value>' --json` —
    `<basename>` the entry's basename, never the raw path — with the value
    `{"open": 0, "critical": 0, "high": 0, "medium": 0, "small": 0, "moved_to": [<basenames>]}`
@@ -699,13 +707,12 @@ read the `plans` list at the integration branch's tip —
 `git show origin/<integration>:docs/plans/index.json` piped into
 `plan.mjs get - plans` — resolve every `requires` entry by basename, take the
 candidates — every `APPROVED` row, `cycle` or `change`, whose every entry is
-satisfied; a `RUNNING` row is never one, nor is a row waiting on a `RUNNING`
-requirement — and order them by `priority` ascending, then the folder's date
-prefix, then folder name. Return the first — its `folder`, `kind` and
-`priority` — with every other `APPROVED` row and why it was not taken.
-Nothing runnable → return the message that procedure prints: each `APPROVED`
-row and what it waits on, or that the index is absent at the tip or holds no
-rows.
+satisfied and that is in no loop; a `RUNNING` row is never one, nor is a row
+waiting on a `RUNNING` requirement — and order them by the folder's date
+prefix, the oldest first, then folder name. Return the first — its `folder`
+and `kind`. Nothing runnable → return the message that procedure prints: each
+`APPROVED` row and the parents it waits on, or that the index is absent at the
+tip or holds no rows.
 
 ### `resolve <folder>`
 
@@ -722,33 +729,80 @@ and the archived folders, the test its kind takes:
   yet satisfied;
 - an archived folder with **no `index.json`** — archived before the JSON
   format — satisfies the entry, for either kind, and nothing is read from it;
-- neither a row nor a folder anywhere — **unresolvable**, named.
+- neither a row nor a folder anywhere — **unresolvable**, named;
+- an entry that closes a **loop** — not satisfied, whatever its kind, with the
+  reason `loop: <ids>`, so a folder in a loop is never runnable.
 
 Return *runnable*, or the entries that block, each with the reason — the row
-status, the `covers` doc not yet complete, or the entry that resolves to
-nothing. Never re-points a `requires` entry.
+status, the `covers` doc not yet complete, the loop, or the entry that resolves
+to nothing. Never re-points a `requires` entry.
 
-### `priority <folder | requires…>`
+### `graph [folder]`
 
-The contract's rule under *The row*: `10 + max` over the `priority` of every
-unarchived `requires` row in the index, or `10` when the plan requires none
-of them. The argument is either a **folder**, whose `requires` list is read
-from its `index.json`, or the **entries themselves** — folder basenames,
-possibly none — for a planner at its gate, before the folder is written. Same
-rule, same return either way: the integer and the row it stands on. Never
-asked, never hand-edited.
+`plan.mjs graph [<folder>] --branch <integration>` implements it, with the
+options of `pick`. It reads only: the rows and the folders of the other plans
+at the integration branch's tip, a named folder from the disk. Return its
+object as printed. Exit 0, also with a loop or an unknown parent; exit 2 on a
+usage or a git error.
+
+**With no folder**, the whole graph:
+
+    {nodes: [{id, folder, kind, title, status, parents: [{id, satisfied, reason}], ready}], loops: [[id]]}
+
+One node for each row. `ready` is true for an `APPROVED` row whose parents are
+all satisfied and that is in no loop.
+
+**With a folder**, which can be a `DRAFT` with no row, the place of that one
+plan:
+
+    {parents: [{id, known, satisfied, reason}], loop: [id] or null, overlaps: [{id, folder, files: [{mine, theirs}]}], unread: [{id, reason}]}
+
+`overlaps` are the waiting and running plans that own a path this one owns too,
+by the contract's *The overlap of two plans*, and `unread` the plans whose
+folder could not be read. The planners act on both, at their self-review and
+again immediately before `add`; this verb edits nothing.
 
 ### `list`
 
-Print the rows — `plan.mjs get docs/plans/index.json plans` — ordered by
-`priority` then folder, each `RUNNING` row marked *in flight*, each `COMPLETE`
-row whose `folder` is still a live path marked *awaiting archive* with its open
+Print three parts, in this order.
+
+**1. The graph** — from `plan.mjs graph --branch <integration>`, as a tree:
+
+- a plan with no parent in the index is a root. Every other plan is one time
+  in the tree, indented below its **first parent**, the first of its parents in
+  the index by the folder's date prefix, the oldest first, then folder name.
+  Roots, and the plans below one parent, are in that same order;
+- each line has the plan's `id`, the names of its other parents in brackets,
+  its `status`, and for an `APPROVED` row *ready*, or *waits for* and each
+  parent that is not satisfied with its reason. A `RUNNING` row is marked
+  *in flight*;
+- the rows of a loop are not in the tree. They are in a list of their own after
+  it, each loop with the word *loop* and its rows in order, and a plan below
+  one of them is printed there, below it.
+
+      2026-12-24-a — RUNNING, in flight
+        2026-12-25-b — APPROVED, waits for 2026-12-24-a: row is RUNNING
+          2026-12-26-d [2026-12-25-c] — APPROVED, waits for 2026-12-25-b: row is APPROVED
+      2026-12-25-c — COMPLETE
+
+      loop: 2026-12-27-e → 2026-12-27-f → 2026-12-27-e
+
+**2. The rows that wait for their archive** — read apart from the graph, with
+`plan.mjs get docs/plans/index.json plans`: each `COMPLETE`
+row whose `folder` is still a live path, marked *awaiting archive* with its open
 gaps for each category, such as *open 3: high 1, small 2*, or the plans its
 `moved_to` names — a row with an `open` above `0` and no category counts reads
-as that many `medium` — then the folders directly under the current repo's
+as that many `medium`.
+
+**3. The folders with no row** — the folders directly under the current repo's
 `docs/plans/` whose `index.json` reads either `type` with no row, marked
-*unindexed*. An absent index or an empty `plans` list is a one-line answer, not
-an error.
+*unindexed*.
+
+When `graph` exits 2, print its error, then in place of the tree the local rows
+of `plan.mjs get docs/plans/index.json plans` as a flat table — `id`, `kind`,
+`status`, `requires` — in the order of the folder's date prefix, then folder
+name, then parts 2 and 3. An absent index or an empty `plans` list is a
+one-line answer, not an error.
 
 ## Who calls it
 
@@ -758,8 +812,7 @@ carrying the procedure:
 
 | Caller                          | When                                                               | Verb                               |
 | ------------------------------- | ------------------------------------------------------------------ | ---------------------------------- |
-| `/vwf:plan`, `/vwf:change-plan` | at the gate, over the `requires` list decided at interview item 12 | `priority <requires…>`             |
-| `/vwf:plan`, `/vwf:change-plan` | at self-review, checking `requires`                                | `resolve <folder>`                 |
+| `/vwf:plan`, `/vwf:change-plan` | at self-review, and again immediately before `add`                 | `graph <folder>`                   |
 | `/vwf:plan`, `/vwf:change-plan` | at hand-off, once the folder is approved                           | `add <folder>`                     |
 | `/vwf:execute`                  | in its `next` and `all` modes, picking the plan                    | `plan.mjs pick` (via `start.mjs` under `next`) |
 | `/vwf:execute`                  | at Resolve, on the folder, through `start.mjs`                     | `plan.mjs resolve <folder>`        |
@@ -767,6 +820,7 @@ carrying the procedure:
 | `/vwf:execute`                  | at every status change — start, pause, block, landing              | `status <folder> <state> [detail]` |
 | `/vwf:execute`                  | on a green landing with no open gap, declaring *do not ask*        | `archive <folder>`                 |
 | `/vwf:execute`                  | after the merge lands                                              | `complete <folder>`                |
+| `/vwf:execute`                  | after a `covers` landing, on each row that requires the folder     | `resolve <that folder>`            |
 | a session, on the user's word   | the user asks to unclaim a stale plan                              | `unclaim <folder>`                 |
 | a session, on the user's word   | the user asks to accept a gap of a landed plan                     | `accept <folder> <gap id>… [reason]` |
 | a session, on the user's word   | the user asks to retire a folder, or to see the queue              | `archive [folder]`, `list`         |
