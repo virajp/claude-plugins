@@ -121,6 +121,8 @@ type World = {
   agents?: { sessionId: string; name?: string; pid?: number }[];
   /** `claude agents` gives its answer when this settles. */
   gate?: Promise<unknown>;
+  /** Each pane opens when the first of these settles, which goes. */
+  openings?: Promise<unknown>[];
   /** The processes that exist. */
   pids: number[];
   ran: string[][];
@@ -191,7 +193,10 @@ function world(on: On, init: Partial<World> = {}): World {
     return { value: [...new Set(names)].map((name) => ({ name, kind: "dir" as const })) } as never;
   });
   on("agent.list", () => ({ value: [] }));
-  on("ui.open", () => ({ value: { isPlaced: true } }));
+  on("ui.open", async () => {
+    await w.openings?.shift();
+    return { value: { isPlaced: true } };
+  });
   on("ui.close", (_, e) => {
     w.closed.push(e.id);
     return { value: undefined as never };
@@ -1053,6 +1058,94 @@ test("D4: the answer for an earlier opening changes nothing", async ($, on) => {
   await ui.unmount();
 });
 
+test("D3: all opens the graph when the answer says that the old parent ended, over a complete plan", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, {
+    files: files({
+      [`${CACHE}/all.json`]: runFile(PARENT, RUN),
+      // This session ran a plan before: it is complete, and not archived.
+      [`${CACHE}/${DONE}.jsonl`]: start(ME, -25),
+    }),
+  });
+  const { gate, open } = gated();
+  w.gate = gate;
+  await execute($, "all");
+  const ui = await pane($);
+  expect(await ui.find({ type: "Text", text: /^\/vwf:execute all runs in the session the parent$/ })).toBeDefined();
+  // The process of that session is gone.
+  w.agents = [{ sessionId: PARENT, pid: 72 }];
+  open();
+  await clock.advance(100);
+  expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
+  expect(await ui.find({ key: "unit-U1" })).toBe(undefined);
+  // This session becomes the parent: the graph stays.
+  w.files[`${CACHE}/all.json`] = runFile(ME, RUN);
+  await clock.advance(3500);
+  expect(await ui.find({ key: `box-${ALPHA}`, text: /running/ })).toBeDefined();
+  await ui.unmount();
+});
+
+test("D3: a press on Graph during the test gives the graph when the old parent ended", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, {
+    files: files({ [`${CACHE}/${DONE}.jsonl`]: start(ME, -25) }),
+    agents: [{ sessionId: PARENT, pid: 72 }],
+  });
+  await execute($, "all");
+  const ui = await pane($);
+  expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
+  w.files[`${CACHE}/all.json`] = runFile(PARENT, RUN);
+  const { gate, open } = gated();
+  w.gate = gate;
+  await monitor($, OLD);
+  await ui.press({ key: "graph" });
+  expect(await ui.find({ type: "Text", text: /runs in the session the parent$/ })).toBeDefined();
+  open();
+  await clock.advance(100);
+  expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
+  expect(await ui.find({ key: "unit-U1" })).toBe(undefined);
+  await ui.unmount();
+});
+
+test("D4: a refresh while the pane opens does not lose the test of the session", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { agents: [{ sessionId: OTHER, pid: 71 }] });
+  const { gate, open } = gated();
+  w.openings = [gate];
+  const command = execute($, `docs/plans/${ALPHA}`);
+  // The timer reads the plan and writes the line; it runs no program.
+  await clock.advance(3500);
+  const ui = await pane($);
+  expect(await ui.find({ type: "Text", text: /runs in the session bbbbbbbb$/ })).toBeDefined();
+  expect(w.ran).toEqual([]);
+  open();
+  await command;
+  await clock.advance(100);
+  expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+  expect(w.ran.filter((argv) => argv.includes("agents")).length).toBe(1);
+  await ui.unmount();
+});
+
+test("D4: of two openings close together, the second one has its session tested", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const LAST = "dddddddd-4444";
+  const w = world(on, { agents: [{ sessionId: OTHER, pid: 71 }, { sessionId: LAST, pid: 74 }] });
+  const opened = [gated(), gated()];
+  w.openings = opened.map(({ gate }) => gate);
+  const first = execute($, `docs/plans/${ALPHA}`);
+  await clock.advance(100);
+  const second = execute($, `docs/plans/${BETA}`);
+  await clock.advance(100);
+  opened.forEach(({ open }) => open());
+  await Promise.all([first, second]);
+  await clock.advance(100);
+  const ui = await pane($);
+  expect(await ui.find({ type: "Text", text: new RegExp(`Title of ${BETA}`) })).toBeDefined();
+  expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+  expect(w.ran.filter((argv) => argv.includes("agents")).length).toBe(1);
+  await ui.unmount();
+});
+
 const API = "2026-10-02-api";
 const API_TWO = "2026-10-03-api-two";
 /** Two archived plans of a member, with no row. */
@@ -1125,6 +1218,39 @@ test(
     await ui.unmount();
   },
 );
+
+test("D3: the skill next again keeps the view while the claimed plan runs, whatever the pane shows", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on);
+  on("tool.call", () => ({ result: "ok" }) as never);
+  await $.session.start({ cwd: MAIN, surface: "terminal", isInteractive: true });
+  await monitor($);
+  await execute($, "next");
+  const ui = await pane($);
+  const claim = async (status: string) => {
+    w.files[`${MAIN}/docs/plans/index.json`] = index([{ id: GAMMA, status }]);
+    w.files[`${MAIN}/docs/plans/${GAMMA}/index.json`] = folder(GAMMA, status);
+    await clock.advance(3500);
+  };
+  w.files[`${CACHE}/${GAMMA}.jsonl`] = start(ME, 0);
+  await claim("RUNNING");
+  expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+  await ui.press({ key: "graph" });
+  await clock.advance(3500);
+  await skill($, "next");
+  expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
+  // The same from the details of another plan.
+  await ui.press({ key: "more" });
+  await ui.press({ key: `more-${OLD}` });
+  await skill($, "next");
+  expect(await ui.find({ type: "Text", text: new RegExp(`Title of ${OLD}`) })).toBeDefined();
+  // The plan ended: a next is a new wait, also from the graph.
+  await ui.press({ key: "graph" });
+  await claim("COMPLETE");
+  await skill($, "next");
+  expect(await ui.find({ type: "Text", text: /^Waiting for the claim$/ })).toBeDefined();
+  await ui.unmount();
+});
 
 test("a run that an older version stored is dropped, and draws nothing before that", async ($, on) => {
   mock.clock(on, { now: NOW });

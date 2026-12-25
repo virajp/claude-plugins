@@ -1,0 +1,26 @@
+# Security review: U3, round 2
+
+Scope: `cd304e44..HEAD` (HEAD `1f06b371`) in the worktree `all-2026-12-25-1944`, with the focus on the new part, `fc8ee7c5..1f06b371`.
+
+How this run differed from the engine's defaults:
+
+- The engine collected its status, file list and diff from the main checkout on `develop`, which does not contain this branch's delta. The review used the worktree's own diff and files instead.
+- The analysis ran inline, not in sub-tasks. No candidate finding was left to send to a false-positive filter.
+- Test files were not reviewed, by the engine's exclusions.
+- The new part was read as a diff. For the older part, this round read the process, clipboard, file and markup paths again, not each line of the diff.
+
+## Findings
+
+No HIGH or MEDIUM vulnerabilities found.
+
+## What was examined
+
+- Session test, `plugins/vwf/hooks/monitor/register.tsx` (`livenessOf`, `testAsked`, `readAgents`): the test now runs after the first read, and an answer of an earlier opening is dropped. It still runs `claude agents` and `ps` from argument arrays, with no shell. `sessionOf` passes only positive integers as a pid. The verdict decides what the pane displays, and grants no access.
+- Other processes: `git` and `tail` also run from argument arrays. `logOf` accepts only an absolute log path, so the path cannot read as an option of `tail`.
+- Clipboard text, `plugins/vwf/hooks/monitor/plan.ts`: `openerOf` and `resumeOf` keep their anchored patterns; a value that does not match copies nothing.
+- Named plans, `loadNamed`: `target_repo` of a folder with no row now comes from the name of the repo where the folder was found. `loadPlan` uses it only to decide whether to look in the member repos. The file access stays read-only.
+- Replay cache, `replayOf`: keyed by object identity of the log lines and the folder, in memory only.
+- Outdated state, `isOutdated` and `current`: an old stored run counts as none. No stored value is executed.
+- Terminal strips, `plugins/vwf/hooks/monitor/view.tsx` (`turnsOf`, `stripRows`): they compute numbers and map them to a fixed set of box-drawing characters.
+- SVG markup, `svgOf`, `rect`, `segmentsSvg`, `trackSvg`, `stripSvg`: only numbers and fixed colors reach the markup. No plan text does.
+- Changed documents in `plugins/vwf/assets/` and `plugins/vwf/skills/`: descriptive text only.

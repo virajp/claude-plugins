@@ -338,18 +338,26 @@ const texts = new Map<string, { size: number; mtimeMs: number; text: string }>()
 const ended = new Map<string, RunStart[]>();
 // The last /clear: a plan that was complete before it is not this session's.
 let clearedAt = -Infinity;
-// Which sessions are live, tested at an opening only: one that is not known
-// here started later, or its test still runs, and counts as live.
 type Liveness = "live" | "ended" | "unknown";
 type Who = { session: string; name?: string };
-const verdicts = new Map<string, Liveness>();
-// The sessions that the read of an opening asked for: `canTest` is true for that read only.
-const asked = new Map<string, Who>();
-let canTest = false;
-// The test of the last opening; the answer of an earlier one is dropped.
-let testing = 0;
-// The answer came: the next read looks again at a line for another session.
-let isAnswered = false;
+/**
+ * The liveness test of one command that opened the pane. Each command has a new
+ * one, and a read keeps the one it began with, so no two commands share a state.
+ */
+type Probe = {
+  /** True from the command to its test: until then a read asks for each session it needs. */
+  isAsking: boolean;
+  asked: Map<string, Who>;
+  /** The tested sessions; one that is not here started later, or its test still runs, and counts as live. */
+  verdicts: Map<string, Liveness>;
+  /** What the pane showed before the line for another session, while no answer came. */
+  replaced?: Run;
+  /** An answer other than live came: the next read starts from `replaced`. */
+  isAnswered: boolean;
+};
+const newProbe = (): Probe => ({ isAsking: true, asked: new Map(), verdicts: new Map(), isAnswered: false });
+// The one of the last command; the answer of an earlier one is dropped.
+let probe: Probe = { ...newProbe(), isAsking: false };
 
 /** True while the pane waits for a claim or follows a run that did not end. */
 function isLive(r: Run | null): boolean {
@@ -429,9 +437,8 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
   states.clear();
   logs.clear();
   texts.clear();
-  verdicts.clear();
-  asked.clear();
-  testing++;
+  const mine = newProbe();
+  probe = mine;
   opening++;
   const isAll = isExecute && named === undefined && mode === "all";
   await update($, run, (before) => {
@@ -469,13 +476,8 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
   });
   startTimer($);
   await openPane();
-  canTest = true;
-  try {
-    await poke($, true);
-  } finally {
-    canTest = false;
-  }
-  void testAsked($);
+  await poke($, true);
+  void testAsked($, mine);
 }
 
 /** Shows one message, then closes the pane after CLOSE_MS. */
@@ -778,11 +780,11 @@ async function readAgents($: $): Promise<string | undefined> {
   return undefined;
 }
 
-/** Whether a session is live, by the last test. At an opening it asks for the test of one that is not known. */
-function livenessOf(who: Who): Liveness {
+/** Whether a session is live, by the test of this command. Before that test it asks for one that is not known. */
+function livenessOf({ isAsking, asked, verdicts }: Probe, who: Who): Liveness {
   const key = who.session === "" ? `name ${who.name ?? ""}` : who.session;
   const known = verdicts.get(key);
-  if (known === undefined && canTest) {
+  if (known === undefined && isAsking) {
     asked.set(key, who);
   }
 
@@ -790,20 +792,18 @@ function livenessOf(who: Who): Liveness {
 }
 
 /**
- * Tests the sessions that an opening asked for, then reads the pane again when
+ * Tests the sessions that a command asked for, then reads the pane again when
  * one of them is not live: a process of one of its rows exists. `unknown` is
  * no proof of an end. Nothing waits for it.
  */
-async function testAsked($: $) {
-  if (asked.size === 0) {
+async function testAsked($: $, mine: Probe) {
+  mine.isAsking = false;
+  if (mine !== probe || mine.asked.size === 0) {
     return;
   }
-  const mine = testing;
-  const some = [...asked];
-  asked.clear();
   const text = await readAgents($);
   const found = new Map<string, Liveness>();
-  for (const [key, who] of some) {
+  for (const [key, who] of mine.asked) {
     const row = text === undefined ? undefined : sessionOf(text, who);
     let verdict: Liveness = row === undefined ? "unknown" : "ended";
     for (const pid of row?.pids ?? []) {
@@ -815,23 +815,19 @@ async function testAsked($: $) {
     }
     found.set(key, verdict);
   }
-  if (mine !== testing) {
+  if (mine !== probe) {
     return;
   }
-  found.forEach((verdict, key) => verdicts.set(key, verdict));
+  mine.verdicts = found;
   if ([...found.values()].every((one) => one === "live")) {
     return;
   }
-  isAnswered = true;
-  try {
-    await poke($, true);
-  } finally {
-    isAnswered = false;
-  }
+  mine.isAnswered = true;
+  await poke($, true);
 }
 
 /** The line for a plan that runs in another live session; undefined when its details can show (D4). */
-function elsewhere(scene: Scene, plan: PlanRun): string | undefined {
+function elsewhere(scene: Scene, plan: PlanRun, test: Probe): string | undefined {
   const id = nameOf(plan.folder);
   if (plan.row.status !== "RUNNING" || (scene.own !== undefined && nameOf(scene.own.folder) === id)) {
     return undefined;
@@ -843,7 +839,7 @@ function elsewhere(scene: Scene, plan: PlanRun): string | undefined {
   if (session.id !== "" && session.id === scene.session) {
     return undefined;
   }
-  const verdict = livenessOf({ session: session.id, name: session.entry?.name });
+  const verdict = livenessOf(test, { session: session.id, name: session.entry?.name });
 
   return verdict === "ended" ? undefined : sessionLine(id, whoOf(session), verdict === "live");
 }
@@ -1185,7 +1181,14 @@ function cleared(r: Run): Run {
 }
 
 /** What the pane shows at this read (D1, D3, D4, D11). */
-async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[] | undefined): Promise<Run> {
+async function view(
+  $: $,
+  r: Run,
+  scene: Scene,
+  now: number,
+  listed: AgentInfo[] | undefined,
+  test: Probe,
+): Promise<Run> {
   const { role, own, file } = scene;
   const next: Run = { ...r, refreshedAt: now };
   delete next.problem;
@@ -1195,9 +1198,9 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
     delete next.frozen;
   }
 
-  if (canTest && next.hasGraphBefore && open !== undefined && role.kind !== "parent") {
-    // The button back to the graph tests nothing: ask for its parent now.
-    livenessOf(open.parent);
+  if (next.hasGraphBefore && open !== undefined && role.kind !== "parent") {
+    // The button back to the graph tests nothing: the command asks for its parent.
+    livenessOf(test, open.parent);
   }
 
   // /vwf:execute next: the plan whose last run.start names this session.
@@ -1220,12 +1223,13 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
     }
   }
 
-  // A line for another session stays, but for this session's own plan or run, or the answer of its test.
+  // A line for another session stays, but for this session's own plan or run.
+  // At the answer of the test, `r` is what the line replaced.
   if (next.line?.kind === "session") {
     const isOwn = next.named === undefined
       ? role.kind === "parent"
       : own !== undefined && nameOf(own.folder) === next.named;
-    if (!isOwn && !isAnswered) {
+    if (!isOwn) {
       if (next.waiting !== undefined && now - (next.waitStartedAt ?? now) >= PATIENCE_MS) {
         delete next.waiting;
       }
@@ -1233,7 +1237,7 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
       return next;
     }
     delete next.line;
-    if (isOwn && next.named === undefined) {
+    if (next.named === undefined) {
       next.isGraphOpen = true;
     }
   }
@@ -1250,7 +1254,7 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
   if (next.isGraphOpen) {
     // Only the parent has the graph while its run goes on (D1).
     if (open !== undefined && role.kind !== "parent") {
-      const verdict = livenessOf(open.parent);
+      const verdict = livenessOf(test, open.parent);
       if (verdict !== "ended") {
         delete next.isParent;
         if (next.frozen === undefined) {
@@ -1293,7 +1297,7 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
   if (found.kind === "problem") {
     return { ...cleared(next), line: { kind: "problem", text: found.problem } };
   }
-  const line = elsewhere(scene, found.plan);
+  const line = elsewhere(scene, found.plan, test);
   if (
     line !== undefined
     && next.waiting !== undefined
@@ -1328,11 +1332,15 @@ async function view($: $, r: Run, scene: Scene, now: number, listed: AgentInfo[]
 
 /** Reads the plan files again, and shows what they give for this session. */
 async function refresh($: $) {
-  const r = await current($);
-  if (!r || r.endedAt !== undefined || r.isFrozen) {
+  // Before the first wait: an opening or an answer that comes after this is for the next read.
+  const mine = opening;
+  const test = probe;
+  const { isAnswered, replaced } = test;
+  const shown = await current($);
+  if (!shown || shown.endedAt !== undefined || shown.isFrozen) {
     return;
   }
-  const mine = opening;
+  const r = isAnswered && shown.line?.kind === "session" ? replaced ?? shown : shown;
   const now = await $.clock.now();
   // The list first: an agent the log shows starting after this was not listed.
   const listed = await $.agent.list().catch(() => undefined);
@@ -1349,12 +1357,17 @@ async function refresh($: $) {
   }
   const { problem } = scene;
   const next = problem === undefined
-    ? await view($, r, scene, now, listed)
+    ? await view($, r, scene, now, listed, test)
     : r.plan === undefined && r.graph === undefined
     ? { ...r, line: { kind: "problem" as const, text: problem }, refreshedAt: now }
     : { ...r, problem, refreshedAt: now };
   if (mine !== opening) {
     return;
+  }
+  if (isAnswered) {
+    delete test.replaced;
+  } else if (next.line?.kind === "session" && shown.line?.kind !== "session") {
+    test.replaced = shown;
   }
   await update($, run, (value) => {
     if (!value) {
@@ -1376,8 +1389,8 @@ async function refresh($: $) {
       ...(isMoreOpen === undefined ? {} : { isMoreOpen }),
     };
   });
-  notify($, r.plan, next.plan);
-  if (r.plan !== undefined && next.plan === undefined) {
+  notify($, shown.plan, next.plan);
+  if (shown.plan !== undefined && next.plan === undefined) {
     // The plan went to another session: its status line goes too.
     $.ui.status(undefined);
   }
@@ -1405,11 +1418,36 @@ async function show($: $, change: (value: Run) => Run) {
   await poke($, true);
 }
 
+/** True while the last plan that this session started still runs, whatever the pane shows. */
+async function isOwnGoing($: $): Promise<boolean> {
+  const cwd = await $.session.cwd();
+  const { base, rows, own } = await lookAt($, (await baseOf($, cwd)) ?? cwd);
+  const row = rows.find((one) => one.folder === own?.folder);
+  if (row?.status !== "RUNNING") {
+    return false;
+  }
+  const found = await loadPlan($, base, row);
+
+  return found.kind === "plan" && found.plan.phase !== "ended";
+}
+
+/** The run without the last state of an ended one, which a /clear drops. */
+function forgotten(r: Run): Run {
+  const next: Run = { ...r };
+  delete next.frozen;
+  delete next.isParent;
+
+  return next;
+}
+
 export const register: Register = (on) => {
   // A /clear starts the session over, with no session.start: the row forgets.
   on("session.end", async ($, e, next) => {
     if (e.reason === "clear") {
       clearedAt = await $.clock.now();
+      if (probe.replaced !== undefined) {
+        probe.replaced = forgotten(probe.replaced);
+      }
       await update($, live, () => null);
       const r = await current($);
       if (r?.isFrozen) {
@@ -1417,16 +1455,7 @@ export const register: Register = (on) => {
         await close($);
       } else if (r?.frozen !== undefined || r?.isParent) {
         opening++;
-        await update($, run, (value) => {
-          if (!value) {
-            return value;
-          }
-          const kept: Run = { ...value };
-          delete kept.frozen;
-          delete kept.isParent;
-
-          return kept;
-        });
+        await update($, run, (value) => value ? forgotten(value) : value);
       }
     }
 
@@ -1492,15 +1521,21 @@ export const register: Register = (on) => {
     // Each all can be a new run, so it always starts over with the live graph.
     const isAll = named === undefined && args.trim().split(/\s+/)[0] === "all";
     // Each next is a new wait, but the one that still waits or whose plan still runs.
-    const isSame = !isAll
-      && r !== null
-      && r.endedAt === undefined
-      && !r.isFrozen
-      && (named === undefined
-        ? r.mode === (args.trim().split(/\s+/)[0] || "next")
-          && (r.isQueue === true ? r.waiting !== undefined : r.plan !== undefined && r.plan.phase !== "ended")
-        : r.named === named);
-    if (e.skill === SKILL && !isSame) {
+    const token = args.trim().split(/\s+/)[0] || "next";
+    const isSame = async () => {
+      if (isAll || r === null || r.endedAt !== undefined) {
+        return false;
+      }
+      if (named !== undefined) {
+        return !r.isFrozen && r.named === named;
+      }
+      const isShown = !r.isFrozen
+        && r.mode === token
+        && (r.isQueue === true ? r.waiting !== undefined : r.plan !== undefined && r.plan.phase !== "ended");
+
+      return isShown || (token === "next" && await isOwnGoing($).catch(() => false));
+    };
+    if (e.skill === SKILL && !await isSame()) {
       await start($, args, true, () => void open($));
     }
 
