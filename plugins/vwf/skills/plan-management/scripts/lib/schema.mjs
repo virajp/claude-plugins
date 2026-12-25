@@ -9,6 +9,9 @@
 // cycle-only key — `covers`, `exposure`, `acceptance`, `consent.lsp` — is
 // required on a vwf-plan (`exposure` and `consent.lsp` optional) and a
 // finding on a vwf-change-plan. `execution` is optional on both kinds; no key reads as solo.
+// `severity` on an entry of `gaps` is optional too, so an older folder stays
+// valid; no key reads as medium. A row's `gaps` in the plan index has all four
+// severity counts, their sum equal to `open`, or none of them.
 //
 // Each unit, wave, stage and index row carries `started` and `ended`: "" or a
 // UTC time as `new Date().toISOString()` prints it. `waves` lists exactly
@@ -52,6 +55,9 @@ export const UNIT_STATUS = [
   "unresolved",
   "skipped",
 ];
+
+/** The severity of a gap, `gaps[].severity`, and the count keys of a row. */
+export const SEVERITY = ["critical", "high", "medium", "small"];
 
 const STAGE = obj({
   state: str({ enum: STAGE_STATE }),
@@ -162,7 +168,8 @@ const FOLDER = obj({
       unit: str(),
       stage: str(),
       text: str({ nonEmpty: true }),
-      state: str({ enum: ["open", "closed"] }),
+      severity: str({ enum: SEVERITY, optional: true }),
+      state: str({ enum: ["open", "closed", "accepted"] }),
     }),
   ),
   overrides: list(obj({ id: id(), text: str() })),
@@ -185,7 +192,17 @@ const INDEX = obj({
       status: str({ enum: ["APPROVED", "RUNNING", "COMPLETE"] }),
       started: time(),
       ended: time(),
-      gaps: obj({ open: int({ min: 0 }), moved_to: strings() }, { nullable: true }),
+      gaps: obj(
+        {
+          open: int({ min: 0 }),
+          critical: int({ min: 0, optional: true }),
+          high: int({ min: 0, optional: true }),
+          medium: int({ min: 0, optional: true }),
+          small: int({ min: 0, optional: true }),
+          moved_to: strings(),
+        },
+        { nullable: true },
+      ),
       requires: strings(),
       backlog: strings(),
       backlog_pieces: strings(),
@@ -518,12 +535,47 @@ export function validateFolder(doc, dir) {
   return out;
 }
 
+// The severity counts of a row's `gaps`: all four or none, their sum `open`.
+function countRules(gaps, path, out) {
+  const have = SEVERITY.filter((k) => Object.hasOwn(gaps, k));
+  if (have.length === 0) {
+    return;
+  }
+  if (have.length < SEVERITY.length) {
+    const missing = SEVERITY.filter((k) => !have.includes(k));
+    out.push({
+      path,
+      message: `${missing.join(", ")} ${
+        missing.length === 1 ? "is" : "are"
+      } missing; a row has all four severity counts or none`,
+    });
+    return;
+  }
+  const counts = SEVERITY.map((k) => gaps[k]);
+  if (![gaps.open, ...counts].every((n) => Number.isInteger(n))) {
+    return;
+  }
+  const sum = counts.reduce((a, b) => a + b, 0);
+  if (sum !== gaps.open) {
+    out.push({
+      path,
+      message: `open is ${gaps.open}, yet the four severity counts add up to ${sum}`,
+    });
+  }
+}
+
 /** Findings for the plan index, docs/plans/index.json. */
 export function validateIndex(doc) {
   const out = [];
   check(doc, INDEX, "", {}, out);
   if (isObject(doc) && Array.isArray(doc.plans)) {
     doc.plans.forEach((row, i) => {
+      if (isObject(row) && isObject(row.gaps)) {
+        const p = typeof row.id === "string" && ID_RE.test(row.id)
+          ? `plans.${row.id}`
+          : `plans[${i}]`;
+        countRules(row.gaps, `${p}.gaps`, out);
+      }
       if (
         isObject(row)
         && typeof row.id === "string"

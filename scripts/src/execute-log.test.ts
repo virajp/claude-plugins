@@ -302,7 +302,20 @@ describe("log.mjs event row and gap", () => {
     expect(gaps[1]).toMatchObject({ class: "contested", state: "open" });
   });
 
+  it("writes a gap's severity and the state accepted", () => {
+    const file = startRun();
+    const base = { id: "G1", unit: "U1", stage: "", text: "t" };
+    expect(gap({ ...base, state: "open", severity: "small" }).status).toBe(0);
+    expect(gap({ ...base, state: "accepted", severity: "high" }).status)
+      .toBe(0);
+    const gaps = lines(file).filter((e) => e.event === "gap");
+    expect(gaps[0]).toMatchObject({ state: "open", severity: "small" });
+    expect(gaps[1]).toMatchObject({ state: "accepted", severity: "high" });
+  });
+
   it.each([
+    ["a bad severity", { severity: "low" }],
+    ["the state accepted and no id", { state: "accepted" }],
     ["a bad class", { class: "BUG" }],
     ["a bad source", { source: "nowhere" }],
     ["an unknown key", { extra: true }],
@@ -745,6 +758,19 @@ describe("log.mjs summary", () => {
         source: "unit",
       }),
     );
+    log(
+      ["event", "gap"],
+      SID,
+      JSON.stringify({
+        unit: "U1",
+        stage: "",
+        text: "a name",
+        state: "open",
+        class: "GAP",
+        severity: "small",
+        source: "review-row",
+      }),
+    );
     log(["event", "phase.end", "--phase", "wave", "--wave", "1"]);
     log(["end", "--outcome", "blocked"]);
     const s = log(["summary", file]);
@@ -754,7 +780,13 @@ describe("log.mjs summary", () => {
     expect(s.stdout).toMatch(/GATES[\s\S]*unit\s+U1\s+0/);
     expect(s.stdout).toMatch(/unit \d+s/);
     expect(s.stdout).toMatch(
-      /GAPS[\s\S]*L1\s+GAP\s+unit\s+U1\s+open\s+no ruling/,
+      /GAPS\s+at\s+id\s+class\s+severity\s+source\s+unit\s+state\s+text/,
+    );
+    expect(s.stdout).toMatch(
+      /GAPS[\s\S]*L1\s+GAP\s+medium\s+unit\s+U1\s+open\s+no ruling/,
+    );
+    expect(s.stdout).toMatch(
+      /GAPS[\s\S]*L2\s+GAP\s+small\s+review-row\s+U1\s+open\s+a name/,
     );
   });
 

@@ -92,6 +92,9 @@ const DAY = 24 * 60 * 60 * 1000;
 // The keys of a folder's `stages` object in schema.mjs, which exports no list.
 const STAGES = ["renders", "acceptance", "ux", "reconcile"];
 const GAP_CLASS = ["GAP", "UNRESOLVED", "contested", "oscillation", "question"];
+// The severities and the states of a gap in schema.mjs.
+const GAP_SEVERITY = ["critical", "high", "medium", "small"];
+const GAP_STATE = ["open", "closed", "accepted"];
 const QUESTION_ID = /^Q\d+$/;
 // The owner of a question: a unit, a wave or a stage.
 const QUESTION_OWNER = /^(U\d+|W\d+|setup|renders|acceptance|ux|reconcile)$/;
@@ -287,6 +290,7 @@ const SCHEMAS = {
       "text",
       "state",
       "class",
+      "severity",
       "source",
     ]);
     if ("id" in o && (!isStr(o.id) || !/^[GL]\d+$/.test(o.id))) {
@@ -301,13 +305,16 @@ const SCHEMAS = {
     if (!isStr(o.text) || !o.text) {
       f.push("text must be a non-empty string");
     }
-    if (!["open", "closed"].includes(o.state)) {
-      f.push("state must be open or closed");
+    if (!GAP_STATE.includes(o.state)) {
+      f.push(`state must be one of ${GAP_STATE.join(", ")}`);
     } else if (!("id" in o) && o.state !== "open") {
       f.push("a gap with no id is open");
     }
     if ("class" in o && !GAP_CLASS.includes(o.class)) {
       f.push(`class must be one of ${GAP_CLASS.join(", ")}`);
+    }
+    if ("severity" in o && !GAP_SEVERITY.includes(o.severity)) {
+      f.push(`severity must be one of ${GAP_SEVERITY.join(", ")}`);
     }
     if ("source" in o && !GAP_SOURCE.includes(o.source)) {
       f.push(`source must be one of ${GAP_SOURCE.join(", ")}`);
@@ -883,6 +890,7 @@ function report(ev, kinds) {
     at(g.ts),
     g.id ?? "",
     g.class ?? "",
+    g.severity ?? "medium",
     g.source ?? "",
     g.unit ?? "",
     g.state ?? "",
@@ -894,6 +902,7 @@ function report(ev, kinds) {
         fmt((a.end ?? tEnd) - t0),
         "",
         "reported",
+        "",
         "agent",
         child.get(id)?.summary ?? id,
         "",
@@ -905,7 +914,10 @@ function report(ev, kinds) {
     out.push(
       "",
       "GAPS",
-      table(["at", "id", "class", "source", "unit", "state", "text"], gaps),
+      table(
+        ["at", "id", "class", "severity", "source", "unit", "state", "text"],
+        gaps,
+      ),
     );
   }
 

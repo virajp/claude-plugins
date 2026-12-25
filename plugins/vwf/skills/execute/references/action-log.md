@@ -97,10 +97,12 @@ usual JSON escapes.
 
 - **Each `review` row round, as it returns:** `event review.round --row <id> --loop <loop id> --round <n>` plus
   `--from <sha> --to <sha> --files <n> --review <n> --security <n> --routed <n>`, the last the count of findings routed to
-  an uncovered unit.
+  an uncovered unit, and `--critical <n> --high <n> --medium <n> --small <n>`, the open findings of the round by category
+  (`${CLAUDE_PLUGIN_ROOT}/assets/gap-severity.md`). When the fix before the round was a fresh attempt, add `--attempt <n>`,
+  its number in the loop's count.
 - **Each gap recorded, and each `append` to the folder's `gaps`, and each `set` of a gap's `state`:** `event gap`, its JSON
-  on stdin (below). A recorded gap is a `GAP:`, an `UNRESOLVED:`, a `contested` finding, an oscillation or a question
-  that goes into `gaps` unanswered.
+  on stdin (below). A recorded gap is a `GAP:`, an `UNRESOLVED:`, a small finding that a review loop leaves open, a question
+  that goes into `gaps` unanswered, or a stalled gap that the user accepted.
 - **Each run fact set in `index.json`:** `event row`, its JSON on stdin (below), right after the `plan.mjs set`. A run
   fact is a unit's `status`, `commit`, `rounds` or `range`, or a stage. A wave's `status` set has no event: the wave's `phase.start` and
   `phase.end` carry it.
@@ -139,7 +141,7 @@ node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/log.mjs event row <<'EOF'
 {"unit": "U2", "wave": 1, "status": "green", "commit": "1a2b3c4", "rounds": 1}
 EOF
 node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/log.mjs event gap <<'EOF'
-{"unit": "U2", "stage": "", "text": "<the line>", "state": "open", "class": "GAP", "source": "unit"}
+{"unit": "U2", "stage": "", "text": "<the line>", "state": "open", "class": "GAP", "severity": "medium", "source": "unit"}
 EOF
 node ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/log.mjs event question <<'EOF'
 {"id": "Q3", "unit": "U2", "text": "<the question>", "options": "<the OPTIONS text>", "why": "<the WHY text>"}
@@ -156,9 +158,12 @@ key exits non-zero and writes nothing. Like every log call, it never stops the r
   the set, one of the status values `plan.mjs` validates. `wave` (an integer, 1 or more), always with `unit`. Then the field that
   changed, when one did: `rounds` (an integer, 0 or more), `commit` (the short hash), `range` (`{"from": "<sha>", "to": "<sha>"}`) or
   `detail` (a string). A row with `status` alone records a status change.
-- **`gap`**: `unit`, `stage` (each `""` when not known), `text` (not empty) and `state` (`open` or `closed`), all required. `class`
-  (`GAP`, `UNRESOLVED`, `contested`, `oscillation`, `question`) and `source` (`unit`, `wave-review`, `review-row`, `gate`,
-  `acceptance`, `ux`), optional. The class `question` is only for a question that goes into the folder's `gaps` unanswered.
+- **`gap`**: `unit`, `stage` (each `""` when not known), `text` (not empty) and `state` (`open`, `closed` or `accepted`), all required.
+  `class` (`GAP`, `UNRESOLVED`, `contested`, `oscillation`, `question`), `severity` (`critical`, `high`, `medium`, `small`) and
+  `source` (`unit`, `wave-review`, `review-row`, `gate`, `acceptance`, `ux`), optional. Give `severity` on each new event, the
+  same as the folder's entry; `summary` shows an event without it as `medium`. The class `question` is only for a question
+  that goes into the folder's `gaps` unanswered, and for a stalled gap that the user accepted. A small finding left open has
+  the class `GAP`. The classes `contested` and `oscillation` are for older logs only: write neither.
   `id` is the `G<n>` of the folder's `gaps` entry when the gap is one. Leave it out for a recorded line that is not an
   `index.json` gap. Then `log.mjs` writes the next `L<n>`, with `state` `open`. That id is one past the highest `L` id in the log,
   or `L1` when none. Never read the log for an `L` or `G` id: `log.mjs` writes the one, the folder holds the other.

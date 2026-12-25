@@ -390,6 +390,7 @@ describe("append", () => {
       unit: "U2",
       stage: "code",
       text: "a gap",
+      severity: "medium",
       state: "open",
     };
     const r = plan(["append", change, "gaps", "--json", JSON.stringify(gap)]);
@@ -414,11 +415,27 @@ describe("append", () => {
 
   it("refuses a duplicate id, leaving the file unchanged", () => {
     const before = read(cycle);
-    const gap = { id: "G1", unit: "", stage: "", text: "again", state: "open" };
+    const gap = {
+      id: "G1",
+      unit: "",
+      stage: "",
+      text: "again",
+      severity: "small",
+      state: "open",
+    };
     const r = plan(["append", cycle, "gaps", "--json", JSON.stringify(gap)]);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("the list already holds id G1");
     expect(read(cycle)).toBe(before);
+  });
+
+  it("refuses a gap with no severity, leaving the file unchanged", () => {
+    const before = read(change);
+    const gap = { id: "G1", unit: "", stage: "", text: "a gap", state: "open" };
+    const r = plan(["append", change, "gaps", "--json", JSON.stringify(gap)]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("gaps.G1.severity: is missing");
+    expect(read(change)).toBe(before);
   });
 
   it("refuses an entry that breaks the schema", () => {
@@ -826,6 +843,9 @@ describe("validate", () => {
     ["a gap state is not valid", "cycle", (d) => {
       d.gaps[0].state = "maybe";
     }, "gaps.G1.state:"],
+    ["a gap severity is not valid", "cycle", (d) => {
+      d.gaps[0].severity = "low";
+    }, "gaps.G1.severity:"],
     ["an LSP answer is not valid", "cycle", (d) => {
       d.consent.lsp.dart = "maybe";
     }, "consent.lsp.dart:"],
@@ -930,6 +950,28 @@ describe("validate", () => {
     }
   });
 
+  it.each(["critical", "high", "medium", "small"])(
+    "accepts a gap of severity %s",
+    (severity) => {
+      const doc = parse(cycle);
+      doc.gaps[0].severity = severity;
+      writeFileSync(cycle, bytes(doc));
+      expect(plan(["validate", cycle]).status).toBe(0);
+    },
+  );
+
+  it("accepts an older gap with no severity", () => {
+    expect(parse(cycle).gaps[1]).not.toHaveProperty("severity");
+    expect(plan(["validate", cycle]).status).toBe(0);
+  });
+
+  it("accepts a gap whose state is accepted", () => {
+    const r = plan(["set", cycle, "gaps.G1.state", "accepted"]);
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+    expect(plan(["validate", cycle]).status).toBe(0);
+  });
+
   it("accepts a cycle plan without the optional exposure", () => {
     const doc = parse(cycle);
     delete doc.exposure;
@@ -1006,6 +1048,22 @@ describe("validate", () => {
     expect(read(change)).toBe(before);
   });
 
+  it("accepts a row's gaps with all four counts", () => {
+    const doc = parse(index);
+    doc.plans[1].gaps = {
+      open: 4,
+      critical: 0,
+      high: 1,
+      medium: 1,
+      small: 2,
+      moved_to: [],
+    };
+    writeFileSync(index, bytes(doc));
+    const r = plan(["validate", index]);
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+  });
+
   const indexCases: [string, (doc: Json) => void, string][] = [
     ["format is not 1", (d) => {
       d.format = 0;
@@ -1025,6 +1083,29 @@ describe("validate", () => {
     ["a row's gaps has the wrong shape", (d) => {
       d.plans[1].gaps = { open: "1", moved_to: [] };
     }, "gaps.open: must be an integer"],
+    ["a row's gaps has three of the four counts", (d) => {
+      d.plans[1].gaps = { open: 1, critical: 0, high: 0, medium: 1, moved_to: [] };
+    }, "plans.2026-10-20-sign-in.gaps: small is missing"],
+    ["a row's gap counts do not add up to open", (d) => {
+      d.plans[1].gaps = {
+        open: 1,
+        critical: 0,
+        high: 1,
+        medium: 0,
+        small: 1,
+        moved_to: [],
+      };
+    }, "plans.2026-10-20-sign-in.gaps: open is 1"],
+    ["a row's gap count is negative", (d) => {
+      d.plans[1].gaps = {
+        open: 0,
+        critical: -1,
+        high: 1,
+        medium: 0,
+        small: 0,
+        moved_to: [],
+      };
+    }, "gaps.critical: must be at least 0"],
     ["a row's target_repo is a number", (d) => {
       d.plans[0].target_repo = 1;
     }, "target_repo: must be a string or null"],
