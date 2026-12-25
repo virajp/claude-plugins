@@ -26,8 +26,8 @@
       "title": "Gap categories, review rounds and accepted gaps",
       "target_repo": null,
       "priority": 20,
-      "status": "APPROVED",
-      "started": "",
+      "status": "RUNNING",
+      "started": "2026-12-25T14:16:36.396Z",
       "ended": "",
       "gaps": null,
       "requires": [

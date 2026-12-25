@@ -620,5 +620,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/all-2026-12-25-1944",
+    "log": "~/Library/Caches/vwf/claude-plugins/2026-12-24-gap-severity.jsonl"
+  }
 }
