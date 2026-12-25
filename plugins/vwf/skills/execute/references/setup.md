@@ -72,7 +72,9 @@ two, each call from the directory the step runs in, per
 1. **Worktree**. Create the dedicated worktree per *The two paths* in
    `${CLAUDE_PLUGIN_ROOT}/assets/git-rules.md`, declaring these preferences:
    - *isolate without a question*;
-   - *the branch name*, cut from the repo's integration branch and named with the plan's name: the
+   - *the start point* `origin/<integration branch>`, after `git fetch origin`; with no `origin` remote, the
+     local integration branch;
+   - *the branch name*, the plan's name: the
      `<name>` of a change plan's `docs/plans/<date>-<name>/`, the `<slice>` of a cycle
      plan's `docs/plans/<date>-<HHMM>-<slice>/`. So `2026-10-24-plan-json-format` runs
      on the branch and worktree `plan-json-format`;

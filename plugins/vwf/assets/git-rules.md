@@ -64,6 +64,7 @@ path without the skill, the same words drive the sections below.
 | --------------------------------------------- | ------------------------------------------------------------------------------------ |
 | *isolate without a question*                  | work in a worktree; do not ask first                                                 |
 | *the branch name* `<name>`                    | the branch and its worktree take this name                                           |
+| *the start point* `origin/<into>`             | a new branch is cut from it: `git:worktree:create` gets `--from`, never its own default |
 | *commit only*                                 | commit, push only under the `pr` landing (*Commit*), never merge; do not ask what next |
 | *land and clean without a question*           | land the branch, then remove its worktree                                            |
 | *land and keep the worktree*                  | land the branch without a question; leave the worktree to the caller                 |
@@ -72,6 +73,10 @@ path without the skill, the same words drive the sections below.
 What a vwf call declares:
 
 - **Every call:** *the caller updates the work branch itself*.
+- **Every call that can make a worktree:** *the start point* `origin/<into>`, after
+  the caller's own `git fetch origin`, and `<into>` with no `origin` remote.
+  Without it, the task cuts from the local integration branch, which can be behind
+  `origin` and lack the claim or the plan folder.
 - **A caller that isolates without a question** — `/vwf:execute` is one: that
   preference, and *the branch name*.
 - **Every other caller** asks the user for the worktree itself, before the call,
