@@ -1,0 +1,75 @@
+# Security review
+
+No HIGH or MEDIUM findings. Nothing newly added on this branch reached the
+confidence bar, so no false-positive filter pass was needed.
+
+## Scope
+
+- Branch `all-2026-12-25-1944` at `cecffe37`: `origin/HEAD...HEAD`, and the
+  newest commits `ba2bb8da..HEAD`.
+- The diff that the engine embedded came from `develop` in the main checkout.
+  The review read the diff of the worktree branch instead.
+- Static review only. No code was run.
+
+## Coverage
+
+Read in full:
+
+- `.config/mise/tasks/_scripts/`: `land.py`, `worktree_checks.py`,
+  `cloudflare.py`, `icons.py`
+- `.config/mise/tasks/git/land/`: `open.py`, `close.py`, `abandon.py`,
+  `finish.py`
+- `.config/mise/tasks/git/worktree/`: `clean.py`, `create.py`, `delete.py`,
+  `update.py`
+- `plugins/vwf/skills/plan-management/scripts/lib/land.mjs`, except about 10
+  lines around the start of `parse()` that output paging may have clipped
+
+Read as diffs:
+
+- `checks.py`, `merge.py`, `git/worktree/setup.py`, `setup/_default.py`,
+  `setup/ai.py`, `setup/deps/_default.py`, `setup/secrets/_default.py`
+- `plan.mjs`, `schema.mjs`, `queue.mjs`, `log.mjs`, `start.mjs`,
+  `membership.mjs`
+- the bootstrap and mise TOML files, the manifests, `pnpm-workspace.yaml`,
+  `pnpm-lock.yaml`
+
+## Candidates dismissed
+
+1. Command or option injection through branch names, plan ids or commit
+   messages: each subprocess call is an argument list with no shell, and names
+   are validated or passed as full refs.
+2. Path traversal through a branch name into `.worktrees/<name>`: git ref rules
+   reject `..`, and the delete and clean tasks take paths from
+   `git worktree list`.
+3. Untrusted code through `mise trust` and setup: a branch that exists only on
+   origin still needs consent; the other paths use the core branch.
+4. `-c protocol.file.allow=user` in `land.py`: this is git's own default.
+5. `GIT_CONFIG_KEY_n` built from a submodule name in `update.py`: the key is
+   always `submodule.<name>.update` with the fixed value `none`.
+6. Forged `Git-Land: close` trailers: the scratch-branch test also needs
+   `branch.<name>.landBase` in the local git config.
+7. A merge proof spoofed by a pull request from a fork: the request must be
+   merged into a core branch, and its head must equal or contain the local tip.
+8. `gh pr list --head <branch>` can match a fork's pull request with the same
+   branch name (`merge.py` `open_request_url`, `land.py` `_request_url`):
+   confidence 3/10, below the bar. It needs the `pr` landing mode and a
+   maintainer who merges the request. A filter on the head owner is optional
+   hardening, upstream in bootstrap.
+9. `setup/ai.py` writes the LSP plugin: the content comes from the trusted
+   bootstrap CLI, and the write is atomic.
+10. `npx sharp-cli@6` in `icons.py`: the same range was already in use.
+11. Removal of `minimum_release_age = "0h"` for `npm:cf`: it drops an
+    exemption, so it weakens nothing.
+12. Secrets: a pattern scan of the added lines found none. It skipped
+    `pnpm-lock.yaml` and the engine logs.
+13. The newest commits (`ba2bb8da..HEAD`): the code adds only enum, count and
+    required-key checks and a report column, with no new subprocess call, path
+    or delete.
+
+## Not covered
+
+- Markdown files were only searched for risky command patterns, with `docs/`
+  and `site/` left out, and only the first 60 hits were read. The engine's
+  rules exclude findings in markdown files.
+- Test files and fixtures, the integrity hashes of `pnpm-lock.yaml`, the
+  unchanged `helpers.py`, and the engine logs of earlier rounds.
