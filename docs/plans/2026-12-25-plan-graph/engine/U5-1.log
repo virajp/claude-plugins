@@ -1,0 +1,43 @@
+# Security review
+
+No HIGH or MEDIUM vulnerabilities found.
+
+Scope: `origin/main...HEAD` of the worktree, with most attention on
+`73e6477d..HEAD`. The diff that the engine loaded by itself came from the main
+checkout and lacked this branch's own commits, so the review read the worktree's
+diff instead. The review was static: no script and no proof of concept was run.
+
+The identification step returned no candidate, so no false-positive filter step
+was run.
+
+## Data flows traced
+
+- Plan index at a branch tip (`id`, `folder`, `requires`, `target_repo`) to git
+  reads: argument arrays only; `folder` appears only after `<ref>:`, so it cannot
+  become an option, and the read is of the git tree, not the disk.
+- `graph.mjs` and the `graph` verb: pure functions over Map and Set; the only
+  disk read is the `index.json` of the folder named on the command line.
+- Row to claim to the `git:land:*` tasks: the branch name has a fixed prefix and
+  `land.py` validates it again.
+- Member repos, worktree removal and branch deletion: paths come from the
+  repo's own config, from `git worktree list` or from a validated branch name.
+- LSP plugin, `setup/ai.py`, dependencies, monitor pane, secrets: no issue.
+
+## Considered and not reported
+
+- `row.folder` to the file write in `claim` (`setRun`, `queue.mjs`): the schema
+  requires only a non-empty string, so `../` could point outside the worktree.
+  The construction is already in `origin/main`, the target must already be a
+  valid plan `index.json`, only its `run` field changes, and the attacker needs
+  write access to the work branch, whose tasks the developer already runs.
+  Optional hardening: require `folder` to match `docs/plans/<id>`.
+
+## Coverage limits
+
+- Read in full: `graph.mjs`, `land.mjs`, `path.mjs`, `queue.mjs`, `plan.mjs`,
+  `start.mjs`, `_scripts/land.py`, `_scripts/worktree_checks.py`, the
+  `git/land/` tasks, and the `git/worktree/` tasks.
+- Read as a diff only: `schema.mjs`, `log.mjs`, `membership.mjs`, `plan.ts`,
+  `view.tsx`, the other Python tasks, the config files and the lockfile.
+- Mostly not read: the changed skill, agent and asset markdown. Test files were
+  not reviewed. Both are excluded from findings by the engine's rules.

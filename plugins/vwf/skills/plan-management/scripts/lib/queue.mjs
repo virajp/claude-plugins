@@ -34,6 +34,7 @@ import { spawnSync } from "node:child_process";
 import {
   existsSync,
   readFileSync,
+  realpathSync,
 } from "node:fs";
 import {
   basename,
@@ -65,6 +66,7 @@ import {
   open,
   worktreeDir,
 } from "./land.mjs";
+import { ID_RE } from "./schema.mjs";
 import { parseFrontmatter } from "./yaml.mjs";
 
 /** A refusal that is not a queue answer; plan.mjs exits 2 on it. */
@@ -465,14 +467,34 @@ export function pick({ base, branches }) {
   return { pick: { folder: p.folder, kind: p.kind } };
 }
 
+/** Refuses an id that graph prints and a planner puts in a command; never repeats it. */
+function mustBeSafe(id, place) {
+  if (!ID_RE.test(id)) {
+    throw new QueueError(`${place} is not a safe plan id: it must match ${ID_RE}`);
+  }
+}
+
+function mustHaveSafeParents(id, requires) {
+  (Array.isArray(requires) ? requires : []).forEach((r, i) => {
+    mustBeSafe(typeof r === "string" ? basename(r) : "", `requires[${i}] of ${id}`);
+  });
+}
+
 /** The plan graph: every row, or one folder against the rows. Reads only. */
 export function graph({ base, folder, cwd, branches }) {
   const product = new Product(base, branches);
   const plans = product.index()?.plans;
-  const rows = (Array.isArray(plans) ? plans : []).filter((r) => r && typeof r.id === "string").sort(byDate);
+  const list = Array.isArray(plans) ? plans : [];
+  list.forEach((r, i) => {
+    if (typeof r?.id === "string") {
+      mustBeSafe(r.id, `${product.ref}:${INDEX}: plans[${i}].id`);
+    }
+  });
+  const rows = list.filter((r) => r && typeof r.id === "string").sort(byDate);
   if (folder !== undefined) {
     return folderGraph(product, rows, folder, cwd);
   }
+  rows.forEach((r) => mustHaveSafeParents(r.id, r.requires));
   const nodes = rows.map((row) => {
     const entries = entriesOf(product, rows, row);
     return {
@@ -488,22 +510,32 @@ export function graph({ base, folder, cwd, branches }) {
   return { nodes, loops: loopsOf(rows) };
 }
 
-/** The folder graph names, on the disk: from the cwd, its git top level, or the base. */
-function folderOnDisk(base, folder, cwd) {
+/**
+ * The folder graph names, on the disk: from the cwd, its git top level, or the
+ * base. Links are resolved, and nothing is read before a repo of the product
+ * is known to hold it; an error never repeats the text of the file.
+ */
+function folderOnDisk(product, folder, cwd) {
   const top = git(cwd, ["rev-parse", "--show-toplevel"]);
-  const dir = [cwd, ...(top.ok ? [top.out] : []), base]
+  const found = [cwd, ...(top.ok ? [top.out] : []), product.base]
     .map((d) => resolvePath(d, folder))
     .find((d) => existsSync(join(d, "index.json")));
-  if (dir === undefined) {
+  if (found === undefined) {
     throw new QueueError(`${folder} has no index.json on the disk`);
+  }
+  const dir = realpathSync(found);
+  const repo = holderOf(product, dir);
+  const file = join(dir, "index.json");
+  if (realpathSync(file) !== file) {
+    throw new QueueError(`${file} is a link out of its folder`);
   }
   let doc;
   try {
-    doc = JSON.parse(readFileSync(join(dir, "index.json"), "utf8"));
-  } catch (e) {
-    throw new QueueError(`${join(dir, "index.json")} cannot be read (${e.message})`);
+    doc = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    throw new QueueError(`${file} cannot be read as JSON`);
   }
-  return { dir, doc };
+  return { dir, repo, doc };
 }
 
 /** The main checkout, the base's or a member's, of the repo that holds `dir`. */
@@ -521,9 +553,10 @@ function holderOf(product, dir) {
 }
 
 function folderGraph(product, rows, folder, cwd) {
-  const { dir, doc } = folderOnDisk(product.base, folder, cwd);
+  const { dir, repo, doc } = folderOnDisk(product, folder, cwd);
   const id = basename(dir);
-  const repo = holderOf(product, dir);
+  mustBeSafe(id, "the name of the folder");
+  mustHaveSafeParents(id, doc?.requires);
   // The folder on the disk stands in for its row, which it can lack.
   const row = { ...rows.find((r) => r.id === id), id, requires: doc?.requires };
   const all = [...rows.filter((r) => r.id !== id), row];

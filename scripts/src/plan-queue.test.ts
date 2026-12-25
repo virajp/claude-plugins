@@ -13,6 +13,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -609,6 +610,25 @@ describe("graph", () => {
   const on = (...ids: string[]) => ({ requires: ids.map(path) });
   const DONE = { status: "COMPLETE", started: NOW, ended: NOW };
 
+  /** Ids that a shell or a terminal would act on. */
+  const UNSAFE = ["x$(touch y)", "x'; y", "x\u001b[31my", "x\ny"];
+
+  /** The refusal of an unsafe id: it names the place and prints no id. */
+  function refused(r: ReturnType<typeof plan>, place: string) {
+    expect(r.status).toBe(2);
+    expect(r.json).toBeNull();
+    expect(r.stderr).toContain(`${place} is not a safe plan id`);
+    expect(r.stderr).not.toMatch(/touch|'; y|x\ny/);
+    expect(r.stderr).not.toContain("\u001b");
+  }
+
+  /** The plan index at the tip holds `rows` from now on. */
+  function seedRows(rows: Json[]) {
+    write(join(other, "docs", "plans", "index.json"), JSON.stringify({ format: 1, plans: rows }));
+    git(other, "commit", "-q", "-a", "-m", "other rows");
+    git(other, "push", "-q", "origin", "develop");
+  }
+
   /** The change fixture at `repo`/docs/plans/`id`, its first unit owning `owns`. */
   function owning(repo: string, id: string, owns: string[], over: (doc: Json) => void = () => {}) {
     changeFolder(repo, path(id));
@@ -861,7 +881,41 @@ describe("graph", () => {
       const r = plan(base, ["graph", path(NEW)]);
       expect(r.status).toBe(2);
       expect(r.stderr).toMatch(/cannot be read/);
+      expect(r.stderr).not.toContain("Expected property name");
     });
+
+    it("reads no folder outside every repo of the product, by path or by symlink", () => {
+      seed([]);
+      const lone = join(root, "lone", NEW);
+      const foreign = join(root, "foreign", NEW);
+      git(root, "init", "-q", join(root, "foreign"));
+      [lone, foreign].forEach((d) => write(join(d, "index.json"), "hidden-text"));
+      mkdirSync(join(base, path(A)), { recursive: true });
+      symlinkSync(lone, join(base, path(B)));
+      symlinkSync(join(lone, "index.json"), join(base, path(A), "index.json"));
+      for (const folder of [lone, `../lone/${NEW}`, foreign, path(B), path(A)]) {
+        const r = plan(base, ["graph", folder]);
+        expect(r.status).toBe(2);
+        expect(r.stderr).toMatch(/not a git repository|is in no repo of the product|is a link out of its folder/);
+        expect(r.stderr).not.toContain("hidden");
+      }
+    });
+
+    it.each(UNSAFE)("exits 2 on an unsafe id of a row or a parent, and does not repeat it: %j", (bad) => {
+      seed([row(A), { ...row(B), id: bad }]);
+      draft(["src/x.ts"]);
+      refused(plan(base, ["graph", path(NEW)]), "plans[1].id");
+      seedRows([row(A)]);
+      draft(["src/x.ts"], [A, bad]);
+      refused(plan(base, ["graph", path(NEW)]), `requires[1] of ${NEW}`);
+    });
+  });
+
+  it.each(UNSAFE)("exits 2 with no folder on an unsafe id of a row or a parent: %j", (bad) => {
+    seed([row(A), { ...row(B), id: bad }]);
+    refused(plan(base, ["graph"]), "plans[1].id");
+    seedRows([row(A, on(B, bad))]);
+    refused(plan(base, ["graph"]), `requires[1] of ${A}`);
   });
 
   it("exits 2 on two folders, on --worktree and on a missing branch", () => {

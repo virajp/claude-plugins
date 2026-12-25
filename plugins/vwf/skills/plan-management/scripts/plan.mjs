@@ -93,8 +93,9 @@
 // member. The tip is origin/<branch> when the repo has an origin remote, else
 // the local <branch>. --worktree sets run.worktree in place of <dir>/<plan
 // name>. For pick, resolve and graph, a repo with no tip, a folder with no row
-// (resolve) or one that cannot be read from the disk (graph): exit 2. For all
-// four, no vwf repo: exit 2.
+// (resolve), one that cannot be read from the disk or that no repo of the
+// product holds, or an id to print that is not a safe plan id (graph): exit 2.
+// For all four, no vwf repo: exit 2.
 //
 // Exit 0 on success. Exit 1 on a validation error, one finding per line on
 // stderr as `<file>: <path>: <message>`. Exit 2 on a usage error, a path the
