@@ -13,6 +13,7 @@
 # USAGE flag "--current" help="cut a new branch from the current branch, not from the default branch"
 # USAGE flag "--no-setup" help="skip git:worktree:setup in the new worktree; mise trust still runs, except for a branch from origin with no consent"
 # USAGE flag "--trust" help="trust the mise config of a branch that comes from origin, and set it up, with no question"
+# USAGE flag "--no-push" help="keep a new branch local, also under the pr landing"
 
 # The worktree is in `.worktrees/<branch>` of the main checkout, or in
 # `worktrees/<branch>` when only `worktrees/` exists. A branch that exists
@@ -26,6 +27,13 @@
 # mise trust or git:worktree:setup, which leaves untrusted only a config file
 # that exists on that branch alone (mise already trusts the shared config
 # paths), and it prints the two commands to run after a review of the branch.
+# A new branch goes to origin with an upstream directly after the add, only
+# when the landing of the default branch ([branches.<default>].landing of
+# `.config/bootstrap/repo.toml`) is pr and the repository has origin. Under
+# direct-merge and direct-commit, without origin, or with --no-push, it stays
+# local with no upstream. A failed push keeps the worktree, prints a warning
+# with the push command, and does not change the exit code. A branch that
+# exists gets no push.
 # A core branch (core_branches of `.config/bootstrap/repo.toml`) never gets a
 # worktree of this task: the merges check it out in the main checkout.
 
@@ -45,6 +53,7 @@ FROM = os.environ.get("usage_from", "")
 CURRENT = os.environ.get("usage_current") == "true"
 NO_SETUP = os.environ.get("usage_no_setup") or "false"
 TRUST = os.environ.get("usage_trust") == "true"
+NO_PUSH = os.environ.get("usage_no_push") == "true"
 
 helpers.print_header(f"Creating the worktree of {BRANCH} ...")
 
@@ -84,9 +93,11 @@ def ref_exists(ref):
 
 
 FROM_ORIGIN = False
+NEW_BRANCH = True
 
 if ref_exists(f"refs/heads/{BRANCH}"):
   require_no_from()
+  NEW_BRANCH = False
   ADD = [WORKTREE, BRANCH]
   KIND = f"the branch {BRANCH}"
 elif ref_exists(f"refs/remotes/origin/{BRANCH}"):
@@ -94,6 +105,7 @@ elif ref_exists(f"refs/remotes/origin/{BRANCH}"):
   ADD = ["--track", "-b", BRANCH, WORKTREE, f"origin/{BRANCH}"]
   KIND = f"a local branch {BRANCH} that tracks origin/{BRANCH}"
   FROM_ORIGIN = True
+  NEW_BRANCH = False
 # --no-track on each new branch: a new branch must not track its base, because
 # git:merge:<b> reads the upstream to find unpushed commits.
 elif FROM:
@@ -115,6 +127,37 @@ if subprocess.run(["git", "worktree", "add", "--quiet", *ADD], check=False).retu
   helpers.print_error("git worktree add failed.")
   sys.exit(1)
 helpers.print_success(f"Added {WORKTREE}")
+
+
+def landing():
+  """The landing of the default branch: pr, direct-merge or direct-commit."""
+  default = helpers.default_branch()
+  value = helpers.bootstrap_get(f'repo.branches."{default}".landing').get("value")
+  return value if isinstance(value, str) and value else "direct-merge"
+
+
+# Under pr, a new branch goes to origin at once, so the request and the work of
+# others can see it. The full refs stop a name that starts with "-".
+if NEW_BRANCH and not NO_PUSH:
+  has_origin = subprocess.run(["git", "remote", "get-url", "origin"], check=False, capture_output=True).returncode == 0
+  if has_origin and landing() == "pr":
+    refspec = f"refs/heads/{BRANCH}:refs/heads/{BRANCH}"
+    helpers.print_wait(f"Pushing {BRANCH} to origin ... ")
+    push = subprocess.run(
+      ["git", "push", "--quiet", "-u", "origin", refspec],
+      check=False,
+      stdout=subprocess.PIPE,
+      stderr=subprocess.STDOUT,
+      text=True,
+    )
+    if push.returncode == 0:
+      helpers.print_success()
+    else:
+      helpers.print_warn("failed")
+      sys.stderr.write(push.stdout)
+      sys.stderr.flush()
+      helpers.print_warn(f"The push of {BRANCH} failed, and the worktree stays. Push it later with:")
+      helpers.print_warn(f"  git -C {shlex.quote(WORKTREE)} push -u origin {shlex.quote(refspec)}")
 
 
 def keep_worktree(message):

@@ -17,8 +17,11 @@
 #version	virajp-plugins	1
 claude	.config/mise/tasks/setup/ai.py
 claude	CLAUDE.md	{"kind":"section","path":[]}
+cloudflare	.claude/skills/cloudflare/SKILL.md
+cloudflare	.claude/skills/cloudflare/references/conventions.md
 cloudflare	.config/mise/conf.d/cloudflare/mise.ci.toml
 cloudflare	.config/mise/conf.d/cloudflare/mise.dev.toml
+cloudflare	.config/mise/tasks/_scripts/cloudflare.py
 dprint	.config/mise/conf.d/dprint/mise.ci.toml
 dprint	.config/mise/conf.d/dprint/mise.dev.toml
 dprint	.config/mise/tasks/code/format/05-dprint.py
@@ -103,15 +106,23 @@ dprint	dprint.jsonc	{"kind":"key","path":["yaml","formatComments"]}
 dprint	dprint.jsonc	{"kind":"key","path":["yaml","proseWrap"]}
 git	.config/git-conventional-commits.yaml
 git	.config/mise/conf.d/git/mise.dev.toml
+git	.config/mise/tasks/_scripts/land.py
 git	.config/mise/tasks/_scripts/merge.py
 git	.config/mise/tasks/_scripts/release.py
+git	.config/mise/tasks/_scripts/worktree_checks.py
 git	.config/mise/tasks/code/git-config.py
+git	.config/mise/tasks/git/land/abandon.py
+git	.config/mise/tasks/git/land/close.py
+git	.config/mise/tasks/git/land/finish.py
+git	.config/mise/tasks/git/land/open.py
 git	.config/mise/tasks/git/merge/develop.py
 git	.config/mise/tasks/git/merge/main.py
 git	.config/mise/tasks/git/pull.py
 git	.config/mise/tasks/git/tag.py
+git	.config/mise/tasks/git/worktree/clean.py
 git	.config/mise/tasks/git/worktree/create.py
 git	.config/mise/tasks/git/worktree/delete.py
+git	.config/mise/tasks/git/worktree/update.py
 git	.config/mise/tasks/release/installer/ci.py
 git	.config/mise/tasks/release/installer/production.py
 git	.config/mise/tasks/release/site/production.py
@@ -171,6 +182,7 @@ node	.claude/skills/typescript/SKILL.md
 node	.claude/skills/typescript/references/conventions.md
 node	.config/mise/conf.d/node/mise.ci.toml
 node	.config/mise/conf.d/node/mise.dev.toml
+node	.config/mise/tasks/_scripts/icons.py
 node	.config/mise/tasks/code/check/80-tsc.py
 node	.config/mise/tasks/code/lint/91-node.py
 node	.config/mise/tasks/setup/deps/40-node.py
