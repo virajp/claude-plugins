@@ -164,11 +164,11 @@
         "U4"
       ],
       "waits": "The gates need all files.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-26T17:05:46.945Z",
+      "ended": "2026-12-26T17:11:39.998Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -198,9 +198,9 @@
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T17:05:46.907Z",
+      "ended": "2026-12-26T17:11:40.077Z"
     }
   ],
   "shared_files": [
