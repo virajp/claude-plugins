@@ -129,14 +129,14 @@ const guides = [
 
 <Base
   title="vwf: four phases from a vague idea to a reviewed release"
-  description="An opinionated Claude Code plugin: Product, Blueprint, Plan, Execute. Asks one question at a time, then builds, asking only what the plan missed."
+  description="An opinionated Claude Code plugin: Product, Blueprint, Plan, Execute. Asks one question at a time, then builds, asking only what the plan missed or a review cannot settle."
   jsonLd={{
     "@context": "https://schema.org",
     "@type": "WebSite",
     "name": "vwf",
     "url": Astro.site!.href,
     "description":
-      "An opinionated Claude Code plugin: Product, Blueprint, Plan, Execute. Asks one question at a time, then builds, asking only what the plan missed.",
+      "An opinionated Claude Code plugin: Product, Blueprint, Plan, Execute. Asks one question at a time, then builds, asking only what the plan missed or a review cannot settle.",
   }}
 >
   <div class="page">
@@ -148,7 +148,7 @@ const guides = [
           <p>
             An opinionated Claude Code plugin: Product, Blueprint, Plan,
             Execute. Asks one question at a time, then builds, asking only what
-            the plan missed.
+            the plan missed or a review cannot settle.
           </p>
           <div class="cta">
             <a
@@ -180,7 +180,8 @@ const guides = [
               Everything up to the blueprint is done in full before planning;
               plan halts on a partial coverage stamp. While you author, Claude
               asks one question at a time. While it executes, it asks only what
-              the plan missed, and never merges until you approve.
+              the plan missed or a review cannot settle, and never merges until
+              you approve.
             </p>
             <p>
               <a href="/plugins/vwf/#commands">Read the command reference</a>

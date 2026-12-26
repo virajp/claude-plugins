@@ -62,10 +62,12 @@ product's journey diverges, so read the spine first and keep it open alongside.
   vwf names no technology, so every concrete option comes from a `stackgen`
   bundle. Which bundle answers each of the six axes, decided **before**
   `/vwf:architecture`, with a reason for each pin.
-- **[Change something the blueprint does not describe](./operate/ad-hoc-change.md)**
-  — the work that is not a flow: CI, tooling, a docs tree, a refactor that moves
-  no behavior. Planned with `/vwf:change-plan` into the same folder shape a
-  cycle plan takes, queued as one row of `docs/plans/index.json`, and run in a
-  fresh context, asking you only what the plan missed, with the same
-  `/vwf:execute` a cycle plan takes — by name, `next` for the queue's pick, or
-  `all` for every runnable plan — beside the chain rather than in it.
+- **[Change something the blueprint does not
+  describe](./operate/ad-hoc-change.md)** — the work that is not a flow: CI,
+  tooling, a docs tree, a refactor that moves no behavior. Planned with
+  `/vwf:change-plan` into the same folder shape a cycle plan takes, queued as
+  one row of `docs/plans/index.json`, and run in a fresh context, asking you
+  only what the plan missed and what to do about a gap that still blocks after
+  three fresh attempts, with the same `/vwf:execute` a cycle plan takes — by
+  name, `next` for the queue's pick, or `all` for every runnable plan — beside
+  the chain rather than in it.

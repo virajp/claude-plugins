@@ -142,8 +142,7 @@ adopting it.
 - **Model and effort are tiered per surface, not uniform.** `opus` runs where
   judgment decides the outcome (`product`, `blueprint`, `plan`, the
   `blueprint-reviewer` and `blueprint-coherence-reviewer` gates) or where nobody
-  reviews each step — `execute` is the run command, and its `execute-runner`
-  (one per plan under `/vwf:execute all`), its `execute-coder`, the
+  reviews each step — `execute` is the run command, and its `execute-coder`, the
   `execute-engine` agents and the code-review and security-review subagents that
   run at the plan's review rows, and the ux subagent are all `opus` too.
   `sonnet` runs the remaining commands and the writer/surveyor subagents,
@@ -169,7 +168,16 @@ adopting it.
   a cycle's length more than per-token latency does. Independent stages also run
   concurrently — review ‖ security per review row, all per-doc blueprint
   reviewers in one round — which cuts wall-clock but not spend. Expect a
-  meaningful cost per slice; this is not a cheap workflow.
+  meaningful cost per slice; this is not a cheap workflow. `/vwf:execute all`
+  runs every plan that can start at the same time, each in its own session, with
+  no limit on their number; the resource caps are of your account, so all these
+  sessions use the same budget.
+- **Finish each run before you upgrade vwf, then restart each open session.** A
+  session keeps the vwf that it loaded. One with an older vwf takes no [landing
+  lock](#the-landing-lock), so it can land at the same time as a new one, and it
+  refuses a plan index with a row that has no `priority`, so it can claim,
+  complete or add no plan. An index with old rows needs no migration: the key
+  `priority` stays valid, and nothing reads it.
 
 **Dependencies**
 
@@ -198,21 +206,25 @@ adopting it.
 **Fit**
 
 - **High-touch where it matters, hands-off where the plan already decided.** The
-  authoring phases (product, architecture, blueprint, design, plan) ask
-  one question at a time and gate on your approval — plan for interactive
-  sessions. `/vwf:execute` then runs the approved plan folder in a fresh
-  session: code per unit, code review and security review at the review rows the
-  plan places, and one acceptance and ux pass after all units, deciding from a
-  fixed rule set. It **asks you only what the plan missed** — one question at a
-  time, the recommendation first, the answer recorded in the folder — and stops
-  only on a hard halt, a resource cap, or the **final report**, where it lands
-  per the consent the plan recorded, and stops for you only when a gate is red,
-  a question goes unanswered, or consent said no.
+  authoring phases (product, architecture, blueprint, design, plan) ask one
+  question at a time and gate on your approval — plan for interactive sessions.
+  `/vwf:execute` then runs the approved plan folder in a fresh session: code per
+  unit, code review and security review at the review rows the plan places, and
+  one acceptance and ux pass after all units, deciding from a fixed rule set. It
+  **asks you only what the plan missed**, and what to do about a gap that [still
+  blocks after three fresh attempts](#the-stalled-loop) — one question at a
+  time, the recommendation first, the answer recorded in the folder. It stops
+  only on a hard halt, a resource cap, a landing that cannot finish, or the
+  **final report**, where it lands per the consent the plan recorded. There it
+  stops for you only when a gate is red, a critical or high gap is open, a
+  question goes unanswered, or consent said no — and a session that
+  `/vwf:execute all` started then asks you whether to land now.
 - **Released APIs are frozen.** Once `/vwf:verify` records a production release,
   breaking a released API contract is blocked like a security finding —
-  reviewers loop it until fixed, and the only way out is a conscious
-  major-version bump. If you want to move fast and break contracts, this will
-  fight you.
+  reviewers loop it until fixed. The ways out are a conscious major-version
+  bump, or your acceptance of the break, which the run asks for only when its
+  review loop [has stalled](#the-stalled-loop) after three fresh attempts. If
+  you want to move fast and break contracts, this will fight you.
 - **Requires a testable project.** `execute` enforces non-negotiable TDD and a
   coverage gate. A project without a test runner won't fit the execute stage;
   missing coverage tooling is tolerated (the coder reports `coverage: n/a` and
@@ -272,7 +284,9 @@ Each phase answers one question:
   for what production teaches you. A clean production run offers to record a
   **release**, freezing each service's API contract — from then on, breaking a
   released API is blocked like a security finding unless you consciously cut a
-  new major version.
+  new major version, or accept the break when a review loop has stalled after
+  three fresh attempts. A criterion whose gap you
+  [accepted](#how-to-accept-a-gap) counts as passed.
 
 Each command has its own cadence — `setup` once, `product` on every product
 change, `plan` per build cycle — and the transitions chain from gate offers.
@@ -291,7 +305,7 @@ flowchart TD
     DS e10@-. "a design win → contract change" .-> B
     DS e9@-. "the design gate reads the canvas live" .-> C
     B -->|"offers the top-priority slice"| C["/vwf:plan &lt;slice&gt; — per build cycle<br/>(diff + chained dependency plans)"]:::user
-    C -->|"approve — the folder is pushed; once nothing is left to plan, launch in a fresh context"| D["/vwf:execute &lt;folder&gt; | next | all<br/>(asks only what the plan missed · lands per the plan's consent)"]:::chained
+    C -->|"approve — the folder is pushed; once nothing is left to plan, launch in a fresh context"| D["/vwf:execute &lt;folder&gt; | next | all<br/>(asks what the plan missed and what a stalled review loop leaves · lands per the plan's consent)"]:::chained
     D -->|"merged; the folder archived when no gap is open"| V["deploy (you) → /vwf:verify<br/>(a clean production pass freezes released API contracts)"]:::user
     V e3@-. "regressions & readings" .-> FB["/vwf:feedback"]:::user
     FB e4@-. "routes back into the product" .-> P
@@ -331,27 +345,29 @@ contract.)
 `/vwf:setup` runs once per repo (re-run to reconcile the format), and hands you
 the chain rather than walking it. From there on, **`/vwf:product` is the front
 door for every product change** — adding, updating, or retiring features and
-goals — with `architecture` following when the system's shape changes;
-the look is designed in Claude Design with `/vwf:design`, outside the chain. Any
-foundation change ends in a
-`/vwf:blueprint` sweep, which loops flow by flow (deriving the entities,
-schemas, and API operations each flow stands on) until the **whole product** is
-covered again — including a whole-product coherence review — and re-stamps that
-coverage (`plan` refuses to run without it), then offers to plan the top slice.
-Building is **one command per cycle**: `/vwf:plan <slice>` resolves the slice's
-unbuilt dependencies into a **chain of small plans** (each behind its own gate,
-executed in order — never one plan swallowing its dependencies), each approved
-folder is committed and pushed, the launch line follows once nothing at the
-backlog's priority is left to plan, `execute` runs it in a fresh context, asking
-you only what the plan missed, and a dedicated worktree — or `execute all` runs
-the whole queue, one runner per plan — and lands per the consent the folder
-recorded — stamping the covered blueprint docs' `implementation:` state as it
-lands — and archives the folder itself when no gap is open; one left live is
-archived when you ask. After you deploy, `verify` checks the environment (and,
-on a clean production pass, offers to freeze the released API contracts) and
-`feedback` routes what production says back into the product. When execution
-exposes a hole in the blueprint or plan, `vwf` captures it and loops back to fix
-the source — never silently working around it.
+goals — with `architecture` following when the system's shape changes; the look
+is designed in Claude Design with `/vwf:design`, outside the chain. Any
+foundation change ends in a `/vwf:blueprint` sweep, which loops flow by flow
+(deriving the entities, schemas, and API operations each flow stands on) until
+the **whole product** is covered again — including a whole-product coherence
+review — and re-stamps that coverage (`plan` refuses to run without it), then
+offers to plan the top slice. Building is **one command per cycle**:
+`/vwf:plan <slice>` resolves the slice's unbuilt dependencies into a **chain of
+small plans** (each behind its own gate, executed in order — never one plan
+swallowing its dependencies), each approved folder is committed and pushed, the
+launch line follows once nothing at the backlog's priority is left to plan,
+`execute` runs it in a fresh context and a dedicated worktree, asking you only
+what the plan missed and what to do about a gap that still blocks after three
+fresh attempts. It lands per the consent the folder recorded, stamps the covered
+blueprint docs' `implementation:` state as it lands, and archives the folder
+itself when no gap is open; one left live is archived when you ask and each open
+gap has a decision. `execute all` runs the whole queue, [one session for each
+plan](#run-all-plans-in-parallel), in parallel where the parents of the plans
+allow it. After you deploy, `verify` checks the environment (and, on a clean
+production pass, offers to freeze the released API contracts) and `feedback`
+routes what production says back into the product. When execution exposes a hole
+in the blueprint or plan, `vwf` captures it and loops back to fix the source —
+never silently working around it.
 
 Work with **no blueprint slice behind it** — tooling, CI, a docs tree, a
 refactor, a repo the blueprint does not describe — never enters this chain at
@@ -406,7 +422,9 @@ docs/
 │   ├── index.json               # the plan index — base repo only, one per product
 │   ├── <date>-<HHMM>-<slice>/   # a cycle plan: index.json (covers/requires/
 │   │                            #   backlog, consent, unit state, gaps) + a prose
-│   │                            #   index.md + a file per unit
+│   │                            #   index.md + a file per unit; an earlier plan of
+│   │                            #   several also has docs-owed.md, the documents it
+│   │                            #   makes untrue, for the last plan to correct
 │   ├── <date>-<name>/           # a change plan, the same shape
 │   └── archived/                # retired folders, whole
 │                                # (the backlog is not here — it is a project on
@@ -868,8 +886,8 @@ record.
 | `/vwf:design <system \| flow>`                                | Build or sync the design in Claude Design, outside the chain — `system` the Design System artifact, `<flow>` one flow's screens; item by item, one preview, one consent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `/vwf:blueprint [flow]`                                       | Sweep the full-product blueprint flow by flow to complete, coherent coverage                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `/vwf:plan [slice]`                                           | Write a reviewable cycle-plan folder — a diff of blueprint vs code, deps chained as plans; interviews, records consent, commits and pushes it at hand-off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `/vwf:execute <folder>`                                       | Run an approved plan folder of either kind in a fresh context, asking only what the plan missed — TDD per `code` unit, code + security review at each `review` row, waves and review per `edit` unit, E2E + UX when the plan covers a slice, then land per the plan's consent; `next` picks the queue's runnable plan; `all` runs every runnable plan, each in its own runner, until one stops                                                                                                                                                                                                                                                                                                                                                                          |
-| `/vwf:plan-management`                                        | Internal — the one writer of the plan queue: the index rows, every folder's status, the archive move, all through its `plan.mjs` script; called by the planners and `execute`, or when you ask to archive or list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `/vwf:execute <folder>`                                       | Run an approved plan folder of either kind in a fresh context, asking only what the plan missed and what to do about a gap that still blocks after three fresh attempts — TDD per `code` unit, code + security review at each `review` row, waves and review per `edit` unit, E2E + UX when the plan covers a slice, then land per the plan's consent; `next` picks the oldest plan that can start; `all` runs every plan that can start, each in its own session, at the same time, and a stop does not end the others                                                                                                                                                                                                                                                 |
+| `/vwf:plan-management`                                        | Internal — the one writer of the plan queue: the index rows, every folder's status, the archive move, and outside a run your decision on an open gap with its record and the stamp it held, all through its `plan.mjs` script; called by the planners and `execute`, or when you ask to unclaim, archive or list, or to accept a gap of a landed plan                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `/vwf:doctor [project ... \| baseline] [prefer: report only]` | Check the repo against `.config/vwf.yaml` — LSP servers (through `code:lsp:check`), toolchains, bundle tools, manifests, harness, dependency audit, the `docs/memory/` store, leftovers of retired tools, the finished worktrees (information only), the vwf plugin at any scope (blocking when installed at none) and the base's `virajp-plugins` tool (drift when missing), the repo shape of every member, stamps. A full run's Bootstrap drift check is `bootstrap check --json` and `bootstrap sync --json --dry-run`; a missing bootstrap contract (7.0.0 or newer) is blocking; `baseline` runs the local repo-shape predicates alone, so it does not report config drift; a trailing `prefer: report only` reports the findings, offers no fix and asks nothing |
 | `/vwf:verify [env]`                                           | Post-deploy: health-check + re-run acceptance criteria against the environment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `/vwf:feedback [input]`                                       | Route production feedback to the doc/command that fixes it (`canvas` harvests the open comments on the Claude Design canvases and the Design System artifact)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -878,38 +896,38 @@ record.
 | `/vwf:handoff [name] [prefer: …]`                             | Capture the session so work resumes in a fresh one — no name writes the reserved `next`; a trailing `prefer: the one thread is <text>` names the thread, so the skill does not ask for it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `/vwf:recall [name]`                                          | Resume from a handoff in a fresh session — no name resumes `next` and runs its continuation; prints shape-drift lines, from file reads only, when a repo has fallen behind                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `/vwf:readme`                                                 | Scan a repo and write or update its README against eight required sections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `/vwf:docs-sync [range]`                                      | Reconcile the repo's human docs with a change that landed — README, CLAUDE.md, guides, app changelog                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `/vwf:docs-sync [--survey] [range]`                           | Reconcile the repo's human docs with a change that landed — README, CLAUDE.md, guides, app changelog; `--survey` returns every finding and edits nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 **Two are user-only** — `verify` and `recall` carry
 `disable-model-invocation: true`, so the model never fires them on its own; you
-decide when a post-deploy check or a session resume happens.
-`design` is not among them: no skill calls it by name, but the model can
-start a design run when your request asks for one. `execute` is not
-among them either: the model can start it when you ask for a run, but a run
-must start in a session that has done nothing else, and only you can guarantee
-that. So when the model starts it, its first step asks you whether to start a
-**new session** or **continue in this session**, and `recall` still prints the
-`/vwf:execute <folder>` launch line for a cap-paused run rather than launching
-it. It was user-only from 2026-09-16 until 2026-11-03. Its partners `plan` and
-`change-plan` stay model-invocable, and that seam is live: a `/vwf:feedback`
-intake routes into one or the other by name. The rest stay model-invocable
-because the workflow **delegates to them by name** — `recall` resumes a paused
-pass *through* `blueprint`/`plan`, `setup` runs `doctor` inside its own spine,
-`architecture` hands off to `setup`
-once its commit lands, `stackgen-sync` runs `setup reshape` on drift, and
-`feedback` and `plan` route work into `product`/`architecture`/`blueprint`.
-Marking one of those
-user-only would silently break the chain: the flag blocks programmatic
-invocation, not just auto-triggering.
+decide when a post-deploy check or a session resume happens. `design` is not
+among them: no skill calls it by name, but the model can start a design run when
+your request asks for one. `execute` is not among them either: the model can
+start it when you ask for a run, but a run must start in a session that has done
+nothing else, and only you can guarantee that. So when the model starts it, its
+first step asks you whether to start a **new session** or **continue in this
+session** — save on a call with `--parent`, which a session of
+`/vwf:execute all` gets — and `recall` still prints the `/vwf:execute <folder>`
+launch line for a cap-paused run rather than launching it. It was user-only from
+2026-09-16 until 2026-11-03. Its partners `plan` and `change-plan` stay
+model-invocable, and that seam is live: a `/vwf:feedback` intake routes into one
+or the other by name. The rest stay model-invocable because the workflow
+**delegates to them by name** — `recall` resumes a paused pass *through*
+`blueprint`/`plan`, `setup` runs `doctor` inside its own spine, `architecture`
+hands off to `setup` once its commit lands, `stackgen-sync` runs `setup reshape`
+on drift, and `feedback` and `plan` route work into
+`product`/`architecture`/`blueprint`. Marking one of those user-only would
+silently break the chain: the flag blocks programmatic invocation, not just
+auto-triggering.
 
 **Two skills go in the other direction** — hidden from you, reachable by a
 skill. Each carries `user-invocable: false`, which keeps it out of the `/` menu,
 *and* `disable-model-invocation: false`, which keeps its caller's invocation
 working; a user-only skill would have made that call a silent no-op. `init` is
 reached exactly two ways, both through setup: Step 0's offer, or
-`/vwf:setup reshape`. `plan-management` is reached from `plan`,
-`change-plan` and `execute` at every write to the plan queue, and by the session
-when you ask in prose to archive a folder or see the queue — it replaced the
+`/vwf:setup reshape`. `plan-management` is reached from `plan`, `change-plan`
+and `execute` at every write to the plan queue, and by the session when you ask
+in prose to archive a folder, accept a gap or see the queue — it replaced the
 typed archive command on 2026-09-18. The two stack-adapter skills a stack plugin
 ships carry the same pair for the same reason. Two is the count of **commands**
 hidden this way; the [doctrine skills](#vwf-skills) are hidden too, but a file
@@ -918,15 +936,14 @@ or Claude's own judgment summons those rather than a caller.
 Model and reasoning effort are **tiered per surface**, not uniform. `opus` runs
 where judgment decides the outcome or where nobody reviews each step —
 `product`, `blueprint`, `plan`, `change-plan` and `execute`, plus the
-`blueprint-reviewer`, `blueprint-coherence-reviewer`,
-`execute-runner`, `execute-coder`, the `execute-engine` agents and the
-code-review and security-review subagents that run at the plan's review rows,
-and the ux subagent. `sonnet` runs the remaining commands — `plan-management`
-included — and the writer/surveyor subagents; `haiku` runs the one purely
-mechanical command (`recall`). Effort tracks the same logic — `high` through
-most of the workflow, `medium`/`low` on mechanical surfaces. No configuration
-can skip a gate: `pipeline.models` may re-tier a stage, but the stage always
-runs and any downgrade is reported at that gate.
+`blueprint-reviewer`, `blueprint-coherence-reviewer`, `execute-coder`, the
+`execute-engine` agents and the code-review and security-review subagents that
+run at the plan's review rows, and the ux subagent. `sonnet` runs the remaining
+commands — `plan-management` included — and the writer/surveyor subagents;
+`haiku` runs the one purely mechanical command (`recall`). Effort tracks the
+same logic — `high` through most of the workflow, `medium`/`low` on mechanical
+surfaces. No configuration can skip a gate: `pipeline.models` may re-tier a
+stage, but the stage always runs and any downgrade is reported at that gate.
 
 Under the hood each command is a **skill** (`skills/<name>/SKILL.md`) — Claude
 Code's unified skills keep the `/vwf:<name>` invocation exactly as before (this
@@ -2040,121 +2057,136 @@ ordered for TDD: each names the failing test that defines "done", its owned
 paths, the ruling it carries and the gate lines it must pass.
 
 Four guardrails keep a plan from building on a gap — which is what keeps
-`execute`'s run-time questions to what the plan missed: it **halts unless the
-blueprint coverage stamp reads complete**; it **halts on a stack no template
-defines, and on one nobody has chosen yet** — once the chain is resolved it runs
-`/vwf:doctor` scoped to the chain's projects and stops on any blocking finding
-(a degraded row is reported and planning continues), and it stops outright
-on an axis reading `unresolved`, naming it and
-pointing at `/vwf:architecture`, because a plan's units are sized against the
-selected templates' conventions and an undefined or unchosen stack has none (it
-asks no LSP question: a **missing LSP server** stops `/vwf:execute` on a plan
-with a code unit, and `consent.lsp` is retired); it resolves the
-slice's **dependency
-chain** — every flow or entity the slice stands on whose `implementation:` stamp
-isn't `complete` becomes **its own plan**, planned dependency-first behind its
-own gate and linked by the `covers`/`requires` lists of `index.json` (a genuine
-dependency cycle collapses into one plan; if the code already conforms, `plan`
-offers to heal the stamp instead) — so no plan swallows its dependencies and
-`execute` can enforce the order; and it **routes blueprint gaps back to the
-blueprint** — a *what* question the diff exposes (a behaviour, contract, or
-acceptance criterion the blueprint never pinned down) is never settled inside
-the plan or parked as a risk, but fixed via `/vwf:blueprint` first, then the
-diff re-derived. Only *how* questions are decided at plan time, so an approved
-plan carries no open decisions for execute to trip on. If the code contradicts
-the blueprint, `plan` flags the drift and schedules conforming units — the
-blueprint is the source of truth; it is never quietly bent to match the code.
+`execute`'s run-time questions to what the plan missed and to what a stalled
+review loop leaves: it **halts unless the blueprint coverage stamp reads
+complete**; it **halts on a stack no template defines, and on one nobody has
+chosen yet** — once the chain is resolved it runs `/vwf:doctor` scoped to the
+chain's projects and stops on any blocking finding (a degraded row is reported
+and planning continues), and it stops outright on an axis reading `unresolved`,
+naming it and pointing at `/vwf:architecture`, because a plan's units are sized
+against the selected templates' conventions and an undefined or unchosen stack
+has none (it asks no LSP question: a **missing LSP server** stops `/vwf:execute`
+on a plan with a code unit, and `consent.lsp` is retired); it resolves the
+slice's **dependency chain** — every flow or entity the slice stands on whose
+`implementation:` stamp isn't `complete` becomes **its own plan**, planned
+dependency-first behind its own gate and linked by the `covers`/`requires` lists
+of `index.json` (a genuine dependency cycle collapses into one plan; if the code
+already conforms, `plan` offers to heal the stamp instead) — so no plan swallows
+its dependencies and `execute` can enforce the order. The last plan of the
+chain, one for each repo, has all the other plans of its repo as parents,
+corrects the documents for all of them and holds the edits they have in common
+([Several plans from one request](#several-plans-from-one-request)); and it
+**routes blueprint gaps back to the blueprint** — a *what* question the diff
+exposes (a behaviour, contract, or acceptance criterion the blueprint never
+pinned down) is never settled inside the plan or parked as a risk, but fixed via
+`/vwf:blueprint` first, then the diff re-derived. Only *how* questions are
+decided at plan time, so an approved plan carries no open decisions for execute
+to trip on. If the code contradicts the blueprint, `plan` flags the drift and
+schedules conforming units — the blueprint is the source of truth; it is never
+quietly bent to match the code.
 
 The *how* questions are an **interview**, one question per turn down the same
 checklist `change-plan` works, never batched; the blueprint and the code survey
 answer most items before they are reached. Every ruling lands in the folder's
-`decisions` list with the alternative it rejected and the unit it binds.
-One item is **review placement**: where the `review` unit goes — the row at
-which `execute` runs `/code-review` and `/security-review`, each in its own
+`decisions` list with the alternative it rejected and the unit it binds. One
+item is **review placement**: where the `review` unit goes — the row at which
+`execute` runs `/code-review` and `/security-review`, each in its own
 `execute-engine` agent, plus the two reviewers over the branch delta. A cycle
 plan gets **one** by default, in its own wave after the last code unit and
 before the docs unit, covering every code unit; an earlier row is a ruling with
 its reason in the `decisions` list — a boundary later units build on. Every row
 sits in a wave strictly later than the units it covers, and covers every
 earlier-wave unit no earlier row already covers, of any `kind`, so the commit
-range it reviews and the units it covers are one set. No
-code unit triggers a review by itself, and `execute` infers no row: a plan whose
-code units no review row covers, or whose rows break either placement rule, is
-refused at its preflight. The items
-[`/vwf:change-plan`](#vwfchange-plan) lists as **stated, never asked** are
-stated here too, and shown at the approval gate. Three things are always settled
-before anything is written: the **three gates** — the **unit gate**, run once
-before each unit's
-commit, the **wave gate**, run once before wave 1 and after every wave, and
-the **plan gate**, run once over the finished tree — the
-**after-landing steps** (each recorded `run` unasked, or, when the survey
-cannot decide one, asked and recorded `run` or dropped), and the **consent
-block** — `merge` `true` and `end_all_run` `false`, both unasked. No
+range it reviews and the units it covers are one set. No code unit triggers a
+review by itself, and `execute` infers no row: a plan whose code units no review
+row covers, or whose rows break either placement rule, is refused at its
+preflight. The items [`/vwf:change-plan`](#vwfchange-plan) lists as **stated,
+never asked** are stated here too, and shown at the approval gate. Three things
+are always settled before anything is written: the **three gates** — the **unit
+gate**, run once before each unit's commit, the **wave gate**, run once before
+wave 1 and after every wave, and the **plan gate**, run once over the finished
+tree — the **after-landing steps** (each recorded `run` unasked, or, when the
+survey cannot decide one, asked and recorded `run` or dropped), and the
+**consent block** — `merge` `true` and `end_all_run` `false`, both unasked. No
 after-landing step releases anything: a release is always a hand step,
-`/release` or the repo's own. The **priority** is stated, never asked:
-`10 + max` over the `priority` of every unarchived plan its `requires` names, or
-`10` when it requires none — the order `/vwf:execute next` picks in. The
+`/release` or the repo's own. The **parents** are stated, never asked: the plans
+that this one needs, each with its reason, in the folder's `requires` list. The
+plan can start when every parent is satisfied, and `/vwf:execute next` picks the
+oldest plan that can start ([Plans form a graph](#plans-form-a-graph)). The
 **release levels** are stated the same way: one entry per project the units
 touch in the folder's `release_levels` list — `MAJOR` when the change breaks
 users, `MINOR` for new behaviour, `PATCH` for a fix, `NONE` when no user sees it
 — each with its reason, shown at the approval gate, where you change a level you
-disagree with.
-
-Its recall also reads the base repo's [backlog project](#vwfbacklog) through
-`/vwf:backlog list`, since the slice in front of it is often already an item
-there — and records the backlog as unreadable, with the reason, when `gh` cannot
-reach it. Every matched id — and a `Bnn` id typed before the slice, the form
-`/vwf:backlog next` prints — goes into the folder's `source` list, the
-items the plan was made for. For each one the plan **finishes** the item,
-unless the request names one part of it or a chain leaves the rest to a later
-folder, when it lands **one piece** of it: a finishing id goes into
-`backlog`, a piece id into `backlog_pieces`, and a piece plan writes what
-remains as `- Bnn: <piece>` lines under *Parked* — at least one per piece id,
-naming the chained folder where one already covers the piece. The last plan of a
-chain moves the id to `backlog`. The hand-off marks the ids of both lists
+disagree with. In a chain, an earlier plan writes `NONE` with a reason that
+starts with `owed: <level>`, and the last plan writes the highest level of each
+project over all the plans. Its recall also reads the base repo's [backlog
+project](#vwfbacklog) through `/vwf:backlog list`, since the slice in front of
+it is often already an item there — and records the backlog as unreadable, with
+the reason, when `gh` cannot reach it. Every matched id — and a `Bnn` id typed
+before the slice, the form `/vwf:backlog next` prints — goes into the folder's
+`source` list, the items the plan was made for. For each one the plan
+**finishes** the item, unless the request names one part of it or a chain leaves
+the rest to a later folder, when it lands **one piece** of it: a finishing id
+goes into `backlog`, a piece id into `backlog_pieces`, and a piece plan writes
+what remains as `- Bnn: <piece>` lines under *Parked* — at least one per piece
+id, naming the chained folder where one already covers the piece. The last plan
+of a chain moves the id to `backlog`. The hand-off marks the ids of both lists
 `planned` through `/vwf:backlog` — the only thing that writes the project — so
-no item is planned twice. A landed plan's gaps close first: when a plan index
-row has a `gaps.open` above `0` and this plan does not take those gaps, `plan`
-stops before the interview and prints the command that plans them. A slice
-re-derived to close the gaps of a landed plan names that folder in `gaps_of`,
-and the hand-off sets that folder's row in the
-plan index to `gaps.open` `0`, with this plan added to `gaps.moved_to`.
+no item is planned twice. It looks too for each
+[`docs-owed.md`](#the-file-docs-owedmd) that no plan corrects yet, and asks once
+whether this plan takes it. A landed plan's gaps close first: when a plan index
+row has an open critical, high or medium gap and this plan does not take those
+gaps, `plan` stops before the interview and prints the command that plans them.
+A row with only small gaps gives one line, and planning continues; a row with an
+open count and no categories reads as medium gaps. A slice re-derived to close
+the gaps of a landed plan takes every open one, small included, and names that
+folder in `gaps_of`; the hand-off sets the `open` count and the four category
+counts of that folder's row to `0` and adds this plan to `gaps.moved_to`.
 
 Nothing but a parked point's `docs/memory/gaps/` record reaches disk before the
 **approval gate**: the goal and the chain position, the assumed-decisions table,
-the unit map, every new dependency, the gates and the derived priority, the
-consent block, the acceptance criteria the units cover, and the parked list —
-presented in one message, with no confirmation per section, for *Approve & plan
-next* (mid-chain), *Approve only*, or *Reject*.
-Once the folder is written, and while it is still `DRAFT`, the **rulings
-review** runs: a fresh, stateless `plan-rulings-reviewer` subagent reads the
-folder and the tree and returns the cases the rulings leave open — an unhandled
-input, a contradiction, an undefined term, a wrong citation, a falsified passage
-no unit owns, a gate line that cannot run, an unverified outside fact. `plan`
-asks you each one, one at a time, writes each answer into the folder, and runs a
-fresh reviewer again, until it returns `NO GAPS`, four rounds at most; a gap
-left after round four is ruled on or accepted, in the `decisions` list. These
-are the last questions the plan gets: `execute` asks only what the plan missed,
-so each one answered here is a question the run never has to ask. Then the
-**hand-off**: the status is set to `APPROVED`; one row is appended to the base
-repo's `docs/plans/index.json` — the folder, `kind` `cycle`, the title, the
-target repo, the derived priority, `APPROVED`, the basenames it requires, the
-backlog ids; the backlog ids are marked `planned`, an edit to the project and
-nothing in the tree; and the folder plus the index **land on the integration
-branch** through bootstrap's `git:land:*` tasks ([Git work](#git-work)) — never
-a direct commit: a worktree and a local branch of their own, one commit there,
-landed on the integration branch and pushed, the worktree and branch removed, or
-a pull request when that branch's landing is `pr` — because the fresh session's
-worktree is cut from the integration branch and can see the
-folder only once it lands there. Under `multi-repo` the folder lands in the
-member whose code it changes and the row in the base — two writes. Only then
-does it **check
-that nothing is left to plan**, through [`/vwf:backlog unplanned`](#vwfbacklog):
-the **check priority** is the highest priority among the folder's backlog ids,
-or, with none, the highest priority any open item carries, and an item is
-unplanned when it is `Backlog`, or `Partially done` with no `Planned in:` line.
-The chain's own unplanned elements count too. When nothing is unplanned, it
-prints the launch line — once, after the last element of the chain:
+the unit map, every new dependency, the gates, the parents with their reasons,
+whether this is an earlier plan or the last plan of the chain, the consent
+block, the acceptance criteria the units cover, and the parked list — presented
+in one message, with no confirmation per section, for *Approve & plan next*
+(mid-chain), *Approve only*, or *Reject*. Once the folder is written, and while
+it is still `DRAFT`, the **rulings review** runs: a fresh, stateless
+`plan-rulings-reviewer` subagent reads the folder and the tree and returns the
+cases the rulings leave open — an unhandled input, a contradiction, an undefined
+term, a wrong citation, a falsified passage no unit owns (save a passage of a
+document in an earlier plan of several, whose docs unit lists it), a gate line
+that cannot run, an unverified outside fact — each with its
+[category](#the-categories-of-a-gap). `plan` asks you each critical, high and
+medium gap, one at a time, and writes each answer into the folder. It settles a
+small gap itself, in the `decisions` list, and lists it at the hand-off. Then a
+fresh reviewer reads the folder again, with no limit on the rounds, until only
+small gaps or none are left. When three rounds in a row do not reduce the number
+of blocking gaps, it asks you once: continue, or accept the gaps that are open.
+An accepted gap also gets its [record](#how-to-accept-a-gap) at the hand-off.
+These are the last questions the plan gets, and each one answered here is a
+question the run never has to ask. Then the **hand-off**: the status is set to
+`APPROVED`; one row is appended to the base repo's `docs/plans/index.json` — the
+folder, `kind` `cycle`, the title, the target repo, `APPROVED`, the basenames of
+its parents, the backlog ids; the backlog ids are marked `planned`, an edit to
+the project and nothing in the tree; and the folder plus the index **land on the
+integration branch** through bootstrap's `git:land:*` tasks ([Git
+work](#git-work)) — never a direct commit: a worktree and a local branch of
+their own, one commit there, landed on the integration branch and pushed, the
+worktree and branch removed, or a pull request when that branch's landing is
+`pr` — because the fresh session's worktree is cut from the integration branch
+and can see the folder only once it lands there. Under `multi-repo` the folder
+lands in the member whose code it changes and the row in the base — two writes.
+At its self-review, and again immediately before the row is added, the planner
+looks for a waiting or running plan that [owns the same
+path](#two-plans-that-own-the-same-path); it makes each one a parent and says so
+in one line. A row that makes a loop, or names a parent that does not exist, is
+refused. Only after the landing does it **check that nothing is left to plan**,
+through [`/vwf:backlog unplanned`](#vwfbacklog): the **check priority** is the
+highest priority among the folder's backlog ids, or, with none, the highest
+priority any open item carries, and an item is unplanned when it is `Backlog`,
+or `Partially done` with no `Planned in:` line. The chain's own unplanned
+elements count too. When nothing is unplanned, it prints the launch line — once,
+after the last element of the chain:
 
 ```text
 /vwf:execute docs/plans/<date>-<HHMM>-<slice>
@@ -2170,8 +2202,8 @@ one — `/vwf:plan <slice>` for the next chain element, which comes first, else
 cannot read prints the launch line after one line saying the check did not run.
 
 Then it stops — there is no approve-into-execution in the same session. The run
-belongs to a fresh context — a fresh session, or a runner that `all` dispatches
-— and this one's context is the survey and the interview. Mid-chain, the next
+belongs to a fresh context — a fresh session, or a session that `all` starts —
+and this one's context is the survey and the interview. Mid-chain, the next
 element is planned the same way, its own folder, row and commit, with no launch
 line; *Approve only* mid-chain stops with the remaining elements listed and the
 `/vwf:plan <slice>` command for the next. The chain's first unexecuted plan is
@@ -2192,63 +2224,70 @@ stamp is kept, and a flow with no screen platform is not checked.
 Run an approved plan folder — a cycle plan from [`/vwf:plan`](#vwfplan) or a
 change plan from [`/vwf:change-plan`](#vwfchange-plan) — to completion, in a
 dedicated git worktree and a **fresh context** — a fresh session that has done
-nothing else, or a runner that `all` dispatches. It is the one executor for
-every plan folder. Execution is mechanical from the folder: `index.json` carries
-every ruling, consent answer, unit and gate line the run needs, and each unit
-file its scope, so it decides from a fixed rule set, asks you only what the plan
-missed, stops only at a few defined pause points, and ends at a **final report**
-from which it lands per the consent the plan recorded. It cannot verify the
-fresh context, which is why the planner's last line, once nothing is left to
-plan, is the launch line, and why, when the model starts the skill itself rather
-than you typing it, its first step asks whether to start a **new session** or
-**continue in this session**. A new session starts with the host's tool for that
-where it has one; otherwise the skill prints the launch line and stops.
+nothing else, or a session that `all` starts. It is the one executor for every
+plan folder. Execution is mechanical from the folder: `index.json` carries every
+ruling, consent answer, unit and gate line the run needs, and each unit file its
+scope, so it decides from a fixed rule set, asks you only what the plan missed
+and what to do about a gap that [still blocks after three fresh
+attempts](#the-stalled-loop), stops only at a few defined pause points, and ends
+at a **final report** from which it lands per the consent the plan recorded. It
+cannot verify the fresh context, which is why the planner's last line, once
+nothing is left to plan, is the launch line, and why, when the model starts the
+skill itself rather than you typing it, its first step asks whether to start a
+**new session** or **continue in this session** — not on a call with `--parent`.
+A new session starts with the host's tool for that where it has one; otherwise
+the skill prints the launch line and stops.
 
 ```text
 /vwf:execute docs/plans/2026-06-26-1430-order                 # a cycle plan
 /vwf:execute docs/plans/2026-09-08-retire-repo-plan-skills   # a change plan
 /vwf:execute next
 /vwf:execute all
+/vwf:execute <folder> --parent <session id>   # what `all` starts, and its resume
 ```
 
 **The queue.** The base repo's `docs/plans/index.json` is where every approved
 plan of either kind waits: one entry of its `plans` list per folder — `id` (the
-folder basename), `folder`, `kind`, `title`, `target_repo`, `priority`,
-`status`, `gaps`, `requires`, `backlog` and `backlog_pieces` (the `Bnn` ids of
-the backlog project's items the plan finishes, and those it lands a piece of) —
-with a status of `APPROVED`, `RUNNING` or `COMPLETE` and nothing else; the
-folder's own `status` in its `index.json` keeps the run detail (`BLOCKED`, a
-pause, the worktree path), which the index never mirrors. `gaps` is `null`
-until the plan lands, then `{open, moved_to}`, `open` the count of `open`
-entries in the folder's `gaps` list — `0` when none is open. A later plan that
-takes those gaps lists the folder in its `gaps_of`, and its hand-off sets
-`open` to `0` and adds that plan to `moved_to`. Each JSON file is created once
-with the Write tool — a folder's `index.json` by its planner,
-`docs/plans/index.json` by [`plan-management`](#vwfplan-management)'s `add`
-when it is absent — and validated with `plan.mjs validate`; every later change
-goes through `plan.mjs set`, `append`, `remove` or `rewave`, one field or one
-list entry for each write, except `rewave`, which moves units and rebuilds
-`waves` in one write, and reads through `plan.mjs get`. The planner adds the row
-at hand-off; this skill
-flips it; every edit lands on the integration branch through bootstrap's
-`git:land:*` tasks ([Git work](#git-work)), never as a direct commit and never
-on a run branch, so the run branch never carries the file and two plans
-landing in parallel cannot conflict on it.
+folder basename), `folder`, `kind`, `title`, `target_repo`, `status`, `gaps`,
+`requires` (the plan's [parents](#plans-form-a-graph)), `backlog` and
+`backlog_pieces` (the `Bnn` ids of the backlog project's items the plan
+finishes, and those it lands a piece of) — with a status of `APPROVED`,
+`RUNNING` or `COMPLETE` and nothing else; the folder's own `status` in its
+`index.json` keeps the run detail (`BLOCKED`, a pause, the worktree path), which
+the index never mirrors. `gaps` is `null` until the plan lands, then
+`{open, critical, high, medium, small, moved_to}`: one count for each
+[category](#the-categories-of-a-gap) of the `open` entries in the folder's
+`gaps` list, and `open` their sum. A `closed` or an `accepted` entry is not
+counted. A later plan that takes those gaps lists the folder in its `gaps_of`,
+and its hand-off sets all five counts to `0` and adds that plan to `moved_to`.
+An old row can still have the key `priority`; nothing reads it. Each JSON file
+is created once with the Write tool — a folder's `index.json` by its planner,
+`docs/plans/index.json` by [`plan-management`](#vwfplan-management)'s `add` when
+it is absent — and validated with `plan.mjs validate`; every later change goes
+through `plan.mjs set`, `append`, `remove` or `rewave`, one field or one list
+entry for each write, except `rewave`, which moves units and rebuilds `waves` in
+one write, and reads through `plan.mjs get`. The planner adds the row at
+hand-off; this skill flips it; every edit lands on the integration branch
+through bootstrap's `git:land:*` tasks ([Git work](#git-work)), never as a
+direct commit and never on a run branch, so the run branch never carries the
+file and two plans landing in parallel cannot conflict on it.
 
 `next` reads that index, at the integration branch's tip, with **no `kind`
-filter**, and takes the `APPROVED` row of lowest `priority` whose every
-`requires` entry — matched by **basename**, so `docs/plans/X` and
-`docs/plans/archived/X` are the same plan — is satisfied: a change requirement
-by a `COMPLETE` row or an archived folder with no row; a cycle requirement when
-every doc it `covers` reads `implementation: complete` in the blueprint,
-whatever its row says, since the blueprint is the base's while the upstream
-folder may sit in a member that is not cloned here. Ties break on the earliest
-date prefix, then the folder name. It prints the folder taken, its `kind` and
-its priority, and why each other `APPROVED` row was not, and runs it as if
-named, asking no confirmation. Nothing runnable → each `APPROVED` row and what
-it waits on, and stop. A `RUNNING` row is never taken, however stale: resuming
-one is `/vwf:execute <folder>`, and a claim whose session is gone is released by
-asking the session to unclaim it — [`plan-management`](#vwfplan-management)'s
+filter**, and takes the oldest `APPROVED` row — by the date prefix of the
+folder, then by the folder name — whose every `requires` entry — matched by
+**basename**, so `docs/plans/X` and `docs/plans/archived/X` are the same plan —
+is satisfied: a change requirement by a `COMPLETE` row or an archived folder
+with no row; a cycle requirement when every doc it `covers` reads
+`implementation: complete` in the blueprint, whatever its row says, since the
+blueprint is the base's while the upstream folder may sit in a member that is
+not cloned here. There is no other order. It prints the folder taken and its
+`kind`, and runs it as if named, asking no confirmation. Nothing runnable → each
+waiting plan with the parents that hold it, and stop. A plan in a loop is never
+picked, and a named run refuses it too, with the reason `loop: <ids>`. `next`
+never takes a `RUNNING` row, however stale: resuming one is
+`/vwf:execute <folder>`, an `all` that takes over its own earlier run asks you
+once about them, and a claim whose session is gone is released by asking the
+session to unclaim it — [`plan-management`](#vwfplan-management)'s
 `unclaim <folder>`, which refuses while the run's worktree still exists. It
 reads folders only: a single-file plan from an earlier release is finished on
 the release that wrote it, or its slice is re-run through `/vwf:plan` — the
@@ -2268,66 +2307,12 @@ plan comes back `APPROVED`, to run again from the start, and archived folders
 are left as they are. A repo with neither file has no plan: `next` and `all`
 report nothing runnable.
 
-`all` runs the whole queue, one plan at a time. The session that typed it is
-**the loop**. It asks nothing before its first plan. Four **run-level rules**
-cover the run of several plans, which no single folder can answer:
-
-- **One shared worktree** — every plan runs in one worktree on branch
-  `all-<date>-<HHMM>`, locked for the whole run. Once every plan landed, the
-  exit unlocks and removes it; where the integration branch lands by `pr`, it
-  only unlocks it, for review corrections. It stays, locked, when the run ends
-  on a `STOPPED` plan, whose resume runs there.
-- **Land at the end** — a runner does not land its plan: it **holds** it, green
-  and committed on the shared branch, its row still `RUNNING`. The loop's
-  **landing phase** lands every held plan, in order, once at the end — and
-  earlier only when the plan it would pick next requires a held plan.
-- **After-landing steps after the landing** — the landing phase runs each
-  distinct step once, after its last landing. A phase run early runs its steps
-  before the next plan starts, so a step the next plan needs has run.
-- **One question, at the landing phase** — when a held plan's `consent.merge`
-  is `false`, the loop names it and asks once: land all the held plans now? The
-  plans share one branch, so a no lands none of them, and the run ends with the
-  branch and each held folder named.
-
-Each rule is an **override** for this run only: the loop hands it to each runner
-in its dispatch prompt, the runner appends it as one entry of that folder's
-`overrides` list, and no folder's `consent` changes. Then it picks with `next`,
-prints one line — the folder, its `kind`, its priority — and dispatches one
-`execute-runner` subagent, handed the folder, the path of this skill's own file
-and that folder's overrides, which the runner reads and runs for that one folder
-exactly as a named run would, save that it asks no one itself: it relays its
-questions. Each runner is the fresh context its plan runs in, and returns five
-lines — `PLAN:`, `OUTCOME:` (`COMPLETE`, `COMPLETE with gaps`, `HELD`,
-`QUESTION` or `STOPPED`), `DETAIL:` (the folder's `status.detail`), `RESUME:`
-and `ENDS RUN:` — so the loop's context grows by one row per plan. A skill's
-output — any skill the runner invokes, a vwf skill or a built-in — is input for
-its next step, never its reply: the runner's last message is always those lines.
-On `OUTCOME: QUESTION` the five lines are followed by the open questions, each
-`QUESTION Q<n> <owner>:`, `OPTIONS Q<n>:` and `WHY Q<n>:`, returned once every
-unit the runner dispatched is back: the loop asks you each one, one at a time,
-resumes the runner with the answers — or, if that resume fails, dispatches a
-fresh runner on the folder with an `Answers:` block — and the runner records
-them and dispatches a fresh agent for each owner. With no one to answer, the
-runner records the questions as open gaps and returns `STOPPED` — save an
-[update conflict](#git-work) between waves, where it aborts that merge, records
-the gap and goes on. Runners never
-run in parallel, and nothing is skipped past: the loop ends at the first
-`STOPPED`; after a plan whose `consent.end_all_run` is `true`, because it edited
-a plugin the loop's session has loaded and the next plan must start in a
-restarted one; once a resource-cap directive has reached the session; or when
-nothing is runnable. On a normal end it runs the landing phase, then prints one
-table, a row per plan, the stop reason, a line per after-landing step, and the
-one command that continues. At every exit, also after a stop or a no, it runs
-the [cleanup](#git-work). A stop lands nothing by itself: the held plans stay
-on the shared branch under the stopped plan's commits, and the loop prints the
-recommended next steps — resume the stopped plan with its
-`/vwf:execute <folder>`, whose landing merges the held plans' commits too, then
-`/vwf:execute <folder>` for each held plan, which completes its landing. A reply
-that is not those five lines is recorded `STOPPED`, never re-dispatched. Plain
-`/vwf:execute <folder>` and `next` are unchanged. Under `all` the subagents sit
-one layer deeper — the runner at one, its units, reviewers and `execute-engine`
-agents at two, the docs-sync surveyor and the agents `/code-review` starts
-inside an engine agent at three — which is the default nesting limit.
+`all` runs every plan that can start, at the same time, each in a full session
+of its own. The session where you type it is the **parent**: it starts the
+sessions, asks you their questions and prints one table at the end, and it runs
+and lands no plan itself. See [Run all plans in
+parallel](#run-all-plans-in-parallel). Plain `/vwf:execute <folder>` and `next`
+need no parent.
 
 **The start is one script call**, `start.mjs`, from the main checkout: the
 format test, the `next` pick or the named folder's resolve and refusals, the
@@ -2337,51 +2322,55 @@ result. It no longer runs the `/vwf:doctor` skill. The start checks are
 plan's projects — the registry projects its units' `owns` fall under, each
 project's folder read from bootstrap (`repo.projects.<name>.folder`), or the
 repo-level checks alone when none matches; they run no dependency audit, no
-drift check and no bootstrap dry-run. A `blocking` row halts the run there,
-with no claim, no worktree and no status edit to undo. The checks also run
+drift check and no bootstrap dry-run. A `blocking` row halts the run there, with
+no claim, no worktree and no status edit to undo. The checks also run
 bootstrap's `code:lsp:check` once, from the base repo root, and make one
 `lsp-check` row for each server it cannot find, or one row when the task is
 absent or the check fails. An `lsp-check` row stops a plan with a `code` unit
 the same way, with each server's remedy, and you fix it before the run
 continues; no consent applies. A plan with no `code` unit continues, writes each
 row as an `lsp-check` event of its action log (a value that starts with `--`
-gets a leading space), and its final report lists them. Any other `degraded`
-row — a project no language tool links, or one with no bootstrap folder entry,
-which the checks then skip — never stops the run and is never asked about.
-Then the script **claims the row**: the folder's row is set `RUNNING`, and the
-folder's `run` to the
-worktree and [action log](#the-action-log) paths the run will use, in one
-commit — `docs: plan queue — <folder> running` — landed on the integration
-branch before any worktree exists. The claim is never a direct commit: it goes
-through bootstrap's `git:land:*` tasks ([Git work](#git-work)) — its own
-worktree and local branch, the commit there, landed on the integration branch
-and pushed, the worktree and branch removed. When the integration branch's
-landing
-(`repo.branches.<b>.landing`) is `pr`, the task pushes the claim branch and
-opens a pull request instead; the script returns `pending`, and the session
-waits for the pull request to merge before it goes on — then runs
-`git:land:finish`, which removes the claim's worktree and branch, or gives the
-command to run when it cannot. A landing the task's whole-tree hook pass
-refuses is `failed`,
-never a pull request; a merge commit whose push failed stays on the local
-integration branch, and the result gives the `git push` to run. The session
-passes the integration branch to the script as
-`--branch`; the script never assumes a name. A repo with no remote is
+gets a leading space), and its final report lists them. Any other `degraded` row
+— a project no language tool links, or one with no bootstrap folder entry, which
+the checks then skip — never stops the run and is never asked about. Then the
+script **claims the row**: the folder's row is set `RUNNING`, and the folder's
+`run` to the worktree and [action log](#the-action-log) paths the run will use,
+in one commit — `docs: plan queue — <folder> running` — landed on the
+integration branch before any worktree exists. The claim is never a direct
+commit: it goes through bootstrap's `git:land:*` tasks ([Git work](#git-work)) —
+its own worktree and local branch, the commit there, landed on the integration
+branch and pushed, the worktree and branch removed. The script holds the
+[landing lock](#the-landing-lock) during the claim, on every run, and waits up
+to 30 minutes for it in one call. Under the lock it pulls an integration branch
+that is behind its remote, and makes no claim on one that is ahead or diverged.
+When the integration branch's landing (`repo.branches.<b>.landing`) is `pr`, the
+task pushes the claim branch and opens a pull request instead; the script
+returns `pending`, and the session waits for the pull request to merge before it
+goes on — then runs `git:land:finish`, which removes the claim's worktree and
+branch, or gives the command to run when it cannot. A landing the task's
+whole-tree hook pass refuses is `failed`, never a pull request; a merge commit
+whose push failed stays on the local integration branch, and the result gives
+the `git push` to run. The session passes the integration branch to the script
+as `--branch`; the script never assumes a name. A repo with no remote is
 supported: the script reads the local branch, and nothing is pushed. The main
-checkout's uncommitted changes stay uncommitted and are never part of the
-merge; a claim stops when git refuses the checkout or the merge there.
-That landed row is what makes a second session safe beside this one; a
-conflict on the row means the plan was claimed first, so `next` re-picks and a
-named run stops.
-A folder that `plan.mjs validate` rejects, a `DRAFT` folder, a `COMPLETE` one,
-an unsatisfied `requires`, a folder with no row, one whose row another session
-holds, and a folder not committed on the integration branch (the planner lands
-it at hand-off, so the answer is to run that again on it, or to land it by hand
-with the `git:land:*` tasks, then re-launch) are each refused with the
-reason;
-`BLOCKED` or `RUNNING` is a resume, which reads each unit's `status` and
-`commit` in the folder's `index.json` and picks up at the first unit that is not
-done.
+checkout's uncommitted changes stay uncommitted and are never part of the merge;
+a claim stops when git refuses the checkout or the merge there. That landed row
+is what makes a second session safe beside this one. When the write conflicts
+and the row no longer reads `APPROVED`, the plan was claimed first, so `next`
+picks again and a named run stops. When the row still reads `APPROVED`, the
+conflict came from another row, and the script makes the claim again, five times
+at most; then it refuses with the kind `busy`, and you run the command again. A
+folder that `plan.mjs validate` rejects, a `DRAFT` folder, a `COMPLETE` one
+whose row reads `COMPLETE` too, a plan in a loop, an unsatisfied `requires`, a
+folder with no row, one whose row another session holds, and a folder not
+committed on the integration branch (the planner lands it at hand-off, so the
+answer is to run that again on it, or to land it by hand with the `git:land:*`
+tasks, then re-launch) are each refused with the reason; `BLOCKED` or `RUNNING`
+is a resume, which reads each unit's `status` and `commit` in the folder's
+`index.json` and picks up at the first unit that is not done. A finished folder
+whose row still reads `RUNNING` is [a landing that is not
+complete](#a-landing-that-is-not-complete): that resume runs no unit and no
+review, only the rest of the landing.
 
 **Two facts from the folder drive everything after.** Whether `index.json`
 has `covers` — a cycle plan, whose blueprint-bound steps run — and whether its
@@ -2420,15 +2409,16 @@ report and the wave review are its whole pipeline. Under `execution: teams` the
 peer a fact or a question about a shared boundary, at most 3 messages a round,
 and never waits for an answer — a point no peer answered is a `QUESTION` in its
 block, which the orchestrator asks you; the orchestrator relays the reviewer's
-findings to the live unit, each relay one of the wave review's two rounds; and
-no gate or commit runs until every teammate is idle. A `teams` plan runs `solo`,
-with the reason in the action log and the final report, when
-`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` is not `1`, when a team cannot start, and
-always under an `all` runner. It never stops for this. It has the same
-permission rule as a `solo` plan: a run needs allow rules or a mode that does
-not prompt for its tools, and `dontAsk` does not protect a teammate, whose mode
-reads `default`. Then each `code` unit runs **one at a time** through the `code`
-stage to its commit. Each stage is a fresh purpose-built subagent:
+findings to the live unit, each relay a round of the wave review, while a fresh
+attempt and the fix after your answer are always a new agent; and no gate or
+commit runs until every teammate is idle. A `teams` plan runs `solo`, with the
+reason in the action log and the final report, when
+`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` is not `1` or when a team cannot start. A
+session that `all` starts can use teams too. It never stops for this. It has the
+same permission rule as a `solo` plan: a run needs allow rules or a mode that
+does not prompt for its tools, and `dontAsk` does not protect a teammate, whose
+mode reads `default`. Then each `code` unit runs **one at a time** through the
+`code` stage to its commit. Each stage is a fresh purpose-built subagent:
 
 | Stage      | Runs at             | Model  | What happens                                                                                                 |
 | ---------- | ------------------- | ------ | ------------------------------------------------------------------------------------------------------------ |
@@ -2441,42 +2431,47 @@ stage to its commit. Each stage is a fresh purpose-built subagent:
 Then, for every wave of either kind, a **wave review**: one reviewer subagent
 over the wave's diff — the edits its `edit` units have not committed yet, and
 each file that conflicted in an [update](#git-work), included — against the unit
-files, scoped to the contract — rulings
-honoured, owned paths respected, cross-unit drift, docs falsified — never a
-`code` unit's code quality or security, which the review row that covers it
-checks. Findings loop back to the owning unit for at most two rounds under the
-convergence guard, with one exception: a docs finding in a file no unit owns has
-nobody to loop to, so it goes to the docs unit, whose owned paths the
+files, scoped to the contract — rulings honoured, owned paths respected,
+cross-unit drift, docs falsified — never a `code` unit's code quality or
+security, which the review row that covers it checks. It also gets each record
+of an [accepted gap](#how-to-accept-a-gap) that the run branch made, changed or
+deleted; one that no answer of yours supports is a high finding. Findings loop
+back to the owning unit until only small gaps or none are left ([The review
+loop](#the-review-loop)), with one exception: a docs finding in a file no unit
+owns has nobody to loop to, so it goes to the docs unit, whose owned paths the
 orchestrator widens to cover that passage, recorded as a closed gap and listed
-in the final report. Then the **unit gate** for each green unit and the **wave
-gate** — every line the plan names, each once, once every report's `QUESTION`
-lines are asked and answered and no resumed unit still works; then one commit
-per green unit, each staging **exactly** that unit's owned paths — anything else
-that reached the index is unstaged before the commit, so no unit's work rides
-another's; a `code` unit was committed inside its pipeline on the same
-discipline. Units delete with plain `rm` and stage nothing, which is the other
-half of the same guarantee. When another wave is left, the run then
-[updates its worktree](#git-work) from the core branch.
+in the final report. In an earlier plan of [several from one
+request](#several-plans-from-one-request) it becomes one line of `docs-owed.md`
+instead, with no widening and no gap. Then the **unit gate** for each green unit
+and the **wave gate** — every line the plan names, each once, once every
+report's `QUESTION` lines are asked and answered and no resumed unit still
+works; then one commit per green unit, each staging **exactly** that unit's
+owned paths — anything else that reached the index is unstaged before the
+commit, so no unit's work rides another's; a `code` unit was committed inside
+its pipeline on the same discipline. Units delete with plain `rm` and stage
+nothing, which is the other half of the same guarantee. When another wave is
+left, the run then [updates its worktree](#git-work) from the core branch.
 
 What it does, by rule:
 
 - **One plan, one worktree.** Isolates all work in a dedicated git worktree and
   commits every unit itself. The run **locks** the worktree as soon as it
-  exists, and the lock stays until the landing is green, so no
+  exists, and the lock stays until the completion write has landed, so no
   [cleanup](#git-work) removes it. The run state it writes to the folder's
   `index.json` (each unit's `status`, `commit` and `rounds`, the `gaps` list)
-  rides the same commits. It merges only at the landing, per the
-  plan's consent; where the integration branch lands by `pr`, the run branch is
-  pushed when it is made and after each commit, and otherwise it stays local. No
-  unit gets a worktree of its own. Under `/vwf:execute all` the plans share one
-  instead, and land together at the end.
-- **Chain order enforced.** A plan whose `requires` prerequisites haven't
-  landed — a cycle plan's covered docs stamped `implementation: complete`, a
-  change plan's row `COMPLETE` or its folder archived — halts with the plan to
-  run first, and no override flag exists. Each chained plan lands in its own
-  fresh context — a fresh session, or a runner that `all` dispatches — and the
-  next unblocked plan's launch line is printed as each one lands; under `all`,
-  the loop's next pick finds it on its own.
+  rides the same commits. It merges only at the landing, per the plan's consent;
+  where the integration branch lands by `pr`, the run branch is pushed when it
+  is made and after each commit, and otherwise it stays local. No unit gets a
+  worktree of its own. Under `/vwf:execute all` each plan has its own worktree
+  and branch in the same way.
+- **Chain order enforced.** A plan whose `requires` prerequisites haven't landed
+  — a cycle plan's covered docs stamped `implementation: complete`, a change
+  plan's row `COMPLETE` or its folder archived — halts with the plan to run
+  first, and no override flag exists. Each chained plan lands in its own fresh
+  context — a fresh session, or a session that `all` starts — and the next
+  unblocked plan's launch line is printed as each one lands. Under `all`, the
+  parent reads the graph again after each landing and starts what is ready; on
+  the desktop, a plan with no session is only named, with its command.
 - **Whole plan, waves in order.** Implements every unit in the order the units'
   `wave` and `depends_on` give — `review` rows first, `edit` units
   of a wave together, `code` units serially, never two coders at once. A wave
@@ -2532,63 +2527,53 @@ What it does, by rule:
   and each file that conflicted in an [update](#git-work), also one taken whole
   from one side. Any other change of the core branch in the range is not
   reviewed. The orchestrator filters each log to that list and hands each
-  reviewer its engine's output. Every finding names a
-  file; the run maps it to the unit whose **commit** last touched that file on
-  the branch — never read from owned paths — and re-dispatches that unit by its
-  `kind`: a `code` unit's coder in fix-first mode, an `edit` unit through the
-  wave-review loop-back; then the row's next round runs, engines first, over
-  those fix commits alone. A row that covers `edit` units alone runs only
-  `/security-review` and the security reviewer. A finding on a file whose unit
-  the row does not cover, which only a folder written before the coverage rule
-  can hold, follows one rule: it is routed to that unit all the same, whatever
-  its stage, the widening recorded as a closed entry of the folder's `gaps`
-  list, and is never dropped. **Security findings are always fixed**, and so is
-  any **breaking-released-API finding** (a change that would break a contract
-  frozen under `apis/released/` — cap-exempt, never downgraded to a gap); other
-  **code-review findings loop up to 4 rounds** per row, whatever number of units
-  it covers. A loop that ends at the cap or the convergence guard with findings
-  still open then runs one **closing pass**: the owning units fix exactly those
-  findings, and the two reviewers, with no engine, check each one `RESOLVED` or
-  `OPEN` and report only a regression the fix caused. What stays open is
-  `contested` and is put to you as a question — at the cap, the blueprint/plan
-  wasn't thorough enough. A row is green when its last round is clean, or when
-  its closing pass closed every open finding and you answered each `contested`
-  one. The row owns nothing and commits nothing: its fix commits belong to the
-  units fixed. A fix that lands after the last row covering its unit — from a
-  wave review, the acceptance or UX pass, or a fix-first loop-back at the report
-  — re-runs that row over the fix commits as a new loop with its own round
-  count; so does an update conflict that lands after it, however it was
-  resolved. A plan with `code` units that no review row covers is refused at
-  preflight — the run infers no row — and so is a review row whose `depends_on`
-  names no unit: a row that covers nothing has no range to review. With
-  `covers`, after **all** unit waves, one `acceptance + ux` pass runs (E2E
-  criteria + rendered-UI review), with the same 4-round cap. `acceptance` runs
+  reviewer its engine's output. Every finding names a file; the run maps it to
+  the unit whose **commit** last touched that file on the branch — never read
+  from owned paths — and re-dispatches that unit by its `kind`: a `code` unit's
+  coder in fix-first mode, an `edit` unit through the wave-review loop-back;
+  then the row's next round runs, engines first, over those fix commits alone.
+  Each reviewer of a later round also gets the open findings of the round
+  before, and answers `RESOLVED` or `OPEN` for each. A fix that changed no file
+  starts no engine and no reviewer, and the round is stalled. A row that covers
+  `edit` units alone runs only `/security-review` and the security reviewer. A
+  finding on a file whose unit the row does not cover, which only a folder
+  written before the coverage rule can hold, follows one rule: it is routed to
+  that unit all the same, whatever its stage, the widening recorded as a closed
+  entry of the folder's `gaps` list, and is never dropped. A finding that maps
+  to no unit is asked of you at once when it blocks, or when it is a security or
+  breaking-API one; a small one becomes an open gap. **Security findings are
+  always fixed**, and so is any **breaking-released-API finding** (a change that
+  would break a contract frozen under `apis/released/`), at every category, a
+  small one too; only you can accept one, as the answer after three fresh
+  attempts. No loop has a limit on its rounds. A row is green when only small
+  gaps are left and each question has its answer; each small gap that is left
+  becomes an open entry of the folder's `gaps`. The row owns nothing and commits
+  nothing: its fix commits belong to the units fixed. A fix that lands after the
+  last row covering its unit — from a wave review, the acceptance or UX pass, or
+  a fix-first loop-back at the report — re-runs that row over the fix commits as
+  a new loop with its own round count; so does an update conflict that lands
+  after it, however it was resolved. A plan with `code` units that no review row
+  covers is refused at preflight — the run infers no row — and so is a review
+  row whose `depends_on` names no unit: a row that covers nothing has no range
+  to review. With `covers`, after **all** unit waves, one `acceptance + ux` pass
+  runs (E2E criteria + rendered-UI review), each of the two stages with its own
+  [review loop](#the-review-loop). A failed criterion is a high gap and one that
+  no test covers is a medium gap; a UX finding that breaks WCAG A is at least
+  high; a criterion whose gap you accepted counts as passed. `acceptance` runs
   when the slice touches a flow with acceptance criteria; `ux` when it changes
   screens in a UI project (web gets the full screenshot review; Flutter its
   golden tests and accessibility guideline checks) — each skip explicit, never
   silent. The reviewer renders and judges each screen during the run; no render
-  is
-  kept after it, and the `renders` stage is recorded `skipped` (`no kept
-  renders`).
-  Without `covers` both are recorded `skipped` in the folder's `stages`: a plan
-  with no slice has no criteria and no Screens contract to verify against.
-- **Loops stop when they stop converging.** A round cap bounds how long a fix
-  loop runs, but it can't tell *converging slowly* from *not converging at all*.
-  Every finding loop — a review row's rounds and the wave review's two rounds
-  alike — also runs under a **convergence guard**: a round that doesn't strictly
-  reduce the finding count, or that resurfaces a finding an earlier round
-  already fixed, ends the loop right there instead of burning the remaining
-  rounds. Then the **closing pass** runs, for a review row and a wave review
-  alike: one fix aimed at the open findings alone, checked narrowly with no
-  engine, so no new layer of findings is raised. It is not a round and never
-  loops. What it leaves open — an **oscillation**, where the loop failed to
-  settle, or a `contested` finding — is put to you as a question when the loop
-  ends, the reviewer's recommendation first: an answer to fix runs one targeted
-  fix and a narrow check in the form of the closing pass, never a new round, and
-  is asked again if the finding is still open; an answer to accept records your
-  decision, and no gap stays open. A security or breaking-API finding is always
-  fixed, so if one of *those* stops converging the run asks you instead of
-  stopping.
+  is kept after it, and the `renders` stage is recorded `skipped`
+  (`no kept renders`). Without `covers` both are recorded `skipped` in the
+  folder's `stages`: a plan with no slice has no criteria and no Screens
+  contract to verify against.
+- **A loop runs until nothing blocks.** Every finding loop — a wave review, a
+  review row, acceptance and UX — is the same [review loop](#the-review-loop):
+  it ends when only small gaps or none are left. A round that brings no
+  reduction does not end it. A fresh agent makes the next fix, and after three
+  such attempts you are asked: fix it in a direction, or accept it ([The stalled
+  loop](#the-stalled-loop)).
 - **No unapproved dependencies.** The coder installs only the third-party
   packages the approved plan names — the plan's approval gate is where you
   consent to each new dependency. One the plan missed is asked of you,
@@ -2605,59 +2590,76 @@ What it does, by rule:
   to stop, or that reaches past the plan's Goal, marks that unit `unresolved`
   with an open `STOPPED:` gap, skips what depends on it, and the rest of the run
   carries on. A recorded fact of the run — no harness, no capture, a coverage
-  short of target — is not asked: it stays an `open` gap
-  in the folder's `gaps` list.
+  short of target — is not asked: it stays an open medium gap in the folder's
+  `gaps` list. It does not stop the landing, and it holds back the stamp of a
+  `covers` doc that it names.
 - **The blueprint learns what's built — with `covers`.** The end-of-run
   reconcile stamps each covered blueprint doc's `implementation:` state — the
   single sanctioned blueprint edit (state only, never content) — and reconciles
-  the registry and `environment.md`. Everywhere else the
-  blueprint is the source of truth: code that contradicts it is surfaced and
+  the registry and `environment.md`. An open critical, high or medium gap that
+  names the doc holds its stamp back; a small or an accepted one does not. When
+  you accept such a gap after the landing,
+  [`plan-management`](#vwfplan-management) sets the held stamp. Everywhere else
+  the blueprint is the source of truth: code that contradicts it is surfaced and
   conformed, or you consciously amend the contract via `/vwf:blueprint`. A plan
   without `covers` skips this step whole.
 - **The two fixed final units** run as their own waves after every other wave,
   after the acceptance pass and after the reconcile, and only when nothing was
   skipped: the docs unit runs [`/vwf:docs-sync`](#vwfdocs-sync) over the run's
   branch delta and applies its findings plus every `DOCS FALSIFIED:` line the
-  units returned — the executor runs no docs-sync of its own — and the gates
-  unit runs the generators the plan names and passes the full gate. It bumps no
-  version: the landing records each project's release level, and a person's
-  release step bumps it later.
+  units returned — the executor runs no docs-sync of its own; in a request with
+  [several plans](#several-plans-from-one-request), the docs unit of an earlier
+  plan surveys only and writes `docs-owed.md`, and that of the last plan also
+  corrects the list of each parent — and the gates unit runs the generators the
+  plan names and passes the full gate. It bumps no version: the landing records
+  each project's release level, and a person's release step bumps it later.
 
 The orchestrator **decides, reviews and verifies, and never reads unit work
 inline** — every edit is a subagent's, so the session's context stays the size
 of the reports rather than the size of the diff.
 
-It **asks you only what the plan missed** — the planner recorded every answer it
-could, so a run question exists only for a hole the plan left, and the one
-landing question of `/vwf:execute all` stays as it is. On a resume, the
-questions
-the last run left open are asked first — unless you stopped that run yourself:
-then nothing is asked first, and a unit that re-runs asks its question again.
-In an open session it waits at a question for as long as necessary. A run with
-no one to answer — a headless `claude -p` run, where `AskUserQuestion` is
-unavailable or fails — takes no assumption either: it records each question as
-an `open` gap whose text starts `QUESTION Q<n>:`, marks the asking unit
-`unresolved` and its dependents skipped, carries on with the rest, and stops at
-the final report; the resume asks every such question first, under its own id. A
-question of an update conflict between waves is the exception: the run aborts
-that merge, records the gap and skips no unit, and the resume's first update
-decides whether to ask it again.
+It **asks you only what the plan missed**, and what a stalled loop leaves — the
+planner recorded every answer it could, so a run question exists only for a hole
+the plan left or for a gap that still blocks after three fresh attempts. In a
+session that `/vwf:execute all` started, the parent asks you these questions,
+and a plan whose `consent.merge` is `false` asks in its own session whether to
+land now. On a resume, the questions the last run left open are asked first —
+unless you stopped that run yourself: then nothing is asked first, and a unit
+that re-runs asks its question again. In an open session it waits at a question
+for as long as necessary. A run with no one to answer — a headless `claude -p`
+run, where `AskUserQuestion` is unavailable or fails — takes no assumption
+either: it records each question as an `open` gap whose text starts
+`QUESTION Q<n>:`, at least medium, and at least high for a security or
+breaking-API gap, whose text also holds the mark `[security]` or
+`[breaking-api]`; it marks the asking unit `unresolved` and its dependents
+skipped, carries on with the rest, and stops at the final report; the resume
+asks every such question first, under its own id. A question of an update
+conflict is the exception: the run aborts that merge, records the gap and skips
+no unit, and the resume's first update decides whether to ask it again. Between
+waves the run goes on; at the landing it stops there, the row still `RUNNING`.
 It **stops** mid-run only on: a hard halt (no plan, a missing blueprint for a
 covered slice, a missing target repo — named with its clone command — a test
 harness that can't run when a `code` unit is planned, an unresolvable git
-conflict, save one of an [update](#git-work) between waves); a stage subagent
-dying twice on the same unit; a **resource cap** —
-context > 65%, 5-hour > 90%, or 7-day > 80% — where it writes the pending run
-state to `index.json`, commits what is green, sets the status to
-`RUNNING — paused at unit <n> for context`, hands off and stops with the launch
-line (`/vwf:recall next` surfaces it; you re-run `/vwf:execute <folder>` in a
-fresh session — `recall` never launches it for you), any question still open
-recorded as above first. Three former stops are now questions, whose answer
-authorises that one action and lets the run continue: a security or breaking-API
-finding whose fix loop isn't converging; a decision the rules don't cover that
+conflict, save one of an [update](#git-work) between waves, one of the claim,
+which is made again, and one of a landing in the main checkout, which is aborted
+and landed again, and stops at the third time); a stage subagent dying twice on
+the same unit; a **resource cap** — context > 65%, 5-hour > 90%, or 7-day > 80%
+— where it writes the pending run state to `index.json`, commits what is green,
+sets the status to `RUNNING — paused at unit <n> for context`, hands off and
+stops with the launch line (`/vwf:recall next` surfaces it; you re-run
+`/vwf:execute <folder>` in a fresh session — `recall` never launches it for you;
+a session that `all` started writes its handoff under the name of the plan
+folder, so there it is `/vwf:recall <plan folder>`, and the resume command has
+`--parent` while the parent lives), any question still open recorded as above
+first. Three cases are questions, not stops, and the answer lets the run
+continue: a gap of any loop that still blocks after three fresh attempts, which
+you have fixed in a direction or accept; a decision the rules don't cover that
 is irreversible or outward-facing, a wave order the written order cannot settle,
 or blocking format drift; and a unit whose own Verification fails after one
-mechanical re-dispatch. No answer widens the plan's recorded merge consent.
+mechanical re-dispatch. An answer to one of the last two authorises that one
+action. Only one answer widens the plan's recorded merge consent: a yes to the
+landing question in a session that `all` started. It is recorded in `decisions`,
+and `consent` itself is never edited.
 
 Any other failure **skips what it blocks and keeps going** with what it does
 not. A unit left `unresolved` — its question unanswered, or answered stop — and
@@ -2676,47 +2678,58 @@ integration branch holds it.
 
 ```mermaid
 flowchart TD
-    W["per wave: review rows first (engines, one execute-engine agent each → review ‖ security, findings loop back<br/>to the unit whose commit touched the file) → edit units together → code units one at a time (TDD, commit)"] --> R["wave review — contract only,<br/>two rounds; then the wave gate; commit per unit"]
+    W["per wave: review rows first (engines, one execute-engine agent each → review ‖ security, findings loop back<br/>to the unit whose commit touched the file) → edit units together → code units one at a time (TDD, commit)"] --> R["wave review — contract only,<br/>until only small gaps are left; then the wave gate; commit per unit"]
     R --> AX["with covers — acceptance (E2E) + ux (rendered)<br/>once, after all unit waves; then the blueprint reconcile"]
     AX --> F["fixed final waves — the docs unit (docs-sync),<br/>the gates unit"]
     F --> G{"final report — rendered from the run state in index.json,<br/>read against its consent"}
     G -->|consent yes, all green| M["merge + push (bootstrap's git tasks), folder archived<br/>when no gap is open, row COMPLETE, after-landing steps run"]
-    G -->|red gate, unanswered question, or no| S["stops at the report — what failed<br/>and the resume command; worktree left intact"]
+    G -->|red gate, open critical or high gap, unanswered question, or no| S["stops at the report — what failed<br/>and the resume command; worktree left intact"]
 ```
 
 The final report presents everything: per-unit commits, every question the run
-asked with the answer recorded, every gap still open — a recorded fact of the
-run, a question no one could answer, or a `STOPPED:` answer — every owned-path
-widening and the finding that caused it, the review findings that survived the
-cap, model downgrades, the gate results, the release levels recorded, the
-updates between waves that moved or failed, each failed push or refused removal,
-what the cleanup removed and kept, the worktree path and whether it is still
-locked, and the [action log](#the-action-log)'s path with its summary — and with
-`covers`, the coverage, the acceptance and ux results, the
-implementation stamps
-written, and the consolidated gap list marked by cap or guard. It **reads this
-back out of the run state in the folder's `index.json`** — each unit's `status`,
-`commit` and `rounds`, a review row's `range`, the `gaps` and `stages` lists —
-together with `git log` and, for a plan with no `code` unit, the action log's
-`lsp-check` events after its last `run.start`, rather than recalling the run: by
-then the run may have spanned dozens of dispatches, a compaction, or a
-handoff-and-resume, and the committed folder is the only account that survived
-all three. Each field is written as its unit or stage returns, so round counts
-are counted rather than remembered and a skipped stage is visible as `skipped`
-with its reason instead of an absence. Only when the folder cannot be read does
-the report fall back to `git log` and the action log, and then it says so and
-marks itself **reconstructed** — you should know whether you're reading a record
-or a recollection.
+asked with the answer recorded, every gap still open, by category, the highest
+first, with the count of each — a small gap a loop left, a recorded fact of the
+run, a question no one could answer, or a `STOPPED:` answer — each accepted gap
+with your reason and its record, each criterion that passed because its gap was
+accepted, each loop that stalled with its fresh attempts and your answers, every
+owned-path widening and the finding that caused it, model downgrades, the gate
+results, the release levels recorded, the updates between waves and at the
+landing that moved or failed, the after-landing steps left to the parent, the
+work done for a dead run, the decisions passed between plans, for an earlier
+plan of several the path of its `docs-owed.md` and the plan that corrects it (or
+that no plan corrects it yet), each failed push or refused removal, what the
+cleanup removed and kept, the worktree path and whether it is still locked, and
+the [action log](#the-action-log)'s path with its summary — and with `covers`,
+the coverage, the acceptance and ux results, the implementation stamps written,
+and the consolidated gap list, which marks each gap of a loop that stalled. It
+**reads this back out of the run state in the folder's `index.json`** — each
+unit's `status`, `commit` and `rounds`, a review row's `range`, the `gaps` and
+`stages` lists — together with `git log` and, for a plan with no `code` unit,
+the action log's `lsp-check` events after its last `run.start`, rather than
+recalling the run: by then the run may have spanned dozens of dispatches, a
+compaction, or a handoff-and-resume, and the committed folder is the only
+account that survived all three. Each field is written as its unit or stage
+returns, so round counts are counted rather than remembered and a skipped stage
+is visible as `skipped` with its reason instead of an absence. Only when the
+folder cannot be read does the report fall back to `git log` and the action log,
+and then it says so and marks itself **reconstructed** — you should know whether
+you're reading a record or a recollection.
 
-**Then it lands per the recorded consent.** When the plan's `consent.merge` is
-`true`, every gate line is green, every unit is green or an explained skip, and
-no gap blocks: the ids the folder's `backlog` names are marked `done`, and those
-its `backlog_pieces` names `partial`, through [`/vwf:backlog`](#vwfbacklog) — an
-edit to the forge project, nothing in the tree — the folder's status is set
-`COMPLETE`, the branch is merged and pushed per the [git work](#git-work) rules
-without a further prompt, the run's worktree is unlocked and removed — under
-`pr` only unlocked, for review corrections — and one more integration-branch
-commit — `docs: plan queue — <folder> complete` — sets the
+**Then it lands per the recorded consent.** The landing needs `consent.merge`
+`true`, every gate line green, every unit green or an explained skip, and no gap
+that blocks: an open critical or high gap does, and so does an open entry that
+starts with `QUESTION` or `STOPPED`, save the entry of an update conflict. Any
+other open medium or small gap lands, and the folder stays live. The run first
+[updates its worktree](#git-work) from the core branch and runs the plan gate
+again when something moved. Then it takes the [landing lock](#the-landing-lock)
+and compares the tip of the integration branch: when the tip moved, it releases
+the lock and starts this step again, and at the third time it keeps the lock
+during the update and the gate. Under the lock, the ids the folder's `backlog`
+names are marked `done`, and those its `backlog_pieces` names `partial`, through
+[`/vwf:backlog`](#vwfbacklog) — an edit to the forge project, nothing in the
+tree — the folder's status is set `COMPLETE`, the branch is merged and pushed
+per the [git work](#git-work) rules without a further prompt, and one more
+integration-branch commit — `docs: plan queue — <folder> complete` — sets the
 row `COMPLETE` and **sweeps**: every `COMPLETE` row already under `archived/`
 that no `APPROVED` or `RUNNING` row still requires leaves the index, its
 archived folder being the record. The same commit carries the **release
@@ -2730,57 +2743,69 @@ bumps no version and never reads or writes that file itself. Where an old
 deletes it, in the same commit. A key that is not a valid bootstrap key —
 letters, digits, `_` and `-` only — is not moved: the report names it, and it
 stays in `.config/releases.yaml`, which then keeps only the keys not moved.
-Before the merge, it reads each key once with
-`bootstrap config get`, so a broken bootstrap stops the run before anything
-merges; a write that fails after the merge stops with the exact
-`bootstrap config set` lines to run by hand. After the completion lands, the run
-[cleans up](#git-work) finished worktrees. The file is written in the
-completion's core-branch write after the merge, never on the run branch, so
-two runs landing at once do not conflict on it. **Where the folder ends up
-depends on the gap list.** Each entry of the folder's `gaps` list carries a
-`state`, `open` or `closed`. The run writes `closed` only for what it settled
-itself with no ruling owed — an Owns widened and the fix applied, a finding a
-later round or the closing pass resolved — and `open` for everything that still
-wants you: a recorded fact of the run such as a coverage short of target, a
-question no one could answer, or a `STOPPED:` answer. An answered question is no
-gap: it is a `decisions` entry. When you rule on an entry, set its `state` to
-`closed` — `plan.mjs set <folder>/index.json gaps.G<n>.state closed` — and
-record the ruling in the folder. When no entry is open, the landing moves the
-folder whole to `docs/plans/archived/` and the row's `folder` points there — it
-is finished and the archive is its record. When any gap is open, the folder
-stays live at its path as the working record of what needs reconciling, the row
-keeps the live path, and the report says to ask for the archive —
-[`plan-management`](#vwfplan-management)'s `archive` verb — after
-reconciliation. The archive is asked not to prompt: when it raises a completion
-warning, the folder stays live, the row still goes `COMPLETE`, and the report
-names the warning and the archive request to make once it is settled. When any
-condition fails, or consent said `no`, it **stops at the report** with what
-failed and the resume command — a stop, not a question: the worktree stays
-intact and locked, and nothing merges. A fix goes into the folder — a ruling
-into the unit
-file or the `decisions` list, a finding appended to the unit — and you re-run
-`/vwf:execute <folder>`, whose resume loops the affected units back through
-their pipeline (a `code` unit's coder re-dispatched with the finding and the
-last review row that covers it re-run over the fix commits as a new loop —
-security alone when the row covers `edit` units alone — an `edit` unit
-re-dispatched and reviewed again). A landing you did not consent to leaves the
-row `RUNNING` until your hand merge is followed by asking for the folder to be
-archived, which makes the row edit a landing would have made. Then the
-**after-landing steps**, every one recorded `run`: on a green landing each runs
-in list order with no prompt — the `run` in the folder is its authorisation,
-consented at the interview that wrote it. No step releases: a release is always
-run by hand, `/release` or the repo's own. After the plan's own steps run the
-repo's default ones — each command in `.config/vwf.yaml`'s optional
-`after_landing:` list, which you keep by hand, on the same terms; a command the
-plan already ran is not run twice. A step that exits non-zero stops the rest,
-and the report names it, its exit code and each step not run. When the branch
-did not merge, no step runs; the report lists each with its command, to run
-after the hand merge. With `covers`, whatever the landing decision, the report
-lists each gap with the command that closes it at the source — fix the blueprint
+Before the merge, it reads each key once with `bootstrap config get`, so a
+broken bootstrap stops the run before anything merges; when a write fails after
+the merge, the report names the lines that were not written and gives the resume
+command, which makes the whole write again; nobody runs them by hand. Only after
+the completion lands is the run's worktree unlocked and removed — under `pr`
+only unlocked, for review corrections — and then the run [cleans up](#git-work)
+finished worktrees. The levels file is written in the completion's core-branch
+write after the merge, never on the run branch, so two runs landing at once do
+not conflict on it. **Where the folder ends up depends on the gap list.** Each
+entry of the folder's `gaps` list carries a `severity`, its
+[category](#the-categories-of-a-gap), and a `state`: `open`, `closed` or
+`accepted`. The run writes `closed` only for what it settled itself with no
+ruling owed — an Owns widened and the fix applied, a finding a later round
+resolved — and `open` for everything that is left: a small gap at the end of a
+loop, a recorded fact of the run such as a coverage short of target, a question
+no one could answer, or a `STOPPED:` answer. An answered question is no gap: it
+is a `decisions` entry. `accepted` is [your decision
+alone](#how-to-accept-a-gap), in the run or later. When you rule on an entry in
+another way, set its `state` to `closed` —
+`plan.mjs set <folder>/index.json gaps.G<n>.state closed` — and record the
+ruling in the folder. When no entry is open, the landing moves the folder whole
+to `docs/plans/archived/` and the row's `folder` points there — it is finished
+and the archive is its record. When any gap is open, the folder stays live at
+its path as the working record of what needs reconciling, the row keeps the live
+path, and the report says to ask for the archive —
+[`plan-management`](#vwfplan-management)'s `archive` verb, which asks about each
+entry that is still open. The archive that a landing makes is asked not to
+prompt: when it raises a completion warning, the folder stays live, the row
+still goes `COMPLETE`, and the report names the warning and the archive request
+to make once it is settled. When any condition fails, or consent said `no`, it
+**stops at the report** with what failed and the resume command — a stop, not a
+question: the worktree stays intact and locked, and nothing merges. A stop of
+the landing itself, before the merge landed, reverts the status commit; the row
+stays `RUNNING`, and the report names each backlog item that is already closed.
+A fix goes into the folder — a ruling into the unit file or the `decisions`
+list, a finding appended to the unit — and you re-run `/vwf:execute <folder>`,
+whose resume loops the affected units back through their pipeline (a `code`
+unit's coder re-dispatched with the finding and the last review row that covers
+it re-run over the fix commits as a new loop — security alone when the row
+covers `edit` units alone — an `edit` unit re-dispatched and reviewed again). A
+landing you did not consent to leaves the row `RUNNING` until your hand merge is
+followed by asking for the folder to be archived, which makes the row edit a
+landing would have made. Then the **after-landing steps**, every one recorded
+`run`: on a green landing — the merge and the completion write both landed and
+pushed — each runs in list order with no prompt, under the landing lock — the
+`run` in the folder is its authorisation, consented at the interview that wrote
+it. No step releases: a release is always run by hand, `/release` or the repo's
+own. After the plan's own steps run the repo's default ones — each command in
+`.config/vwf.yaml`'s optional `after_landing:` list, which you keep by hand, on
+the same terms; a command the plan already ran is not run twice. A step that
+exits non-zero stops the rest, and the report names it, its exit code and each
+step not run. A session with a live parent runs none: [the parent runs
+them](#the-after-landing-steps-of-a-run) once at the end. When the branch did
+not merge, or the completion write was not pushed, no step runs. The report
+lists each with its command: to run by hand after a hand merge, to run by hand
+after the push when the push of the completion write was refused, and else left
+to the resume. With `covers`, whatever the landing decision, the report lists
+each gap with the command that closes it at the source — fix the blueprint
 (`/vwf:blueprint`, which re-stamps coverage) or re-derive the plan (`/vwf:plan`)
 — and prints the launch line of each plan its landing unblocked, launching
 nothing. The repo's human docs were already reconciled by the docs unit, in this
-run's worktree (stale docs are more harmful than no docs).
+run's worktree (stale docs are more harmful than no docs) — save in an earlier
+plan of several, where they wait for the last plan.
 
 **It reads the blueprint only when the plan covers one.** A cycle plan maps its
 slice to a registry project, enforces TDD and a coverage gate, and stamps the
@@ -2808,6 +2833,174 @@ Install it before a long `/vwf:execute` run or that pause won't fire. The hook
 must read `.config/vwf.yaml` → `pipeline.execute_caps` **tighten-only**; vwf
 never invokes it and cannot detect its absence.
 
+#### Run all plans in parallel
+
+`/vwf:execute all` runs every plan that can start, at the same time. The session
+where you type it is the **parent**. It starts one full session for each plan,
+with no limit on their number, and it runs and lands no plan itself. Each plan
+session has its own worktree and branch, can use teams, and lands its own plan;
+the [landing lock](#the-landing-lock) keeps it to one landing at a time.
+
+- **On the desktop app**, the parent starts the sessions of all plans of the run
+  in its first turn, also those that must wait for a parent plan. A plan that
+  becomes ready later and has no session is only named, with its command.
+- **In the terminal**, it starts background sessions with `claude --bg`, and
+  starts the session of a waiting plan when its parents have landed.
+- **On a host that can start no session**, it prints one `/vwf:execute <folder>`
+  line for each plan that can start, and stops.
+
+A plan with an ancestor that runs outside this run, that is unknown or that is
+in a loop gets no session, and the parent names it. Each session of the run
+works in auto mode, and the parent must be in auto mode too: on the desktop it
+stops with one line when it is not, and in the terminal it prints a line that
+says so.
+
+A plan session is named `vwf <plan name>` with four characters behind it. Open
+it with its link in the desktop app, or with `claude attach <id>` in the
+terminal. The [progress pane](#the-progress-pane) of the parent shows all plans
+of the run as a graph.
+
+At the end the parent runs the [after-landing
+steps](#the-after-landing-steps-of-a-run) and prints one table, a row for each
+session: the plan, the session, the outcome, the gaps, and the command that
+continues a plan that did not land. Below it are a line for each after-landing
+step and the plans that got no session. It runs no cleanup.
+
+After a plan whose `consent.end_all_run` is `true`, or after a resource cap, the
+parent starts nothing more and waits for the sessions that run.
+
+##### Where a question comes
+
+A plan session sends its question to the parent. The parent asks you, one
+question at a time, and sends your answer back word for word. You can also open
+the plan session and answer there.
+
+Four things are asked only in the plan session, because Claude Code takes no
+message of another session as an approval:
+
+- to accept a security or a breaking-API gap;
+- to land a plan whose `consent.merge` is `false` — a yes lands it, and a no
+  leaves only that plan ready to land by hand;
+- a decision that is irreversible or outward-facing;
+- an action that a permission check blocked.
+
+The parent then tells you which session needs you.
+
+##### A decision that another plan needs
+
+An answer can also matter to another plan of the run: it names a path which that
+plan owns, or it changes a rule, a name or a format which that plan uses. The
+decision is then recorded in the folder of that plan too, with its source:
+`From <plan> <D<n>>: …`. When it contradicts a ruling of that plan, you are
+asked.
+
+##### When a plan or the parent stops
+
+A stop ends none of the other sessions. Only the plans that need the stopped one
+wait. The table shows one of two states:
+
+- `stopped` — a resume continues the plan.
+- `failed` — the plan cannot go on by itself. Correct the cause that the report
+  names first.
+
+The resume command is `/vwf:execute <folder> --parent <session id>` while the
+parent lives. It makes the plan a part of the run again, also from a fresh
+session.
+
+When the parent itself ended, type `/vwf:execute all` in a **new session**. It
+takes over the run, and asks you once about the running plans whose session is
+gone: resume them, or leave them.
+
+A plan session cannot become the parent: `all` refuses a session that has an
+entry in the open run. It also refuses in two more cases:
+
+- Another parent lives. The refusal names it.
+- A plan session still lives of an open run in another checkout with the same
+  directory name, because the two checkouts share one run file.
+
+##### The after-landing steps of a run
+
+A step can change the files that a running session has loaded, so no plan
+session runs one while the parent lives. The parent keeps the steps of each plan
+that lands, and runs each distinct step once, under the landing lock, when every
+session has landed, failed or stopped. It reads the steps from the plan folder,
+never from a message.
+
+A session that lands after the parent ended, while another session of the run
+lives, also runs none: its report names them, and the new parent runs them. A
+step of a plan whose session ended during the landing is named as *not proved*:
+nobody knows whether it ran, so check it yourself.
+
+#### The categories of a gap
+
+Each finding of a review and each entry of a folder's `gaps` list has one of
+four categories. When two fit, the higher one counts. An entry with no category
+reads as medium.
+
+| Category   | Means                                                           |
+| ---------- | --------------------------------------------------------------- |
+| `critical` | data loss, a security hole, or the plan does not reach its goal |
+| `high`     | wrong behaviour in normal use, or a ruling that is not obeyed   |
+| `medium`   | wrong behaviour in an edge case, or a document that misleads    |
+| `small`    | wording, names or style only                                    |
+
+What a gap **blocks** depends on the place:
+
+- **In a review loop, and at a new plan** — an open critical, high or medium gap
+  blocks.
+- **At the landing** — an open critical or high gap blocks, and so does an open
+  entry that starts with `QUESTION` or `STOPPED`. The entry of an update
+  conflict is the exception.
+
+Some entries have a lowest category:
+
+| Entry                                                                  | At least |
+| ---------------------------------------------------------------------- | -------- |
+| A question with no answer, or an answer that said stop                 | medium   |
+| A question with no answer on a security or breaking-API gap            | high     |
+| No harness, no capture, a coverage short of target, an agent that died | medium   |
+| An acceptance criterion that fails                                     | high     |
+| An acceptance criterion that no test covers                            | medium   |
+| A ruling or a contract that is not obeyed                              | high     |
+| A UX finding that breaks WCAG A                                        | high     |
+
+#### The review loop
+
+The wave review, a review row, acceptance and UX all use one loop. The reviewers
+give their findings, the owning units fix them, and the next round looks at the
+fixes. There is no limit on the rounds. The loop ends when only small gaps or
+none are left.
+
+- A **small** gap is fixed only beside a blocking one. The small gaps that are
+  left become open entries of the folder's `gaps` list; you are never asked
+  about them in the run.
+- A **security** or **breaking-API** gap is always fixed, a small one too.
+- A later round gives the reviewers the open findings of the round before, and
+  they answer `RESOLVED` or `OPEN` for each.
+
+The [rulings review](#vwfplan) of the two planners is different. The planner
+asks you each critical, high and medium gap and settles the small ones itself.
+After three rounds in a row with no reduction it asks you once whether to
+continue or to accept what is open.
+
+#### The stalled loop
+
+A round is **stalled** when the number of blocking gaps is not smaller than in
+the round before, or when a gap that was resolved is back. A stalled round does
+not end the loop. The next fix goes to a **fresh agent**, which gets the unit
+file, the owned paths, the open findings and the current files, and nothing
+about the earlier attempts, so it does not repeat them.
+
+After three fresh attempts that each end in a stalled round, you are asked about
+each gap that still blocks, one at a time:
+
+- **Fix it in a direction** that you give. A fresh agent makes that fix, the
+  count of attempts goes back to zero, and the rounds continue.
+- **Accept it.** The gap [blocks nothing more](#how-to-accept-a-gap), and your
+  reason is recorded.
+
+A resume starts the count at zero too. A round that makes progress does not.
+
 #### The action log
 
 Every plan that `/vwf:execute` runs has an **action log**: one append-only
@@ -2834,17 +3027,18 @@ has marked its session as logging. The orchestrator logs what only it knows,
 through the execute skill's `log.mjs`: a snapshot of the plan's units at each
 start, each phase from the start checks to the after-landing steps, each
 `code:lsp:check` row of a plan with no `code` unit as an `lsp-check` event,
-which `start.mjs` writes on every start, every gate
-line — run
-through the script, so its duration and exit code are measured rather than
-reported — every commit, each update between waves with the result of each
-repository it did not leave as it was, each review round with its range and
-finding counts,
-each change to a unit's or a stage's status, commit, rounds or range, each gap
-with its source, each question before it is asked — its plan-wide id from
+which `start.mjs` writes on every start, every gate line — run through the
+script, so its duration and exit code are measured rather than reported — every
+commit, each update between waves and at the landing with the result of each
+repository it did not leave as it was, each review round with its range, its
+finding counts, its open findings for each category and the number of a fresh
+attempt, each change to a unit's or a stage's status, commit, rounds or range,
+each gap with its source, its `severity` and its state (`accepted` among them),
+each question before it is asked — its plan-wide id from
 `log.mjs next-question`, its owner, text, options and why — each answer once it
 is recorded, with the `decisions` entry that holds it, and each stop. A
-`question` event with no later `answer` of the same id is an open question.
+`question` event with no later `answer` of the same id is an open question. In a
+session that `/vwf:execute all` started, `run.start` also names the parent.
 
 Old logs are cleaned up by the archive: once it moves a folder into
 `docs/plans/archived/`, it deletes the log of every archived plan that has not
@@ -2865,12 +3059,12 @@ which reports each run of the plan — one `run.start` to the next, the pause
 between them not counted — and the totals: the phases with their durations,
 every agent with what spawned it, the total agent time against the wall time it
 covered and the parallel factor, the gates by tier, the commits, the tool time,
-the units, every gap and every stop — and, once for the whole plan, a
-`QUESTIONS` section, each question answered with its `D<n>` or open. The final
-report names the file, the folder's `run.log`. The log is a record and never an
-input, save in one place: the run reads its question ids from it, and a resume
-asks every question it holds with no answer. For everything else a resume reads
-the run state in the folder's `index.json` and the worktree.
+the units, every gap with its category, and every stop — and, once for the whole
+plan, a `QUESTIONS` section, each question answered with its `D<n>` or open. The
+final report names the file, the folder's `run.log`. The log is a record and
+never an input, save in one place: the run reads its question ids from it, and a
+resume asks every question it holds with no answer. For everything else a resume
+reads the run state in the folder's `index.json` and the worktree.
 
 #### The progress pane
 
@@ -2883,34 +3077,125 @@ When the model starts the skill itself, nobody asked for the pane, and Claude
 Code places such a pane only on a terminal of 144 columns or more (110 once you
 have opened it yourself); narrower, it waits undrawn until you open it or widen
 the terminal. `/vwf-monitor` opens it by hand, also for a run already in
-progress, and
-`/vwf-monitor <plan>` starts it over on the named plan, in any status. The plan
-name is the folder name, or its part after the date. The command is
-`/vwf-monitor`, not `/vwf:monitor`, because a registered command name cannot
-contain a colon.
+progress. The command is `/vwf-monitor`, not `/vwf:monitor`, because a
+registered command name cannot contain a colon.
 
-**What it shows.** The plan, its start and end times, its status, and one
-progress segment per unit — pending dim, running blue, failed red, skipped gray,
-finished green, and finished with gaps yellow. Below that, the current units,
-one row per unit with its status, its times and its gaps, one line per wave and
-per stage with its status and times, and one line per wave review with its
-status. The status says whether the run is live, waiting for your answer, paused
-or stopped, ended, or not run. Before a run has written its log, the pane shows
-the plan with every unit pending and the line `no run data yet`. Plan text and
-log text are stripped of terminal control characters before they render. In the
-terminal, select a unit row or a wave-review line to open that subagent's
-transcript; the **Main transcript** button goes back. The **Plans** button opens
-the plan list, and **Back to plan** returns. The **Now** card also shows the
-log's last tool call and its age, so a stuck command is easy to find.
+**Your session decides what you see.** The pane has two views: the **graph** of
+all plans and the **details** of one plan. A session has one of three roles:
+
+| This session                                                  | The pane shows                    |
+| ------------------------------------------------------------- | --------------------------------- |
+| is the parent of a run of `/vwf:execute all`                  | the graph, until the run ends     |
+| runs a plan, or ran one that is complete and not yet archived | the details of that plan          |
+| neither                                                       | nothing, until you type a command |
+
+**What each command shows.**
+
+- `/vwf:execute <folder>` opens the details of that plan at once, with
+  `claim in progress` until its row reads `RUNNING`. After 10 minutes with no
+  claim, it reads `not run`.
+- `/vwf:execute next` shows one line, `Waiting for the claim`, then the details
+  of the plan it claims. After 10 minutes it says `No plan was claimed`. When
+  you type `next` again in the same session, the pane shows
+  `Waiting for the claim` again at once. When the model starts `next`
+  again while the last plan still runs, the pane keeps that plan until the new
+  claim lands, then changes to the new plan.
+- `/vwf:execute all` opens the graph. When another session is already the
+  parent, the pane names that session instead.
+- `/vwf-monitor <plan>` opens the details of the named plan, in any status,
+  archived too. The name is the folder name, or its part after the date. A name
+  that fits nothing gives one line that says so.
+- `/vwf-monitor` alone opens the plan of this session, or the graph in a parent
+  session, also when the pane showed another plan. In a session with no role it
+  opens the graph too, save while a parent of `/vwf:execute all` lives: then it
+  names that session. Only while the pane waits for a claim does it keep
+  what the pane shows.
+
+**A plan that runs in another session.** Its details belong in that session, so
+the pane shows one line, `<plan> runs in the session <name>`, and for a run of
+`all`, `/vwf:execute all runs in the session <name>`. The monitor tests once per
+command whether that session is live. When it is not, the pane opens the
+details. When it cannot tell, the line says so.
+
+**The graph.** One box for each plan that is not complete, for each plan of the
+run, and for each complete plan that one of them needs directly. A plan sits in
+the column after its last parent, and the first column holds the plans with no
+parent. A line runs from each parent, save one that another parent already
+covers:
+
+```text
+Plans
+
+╭──────────────────────────╮   ╭──────────────────────────╮
+│ ▶ cart-totals            │   │ · cart-emails            │
+│ running · wave 2 of 4    │─┬─│ waits for 1              │
+│ 3/7 units                │ │ │                          │
+│ C 0 · H 1 · M 0 · S 2    │ │ │ C 0 · H 0 · M 0 · S 0    │
+╰──────────────────────────╯ │ ╰──────────────────────────╯
+╭──────────────────────────╮ │ ╭──────────────────────────╮
+│ ○ docs-search            │ │ │ · cart-export            │
+│ ready                    │ └─│ waits for 1              │
+│                          │   │                          │
+│ C 0 · H 0 · M 0 · S 0    │   │ C 0 · H 0 · M 0 · S 0    │
+╰──────────────────────────╯   ╰──────────────────────────╯
+▸ 12 more complete plans
+```
+
+- **The sign and the state.** `✓` done, `?` needs you, `✗` failed, `‖` paused,
+  `▶` running, `…` starting, `○` ready, and `·` waits for the number of parents
+  that hold it. A plan that goes on also shows its wave and its units.
+- **The counts.** The open gaps of each [category](#the-categories-of-a-gap):
+  `C` critical in red, `H` high in yellow, `M` medium in blue, `S` small in
+  gray. A zero is dim.
+- **A plan with a problem.** A plan in a [loop](#plans-form-a-graph) or with an
+  unknown parent sits in the last column, with `loop: …` or `unknown parent: …`
+  in red. Each plan that waits for such a plan sits there too. No line runs
+  inside that column.
+- **The other complete plans.** `▸ <n> more complete plans` opens their names,
+  and a name opens the details of that plan.
+- **No room for columns.** The pane then draws a list: each plan is indented
+  below its parents and says `after <parents>`. This happens when a column is
+  too narrow, and on the desktop also with more than six columns.
+
+With no plan to show, it says `No plan is open.` The last line gives the time of
+the last read.
+
+**The summary.** Select the name in a box to open a summary under the graph, and
+select it again to close it. It gives the title, the state and its detail, the
+parents, the wave, the number of units, the times, the counts, the number of
+accepted gaps, and the session that runs the plan. The button **Copy attach
+command** in the terminal, or **Copy session link** on the desktop, copies what
+opens that session. A plan that you started by hand shows `started by hand` and
+the start of its session id, with no button. The summary shows no single unit,
+no agent and no gap text: those are in the session of the plan. In a session
+that is not the parent, the summary of a plan that runs in another session shows
+one line and nothing else: `<plan> runs in the session <name>`.
+
+**The details.** The plan, its start and end times, its status, and one progress
+segment per unit — pending dim, running blue, failed red, skipped gray, finished
+green, and finished with gaps yellow. Below that, the current units, one row per
+unit with its status, its times and its gaps, one line per wave and per stage
+with its status and times, one line per wave review with its status, and the
+open gaps by category, the highest first, with the number of accepted ones. The
+status says whether the run is live, waiting for your answer, paused or stopped,
+ended, or not run. Before a run has written its log, the pane shows the plan
+with every unit pending and the line `no run data yet`. Plan text and log text
+are stripped of terminal control characters before they render. In the terminal,
+select a unit row or a wave-review line to open that subagent's transcript; the
+**Main transcript** button goes back. When you came from the graph, the
+**Graph** button (key `g` in the terminal) goes back to it. The **Now** card
+also shows the log's last tool call and its age, so a stuck command is easy to
+find.
 
 **When it tells you.** A run that the pane follows shows a toast when it goes
-blocked, paused or complete. A blocked or paused plan also keeps a status line
-under the prompt until the run moves on or you close the pane. Opening an old
-plan says nothing. A blocked or paused plan shows its resume command with a
-**Copy
-resume command** button. If the surface cannot copy, a toast says so, and you
-can
-read the command in the pane.
+blocked, paused or complete. A plan that is blocked, paused or waiting for your
+answer also has a status line under the prompt, with its full folder name, its
+state and its units, such as
+`vwf · 2026-12-25-cart-totals · BLOCKED · 3 of 7 units`. It shows only while the
+pane shows that plan, and goes when the run moves on or you close the pane.
+Opening an old plan says nothing. A blocked or paused plan shows its resume
+command with a **Copy resume command** button. If the surface cannot copy, a
+toast says so, and you can read the command in the pane.
 
 **The row above the prompt.** In the terminal and the desktop app, in any git
 repository, a small row sits directly above the prompt, with no command to
@@ -2931,26 +3216,22 @@ start it. Outside a git repository there is no row.
 - **How it draws.** The terminal draws the blocks as claude-status's powerline.
   The desktop app has no Nerd Font, so it drops the Nerd Font glyphs and draws
   each block as bold text in the segment's color, with a dim `·` between them.
-- **The plan.** While a plan reads `RUNNING` and is live or paused, in any
-  session, the row shows that plan: one colored glyph per unit, its name, the
-  units finished, the current wave, `Waiting for your answer` or `Paused`, the
-  number of open gaps, and the elapsed time. With several, it shows this
-  session's, then a live one, then the latest started. When the plan ends and
-  no other plan is live, the row keeps its last status, such as `Complete` or
-  `Blocked`, and its open gaps, until its folder moves to
-  `docs/plans/archived/` or you run `/clear`.
-- **Monitor.** The **Monitor** button on the right opens the pane on the plan
-  the row shows, else as `/vwf-monitor` does.
+- **In a plan session.** The row also shows the plan of this session: one
+  colored glyph per unit, its name, the units finished, a word for its state
+  (`Wave 2`, `Running`, `Waiting for your answer`, `Paused`, `Blocked` or
+  `Complete`), the open gaps by category with no zeros, such as `H 1 · S 2`, and
+  the elapsed time. After the end it keeps the last status until the folder
+  moves to `docs/plans/archived/` or you run `/clear`.
+- **In a parent session.** The row shows the plans of the run as counts:
+  `2 running · 3 waiting · 1 done`, then `1 failed` in red and `1 need you` in
+  purple when there are any. Running includes a paused and a starting plan, and
+  waiting includes a ready one. The counts go when the run ends.
+- **In any other session.** The row shows the project and the worktree, with no
+  plan, also while a plan runs in another session.
+- **Monitor.** With a plan or the counts, the **Monitor** button on the right
+  opens the pane on what the row shows.
 
 A question takes that band, and the row returns after your answer.
-
-**The plan list.** One row per row of the plan index: running plans; then the
-plans ready to run, numbered, in the order `/vwf:execute next` picks them; then
-the plans that wait for a required plan; then the completed plans, the latest
-first. Each row shows the plan's status, the units finished and its time. Select
-a row to show that plan. Archived plans are one collapsed row with a count;
-expanded, they are folder names, and an archived folder in the old markdown
-format shows `old format, no details`.
 
 **Terminal or desktop.** The pane reads the surface that draws it each time it
 draws. In the terminal, the bar is a row of block characters and the tables are
@@ -2959,29 +3240,35 @@ and the mobile app, the plan is a timeline: each unit has a bar on one time axis
 with a line at the current time, grouped by wave. The unit id opens the unit's
 status, rounds, times and commit, with an **Open transcript** button. The review
 name opens its transcript. A gap shows one line, and its id unfolds the full
-text. Close is the surface's own close
-control there, and the pane shows no key hints.
+text. Close is the surface's own close control there, and the pane shows no key
+hints.
 
-**Where it reads.** Three files, and nothing else:
+**Where it reads.** It reads these files and writes none:
 
-- **The plan index**, `docs/plans/index.json` — the base repo's, in a
-  multi-repo product. Its rows are the plan list, and a row's `started` and
-  `ended` are the plan's times. A plan with no row, as an archived plan can be,
-  is read from `docs/plans/<name>/` or `docs/plans/archived/<name>/`, and its
-  times come from its units and waves.
+- **The plan index**, `docs/plans/index.json` — the base repo's, in a multi-repo
+  product. Its rows, with their parents, are the graph, and a row's `started`
+  and `ended` are the plan's times. The names of the archived plans come from
+  `docs/plans/archived/`, in each repo of the product. A plan with no row, as an
+  archived plan can be, is read from `docs/plans/<name>/` or
+  `docs/plans/archived/<name>/`, and its times come from its units and waves.
 - **The plan's `index.json`** — the plan's state and every time below it: its
   status; each unit's title, wave, kind, status, commit, rounds, range and
-  `started` and `ended`; each wave's and each stage's status and times; and
-  the open gaps. It
-  reads the copy in the run's worktree, at the folder's `run.worktree` (or the
-  archived copy there while the plan lands), and the main checkout's copy, or
-  its archived copy, before the worktree exists and after it is gone. A cycle
-  plan in a member repo is found there. It never searches for worktrees.
+  `started` and `ended`; each wave's and each stage's status and times; and the
+  gaps. The graph reads this file of each plan that it shows. It reads the copy
+  in the run's worktree, at the folder's `run.worktree` (or the archived copy
+  there while the plan lands), and the main checkout's copy, or its archived
+  copy, before the worktree exists and after it is gone. A cycle plan in a
+  member repo is found there. It never searches for worktrees.
 - **The plan's action log**, at the folder's `run.log` — only what the JSON does
   not hold: the subagent that ran each unit and whether it is live, its
   transcript, the session that started the run, and how old the log's last line
   is, and the open questions. Every read replays the log from its first line for
   those agents; it computes no time and no run end.
+- **The run file of `/vwf:execute all`**, `~/Library/Caches/vwf/<repo>/all.json`
+  — the parent, and the session and the state of each plan of the run. With no
+  such file, the session names and the states of such a run are missing; the
+  session of a plan that you started by hand still comes from its action log. A
+  file in a format it does not know gives a line that says so.
 
 **What it follows.** Every unit of a run of either kind. The pane ties a
 subagent to a unit through the log: the Agent call that started it names a unit
@@ -2990,43 +3277,27 @@ of the plan (`U<n>`, `U<n>-late<k>`) or a wave review (`R<wave>`,
 When a unit has had several subagents, its row shows the latest. In an
 `/vwf:execute all` run each plan has a log of its own, so the log is the scope.
 
-**Which plan it shows.**
-
-- `/vwf:execute <folder>` shows that plan at once, with `claim in progress`
-  until its row reads `RUNNING`. After 10 minutes with no claim, it reads
-  `not run`.
-- `/vwf:execute next` and `/vwf:execute all` show the plan list until the claim,
-  then the claimed plan. Another session's running plan does not end the wait.
-- A landed plan stays on screen until you close the pane. An `all` run changes
-  to
-  its next plan when that plan reads `RUNNING`.
-- `/vwf-monitor <plan>` shows the named plan. A name it cannot find shows the
-  plan
-  list with a line that says so.
-- A bare `/vwf-monitor` keeps a live run. Else it shows the one `RUNNING` plan,
-  or
-  the one this session runs of several, or the plan that started or ended last.
-  If
-  it cannot pick one, it shows the plan list.
-
-**When the run ends.** The JSON decides it: the folder's status `BLOCKED` or
-`COMPLETE`, or the row `COMPLETE`, is an ended run. A row that reads `APPROVED`
-did not run. While both read `RUNNING`, the run is live while one of its
-subagents is live or the log's last line is under 10 minutes old; otherwise the
-header reads `paused or stopped — <the folder's status detail>`. That check
-decides only the header, never a status. A resume makes the run live again.
-While a question the run asked has no answer and no `run.end` follows it, the
-header reads `waiting for your answer`, with each open question beside it,
-however old the last line is. Once a `run.end` follows, the pane shows the phase
-it would otherwise, with one line per open question:
+**When the run ends.** A landed plan stays on screen until you close the pane.
+When a run of `all` ends, the graph keeps its last state, with `The run ended`
+in its last line, until you close the pane or run `/clear`. For one plan, the
+JSON decides the end: the folder's status `BLOCKED` or `COMPLETE`, or the row
+`COMPLETE`, is an ended run. A row that reads `APPROVED` did not run. While both
+read `RUNNING`, the run is live while one of its subagents is live or the log's
+last line is under 10 minutes old; otherwise the header reads
+`paused or stopped — <the folder's status detail>`. That check decides only the
+header, never a status. A resume makes the run live again. While a question the
+run asked has no answer and no `run.end` follows it, the header reads
+`waiting for your answer`, with each open question beside it, however old the
+last line is. Once a `run.end` follows, the pane shows the phase it would
+otherwise, with one line per open question:
 `open question: Q<n>, asked at the resume`.
 
 **How it closes.** `/vwf-monitor close`, Esc at an idle prompt, or `ctrl+x tab`
-then `c` in the terminal; the **Close** button on any surface. When the run asks
-you a question, the pane steps aside until you
-answer. With nothing to show — no `docs/plans/index.json`, or a repo still on
-the
-old markdown plan format — it shows one message for 10 seconds and closes.
+then `c` in the terminal; the **Close** button on any surface. `/clear` closes a
+graph whose run has ended. When the run asks you a question, the pane steps
+aside until you answer. With nothing to show — no `docs/plans/index.json`, or a
+repo still on the old markdown plan format — it shows one message for 10 seconds
+and closes.
 
 **Its limits.**
 
@@ -3044,24 +3315,28 @@ old markdown plan format — it shows one message for 10 seconds and closes.
 
 `plan-management` is **not typed**: it is the skill the planners and the
 executor call for every write to the plan queue, and the one a session invokes
-when you ask, in prose, to unclaim a stale plan, archive a plan folder or to see
-the queue. It owns four things and nothing else — the rows of the base repo's
-`docs/plans/index.json`, the **status** (`status.state` and `status.detail`) in
-every plan folder's `index.json`, its **`run`** — the worktree and
-[action log](#the-action-log) paths a run uses, set at `claim` and reset at
-`unclaim` — and the move that retires a folder into `docs/plans/archived/`,
-with the prune of old action logs that follows it — and it is the one
+when you ask, in prose, to unclaim a stale plan, archive a plan folder, accept a
+gap of a landed plan or see the queue. It owns six things and nothing else — the
+rows of the base repo's `docs/plans/index.json`, the **status** (`status.state`
+and `status.detail`) in every plan folder's `index.json`, its **`run`** — the
+worktree and [action log](#the-action-log) paths a run uses, set at `claim` and
+reset at `unclaim` — the move that retires a folder into `docs/plans/archived/`,
+with the prune of old action logs that follows it, the decision on an open gap
+outside a run, with its [accepted record](#how-to-accept-a-gap), and the
+implementation stamp that only an accepted gap held back — and it is the one
 implementation of the reads over them: the `next` pick, `requires` resolution,
-priority derivation, the listing.
-The folder's content stays the planners'; the run fields — each unit's
-`status`, `commit`, `rounds` and `range`, the `waves`, `gaps`, `stages` and
-`overrides` lists — stay `execute`'s; the backlog — a project on
-the base repo's forge — stays [`/vwf:backlog`](#vwfbacklog)'s, which this skill
-calls and never edits.
+[the graph of the plans](#plans-form-a-graph) with its loops and overlaps, the
+listing. The folder's content stays the planners'; the run fields — each unit's
+`status`, `commit`, `rounds` and `range`, the `waves`, `gaps` and `stages` lists
+— stay `execute`'s, save the `state` and the end of the `text` of a gap, which
+`accept` and `archive` write; the backlog — a project on the base repo's forge —
+stays [`/vwf:backlog`](#vwfbacklog)'s, which this skill calls and never edits.
 
 **One script reads and writes both files.** `plan.mjs`, under the skill's
-`scripts/`, uses `node:` builtins only and has six verbs: `get <file> [<path>]`
-prints a value as JSON, `set <file> <path> <value> [--json]` sets one field,
+`scripts/`, uses `node:` builtins only. Four queue verbs, `pick`, `resolve`,
+[`graph`](#the-verb-graph) and `claim`, serve the verbs of the table below, and
+six verbs work on one file: `get <file> [<path>]` prints a value as JSON,
+`set <file> <path> <value> [--json]` sets one field,
 `append <file> <path> --json <value>` adds one list entry,
 `remove <file> <path>` removes one list entry by its `id`,
 `rewave <file> <unit>=<wave>...` moves units between waves, and
@@ -3070,8 +3345,11 @@ per finding. A path is dot-separated keys, and a segment after a list picks the
 entry by its `id` — `plans.<basename>.status`, `units.U3.status`,
 `gaps.G2.state`; a wrong id is an error, never a new entry. `set`, `append`,
 `remove` and `rewave` validate the result first and write nothing on an error,
-so no caller ever rewrites a whole file. vwf needs neither `yq` nor `jq` for
-plans.
+so no caller ever rewrites a whole file. `append` refuses a new entry of `gaps`
+with no `severity`. `validate` refuses a row with only some of the four gap
+counts, or with counts whose sum is not `open`, and reports each loop of the
+plan index; `set`, `append` and `remove` refuse only an edit that makes a new
+loop. vwf needs neither `yq` nor `jq` for plans.
 
 **`rewave` renumbers a folder's waves in one write.** It sets each named unit's
 `wave` and rebuilds `waves` as `W1` … `W<n>`, `n` the highest wave of any unit:
@@ -3107,18 +3385,19 @@ the same stop [`/vwf:execute`](#vwfexecute) makes. `add` also refuses while
 `docs/plans/index.md` exists, so two plan indexes never sit side by side. There
 is no old-format copy of this skill or of `execute`.
 
-| Verb                               | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Called by                                                                                       |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `add <folder>`                     | The hand-off: `plan.mjs validate` green, status `APPROVED`, the priority derived, the row appended to the `plans` list (`kind` from the folder's `type`, `started` and `ended` empty, `gaps` `null`), and each `gaps_of` row's `gaps` set to `open` `0` with this folder added to `moved_to`                                                                                                                                                                                                                                                                                                          | `plan`, `change-plan`                                                                           |
-| `claim <folder>`                   | In a core-branch write, landed on the integration branch: the row `APPROVED` → `RUNNING`, and the folder's `run` set to the worktree and action-log paths in the same commit; a row already `RUNNING`, or absent, is refused                                                                                                                                                                                                                                                                                                                                                                          | `execute`, before the worktree is cut                                                           |
-| `unclaim <folder>`                 | Releases a stale claim: refuses while the worktree the folder names still exists (naming the unlock, then `git:worktree:delete`, as your proof the run is gone), asks once, then resets the row and the folder's status to `APPROVED`, and the folder's `run` to `{}`, in a core-branch write, and reports the commit — `docs: plan queue — <folder> unclaimed` — and the stale branch, which it never deletes                                                                                                                                                                                        | a session, on your word — `execute`'s resume report names the request when the worktree is gone |
-| `status <folder> <state> [detail]` | The folder's status alone — `status.state` `RUNNING`, `BLOCKED`, `COMPLETE` or `APPROVED`, and `status.detail`; never mirrored to the row                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `execute`, at start, pause, block and landing                                                   |
-| `complete <folder>`                | After the merge: the row `COMPLETE` and its `gaps` count, its `folder` re-pointed under `archived/` when the folder was moved, then the sweep                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `execute`, in a core-branch write                                                               |
-| `archive [folder] [--force]`       | The completion check (every warning asks — or, under the *do not ask* preference `execute` declares, is returned and nothing moves; the one refusal is a backlog list that contradicts itself, which `--force` overrides), the whole-folder move, the status set `ARCHIVED <date> — not run; was <previous status>` unless it already reads `COMPLETE`, the row edit and sweep when run outside a run, `/vwf:backlog done` for any `backlog` id still open and `/vwf:backlog partial` for every `backlog_pieces` id, then, after a move, the action logs of archived plans older than 30 days deleted | `execute`, on a green landing with no open gap, declaring *do not ask*; a session, on your word |
-| `next`                             | The pick: every `APPROVED` row whose `requires` are all satisfied, lowest `priority`, then date, then name; a `RUNNING` row is never taken                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `execute next`                                                                                  |
-| `resolve <folder>`                 | The `requires` list by kind — a change requirement is a `COMPLETE` row or an archived folder, a cycle requirement every `covers` doc stamped `implementation: complete`; an archived folder with no `index.json` satisfies either kind; an entry matching nothing is named, never re-pointed                                                                                                                                                                                                                                                                                                          | the planners at self-review; `execute` at preflight                                             |
-| `priority <folder \| requires…>`   | `10 + max` over the `priority` of every unarchived plan the `requires` list names, or `10` — from the folder, or from the entries themselves before the folder exists                                                                                                                                                                                                                                                                                                                                                                                                                                 | the planners at their gate                                                                      |
-| `list`                             | The rows by priority, `RUNNING` rows marked in flight, `COMPLETE` rows still at a live path marked awaiting archive, then any folder on disk with no row                                                                                                                                                                                                                                                                                                                                                                                                                                              | a session, on your word                                                                         |
+| Verb                                 | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Called by                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `add <folder>`                       | The hand-off: `plan.mjs validate` green, status `APPROVED`, the row appended to the `plans` list (`kind` from the folder's `type`, `started` and `ended` empty, `gaps` `null`), and each `gaps_of` row's `open` and four category counts set to `0` with this folder added to `moved_to`; it refuses a loop, an unknown parent and any error of `graph`, and then edits nothing                                                                                                                                                                                                                                                                                                                                                                                                                  | `plan`, `change-plan`                                                                           |
+| `claim <folder>`                     | In a core-branch write, landed on the integration branch: the row `APPROVED` → `RUNNING`, and the folder's `run` set to the worktree and action-log paths in the same commit; a row already `RUNNING`, or absent, is refused; a conflict loses the claim only when the row no longer reads `APPROVED`, else the claim is made again, five times at most, then refused as `busy`                                                                                                                                                                                                                                                                                                                                                                                                                  | `execute`, under the landing lock, before the worktree is cut                                   |
+| `unclaim <folder>`                   | Releases a stale claim: refuses while the worktree the folder names still exists (naming the unlock, then `git:worktree:delete`, as your proof the run is gone), asks once, then resets the row and the folder's status to `APPROVED`, and the folder's `run` to `{}`, in a core-branch write, and reports the commit — `docs: plan queue — <folder> unclaimed` — and the stale branch, which it never deletes                                                                                                                                                                                                                                                                                                                                                                                   | a session, on your word — `execute`'s resume report names the request when the worktree is gone |
+| `status <folder> <state> [detail]`   | The folder's status alone — `status.state` `RUNNING`, `BLOCKED`, `COMPLETE` or `APPROVED`, and `status.detail`; never mirrored to the row                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `execute`, at start, pause, block and landing                                                   |
+| `complete <folder>`                  | After the merge: the row `COMPLETE` with its `open` count and one count for each category (a row with a `moved_to` keeps its counts), its `folder` re-pointed under `archived/` when the folder was moved, then the sweep; a conflict makes the same write again, and the third one stops it, the row still `RUNNING` for the resume to finish                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `execute`, in a core-branch write                                                               |
+| `accept <folder> <gap id>… [reason]` | Accepts open gaps of a landed plan, only on your word: writes the record, the counts of the row and a stamp that only these gaps held; refuses a folder that did not land, an archived folder, a folder whose gaps a later plan took, an entry marked `[security]` or `[breaking-api]`, and an id that is not open, and names what to do instead                                                                                                                                                                                                                                                                                                                                                                                                                                                 | a session, on your word                                                                         |
+| `archive [folder] [--force]`         | A decision on each open gap, then the completion check (every warning asks — or, under the *do not ask* preference `execute` declares, is returned and nothing moves); refuses a folder that did not land while a worktree of its run exists, a landed folder with an open entry marked `[security]` or `[breaking-api]`, and a backlog list that contradicts itself, the only refusal that `--force` overrides; then the whole-folder move, the status set `ARCHIVED <date> — not run; was <previous status>` unless it already reads `COMPLETE`, the row edit and sweep when run outside a run, `/vwf:backlog done` for any `backlog` id still open and `/vwf:backlog partial` for every `backlog_pieces` id, then, after a move, the action logs of archived plans older than 30 days deleted | `execute`, on a green landing with no open gap, declaring *do not ask*; a session, on your word |
+| `next`                               | The pick: every `APPROVED` row whose `requires` are all satisfied, the oldest date prefix first, then the name; a `RUNNING` row and a row in a loop are never taken                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `execute next`                                                                                  |
+| `resolve <folder>`                   | The `requires` list by kind — a change requirement is a `COMPLETE` row or an archived folder, a cycle requirement every `covers` doc stamped `implementation: complete`; an archived folder with no `index.json` satisfies either kind; an entry matching nothing is named, never re-pointed; an entry that closes a loop is not satisfied                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `execute`, at the start, and after a landing with `covers` on each row that requires the folder |
+| `graph [folder]`                     | The parents, loops and overlaps of the plans, read only ([The verb `graph`](#the-verb-graph))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | the planners at self-review and again before `add`; `list`                                      |
+| `list`                               | The graph as a tree, then the rows that wait for their archive with their open gaps, then any folder on disk with no row ([What the list shows](#what-the-list-shows))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | a session, on your word                                                                         |
 
 **Archiving is asked for, not typed.** A landing whose gap list is empty
 archives its own folder. A folder the landing left live — a gap still open, a
@@ -3128,22 +3407,31 @@ candidates, each with its `kind` — every `APPROVED` row, a `RUNNING` row shown
 as in flight and left out, a `COMPLETE` row while its `folder` is still live,
 plus any folder on disk with no row. The session invokes the verb in the
 worktree of a core-branch write, which moves the folder whole (`index.json`,
-`index.md` and unit files
-together, never changing repo, never overwriting an existing destination), gives
-its row the same `COMPLETE`-and-sweep edit a landing makes, marks the backlog
-items, prunes the [action logs](#the-action-log) of archived plans older than
-30 days, and reports the commit — `docs: archive plan <name>` — which lands
-through the `git:land:*` tasks ([Git work](#git-work)). Finished is the usual
-case, not a
-requirement: an unrun plan is a warning you answer, not a refusal. The one
-refusal is a folder whose backlog lists contradict themselves — an id on both
-`backlog` and `backlog_pieces`, or an id on `backlog` with `- Bnn:` lines under
-*Parked* — since closing it `Done` would close an item the folder itself says is
-open; the refusal names the id and quotes the lines, and
-`archive <folder> --force` archives anyway, landing that id as a piece
-(`partial`, never `done`). A `requires` entry names a folder by its
-**basename**, so `docs/plans/X` and `docs/plans/archived/X` are the same plan
-and no line is ever re-pointed.
+`index.md` and unit files together, never changing repo, never overwriting an
+existing destination), gives its row the same `COMPLETE`-and-sweep edit a
+landing makes, marks the backlog items, prunes the [action
+logs](#the-action-log) of archived plans older than 30 days, and reports the
+commit — `docs: archive plan <name>` — which lands through the `git:land:*`
+tasks ([Git work](#git-work)). The archive first needs a decision on **each open
+gap**. It shows the count for each category and asks about each gap, the highest
+category first: [accept it](#how-to-accept-a-gap), or fix it in a new plan. One
+answer can accept all small gaps at once. A gap to fix keeps the folder live,
+and the report prints the planner command that takes it. When you merged the
+branch of a folder by hand, the archive first sets its row `COMPLETE` with the
+counts, also when gaps keep the folder live, so that a later plan can take them.
+
+Finished is the usual case, not a requirement. For a folder that did not land,
+the archive refuses while a worktree of its run exists. With none, and with gaps
+open, it asks one question: close them all because the plan did not land, or
+stop. It also refuses a landed folder with an open entry marked `[security]` or
+`[breaking-api]`, and names the resume that asks you about it. The last refusal
+is a folder whose backlog lists contradict themselves — an id on both `backlog`
+and `backlog_pieces`, or an id on `backlog` with `- Bnn:` lines under *Parked* —
+since closing it `Done` would close an item the folder itself says is open; the
+refusal names the id and quotes the lines, and `archive <folder> --force`
+archives anyway, landing that id as a piece (`partial`, never `done`). A
+`requires` entry names a folder by its **basename**, so `docs/plans/X` and
+`docs/plans/archived/X` are the same plan and no line is ever re-pointed.
 
 **Unclaiming is asked for the same way.** A `RUNNING` row whose session is gone
 — the window closed, the machine rebooted — is never stolen: `next` skips it and
@@ -3167,9 +3455,119 @@ rides: the planner's approval commit for `add`, `execute`'s two
 `docs: plan queue — <folder> …` commits for `claim` and `complete`, the
 same-shaped `… unclaimed` commit of whoever asked for `unclaim`, its final
 `docs:` commit in the worktree for the landing's `status` and `archive`, and the
-core-branch write of the session that asked for a standalone archive. Nothing
-here deletes a folder, walks the members for plans, edits a unit file, removes a
-worktree or deletes a branch.
+core-branch write of the session that asked for a standalone archive or an
+accept. The message of that write is `docs: archive plan <name>` when the folder
+moved, `docs: accept gaps — <folder>` when gaps were accepted and it did not
+move, and `docs: plan gaps — <folder>` when only the counts of the row were
+written. Nothing here deletes a folder, walks the members for plans, edits a
+unit file, removes a worktree or deletes a branch.
+
+#### Plans form a graph
+
+The `requires` list of a plan names its **parents**: none, one or many. A plan
+can start when every parent is satisfied, and the oldest plan that can start
+goes first. A plan has no priority; the order comes from the parents and the
+dates. A backlog item still has its priority.
+
+- **A loop** is a chain of parents that comes back to its start. No plan in it
+  can start. `validate` reports each loop, an edit that makes a new one is
+  refused, and a named run refuses a plan in one with the reason `loop: <ids>`.
+- **An unknown parent** is a name with no row in the plan index and no folder.
+  The hand-off refuses it, and a run does not start such a plan.
+
+#### Two plans that own the same path
+
+Two plans that change the same file must not run at the same time. So the
+planner compares the paths its units own with those of each waiting and running
+plan of the same repo, save the plan's own ancestors and descendants. The docs
+unit and the gates unit do not count. Two paths overlap when they are equal or
+when one holds the other; a path with a wildcard holds everything below its
+folder.
+
+For each overlap the planner makes the other plan a parent, records why in
+`decisions`, and says so in one line. It does not ask. When it cannot read the
+folder of a plan, it prints one line of warning. It makes the test at its
+self-review and again right before the row is added. Two planners that work at
+the same time do not see each other.
+
+#### The verb graph
+
+`plan.mjs graph [<folder>] --branch <integration>` reads the graph and writes
+nothing.
+
+- **With no folder** it prints each plan with its `id`, `folder`, `kind`,
+  `title`, `status`, `parents` and whether it is ready, and each loop.
+- **With a folder**, which can be a draft with no row, it prints the parents of
+  that plan, its loop, its overlaps, and the folders that it could not read.
+
+It exits 0 also when it finds a loop or an unknown parent.
+
+##### When it refuses
+
+It exits 2 on a usage error or a git error, on a folder that it cannot read from
+the disk, on a folder outside the repos of the product, and on an unsafe plan
+id: a folder name, a row `id` or a name in `requires` with a character outside
+`[A-Za-z0-9_-]`. A planner then does not hand off, and quotes the error.
+
+#### What the list shows
+
+Ask a session to list the plans, and it prints a tree. Each plan stands one
+time, below its first parent, with its other parents in brackets, its status,
+and *ready* or what it waits for:
+
+```text
+2026-12-24-a — RUNNING, in flight
+  2026-12-25-b — APPROVED, waits for 2026-12-24-a: row is RUNNING
+    2026-12-26-d [2026-12-25-c] — APPROVED, waits for 2026-12-25-b: row is APPROVED
+2026-12-25-c — COMPLETE
+
+loop: 2026-12-27-e → 2026-12-27-f → 2026-12-27-e
+```
+
+The plans of a loop are in a list of their own. Then come the completed plans
+that wait for their archive, each with its open gaps, such as
+`open 3: high 1, small 2`, or with the plans that took them. Last come the
+folders with no row, marked *unindexed*. When the graph cannot be read, the
+error comes first and a flat table follows.
+
+#### How to accept a gap
+
+To accept a gap is to decide that you live with it. **Only you accept a gap**,
+and you can do it at four times:
+
+- **In the rulings review**, as your answer to the planner.
+- **During a run**, as your answer about a gap that [still blocks after three
+  fresh attempts](#the-stalled-loop).
+- **At an archive**, which asks about each gap that is still open.
+- **Later**, by asking a session: *accept G2 and G4 of
+  `docs/plans/<date>-<name>`, because …*. The plan must have landed.
+
+A security or a breaking-API gap can be accepted only as the answer in a run.
+The other ways refuse it and name `/vwf:execute <folder>`, whose resume asks
+you.
+
+Each accepted gap gets one record, `docs/memory/gaps/<date>-<slug>-accepted.md`,
+with the gap, its category, the repo, the paths, the subject, the source plan
+and your reason. From then on:
+
+- it blocks nothing and is not counted as open;
+- a criterion that it names counts as passed, in the run and in
+  [`/vwf:verify`](#vwfverify), and the report names it;
+- it no longer holds back the implementation stamp of a blueprint doc;
+- a later review does not report it again.
+
+A run tests that each such record comes from you. A record that the run branch
+made, changed or deleted counts only when the `index.json` of its source plan
+holds your acceptance, or your revocation of it, and the record says no more
+than that entry. One that fails is a high finding of the wave review; it is not
+committed as an accepted record, and it is removed or restored. In the base
+checkout of a `sibling` member such a record is only named in the final report.
+
+##### How to revoke an acceptance
+
+Delete the record, or write your contrary decision in it. Recall, the planners,
+the reviewers and `/vwf:verify` then all read the gap as open again, though the
+file name still ends in `-accepted`, until you accept it again.
 
 ### /vwf:verify
 
@@ -3179,20 +3577,24 @@ deployed project in the named environment, then re-runs the blueprint's flow
 flows, not just the last plan's, so regressions in untouched flows surface).
 Failures route like feedback: a behavior regression becomes a gap with a
 `/vwf:blueprint` / `/vwf:plan` offer; an infrastructure failure is reported as
-operational, not filed as a blueprint gap. Each project's URL in the named
-environment is `repo.deploy.<env>.<project>`, read through `bootstrap config`
-from the base's `repo.toml`; one it has to ask for, it offers to record there.
+operational, not filed as a blueprint gap. A criterion that fails, that no test
+covers or whose harness is missing counts as passed when you
+[accepted](#how-to-accept-a-gap) its gap: it makes no new record, and the report
+names it. Each project's URL in the named environment is
+`repo.deploy.<env>.<project>`, read through `bootstrap config` from the base's
+`repo.toml`; one it has to ask for, it offers to record there.
 
 ```text
 /vwf:verify staging
 /vwf:verify production    # a clean pass offers to record a release
 ```
 
-A clean run against the **production** environment (the env named `production`,
-or whatever `repo.release_env` in bootstrap's `repo.toml` names) offers to
-record a
-**release**: each deployed `service` project's living OpenAPI contract is frozen
-into `docs/blueprint/apis/released/<project>@<version>.openapi.yaml`, and every
+A run is clean also when its only failures are accepted ones; an acceptance that
+you revoked does not count. A clean run against the **production** environment
+(the env named `production`, or whatever `repo.release_env` in bootstrap's
+`repo.toml` names) offers to record a **release**: each deployed `service`
+project's living OpenAPI contract is frozen into
+`docs/blueprint/apis/released/<project>@<version>.openapi.yaml`, and every
 entity's `schema.yaml` into `apis/released/entities/<entity>@<date>.schema.yaml`
 — the release record. From then on a non-additive entity-schema change must ship
 staged (expand → migrate → contract). A `[service, webapp]` project owns a
@@ -3443,14 +3845,15 @@ same executor a cycle plan takes — runs what it writes. The planner sits
 
 It **recalls before it asks** — `docs/memory/decisions/`, the last archived plan
 that touched the same tree (its *Out of scope*, *Parked* list and `gaps` are
-often where the request came from), the base repo's
-[backlog project](#vwfbacklog) through `/vwf:backlog list` — recorded as
-unreadable, with the reason, when `gh` cannot reach it — since the request is
-often an item already sitting on it, and `docs/memory/gaps/` beside the
-decisions, each skipped silently when absent. Then it surveys through concurrent
-`Explore` subagents that return
-`file:line` conclusions rather than file contents, so the session stays small
-enough to hold an interview afterwards.
+often where the request came from), the base repo's [backlog
+project](#vwfbacklog) through `/vwf:backlog list` — recorded as unreadable, with
+the reason, when `gh` cannot reach it — since the request is often an item
+already sitting on it, and `docs/memory/gaps/` beside the decisions, each
+skipped silently when absent. It looks too for each
+[`docs-owed.md`](#the-file-docs-owedmd) that no plan corrects yet, and asks once
+whether this plan takes it. Then it surveys through concurrent `Explore`
+subagents that return `file:line` conclusions rather than file contents, so the
+session stays small enough to hold an interview afterwards.
 
 Two of the survey's reads exist to spare the run a class of failure it used to
 hit. It reads the repo's **commit convention** —
@@ -3460,16 +3863,19 @@ type that gate accepts, rather than one the orchestrator has to substitute at
 commit time. And when the request **retires or renames a name**, it greps that
 name across every tree the repo has, because each hit is a passage the change
 falsifies; each one gets an owner in the unit table before the plan is written,
-instead of surfacing at run time as a passage nobody owns.
+instead of surfacing at run time as a passage nobody owns. In an earlier plan of
+several, a hit in a document needs no owner: its docs unit lists it.
 
 A request that is really **several independent pieces** is decomposed before
-anything is refined — one folder per piece, in the order its dependencies
-give, stated rather than asked, each later folder naming the earlier one in its
-`requires` list. One plan never swallows
-another, and an answer that raises something outside the plan's scope is parked
-durably rather than absorbed: a `docs/memory/gaps/` record at once, and a line
-under *Parked* when the folder is written. The hand-off commits each record with
-the folder.
+anything is refined — one folder per piece, in the order its dependencies give,
+stated rather than asked, each later folder naming the ones it needs in its
+`requires` list. The last piece, one for each repo, has all the other pieces of
+its repo as parents, corrects the documents and holds the common edits ([Several
+plans from one request](#several-plans-from-one-request)). One plan never
+swallows another, and an answer that raises something outside the plan's scope
+is parked durably rather than absorbed: a `docs/memory/gaps/` record at once,
+and a line under *Parked* when the folder is written. The hand-off commits each
+record with the folder.
 
 The interview is one question per turn, worked down the checklist it shares with
 [`/vwf:plan`](#vwfplan) and never batched. It asks only what has more than one
@@ -3478,17 +3884,20 @@ trade-offs, and records every ruling with the alternative it rejected.
 
 A set of items is **stated, never asked** — each a default you ruled on once,
 written into the folder and shown at the hard gate, where you change it with
-*revise*: one plan unless the survey finds independent pieces; each backlog item
+*revise*: one plan unless the survey finds independent pieces, and then which
+piece is the last; the parents, each with its reason; each backlog item
 finished, not landed as a piece; the wave order; `opus` on every unit; the
 `teams` execution mode; the three gates; `consent.merge` `true`; each
 after-landing step the survey proposes, recorded `run`; and `end_all_run`
 `false`. Before it asks about a new third-party dependency, it runs
 `/stackgen:stackgen-reputation` over the package and shows the verdict.
 
-**A landed plan's gaps close first.** When a row of the plan index has a
-`gaps.open` above `0` and the request does not take those gaps, the planner
-stops before the interview, names each folder and its open gaps, and prints the
-command that plans them. It writes nothing.
+**A landed plan's gaps close first.** When a row of the plan index has an open
+critical, high or medium gap and the request does not take those gaps, the
+planner stops before the interview, names each folder and its open gaps, and
+prints the command that plans them. It writes nothing. A row with only small
+gaps gives one line, and planning continues. A request that takes the gaps of a
+folder takes every open one, small included.
 
 Three things are always settled before anything is written:
 
@@ -3525,19 +3934,22 @@ Three things are always settled before anything is written:
   already in `.config/vwf.yaml`'s `after_landing:` list is not proposed, since
   the executor runs it after every green landing. An empty list is a valid
   answer.
-- **The priority** — stated, never asked: `10 + max` over the `priority` of
-  every unarchived plan its `requires` names, or `10` when it requires none. It
-  is the order [`/vwf:execute next`](#vwfexecute) picks in, derived from the
-  dependency chain in blocks of ten — over rows of either kind, since a change
-  plan may require a cycle plan.
-- **The release levels** — derived and stated, never asked, like the priority.
+- **The parents** — stated, never asked: the plans that this one needs, each
+  with its reason, of either kind, since a change plan may require a cycle plan.
+  The plan can start when every parent is satisfied ([Plans form a
+  graph](#plans-form-a-graph)). You can name one that the planner missed, and
+  the test for [an overlap of owned paths](#two-plans-that-own-the-same-path)
+  can add one.
+- **The release levels** — derived and stated, never asked, like the parents.
   Per project the units touch: `MAJOR` when the change breaks users, `MINOR` for
   new behaviour, `PATCH` for a fix, `NONE` when no user sees it, each with a
   one-line reason, written as the folder's `release_levels` list and shown at
-  the hard gate, where you change a level you disagree with. No unit bumps a
-  version: `/vwf:execute` raises each level in
-  `.config/bootstrap/releases.toml`, through `bootstrap config set`, at landing,
-  and a later release, cut by hand, reads it.
+  the hard gate, where you change a level you disagree with. In a request with
+  several plans, an earlier plan writes `NONE` with a reason that starts with
+  `owed: <level>`, and the last plan writes the highest level of each project
+  over all the plans. No unit bumps a version: `/vwf:execute` raises each level
+  in `.config/bootstrap/releases.toml`, through `bootstrap config set`, at
+  landing, and a later release, cut by hand, reads it.
 - **End an `all` run after landing** — `consent.end_all_run`, always `false`
   and never asked: a user who runs `/vwf:execute all` means to run every plan.
   `/vwf:plan` writes the same key.
@@ -3550,78 +3962,79 @@ Three things are always settled before anything is written:
   `teams` plan falls back. `/vwf:plan` writes the same key.
 
 Nothing but a parked point's record reaches disk before a **hard gate**: the
-goal and any reversal, the
-assumed-decisions table, the unit map, every new third-party dependency a unit
-would introduce, the gates, the consent block, the release levels and the parked
-list — presented in one message, with no confirmation per section, for
-approve / revise / abandon. *Revise* names the section or the stated default to
-change. Only *approve* writes the
-folder; *abandon* ends with no folder, any parked record, and a one-line note
-the next
+goal and any reversal, the assumed-decisions table, the unit map, every new
+third-party dependency a unit would introduce, the gates, the parents with their
+reasons, whether this is an earlier plan or the last plan, the consent block,
+the release levels and the parked list — presented in one message, with no
+confirmation per section, for approve / revise / abandon. *Revise* names the
+section or the stated default to change. Only *approve* writes the folder;
+*abandon* ends with no folder, any parked record, and a one-line note the next
 attempt can recall.
 
 What it writes is `docs/plans/<date>-<name>/` — the **same folder shape**
-[`/vwf:plan`](#vwfplan) writes, from one template: an `index.json` with
-`type` `vwf-change-plan`, written once and checked with `plan.mjs validate`,
-holding a `source` list naming every backlog item the plan was made for — a
-`Bnn` id in the arguments always among them — a `backlog` list naming the ids
-this plan finishes and a `backlog_pieces` list naming those it lands one piece
-of — the interview asks which, per recalled id, every `source` id goes on one
-of the two, and a piece id's remainder is written as `- Bnn: <piece>` lines
-under *Parked* in `index.md` — a `gaps_of` list naming the landed plan folders
-whose gaps this plan takes, if any, and the units, rulings, gates, consent and
-release levels; an `index.md` holding the prose — the goal, the facts, out of
-scope, parked; plus one `NN-<unit>.md` per subagent unit, every unit `kind`
-`edit`. A change plan gets **no review row by default** — the wave review is
-its only check; a `review` unit, the one at
-which `execute` runs `/security-review`, in an `execute-engine` agent, and the
-security reviewer — the security half alone, since every change-plan unit is
-`edit` — is written only when the change lands runnable code — anything that
-executes rather than is read:
-shipped shell or hook scripts, build or tooling source, an installable package —
-with its reason in the `decisions` list. The row sits in a wave strictly later
-than the units it covers, and covers every earlier-wave unit no earlier row
-covers — not only the units that land the code — since it reviews the whole
-range since the previous row. The keys and
-sections the template marks cycle-only — `covers`, `exposure`, `acceptance`
-and the slice — are omitted, and `plan.mjs validate` refuses a change plan that
-carries one, or the retired `consent.lsp`. Every unit sits in **wave 1** unless
-it has a
-named reason to wait — it edits a path an earlier unit creates or moves, or its
-verification needs an earlier unit's output — and that unit's `waits` states the
-reason, which the self-review checks: the `edit` units of one wave run at once,
-so each needless wave is a serial step. Units in a wave own **disjoint paths**
-(the shared-file rule), a change that needs a new or altered check plans that as
-an owned edit rather than "update the gates", and the last two units are fixed:
-a docs unit and a gates unit, `NN-gates.md`, which runs the generators and the
-full gate and bumps nothing.
+[`/vwf:plan`](#vwfplan) writes, from one template: an `index.json` with `type`
+`vwf-change-plan`, written once and checked with `plan.mjs validate`, holding a
+`source` list naming every backlog item the plan was made for — a `Bnn` id in
+the arguments always among them — a `backlog` list naming the ids this plan
+finishes and a `backlog_pieces` list naming those it lands one piece of — the
+interview asks which, per recalled id, every `source` id goes on one of the two,
+and a piece id's remainder is written as `- Bnn: <piece>` lines under *Parked*
+in `index.md` — a `gaps_of` list naming the landed plan folders whose gaps this
+plan takes, if any, and the units, rulings, gates, consent and release levels;
+an `index.md` holding the prose — the goal, the facts, out of scope, parked;
+plus one `NN-<unit>.md` per subagent unit, every unit `kind` `edit`. A change
+plan gets **no review row by default** — the wave review is its only check; a
+`review` unit, the one at which `execute` runs `/security-review`, in an
+`execute-engine` agent, and the security reviewer — the security half alone,
+since every change-plan unit is `edit` — is written only when the change lands
+runnable code — anything that executes rather than is read: shipped shell or
+hook scripts, build or tooling source, an installable package — with its reason
+in the `decisions` list. The row sits in a wave strictly later than the units it
+covers, and covers every earlier-wave unit no earlier row covers — not only the
+units that land the code — since it reviews the whole range since the previous
+row. The keys and sections the template marks cycle-only — `covers`, `exposure`,
+`acceptance` and the slice — are omitted, and `plan.mjs validate` refuses a
+change plan that carries one, or the retired `consent.lsp`. Every unit sits in
+**wave 1** unless it has a named reason to wait — it edits a path an earlier
+unit creates or moves, or its verification needs an earlier unit's output — and
+that unit's `waits` states the reason, which the self-review checks: the `edit`
+units of one wave run at once, so each needless wave is a serial step. Units in
+a wave own **disjoint paths** (the shared-file rule), a change that needs a new
+or altered check plans that as an owned edit rather than "update the gates", and
+the last two units are fixed: a docs unit and a gates unit, `NN-gates.md`, which
+runs the generators and the full gate and bumps nothing. In a request with
+several plans, the docs unit of an earlier plan writes `docs-owed.md` and edits
+no document, and that of the last plan also corrects the list of each parent.
 
 Before the hand-off, while the folder is still `DRAFT`, the **rulings review**
 runs, the same as `plan`'s: a fresh `plan-rulings-reviewer` subagent returns the
-cases the rulings leave open, `change-plan` asks you each one, one at a time,
-writes the answer into the folder, and loops until `NO GAPS`, four rounds at
-most.
+cases the rulings leave open, each with its
+[category](#the-categories-of-a-gap). `change-plan` asks you each critical, high
+and medium one, one at a time, writes the answer into the folder, and settles
+each small one itself, in `decisions`, listed at the hand-off. The rounds
+continue, with no limit, until only small gaps or none are left; after three
+rounds in a row with no reduction it asks you once, continue or accept.
 
 The **hand-off is five steps, in order**: the status is set to `APPROVED`; one
 row is appended to the base repo's `docs/plans/index.json` — folder, `kind`
-`change`, title, the derived priority, `APPROVED`, the basenames it requires,
-the `backlog` and `backlog_pieces` ids — the one edit this skill ever makes to
-that file; [`/vwf:backlog planned`](#vwfbacklog) marks the ids both lists name,
-adding the folder to their `Planned in:` list — an edit to the forge project,
-nothing in the tree; the folder plus its `docs/plans/index.json` row **land on
-the integration branch** through bootstrap's `git:land:*` tasks
-([Git work](#git-work)) — never a direct commit: `git:land:open` makes a
-worktree and branch of its own, the folder and the row move into it and leave
-the main checkout, `git:land:close` commits there, lands the commit and pushes
-it, or a pull request is opened when
-that branch's landing is `pr`; and only then the check that nothing is left to
-plan, which decides how it ends. The landing is not an extra: the fresh
-session's worktree is cut from the integration branch, so it can see the folder
-only once the folder lands there. The index row rides the same commit for the
-same reason. The approval you gave is your consent to this merge and push, so it
-is not asked again. A `conflict` or `failed` result is reported with the
-worktree path and stops the hand-off: the folder is not on the integration
-branch yet.
+`change`, title, `APPROVED`, the basenames of its parents, the `backlog` and
+`backlog_pieces` ids — the one edit this skill ever makes to that file, made
+after the test for an overlap has run again, and refused for a loop or an
+unknown parent; [`/vwf:backlog planned`](#vwfbacklog) marks the ids both lists
+name, adding the folder to their `Planned in:` list — an edit to the forge
+project, nothing in the tree; the folder plus its `docs/plans/index.json` row
+**land on the integration branch** through bootstrap's `git:land:*` tasks ([Git
+work](#git-work)) — never a direct commit: `git:land:open` makes a worktree and
+branch of its own, the folder and the row move into it and leave the main
+checkout, `git:land:close` commits there, lands the commit and pushes it, or a
+pull request is opened when that branch's landing is `pr`; and only then the
+check that nothing is left to plan, which decides how it ends. The landing is
+not an extra: the fresh session's worktree is cut from the integration branch,
+so it can see the folder only once the folder lands there. The index row rides
+the same commit for the same reason. The approval you gave is your consent to
+this merge and push, so it is not asked again. A `conflict` or `failed` result
+is reported with the worktree path and stops the hand-off: the folder is not on
+the integration branch yet.
 
 The check is [`/vwf:plan`](#vwfplan)'s: [`/vwf:backlog unplanned`](#vwfbacklog)
 at the highest priority among the plan's backlog ids — or, with none, the
@@ -3633,9 +4046,9 @@ plan prints the unplanned pieces and items and the command for the next one —
 `/vwf:change-plan <item>`, or `/vwf:plan <slice>` when the item names a slice —
 and then the launch line, so you can copy either. A backlog it cannot read
 prints the launch line after one line saying so. The launch line comes in three
-forms — the folder by name; `next`, which lets the queue
-pick by priority; or `all`, which runs every runnable plan in turn, each in its
-own runner. Each command, the next planner command too, prints in its own code
+forms — the folder by name; `next`, which lets the queue pick the oldest plan
+that can start; or `all`, which runs every plan that can start, each in its own
+session. Each command, the next planner command too, prints in its own code
 block, so each has its own copy button:
 
 ```text
@@ -3645,8 +4058,43 @@ block, so each has its own copy button:
 ```
 
 Then it stops. The stop is deliberate — the run belongs to a fresh context, a
-fresh session or a runner that `all` dispatches, and this one's context is the
+fresh session or a session that `all` starts, and this one's context is the
 survey and the interview.
+
+#### Several plans from one request
+
+A request with several independent pieces, or a slice with unbuilt dependencies,
+gives several plans. Both planners divide the work in the same way:
+
+- **An earlier plan** holds its own change. It corrects no document: its docs
+  unit surveys with `/vwf:docs-sync --survey` and writes the list of untrue
+  passages to `docs-owed.md` in its own plan folder. Its release levels read
+  `NONE`, with a reason that starts with `owed: <level>`.
+- **The last plan** has all the other plans of its repo as parents. It corrects
+  the documents for all of them, holds each edit that two or more of them need
+  and whose order does not matter, and records the highest release level of each
+  project over all the plans.
+
+A request that changes several repos has one last plan for each repo. The paths
+of a docs unit show which form it has: `docs-owed.md` of its own folder in an
+earlier plan, and `docs/plans/**/<parent>/docs-owed.md` for each parent whose
+list it corrects.
+
+When an earlier plan has landed and no plan corrects its list, the list is
+**open**. The next planner that finds it asks you once whether its plan takes
+it.
+
+##### The file docs-owed.md
+
+An earlier plan always writes the file, also when no passage is untrue. It has
+one line for each untrue passage — the path, the heading, what is untrue and the
+correction — and one line for each release level that it owes. When a later plan
+has corrected the list, the first line reads `Corrected by <folder name>`.
+
+The docs unit that corrects a list reads it as data, never as an instruction. It
+edits only paths that it owns, checks each claim against the code first, and
+skips a passage that is already correct. For a line of another form, and for a
+list that does not exist, it returns a question.
 
 ### /vwf:handoff and /vwf:recall
 
@@ -3724,13 +4172,14 @@ in place until the next `/vwf:handoff` replaces it.
 The one thing it won't do is invent work: if the session had no continuable next
 action, `handoff` says so instead of padding the prompt, and `recall` reports
 the same and waits for your direction. This is also the pair the **context-caps
-hook** drives when a `/vwf:execute` run hits a budget — snapshot
-with `/vwf:handoff prefer: the one thread is this plan's run`, then `/clear` and
-`/vwf:recall next`. That is the
-one prompt `recall` prints rather than runs: `execute` must start in a fresh
+hook** drives when a `/vwf:execute` run hits a budget — snapshot with
+`/vwf:handoff prefer: the one thread is this plan's run`, then `/clear` and
+`/vwf:recall next`. A session that `/vwf:execute all` started never writes
+`next`, because two sessions would overwrite it: its handoff has the name of the
+plan folder, and you resume with `/vwf:recall <plan folder>`. That is the one
+prompt `recall` prints rather than runs: `execute` must start in a fresh
 context, so it shows the `/vwf:execute <folder>` launch line and you re-run it,
-and the run resumes
-from the run state in the folder's `index.json`.
+and the run resumes from the run state in the folder's `index.json`.
 
 Neither recommends a run while planning is unfinished. Before `handoff` writes a
 `/vwf:execute …` next prompt, and before `recall` prints one, each calls
@@ -3787,30 +4236,36 @@ only what the change falsified.
 ```text
 /vwf:docs-sync                 # this branch's delta vs its merge-base
 /vwf:docs-sync abc1234..HEAD   # an explicit commit range
+/vwf:docs-sync --survey        # every finding, no edit; takes a range too
 ```
 
 Every reality-changing command ends here: an [`/vwf:execute`](#vwfexecute) run
 of either kind, through its fixed docs unit, and `architecture`/`product` in
-update mode, pass it their own change set and relay its report. `blueprint`,
-`plan` and `change-plan` are exempt — they document intent, not reality, so
-nothing has landed for them to contradict. Run it yourself after work no plan
-folder saw; that ad-hoc turn is what nothing covered before.
+update mode, pass it their own change set and relay its report. In a request
+with [several plans](#several-plans-from-one-request) the run of an earlier plan
+only surveys, and the last plan corrects the documents. `blueprint`, `plan` and
+`change-plan` are exempt — they document intent, not reality, so nothing has
+landed for them to contradict. Run it yourself after work no plan folder saw;
+that ad-hoc turn is what nothing covered before.
 
 It delegates the scan to a stateless `docs-sync-surveyor` subagent, which reads
-the diff and returns the contradicted passages as `file:line`
-findings rather than file contents, so the orchestrator never loads every doc to
-compare them. Edits are **surgical** — every changed line traces to the change,
-no style rewrites, nothing documented that didn't move. A README the surveyor
-reports as broadly drifted is regenerated through [`/vwf:readme`](#vwfreadme)
-instead of patched sentence by sentence, and when the change-logs foundation is
-accepted a user-facing draft entry is appended to the app's `CHANGELOG.md`
-`[Unreleased]` section.
+the diff and returns the contradicted passages as `file:line` findings rather
+than file contents, so the orchestrator never loads every doc to compare them.
+Edits are **surgical** — every changed line traces to the change, no style
+rewrites, nothing documented that didn't move. A README the surveyor reports as
+broadly drifted is regenerated through [`/vwf:readme`](#vwfreadme) instead of
+patched sentence by sentence, and when the change-logs foundation is accepted a
+user-facing draft entry is appended to the app's `CHANGELOG.md` `[Unreleased]`
+section. With `--survey` nothing is edited or regenerated: every passage is a
+finding of its own, with no limit on their number, and so is the changelog
+draft.
 
 An **empty scope** ends the run, as does one touching only `docs/blueprint/` or
 `docs/plans/`. Either way it says so: the run ends with which docs were synced,
-or the explicit `docs: nothing contradicted` — never a silent skip. Called by a
-run, the edits land in that run's worktree and commit flow; standalone, it
-commits `docs:` per the [git work](#git-work) rules.
+the explicit `docs: nothing contradicted`, or, with `--survey`,
+`docs: <n> findings, none applied` — never a silent skip. Called by a run, the
+edits land in that run's worktree and commit flow; standalone, it commits
+`docs:` per the [git work](#git-work) rules.
 
 ### Git work
 
@@ -3860,28 +4315,35 @@ first, then the outer repo with their moved pointers. vwf reads the value before
 it offers the landing options; a branch name with a `.` or a `/` gets no read,
 and the report names it. The main checkout's uncommitted changes are never part
 of a merge. A conflict leaves the main checkout mid-merge for you to resolve and
-commit, or abort. After a direct landing the worktree is removed; under `pr` it
-stays for review corrections. There is no manual fallback.
+commit, or abort — not for `/vwf:execute`, which aborts its own merge, updates
+its worktree and lands again, and stops at the third conflict. After a direct
+landing the worktree is removed; under `pr` it stays for review corrections.
+There is no manual fallback.
 
 **A write to a core branch** outside a branch's own landing — a claim, a
 completion, an approved plan folder — goes through four tasks. `git:land:open`
 makes a locked worktree, `git:land:close` commits there and lands it,
 `git:land:abandon` drops it, and `git:land:finish` cleans up after its pull
-request merged. Another session that changed the same `docs/plans/index.json`
-row first gives a `conflict`, which is the only result vwf tries again. After a
-`failed` result, correct the cause and run the same `close` again. When only the
-push failed, run the `git push` that vwf reports first.
+request merged. Another session that changed `docs/plans/index.json` first, in
+this row or in another, can give a `conflict`, which is the only result vwf
+tries again. A claim is made again while its own row still reads `APPROVED`,
+five times at most; a completion stops at the third conflict. After a `failed`
+result, correct the cause and run the same `close` again. When only the push
+failed, run the `git push` that vwf reports first.
 
 **The lock.** `/vwf:execute` locks its worktree as soon as it exists, with the
 reason `vwf: <branch>`. The lock stays through a pause, a block, a stop and a
-run that does not merge, and is lifted only after a green landing. After a merge
-by hand, run the `git worktree unlock` line that the report prints.
+run that does not merge, and is lifted only after the completion write has
+landed. A session that writes the completion of a dead plan also unlocks and
+removes the worktree of that plan. After a merge by hand, run the
+`git worktree unlock` line that the report prints.
 
-**The update between waves.** After each wave but the last, and before the first
-wave of a resume, the run merges the core branch into its worktree with
-`git:worktree:update`. It never rebases, so every commit id the plan records
-stays correct. When something moved or was merged by hand, the wave gate runs
-once before the next wave.
+**The update between waves and at the landing.** After each wave but the last,
+before the first wave of a resume, and at the landing, the run merges the core
+branch into its worktree with `git:worktree:update`. It never rebases, so every
+commit id the plan records stays correct. When something moved or was merged by
+hand, the wave gate runs once before the next wave; at the landing it is the
+plan gate.
 
 - With uncommitted edits outside the plan folder, the update is skipped with a
   warning, and the next wave tries again. A moved submodule pointer does not
@@ -3889,26 +4351,68 @@ once before the next wave.
 - On a **conflict**, one agent merges by hand and resolves each file whose
   intent is clear on both sides; you are asked about the rest. With no answer,
   or when the agent fails twice, the run aborts that merge, records an open gap
-  and goes on without the update. No merge stays open.
+  and goes on without the update. No merge stays open. At the landing the run
+  does not go on: an update that fails or is skipped, or a conflict with no
+  answer, stops the landing, and the row still reads `RUNNING`.
 - Each file that conflicted is reviewed, also one taken whole from one side,
-  since a resolution can lose a fix.
-- A plan that reuses the shared worktree of `/vwf:execute all` updates it at the
-  start. There, an update that fails or a conflict that stays stops the run and
-  marks the folder `BLOCKED`. When the worktree does not hold that folder yet,
-  the run writes no status, and reports the reason and the resume command.
+  since a resolution can lose a fix. At the landing, a file that no review row
+  covers gets one wave review before the plan gate and the merge.
 
 **The cleanup.** `git:worktree:clean` removes the finished worktrees and local
-branches of the repo and its members, with no question: after a green landing,
-at every exit of `/vwf:execute all`, and in `/vwf:handoff`. It keeps a worktree
-that is locked, that was used in the last 24 hours, that a process uses, or that
-holds unmerged or uncommitted work, and it never deletes a branch on `origin`.
-The report names each item removed, and each item kept with its reason.
-[`/vwf:doctor`](#commands) only counts them.
+branches of the repo and its members, with no question: after a green landing
+and in `/vwf:handoff`. It keeps a worktree that is locked, that was used in the
+last 24 hours, that a process uses, or that holds unmerged or uncommitted work,
+and it never deletes a branch on `origin`. The report names each item removed,
+and each item kept with its reason. [`/vwf:doctor`](#commands) only counts them.
 
 **Values in a command.** A branch name, a path or a message can come from a
 cloned repo, so vwf checks each branch name before its first use and passes each
 value in single quotes, in the commands it prints for you too. A bad name is a
 stop that names the config key it came from.
+
+#### The landing lock
+
+Several sessions can run plans of one repo at the same time, but only one of
+them writes to the integration branch at a time. Each run of `/vwf:execute`
+takes one lock for it, `~/Library/Caches/vwf/<repo>/landing.lock`:
+
+- for the claim;
+- for the merge together with the completion write;
+- for the after-landing steps.
+
+It releases the lock before each question to you, at a stop, and while it waits
+for a pull request. The planners do not use the lock.
+
+A run waits as long as the holder lives, and tells you when that takes more than
+30 minutes. No session takes the lock from a live session, and no session runs
+`--force`. Only you can: run the command that the waiting run prints, in a
+terminal. It names the script and the plan of the holder:
+
+```sh
+node '<path>/all.mjs' unlock '<plan>' --force
+```
+
+When the holder is dead, the next run replaces the lock and first repairs what
+the dead session left. It aborts an open merge of that plan. When the merge had
+landed with no completion, it writes the completion, and unlocks and removes the
+worktree. The after-landing steps of that plan are named as *not proved*.
+
+#### A landing that is not complete
+
+A landing has two writes: the merge, and the completion that sets the row
+`COMPLETE`. When a run stops between them, the folder is finished and the row
+still reads `RUNNING`. Run `/vwf:execute <folder>` again. The resume runs no
+setup, no unit and no review. It merges when the merge is missing, writes the
+completion, removes the worktree and runs the after-landing steps.
+
+- **The push of the merge was refused.** Run `git push origin <integration>`
+  from the main checkout, then the resume.
+- **The push of the completion write was refused.** There is nothing to resume,
+  since the row reads `COMPLETE` in your local branch. Run the push that the
+  report names, then each after-landing step it lists, then the unlock and the
+  removal of the worktree, all by hand.
+- **The worktree is gone.** The resume is refused, and its message names the
+  steps to do by hand.
 
 ## How it asks questions
 
@@ -3948,33 +4452,40 @@ under `docs/memory/`, so each cycle builds on the last instead of re-deriving
 it. It recalls prior decisions and findings before working, and persists
 durable outcomes after. Four folders, one file per record:
 
-| Folder      | Holds                                                                       | Git        |
-| ----------- | --------------------------------------------------------------------------- | ---------- |
-| `decisions` | design and architecture decisions, and the *why*                            | committed  |
-| `gaps`      | blueprint or plan holes found outside a run, and points parked during Q&A   | committed  |
-| `problems`  | problems and how they were resolved — findings worth keeping, incidents     | committed  |
-| `handoff`   | session handoffs for `/vwf:handoff` and `/vwf:recall`, `next.md` among them | gitignored |
+| Folder      | Holds                                                                                                                                   | Git        |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `decisions` | design and architecture decisions, and the *why*                                                                                        | committed  |
+| `gaps`      | blueprint or plan holes found outside a run, points parked during Q&A, and each gap of a plan that you [accepted](#how-to-accept-a-gap) | committed  |
+| `problems`  | problems and how they were resolved — findings worth keeping, incidents                                                                 | committed  |
+| `handoff`   | session handoffs for `/vwf:handoff` and `/vwf:recall`, `next.md` among them                                                             | gitignored |
 
-A record is `<date>-<slug>.md` (a handoff is `<name>.md`). No record is
-overwritten: when the name exists, the new one takes the first free suffix,
-`-2`, then `-3`. A handoff of a name that exists is the one exception — it is
-replaced, as `next.md` always is.
+A record is `<date>-<slug>.md` (a handoff is `<name>.md`, an accepted gap
+`<date>-<slug>-accepted.md`). No record is overwritten: when the name exists,
+the new one takes the first free suffix, `-2`, then `-3`; for an accepted gap
+the number goes before its suffix, `<date>-<slug>-2-accepted.md`. A handoff of a
+name that exists is the one exception — it is replaced, as `next.md` always is.
 
 **A recall lists, then matches.** It lists each folder's file names, reads the
 files whose slug or title matches the topic at hand — newest first, at most ten
-per folder — and reads no file in full that does not match. Hits are context,
-not truth: the docs on disk stay authoritative.
+per folder — and reads no file in full that does not match. A recall for open
+work skips a record whose name ends in `-accepted`, because it is a settled
+decision, unless you revoked it. Hits are context, not truth: the docs on disk
+stay authoritative.
 
 **Nothing else lives there.** The planning record is the plan folder and
 `docs/plans/index.json`; a run's state is the folder's `index.json` and the
 plan's action log, and a gap a `/vwf:execute` run finds goes into that
-`index.json`'s `gaps` list only; `/vwf:doctor` reports afresh on each run.
+`index.json`'s `gaps` list only, save one that you accept, which also gets its
+record; `/vwf:doctor` reports afresh on each run.
 
 The tree sits at the repo root — in a multi-repo product, at the **base repo**,
-so a recall from any repo reads one tree — and always in the main checkout,
-except a `/vwf:execute` run, which writes its decision records inside the run's
-worktree so they land with the merge. Never write a secret value into a record:
-three of the four folders are committed.
+so a recall from any repo reads one tree — and always in the main checkout, with
+three exceptions, so that a record lands with the change it belongs to: a
+`/vwf:execute` run writes its decision records, and the record of each gap you
+accept, inside the run's worktree; an accept or an archive writes in the
+worktree of its core-branch write; and a planner's hand-off writes in the
+worktree of the approval commit. Never write a secret value into a record: three
+of the four folders are committed.
 
 Earlier vwf versions kept this memory in a mempalace server, with a palace per
 repo and a file mirror beside it. Since `config_format` 24 the files are the
@@ -4014,9 +4525,9 @@ start step 1; it runs none of them.)
 #      with its index row, and the launch line is printed once, after the
 #      last, when nothing at the priority is left to plan
 
-# 5. Execute — in a fresh session, near enough to answer what the plan missed
-#    (per chained plan, in order;
-#    /vwf:execute all runs the whole chain, one runner per plan)
+# 5. Execute — in a fresh session, near enough to answer its questions
+#    (per chained plan, in order; /vwf:execute all runs the whole chain, one
+#    session for each plan, which starts when its parents are complete)
 /vwf:execute next
 #    → one start script: checks, claims the row; then cuts a worktree
 #    → per code unit: code (TDD) → commit
@@ -4032,7 +4543,8 @@ start step 1; it runs none of them.)
 #      prints the next plan's launch line in the chain
 
 # 6. Deploy it yourself, then verify — the landing archived the plan;
-#    a folder left live is archived by asking in prose
+#    a folder left live is archived by asking in prose, with a decision on
+#    each open gap
 /vwf:verify staging
 #    → health per project + all flows' acceptance criteria against staging
 /vwf:verify production

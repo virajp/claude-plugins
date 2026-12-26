@@ -144,15 +144,17 @@
       "kind": "edit",
       "model": "opus",
       "owns": [
-        "site/src/content/docs/**"
+        "site/src/content/docs/**",
+        "site/src/pages/index.astro",
+        "site/src/pages/llms.txt.ts"
       ],
       "depends_on": [
         "U3"
       ],
       "waits": "The manual describes the reviewed state of the monitor.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-26T01:20:44.068Z",
+      "ended": "2026-12-26T01:36:35.401Z",
       "commit": "",
       "rounds": 0
     },
@@ -231,8 +233,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-26T01:20:43.965Z",
       "ended": ""
     },
     {
@@ -426,31 +428,40 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no unit has covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T01:36:34.243Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no unit has covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T01:36:34.527Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no unit has covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T01:36:34.819Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no unit has covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T01:36:35.109Z"
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U4",
+      "stage": "",
+      "text": "The gap-severity docs-owed.md names site/src/pages/index.astro and site/src/pages/llms.txt.ts, which the owned paths of U4 did not hold · D13 gives U4 each line that names site/, so its owned paths were widened to these two files",
+      "severity": "small",
+      "state": "closed"
+    }
+  ],
   "overrides": [
     {
       "id": "O1",

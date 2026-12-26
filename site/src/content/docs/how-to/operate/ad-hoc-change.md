@@ -14,12 +14,14 @@ That work has its own planner:
 **[`/vwf:change-plan`](../../plugins/vwf.md#vwfchange-plan)** writes a plan
 folder and queues it in `docs/plans/index.json`, and the one executor,
 **[`/vwf:execute`](../../plugins/vwf.md#vwfexecute)**, runs it in a fresh
-context, asking you only what the plan missed — by name, `next` to take the
-queue's pick, or `all` to run every runnable plan in turn. The planner sits
-beside the chain rather than in it, and reads neither the blueprint nor the
-architecture registry; the executor reads the blueprint only for a plan that
-covers a slice. The folder it writes and the index it queues in are the same
-ones `/vwf:plan` uses; what differs is what runs over a unit.
+context, asking you only what the plan missed and what to do about a gap that
+still blocks after three fresh attempts — by name, `next` to take the queue's
+pick, or `all` to run every plan that can start, each in its own session, at the
+same time. The planner sits beside the chain rather than in it, and reads
+neither the blueprint nor the architecture registry; the executor reads the
+blueprint only for a plan that covers a slice. The folder it writes and the
+index it queues in are the same ones `/vwf:plan` uses; what differs is what runs
+over a unit.
 
 The worked example picks up **Relay**, the team task manager from
 [start a product from an empty repo](../greenfield/single-repo.md), some months
@@ -72,18 +74,19 @@ already on it. Each id it covers goes into the plan's `source` list, and the
 plan finishes the item unless the request names one part of it: a finishing id
 goes into `backlog`, a piece id into `backlog_pieces`, with what remains written
 as a `- Bnn: <piece>` line under *Parked*. A landed plan's gaps close first:
-when
-a plan index row has a `gaps.open` above `0` and the request does not take those
-gaps, the planner stops here and prints the command that plans them. A request
-that takes them names that folder in `gaps_of`, and the hand-off sets
-`gaps.open` to `0` and adds this plan to `gaps.moved_to`; when `gh` cannot reach
-the project the recall
-says so and reads nothing — and `docs/memory/gaps/`, reading only the files
-whose names match the request. This matters more than it sounds: Relay's
-release-notes request turns out to be sitting in the *Parked* list of the plan
-that set up its CI six weeks earlier, together with the reason it was deferred.
-That is a fact the interview now does not have to re-derive, and a decision it
-will not accidentally reverse in silence.
+when a plan index row has an open critical, high or medium
+[gap](../../plugins/vwf.md#the-categories-of-a-gap) and the request does not
+take those gaps, the planner stops here and prints the command that plans them.
+Only small gaps give one line, and planning continues. A request that takes them
+names that folder in `gaps_of`, and the hand-off sets its `open` count and the
+four category counts to `0` and adds this plan to `gaps.moved_to`; when `gh`
+cannot reach the project the recall says so and reads nothing — and
+`docs/memory/gaps/`, reading only the files whose names match the request. This
+matters more than it sounds: Relay's release-notes request turns out to be
+sitting in the *Parked* list of the plan that set up its CI six weeks earlier,
+together with the reason it was deferred. That is a fact the interview now does
+not have to re-derive, and a decision it will not accidentally reverse in
+silence.
 
 Then it surveys — concurrent `Explore` subagents that return `file:line`
 conclusions rather than file contents, so the session stays small enough to hold
@@ -95,15 +98,20 @@ your commit-message hook accepts rather than one that has to be swapped at the
 last moment. And when the request **retires or renames** something — Relay's
 hand-written release-notes step is exactly that — it greps that name across
 every tree you have, and every hit gets an owner in the unit map before you are
-shown the plan. A hit with no owner is what becomes a stray doc edit halfway
-through the run.
+shown the plan. (In an earlier plan of several, a hit in a document needs none:
+its docs unit lists it for the last plan.) A hit with no owner is what becomes a
+stray doc edit halfway through the run.
 
 If your request is really several things, it says so **before** refining any of
-them, and states one folder per piece with an order — planned one after
-another in the same session, each piece going straight back to the interview for
-the next, with no launch line until the last. Relay's is: the CI change first,
-the contributing-guide cleanup inside it, and "switch the whole repo to a
-different task runner" — which you mentioned in passing — parked, not absorbed.
+them, and states one folder per piece with an order — planned one after another
+in the same session, each piece going straight back to the interview for the
+next, with no launch line until the last. The last piece, one for each repo, has
+the others as parents, corrects the documents for all of them and holds the
+edits they have in common ([Several plans from one
+request](../../plugins/vwf.md#several-plans-from-one-request)). Relay's is: the
+CI change first, the contributing-guide cleanup inside it, and "switch the whole
+repo to a different task runner" — which you mentioned in passing — parked, not
+absorbed.
 
 ### 2. Answer one question at a time
 
@@ -155,7 +163,10 @@ asked:
   how far the version must move — `MAJOR` when it breaks users, `MINOR` for new
   behaviour, `PATCH` for a fix, `NONE` when no user sees it — with a one-line
   reason, and shows it at the approval gate, where you change a level you
-  disagree with. Relay's is `NONE` — CI plumbing, no user-visible change.
+  disagree with. Relay's is `NONE` — CI plumbing, no user-visible change. In a
+  request with several plans, an earlier plan writes `NONE` with a reason that
+  starts with `owed: <level>`, and the last plan writes the highest level of
+  each project.
 
 A level is a record, not a release. No unit bumps a version; at landing the run
 raises each project's key in `.config/bootstrap/releases.toml` through
@@ -168,11 +179,12 @@ always `false`, since a `/vwf:execute all` run is meant to run every plan.
 
 ### 3. Approve the shape
 
-Nothing has been written to disk yet. The plan is presented as a shape first,
-in one message, with no question per section:
-the goal and any standing decision it reverses, the assumed-decisions table, the
-unit map with each unit's owned paths, every new third-party dependency any unit
-would add, the gates, the consent block, the release levels and the parked list.
+Nothing has been written to disk yet. The plan is presented as a shape first, in
+one message, with no question per section: the goal and any standing decision it
+reverses, the assumed-decisions table, the unit map with each unit's owned
+paths, every new third-party dependency any unit would add, the gates, the
+parents of the plan with the reason for each, the consent block, the release
+levels and the parked list.
 
 Read the **unit map** and the **decisions table** properly; they are the review
 surface. A unit is one subagent with one commit and no memory of this
@@ -190,35 +202,39 @@ except a one-line note the next attempt can recall. Approving writes
 structured fact (the units, the rulings, the gates, the consent, the release
 levels), an `index.md` holding the prose, and one file per unit.
 
-Expect a few more questions before the run. A fresh reviewer reads the
-written folder against the tree and lists the cases the rulings leave open — an
-input no ruling handles, two rulings that disagree, a passage the change makes
-untrue in a file no unit owns. `change-plan` asks you each one, one at a time,
-and writes your answer into the folder, until the reviewer finds nothing, four
-rounds at most. Each answer here is a question the run does not ask you later.
+Expect a few more questions before the run. A fresh reviewer reads the written
+folder against the tree and lists the cases the rulings leave open — an input no
+ruling handles, two rulings that disagree, a passage the change makes untrue in
+a file no unit owns (save a passage of a document in an earlier plan of
+several). `change-plan` asks you each critical, high and medium one, one at a
+time, and writes your answer into the folder. It settles the small ones itself
+and lists them at the hand-off. The rounds continue until only small gaps or
+none are left; after three rounds in a row with no reduction, it asks you once
+whether to continue or to accept what is open. Each answer here is a question
+the run does not ask you later.
 
 Then it finishes the hand-off for you. A row for the plan is appended to
 `docs/plans/index.json` — the queue every plan of either kind sits in, this one
-with `kind` `change` — reading `APPROVED`, with a **priority** it works out
-rather than asks: `10` for a plan that requires nothing still active, `10` more
-than the highest `priority` value among the plans it requires otherwise, so a
-chain runs in order. Any backlog item the plan covers, finished or a piece, is
-marked `planned` with this folder added to its `Planned in:` list — an edit to
-the project on the forge, nothing in the tree — and the folder and the index
+with `kind` `change` — reading `APPROVED`, with the names of its **parents**:
+the plans that must land first. A chain runs in order because each plan waits
+for its parents. The planner also makes each waiting or running plan that [owns
+the same path](../../plugins/vwf.md#two-plans-that-own-the-same-path) a parent,
+and says so in one line. Any backlog item the plan covers, finished or a piece,
+is marked `planned` with this folder added to its `Planned in:` list — an edit
+to the project on the forge, nothing in the tree — and the folder and the index
 **land on the integration branch**: never a direct commit, but a worktree and a
 local branch of their own, one commit there, landed with bootstrap's
-`git:land:*` tasks and pushed, then removed (a pull request
-instead, when the integration branch's landing is `pr`). That is not
-housekeeping: the next step runs in a worktree cut from the integration branch,
-and it can only see a folder that is already committed there. Only then does it
-**check that nothing is left to plan**:
-[`/vwf:backlog unplanned`](../../plugins/vwf.md#vwfbacklog) at the highest
-priority among the plan's backlog ids — or, with none, the highest priority any
-open item carries — plus any piece of your request not yet planned. When it
-lists something, it prints the unplanned items and the planner command for the
-next one, then the launch line, so you can copy either. When it lists nothing,
-or the backlog cannot be read (one line says so), it prints the launch line
-alone.
+`git:land:*` tasks and pushed, then removed (a pull request instead, when the
+integration branch's landing is `pr`). That is not housekeeping: the next step
+runs in a worktree cut from the integration branch, and it can only see a folder
+that is already committed there. Only then does it **check that nothing is left
+to plan**: [`/vwf:backlog unplanned`](../../plugins/vwf.md#vwfbacklog) at the
+highest priority among the plan's backlog ids — or, with none, the highest
+priority any open item carries — plus any piece of your request not yet planned.
+When it lists something, it prints the unplanned items and the planner command
+for the next one, then the launch line, so you can copy either. When it lists
+nothing, or the backlog cannot be read (one line says so), it prints the launch
+line alone.
 
 It does not start executing, and that is deliberate.
 
@@ -238,11 +254,11 @@ or, when you would rather the queue decide:
 ```
 
 `next` reads that index — every row, cycle plan and change plan alike — and
-takes the `APPROVED` row of lowest priority whose requirements have all landed,
-tells you which it took and why the others were passed over, and runs it as if
-you had named it. With Relay's one plan in the queue the two lines do the same
-thing; with several, `next` is how a chain runs in order without you typing each
-folder.
+takes the oldest `APPROVED` row whose parents are all satisfied, tells you which
+it took, and runs it as if you had named it. When nothing can start, it prints
+each waiting plan with the parents that hold it. With Relay's one plan in the
+queue the two lines do the same thing; with several, `next` is how a chain runs
+in order without you typing each folder.
 
 To run the whole queue in one go:
 
@@ -250,29 +266,29 @@ To run the whole queue in one go:
 /vwf:execute all
 ```
 
-`all` takes `next`'s pick, hands it to an `execute-runner` subagent that runs it
-exactly as a named run would, waits for its one-line result, and picks again —
-one plan at a time, until nothing is runnable or a plan stops. It ends with a
-table, a row per plan, the reason it stopped, and the command that continues.
+`all` starts one full session for each plan that can start, at the same time,
+and your session becomes the **parent** of the run. Each plan has its own
+worktree and branch and lands by itself, one landing at a time. A plan that
+needs another starts when that one has landed. If a plan stops, the others go on
+and land; only the plans that need the stopped one wait. At the end the parent
+runs each after-landing step **once** and prints one table, a row for each
+session, with the command that continues each plan that did not land.
 
-`all` asks you nothing before its first plan. Every plan runs in **one shared
-worktree**, and no plan lands when it finishes: it is **held**, and the run
-lands
-every held plan together at the end — earlier only when the next plan requires
-a held one. Each after-landing step then runs **once**, after the last landing.
-The one question comes at that landing: when a held plan's consent says not to
-merge, `all` names it and asks whether to land all the held plans now. These are
-overrides for this run only, appended to each folder's `overrides` list; a
-folder's `consent` never changes. A question a runner meets is relayed to you,
-and your answer goes back to that runner. If a plan stops, nothing lands by
-itself: `all` prints the recommended next steps, and you decide.
+The parent asks you the questions of all sessions, one at a time, and sends each
+answer back; you can also open a session and answer there. Some things only the
+plan session can ask: whether to land a plan that is recorded not to merge, for
+example. The details are in [Run all plans in
+parallel](../../plugins/vwf.md#run-all-plans-in-parallel), and the [progress
+pane](../../plugins/vwf.md#the-progress-pane) of the parent shows the plans as a
+graph.
 
 The fresh context is the whole point: the planning session's context was a
 survey and an interview, and none of it should ride along into the run. Under
-`all`, each runner is that fresh context, and your session keeps only the
-results. For the same reason, when the model starts the skill itself rather
-than you typing it, it first asks whether to start a new session or continue in
-the current one — only you can promise a clean window.
+`all`, each session it starts is that fresh context, and your session keeps only
+the results. For the same reason, when the model starts the skill itself rather
+than you typing it, it first asks (not in a session that `all` started) whether
+to start a new session or continue in the current one — only you can promise a
+clean window.
 
 It refuses a folder that is not committed on the integration branch, which after
 a normal approval it always is. If you wrote or moved one by hand, land it
@@ -291,53 +307,53 @@ runs too, without the audit, the drift checks or the doctor skill — and claims
 it. A blocking finding stops the run there, before it has claimed anything, so
 the fix and a re-launch need no clean-up. A degraded finding — a project no
 bootstrap language tool links, say — never stops it and is never asked about.
-Then it **claims the
-plan**: the row in
-`docs/plans/index.json` is set to `RUNNING`, and the folder's `run` to the
-worktree and [action log](../../plugins/vwf.md#the-action-log) paths the run
-will use, in one commit landed on the integration branch before any worktree
-exists — through its own short-lived worktree and branch, landed with
-bootstrap's `git:land:*` tasks, never a direct commit. When the
-integration branch's landing is `pr`, a pull request opens instead, and the
-session waits for it to merge before it goes on; a landing the task's hook pass
-refuses stops the run. Your main checkout's uncommitted changes stay
-uncommitted and are never part of the merge. In a repo with no
-remote, nothing is pushed. That landed row is what makes a second session
-safe: another `/vwf:execute next` or `all` running at the same time sees the
-row taken and picks something else, and if two sessions race for the same row,
-the one that lands second conflicts on it, so that session re-reads the queue
-and re-picks — or,
-for a named folder, stops and tells you another session has it. A `RUNNING` row
-is never taken over, however long it has sat there; if the session that claimed
-it is gone, ask the session to unclaim it — its worktree must be gone first —
-and the plan is runnable again.
+Then it **claims the plan**: the row in `docs/plans/index.json` is set to
+`RUNNING`, and the folder's `run` to the worktree and [action
+log](../../plugins/vwf.md#the-action-log) paths the run will use, in one commit
+landed on the integration branch before any worktree exists — through its own
+short-lived worktree and branch, landed with bootstrap's `git:land:*` tasks,
+never a direct commit. When the integration branch's landing is `pr`, a pull
+request opens instead, and the session waits for it to merge before it goes on;
+a landing the task's hook pass refuses stops the run. Your main checkout's
+uncommitted changes stay uncommitted and are never part of the merge. In a repo
+with no remote, nothing is pushed. That landed row is what makes a second
+session safe: another `/vwf:execute next` at the same time sees the row taken
+and picks something else, and if two sessions race for the same row, the one
+that lands second finds that it no longer reads `APPROVED`, and picks again —
+or, for a named folder, stops and tells you another session has it. When only
+another row changed, the claim is made again. A second `all` is refused while
+the parent of the first one lives. A `RUNNING` row is never taken over, however
+long it has sat there, with one exception: an `all` that takes over its own
+earlier run asks you once whether to resume the plans whose session is gone. If
+the session that claimed it is gone, ask the session to unclaim it — its
+worktree must be gone first — and the plan is runnable again.
 
-From there it needs you only for what the plan missed, so stay near it. It
-creates one worktree (or, under `all`, reuses the one worktree that every plan
-of the run shares), runs the plan's unit gate and wave gate once as a preflight
-(a red line here is the branch's problem, not the plan's, and it says so rather
-than fixing it), then works wave by wave: every unit in a wave — all `edit`
-units, in a change plan — dispatched at once as its own subagent, a reviewer
-over the wave's diff with at most two rounds of findings, the unit gate for each
-unit and the wave gate, each line once, and one commit per green unit. Before
-the next wave it [merges the core branch](../../plugins/vwf.md#git-work) into
-its
-worktree, so a long run stays current; a conflict it cannot settle is put to you
-as a question. The plan
-gate runs once, at the end. Each of those commits stages only what that unit
-owns, and unstages anything else that reached the index first, so one unit's
-work never rides another's commit. The two-round loop has one exception: a docs
+From there it needs you only for what the plan missed, and for a gap that still
+blocks after three fresh attempts, so stay near it. It creates one worktree,
+runs the plan's unit gate and wave gate once as a preflight (a red line here is
+the branch's problem, not the plan's, and it says so rather than fixing it),
+then works wave by wave: every unit in a wave — all `edit` units, in a change
+plan — dispatched at once as its own subagent, a reviewer over the wave's diff,
+in rounds that continue until only small gaps or none are left, the unit gate
+for each unit and the wave gate, each line once, and one commit per green unit.
+Before the next wave it [merges the core branch](../../plugins/vwf.md#git-work)
+into its worktree, so a long run stays current; a conflict it cannot settle is
+put to you as a question. The plan gate runs once, at the end, and again at the
+landing when the update there moved something. Each of those commits stages only
+what that unit owns, and unstages anything else that reached the index first, so
+one unit's work never rides another's commit. The loop has one exception: a docs
 finding in a file no unit owns has nowhere to loop back to, so it goes to the
 docs unit, which is given that passage to own for the rest of the run, and you
-see it in the report as a closed gap naming the widening. When the two rounds
-end with findings still open, one closing pass fixes exactly those findings and
-a fresh reviewer checks each one; only what it leaves open is put to you as a
-question, the reviewer's recommendation first: fix runs one targeted fix, accept
-records your decision. The last two units are fixed — a docs unit that runs
-[`/vwf:docs-sync`](../../plugins/vwf.md#vwfdocs-sync) over the branch delta, and
-a gates unit, which runs the generators and the full gate and bumps nothing.
-Relay's docs unit is what actually deletes the hand-written step from the
-contributing guide.
+see it in the report as a closed gap naming the widening. (In an earlier plan of
+several, it becomes one line of `docs-owed.md` instead.) When a round brings no
+reduction, a fresh agent makes the next fix. After three such attempts you are
+asked about each gap that still blocks: [fix it in a direction, or accept
+it](../../plugins/vwf.md#the-stalled-loop). The last two units are fixed — a
+docs unit that runs [`/vwf:docs-sync`](../../plugins/vwf.md#vwfdocs-sync) over
+the branch delta (in an earlier plan of several it only surveys, edits no
+document and writes `docs-owed.md`), and a gates unit, which runs the generators
+and the full gate and bumps nothing. Relay's docs unit is what actually deletes
+the hand-written step from the contributing guide.
 
 The orchestrator never reads a unit's files itself, so a long run costs you the
 size of the reports, not the size of the diff.
@@ -355,32 +371,37 @@ stops at the report; the next `/vwf:execute <folder>` asks them first.
 The final report is rendered from the run state in the folder's `index.json`
 rather than from memory — by then the run may have spanned dozens of dispatches.
 It gives you every unit with its outcome and commit, every question the run
-asked you with the answer it recorded, every gap still open — a recorded fact of
-the run, such as a coverage short of target, a question no one could answer, or
-a `STOPPED:` answer — and every unit whose owned paths the run widened, with the
-finding that widened them (read these) — the review findings that survived the
-cap, the gate results, the updates from the core branch that moved or failed,
-and the worktree path.
+asked you with the answer it recorded, every gap still open, by category, the
+highest first — a small gap that a review left, a recorded fact of the run such
+as a coverage short of target, a question no one could answer, or a `STOPPED:`
+answer — each gap you accepted, with its record, each review loop that stalled,
+every unit whose owned paths the run widened, with the finding that widened them
+(read these), the gate results, the updates from the core branch that moved or
+failed, and the worktree path.
 
 If everything is green it marks every backlog item the plan finishes `done` and
 every item it landed a piece of `Partially done` — the item stays open, with a
 line recording which plan landed on it — archives the folder to
 `docs/plans/archived/` (a landing with a gap still open leaves the folder live
-instead, to be archived when you ask), and lands per the consent you recorded.
-Once the merge is in, one more commit, landed the same way, sets the plan's row
-to `COMPLETE`, pointing at the archived folder, and drops every `COMPLETE` row
-that no waiting plan still requires — the queue only ever holds what is waiting,
-running, or still needed. The same commit raises the plan's release levels in
-`.config/bootstrap/releases.toml`, moving an old `.config/releases.yaml` there
-at first sight. Then it runs the after-landing steps, every one recorded `run`,
-in order and without a prompt, then each command your `.config/vwf.yaml` lists
-under `after_landing:` that the plan did not already run — where a step stages
-something, only a **restarted** session will pick it up. A step that fails stops
-the rest, and the report names it, its exit code and each step not run. If the
-branch did not merge, no step runs; the report lists each with its command, for
-after your hand merge. If the archive raises a completion warning, the folder
-stays live, the row still goes `COMPLETE`, and the report names the warning and
-the archive to ask for once it is settled.
+instead, to be archived when you ask and each open gap [has a
+decision](../../plugins/vwf.md#how-to-accept-a-gap)), and lands per the consent
+you recorded. Once the merge is in, one more commit, landed the same way, sets
+the plan's row to `COMPLETE`, pointing at the archived folder, and drops every
+`COMPLETE` row that no waiting plan still requires — the queue only ever holds
+what is waiting, running, or still needed. The same commit raises the plan's
+release levels in `.config/bootstrap/releases.toml`, moving an old
+`.config/releases.yaml` there at first sight. Then it runs the after-landing
+steps — in a session that `all` started, the parent runs them once at the end
+instead — every one recorded `run`, in order and without a prompt, then each
+command your `.config/vwf.yaml` lists under `after_landing:` that the plan did
+not already run — where a step stages something, only a **restarted** session
+will pick it up. A step that fails stops the rest, and the report names it, its
+exit code and each step not run. If the branch did not merge, no step runs; the
+report lists each with its command, for after your hand merge. The same holds
+when the last commit could not be pushed: you run the steps after you push it.
+If the landing stopped before that, the resume runs them. If the archive raises
+a completion warning, the folder stays live, the row still goes `COMPLETE`, and
+the report names the warning and the archive to ask for once it is settled.
 
 ## When it stops early
 
@@ -402,14 +423,26 @@ A context cap ends the same way: run state written, green units committed, the
 status set to `RUNNING — paused at wave <n> for context`, and the launch line to
 re-run. Nothing that has landed is redone.
 
-A **merge conflict at the landing** is the one hard halt: the worktree is kept,
-the status goes to `BLOCKED`, and the conflicting files are named. Your main
-checkout is left in the middle of that merge: resolve it and commit it there, or
-abort it. The run's worktree stays locked, so no
-[cleanup](../../plugins/vwf.md#git-work) removes it.
+A **merge conflict at the landing** comes up in the worktree of the run, never
+as a half-finished merge in your main checkout. An agent resolves what is clear,
+and you are asked about the rest. With no answer the landing stops, with the row
+still `RUNNING`, and the same command continues it. A conflict in the main
+checkout itself is aborted and landed again, and the run stops at the third one.
+The run's worktree stays locked, so no [cleanup](../../plugins/vwf.md#git-work)
+removes it.
 
-A plan you decide **not** to run at all is retired the same way a completed one
-is: ask for it to be archived, and the session invokes
+A **landing that stopped half-way** needs the same command too: it runs no unit
+and no review, and does only the rest of the landing. There is one exception.
+When the push of the last commit was refused, there is nothing to resume: run
+the push that the report names, then the after-landing steps, by hand. See [A
+landing that is not
+complete](../../plugins/vwf.md#a-landing-that-is-not-complete).
+
+A plan you decide **not** to run at all is retired by asking for it to be
+archived. The archive refuses while a worktree of its run exists. With none, and
+with gaps open, it asks you one question: close them all because the plan did
+not land, or stop. (A folder that did land needs a decision on each open gap:
+accept it, or fix it in a new plan.) Then the session invokes
 [`plan-management`](../../plugins/vwf.md#vwfplan-management)'s `archive` verb,
 which moves the whole folder into `docs/plans/archived/` and marks its status as
 archived-and-not-run, naming what it was before — gives its row in
