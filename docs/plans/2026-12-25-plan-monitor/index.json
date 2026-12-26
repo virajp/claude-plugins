@@ -503,9 +503,9 @@
       "id": "G5",
       "unit": "U6",
       "stage": "",
-      "text": "Real test of D15, F2: the claim of a plan fails in a repo outside the trusted paths of mise when mise is paranoid, because git:worktree:create trusts only one file of the new worktree · the task belongs to bootstrap, so no file of this repo changes",
+      "text": "Real test of D15, F2: the claim of a plan fails in a repo outside the trusted paths of mise when mise is paranoid, because git:worktree:create trusts only one file of the new worktree · the task belongs to bootstrap, so no file of this repo changes · closed: corrected in bootstrap 1092ffd and synced here on 2026-12-27; git:worktree:create now trusts each tracked mise file, and a file that changes later needs a new trust",
       "severity": "medium",
-      "state": "open"
+      "state": "closed"
     },
     {
       "id": "G6",

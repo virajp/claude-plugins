@@ -62,10 +62,10 @@
       "started": "2026-12-25T20:26:08.243Z",
       "ended": "2026-12-26T06:34:10.371Z",
       "gaps": {
-        "open": 1,
+        "open": 0,
         "critical": 0,
         "high": 0,
-        "medium": 1,
+        "medium": 0,
         "small": 0,
         "moved_to": []
       },
