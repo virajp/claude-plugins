@@ -511,25 +511,25 @@
       "id": "G6",
       "unit": "U6",
       "stage": "",
-      "text": "plugins/vwf/skills/execute/workflows/all.md, step 3 of The wait: the end of the delay names HELLO also for a waiting entry whose HELLO caused the delay · only wording; a waiting entry ends the delay with its READY, its STATE or a run in its folder",
+      "text": "plugins/vwf/skills/execute/workflows/all.md, step 3 of The wait: the end of the delay names HELLO also for a waiting entry whose HELLO caused the delay · only wording; a waiting entry ends the delay with its READY, its STATE or a run in its folder · closed: corrected after the landing, on 2026-12-27",
       "severity": "small",
-      "state": "open"
+      "state": "closed"
     },
     {
       "id": "G7",
       "unit": "U6",
       "stage": "",
-      "text": "plugins/vwf/skills/execute/references/sessions.md, about line 357: the sentence on the note of a DECISION can be read in two ways · no effect; write: The note holds nothing of the entry that the message has",
+      "text": "plugins/vwf/skills/execute/references/sessions.md, about line 357: the sentence on the note of a DECISION can be read in two ways · no effect; write: The note holds nothing of the entry that the message has · closed: corrected after the landing, on 2026-12-27",
       "severity": "small",
-      "state": "open"
+      "state": "closed"
     },
     {
       "id": "G8",
       "unit": "U5",
       "stage": "",
-      "text": "site/src/content/docs/plugins/vwf.md, about line 3076: the log is a record and never an input, save in one place · there are two places now: the parent of /vwf:execute all also reads from it which session claimed a plan",
+      "text": "site/src/content/docs/plugins/vwf.md, about line 3076: the log is a record and never an input, save in one place · there are two places now: the parent of /vwf:execute all also reads from it which session claimed a plan · closed: corrected after the landing, on 2026-12-27",
       "severity": "small",
-      "state": "open"
+      "state": "closed"
     }
   ],
   "overrides": [

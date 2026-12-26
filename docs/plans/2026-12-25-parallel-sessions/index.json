@@ -609,25 +609,25 @@
       "id": "G3",
       "unit": "U1",
       "stage": "",
-      "text": "all.mjs open tells a live plan session of a run in another root to use a new session, and that session is then refused too, because the other root is live (all.mjs:290); wording only",
+      "text": "all.mjs open tells a live plan session of a run in another root to use a new session, and that session is then refused too, because the other root is live (all.mjs:290); wording only · closed: corrected after the landing, on 2026-12-27",
       "severity": "small",
-      "state": "open"
+      "state": "closed"
     },
     {
       "id": "G4",
       "unit": "U2",
       "stage": "",
-      "text": "workflows/all.md:259 says that in fish a backslash inside single quotes escapes the next character; Passing values says the next quote; wording only, the rule is right",
+      "text": "workflows/all.md:259 says that in fish a backslash inside single quotes escapes the next character; Passing values says the next quote; wording only, the rule is right · closed: corrected after the landing, on 2026-12-27",
       "severity": "small",
-      "state": "open"
+      "state": "closed"
     },
     {
       "id": "G5",
       "unit": "U3",
       "stage": "",
-      "text": "references/sessions.md:111 says that in fish a backslash inside single quotes escapes the next character; Passing values says the next quote; wording only, the rule is right",
+      "text": "references/sessions.md:111 says that in fish a backslash inside single quotes escapes the next character; Passing values says the next quote; wording only, the rule is right · closed: corrected after the landing, on 2026-12-27",
       "severity": "small",
-      "state": "open"
+      "state": "closed"
     }
   ],
   "overrides": [

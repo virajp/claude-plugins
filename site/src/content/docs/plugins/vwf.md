@@ -3074,8 +3074,10 @@ covered and the parallel factor, the gates by tier, the commits, the tool time,
 the units, every gap with its category, and every stop — and, once for the whole
 plan, a `QUESTIONS` section, each question answered with its `D<n>` or open. The
 final report names the file, the folder's `run.log`. The log is a record and
-never an input, save in one place: the run reads its question ids from it, and a
-resume asks every question it holds with no answer. For everything else a resume
+never an input, save in two places: the run reads its question ids from it, and
+a resume asks every question it holds with no answer; and the parent of
+`/vwf:execute all` reads from it which session claimed a plan. For everything
+else a resume
 reads the run state in the folder's `index.json` and the worktree.
 
 #### The progress pane

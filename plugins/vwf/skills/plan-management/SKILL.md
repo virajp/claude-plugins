@@ -748,8 +748,8 @@ options of `pick`. It reads only: the rows and the folders of the other plans
 at the integration branch's tip, a named folder from the disk. Return its
 object as printed. Exit 0, also with a loop or an unknown parent. Exit 2 on a
 usage or a git error, on a folder that cannot be read from the disk or that no
-repo of the product holds, and on a row `id` or a `requires` name to print with
-a character outside `[A-Za-z0-9_-]`.
+repo of the product holds, and on a row `id`, a `requires` name or the name of
+the named folder to print with a character outside `[A-Za-z0-9_-]`.
 
 **With no folder**, the whole graph:
 

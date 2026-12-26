@@ -302,7 +302,7 @@ function open(args) {
     const own = isOpen(old) ? old.sessions.find((s) => isSession(s, session, ref)) : undefined;
     if (own) {
       return refuse(
-        `this session has the plan ${own.plan} of the run in ${old.root}: type /vwf:execute all in a new session`,
+        `this session has the plan ${own.plan} of the run in ${old.root}: type /vwf:execute all there, in a new session`,
       );
     }
     const kept = isOpen(old) && old.root === root;

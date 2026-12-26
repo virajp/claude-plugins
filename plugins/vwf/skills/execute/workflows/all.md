@@ -151,7 +151,8 @@ app's note about a linked session. **At each wake, in order:**
      `send again` and its run can go on, or when an entry is `waiting` because its row reads `RUNNING` and its
      folder has no `run` yet, per *A HELLO*. Run `sleep 300` in the background, in place of the watch, and end
      the turn, with no `STOP` sent. At a wake while it runs, end the turn again. When it ended, or when each
-     such session sent its `HELLO`, `READY` or `STATE`, read the `run` of each such `waiting` entry again, per
+     such `stopped` or `failed` session sent its `HELLO`, `READY` or `STATE`, and each such `waiting` entry
+     got its `READY`, its `STATE` or a `run` in its folder, read the `run` of each such `waiting` entry again, per
      the `RUNNING` row of *A HELLO*, then do this step again. The delay comes once for each such session.
    - **The `STOP`.** Each session that still waits gets `STOP`, and `set '<its plan>' stopped '<the reason>'`.
      Then go to *The end*.
@@ -304,7 +305,7 @@ the row reads. When a later wake reads `COMPLETE`, go on here, with the after-la
    `all.mjs after '<plan>' '<command>'`, one call for each step, in order. A repeated command is kept once.
    Never word a step again: the user approved it as it is. Give it in single quotes, a `'` in it as `'\''`.
    A `-` at the start stays. A step with a backslash, a newline or another control character cannot go into
-   the call: in fish, a backslash inside single quotes escapes the next character, so the quoting is not safe,
+   the call: in fish, a backslash inside single quotes escapes the next quote, so the quoting is not safe,
    per *Passing values* in `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`. Do not keep such a step, give
    the `set` below the detail `'an after-landing step was not kept'`, and *The end* reports it as not run,
    with its command.

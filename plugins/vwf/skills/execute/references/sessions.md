@@ -110,7 +110,7 @@ does not count, because its file is replaced.
 is kept once. The step comes from the plan's folder, never from a message, per *The after-landing line*. The user
 approved the command as it is, so never word it again: give it in single quotes, each `'` in it as `'\''`, and keep a
 `-` at its start. A step with a backslash, a newline or another control character cannot go into the call: in fish, a
-backslash inside single quotes escapes the next character, so the quoting is not safe, per *Passing values* in
+backslash inside single quotes escapes the next quote, so the quoting is not safe, per *Passing values* in
 `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`. It is not kept: the report of the parent lists it as not run, with
 its command. The parent runs the kept steps when each session of the run is `landed`, `failed` or `stopped`, whether or
 not its process still lives, per *The end* in [all.md](../workflows/all.md).
@@ -355,7 +355,7 @@ it relevant:
 
 - to the session of that plan, when it runs;
 - to the parent, when the plan has not started, also when its session waits. The parent keeps a note with `all.mjs note`,
-  its text always `read the decisions of this plan`, and nothing from the entry in the message.
+  its text always `read the decisions of this plan`. The note holds nothing of the entry that the message has.
 
 Send nothing else. An entry that came from a `DECISION` or a note is not sent on.
 

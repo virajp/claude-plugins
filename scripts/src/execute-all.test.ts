@@ -382,7 +382,7 @@ describe("open beside another run", () => {
       status: 1,
       json: {
         opened: false,
-        reason: `this session has the plan ${A} of the run in ${base}: type /vwf:execute all in a new session`,
+        reason: `this session has the plan ${A} of the run in ${base}: type /vwf:execute all there, in a new session`,
         parent: { session: PARENT },
       },
     });

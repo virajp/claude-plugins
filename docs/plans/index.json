@@ -12,11 +12,11 @@
       "started": "2026-12-25T15:45:24.345Z",
       "ended": "2026-12-25T17:09:06.324Z",
       "gaps": {
-        "open": 1,
+        "open": 0,
         "critical": 0,
         "high": 0,
         "medium": 0,
-        "small": 1,
+        "small": 0,
         "moved_to": []
       },
       "requires": [
@@ -36,11 +36,11 @@
       "started": "2026-12-25T17:12:29.795Z",
       "ended": "2026-12-25T20:21:54.386Z",
       "gaps": {
-        "open": 3,
+        "open": 0,
         "critical": 0,
         "high": 0,
         "medium": 0,
-        "small": 3,
+        "small": 0,
         "moved_to": []
       },
       "requires": [
@@ -62,11 +62,11 @@
       "started": "2026-12-25T20:26:08.243Z",
       "ended": "2026-12-26T06:34:10.371Z",
       "gaps": {
-        "open": 4,
+        "open": 1,
         "critical": 0,
         "high": 0,
         "medium": 1,
-        "small": 3,
+        "small": 0,
         "moved_to": []
       },
       "requires": [
