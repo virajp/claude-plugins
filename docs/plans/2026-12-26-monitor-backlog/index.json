@@ -94,11 +94,11 @@
         "U1"
       ],
       "waits": "It draws the types and calls the functions of U1.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-26T15:15:28.997Z",
+      "ended": "2026-12-26T15:37:46.787Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U3",
@@ -180,8 +180,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-26T15:15:28.956Z",
       "ended": ""
     },
     {
@@ -338,6 +338,15 @@
       "rejected": "Keep the whole titles and let the copy go above 400 KB; Leave out the last items, and say More items are on GitHub.",
       "units": [
         "U1"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Q2: In a session with no plan, after /vwf:execute <folder> and before the claim of that plan, what does a press on the Monitor button open?",
+      "ruling": "Keep the view that waits for the plan, as /vwf-monitor with no name does. The two always open the same.",
+      "rejected": "Open the graph of all plans, as Monitor does today in the parent role",
+      "units": [
+        "U2"
       ]
     }
   ],

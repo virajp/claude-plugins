@@ -12,6 +12,7 @@ import {
 
 import type {
   AgentRun,
+  Backlog,
   GraphNode,
   LiveChip,
   PlanFolder,
@@ -27,6 +28,19 @@ import type {
   RunFile,
   RunStart,
 } from "../../types";
+import type {
+  Asker,
+  BacklogIo,
+  Repo,
+  Seen,
+} from "./backlog";
+import {
+  backlogOf,
+  keyOf,
+  readBacklog,
+  repoOf,
+  textOf,
+} from "./backlog";
 import {
   entryOf,
   expandHome,
@@ -57,10 +71,15 @@ import {
   time,
   whoOf,
 } from "./plan";
-import { identityOf } from "./project";
+import {
+  identityOf,
+  originUrl,
+} from "./project";
 import {
   chipProps,
   countsOf,
+  drawBacklog,
+  drawBacklogLine,
   drawChip,
   drawGraph,
   drawLine,
@@ -82,6 +101,9 @@ const isQuiet = atom({ plugin: "vwf", key: "monitorQuiet" } as const, true);
 const viewing = atom({ plugin: "vwf", key: "monitorViewing" } as const, null);
 const live = atom({ plugin: "vwf", key: "monitorLive" } as const, null);
 const identity = atom({ plugin: "vwf", key: "monitorIdentity" } as const, null);
+const backlog = atom({ plugin: "vwf", key: "monitorBacklog" } as const, null);
+// The list of the backlog: null while it is closed.
+const list = atom({ plugin: "vwf", key: "monitorBacklogView" } as const, null);
 
 type $ = EngineInterface;
 
@@ -207,6 +229,7 @@ async function attach($: $, columns?: number) {
 
 /** A press on Monitor: the pane shows what the row does, as /vwf-monitor with no name. */
 async function openFromChip($: $) {
+  await closeList($);
   const chip = await read($, live);
   const r = await current($);
   const isShown = chip?.kind === "run"
@@ -214,10 +237,11 @@ async function openFromChip($: $) {
     : chip?.kind === "plan" && r?.plan !== undefined && nameOf(r.plan.folder) === chip.folder;
   // The person closed the pane: the last state of an ended run went with it.
   if (!isShown || (!isOpen && r?.frozen !== undefined)) {
-    if (r?.waiting !== undefined && !(r.isQueue && r.mode === "next")) {
+    // With no plan and no run in the row, the pane keeps its wait, as /vwf-monitor does.
+    if (chip !== null && r?.waiting !== undefined && !(r.isQueue && r.mode === "next")) {
       // The wait for a named plan is not what the row shows, but its claim still comes.
       repeat = {
-        folder: chip?.kind === "plan" ? chip.folder : "",
+        folder: chip.kind === "plan" ? chip.folder : "",
         at: r.waitStartedAt ?? r.startedAt,
         onClaim: "show",
         isByFolder: true,
@@ -249,6 +273,126 @@ function letGo($: $) {
 async function dismiss($: $) {
   letGo($);
   await close($);
+  await closeList($);
+}
+
+/** Closes the list of the backlog. A closing message below it shows again, for its whole time. */
+async function closeList($: $) {
+  if ((await read($, list)) === null) {
+    return;
+  }
+  await update($, list, () => null);
+  if ((isOpen || isOpenDue) && (await current($))?.message !== undefined) {
+    closeLater($);
+  }
+}
+
+/** Opens the list of the backlog, with the copy as it is, and reads the project when that is due. */
+async function openList($: $) {
+  await update($, list, () => ({}));
+  void lookAtBacklog($, "open");
+}
+
+/** Opens the text of an item of the list, or closes it. */
+async function toggleItem($: $, id: string) {
+  const text = here && textOf(seen.get(keyOf(here)), id);
+  await update($, list, (value) =>
+    value === null || (value.item?.id !== id && text === undefined)
+      ? value
+      : value.item?.id === id || text === undefined
+      ? {}
+      : { item: { id, text } });
+}
+
+/** The repo of the backlog (D5): the base repo, else that of the session's folder; undefined for none on github.com. */
+async function repoHere($: $): Promise<Repo | undefined> {
+  const cwd = await $.session.cwd();
+  const base = (await baseOf($, cwd)) ?? cwd;
+  // A linked worktree has the config of its main checkout.
+  const common = (await git($, base, ["rev-parse", "--path-format=absolute", "--git-common-dir"]))?.trim();
+  const config = common?.startsWith("/") === true
+    ? await $.fs.read(`${common}/config`).catch(() => undefined)
+    : undefined;
+
+  return repoOf(originUrl(config ?? ""));
+}
+
+async function ioOf($: $): Promise<BacklogIo> {
+  const home = await $.env.get("HOME");
+
+  return {
+    run: (argv, init) => $.process.run([...argv], init),
+    store: {
+      get: (key) => $.store.get(key, { isVersioned: true }),
+      set: (key, value, ifVersion) => $.store.set(key, value, { ifVersion }),
+      delete: (key, ifVersion) => $.store.delete(key, { ifVersion }),
+      keys: () => $.store.keys(),
+    },
+    now: () => $.clock.now(),
+    ...(home === undefined ? {} : { home }),
+  };
+}
+
+/**
+ * Looks at the copy of the backlog, and reads the project again when that is
+ * due (D7). It can take as long as GitHub does, so nothing waits for it, and
+ * no failure of it gets out.
+ */
+async function lookAtBacklog($: $, asker: Asker) {
+  const mine = ++looks;
+  try {
+    const repo = await repoHere($);
+    if (mine > hereAt) {
+      hereAt = mine;
+      here = repo;
+    }
+    if (repo !== undefined) {
+      await readBacklog(repo, asker, seen, await ioOf($), () => void showBacklog($).catch(() => undefined));
+    }
+    await showBacklog($);
+  } catch {
+    // The views keep what they show until the next look.
+  }
+}
+
+/** Gives the views the newest copy, and keeps the list right for it (D9). */
+async function showBacklog($: $) {
+  const now = await $.clock.now();
+  const value = (): Backlog | null => here === undefined ? null : backlogOf(here, seen.get(keyOf(here)), now);
+  const before = await read($, backlog);
+  const next = value();
+  if (JSON.stringify(before) !== JSON.stringify(next)) {
+    await update($, backlog, value);
+  }
+  if (next === null || (before !== null && before.repo !== next.repo)) {
+    await closeList($);
+    return;
+  }
+  const item = (await read($, list))?.item;
+  const text = item && here && textOf(seen.get(keyOf(here)), item.id);
+  if (item !== undefined && text !== item.text) {
+    await update(
+      $,
+      list,
+      (open) => open?.item?.id !== item.id ? open : text === undefined ? {} : { item: { id: item.id, text } },
+    );
+  }
+}
+
+/** Each 5 seconds: looks while the list or a first read shows, and draws the list again when its time changes. */
+async function tickBacklog($: $) {
+  const shown = await read($, backlog);
+  const isShown = isOpen && (await read($, list)) !== null;
+  if (isShown && shown?.readAt != null) {
+    const age = Math.round((await $.clock.now() - shown.readAt) / 60_000);
+    if (age !== drawnAge) {
+      drawnAge = age;
+      $.ui.invalidate("ui.render");
+    }
+  }
+  if (isShown || (shown?.isReading === true && shown.readAt === null)) {
+    await lookAtBacklog($, "timer");
+  }
 }
 
 /** Reads the project and worktree blocks of the row above the prompt, as claude-status names them. */
@@ -403,6 +547,8 @@ const CLOSE_MS = 10 * 1000;
 const THROTTLE_MS = 3000;
 // How often the row above the prompt reads the plan index.
 const LIVE_MS = 5000;
+// How often a session looks at the copy of the backlog while neither the list nor a first read shows.
+const BACKLOG_MS = 30_000;
 // $.fs.read refuses a file over 4 MiB: a larger log is read from its tail.
 const READ_MAX = 4194304;
 const TAIL_BYTES = "4000000";
@@ -416,6 +562,14 @@ let opening = 0;
 let timer: Timer | undefined;
 // The closing message's timer.
 let closer: Timer | undefined;
+// The copies of the backlog that this session saw, with the texts: the atoms have none but that of the open item.
+const seen: Seen = new Map();
+// The repo of the backlog, by the newest look that found it; undefined for none.
+let here: Repo | undefined;
+let hereAt = 0;
+let looks = 0;
+// The minutes since the last good read, as the list shows them.
+let drawnAge: number | undefined;
 // The base repo of each checkout, once resolved.
 const bases = new Map<string, string | undefined>();
 // The last read of each index.json and each log, by path, with the size and
@@ -553,6 +707,7 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
   const token = args.trim().split(/\s+/)[0] ?? "";
   const named = folderIn(args) ?? (isExecute ? undefined : bareName(token));
   const mode = token || "next";
+  await closeList($);
   closer?.cancel();
   closer = undefined;
   bases.clear();
@@ -629,10 +784,17 @@ async function finish($: $, message: string) {
       }
       : value);
   forgetStatus($);
+  closeLater($);
+}
+
+/** Closes the pane after CLOSE_MS, but not while the list of the backlog is over the message. */
+function closeLater($: $) {
   closer?.cancel();
-  closer = $.clock.after(CLOSE_MS, () => {
+  closer = $.clock.after(CLOSE_MS, async () => {
     closer = undefined;
-    void close($);
+    if ((await read($, list)) === null) {
+      await close($);
+    }
   });
 }
 
@@ -1684,6 +1846,7 @@ export const register: Register = (on) => {
         probe.replaced = forgotten(probe.replaced);
       }
       await update($, live, () => null);
+      await closeList($);
       const r = await current($);
       if (r?.isFrozen) {
         await update($, run, () => null);
@@ -1720,6 +1883,9 @@ export const register: Register = (on) => {
     }
     await refreshLive($);
     $.clock.every(LIVE_MS, () => void refreshLive($));
+    void lookAtBacklog($, "timer");
+    $.clock.every(BACKLOG_MS, () => void lookAtBacklog($, "timer"));
+    $.clock.every(LIVE_MS, () => void tickBacklog($));
 
     return next(e);
   });
@@ -1732,6 +1898,7 @@ export const register: Register = (on) => {
 
       return { text: "The vwf:execute monitor is closed." };
     }
+    await closeList($);
     if (e.args.trim() === "") {
       await attach($, e.presentation.columns);
     } else {
@@ -1806,7 +1973,8 @@ export const register: Register = (on) => {
     asking.add(question);
     try {
       const r = await current($);
-      if (r && r.endedAt === undefined && isOpen) {
+      const isFollowing = r !== null && r.endedAt === undefined;
+      if (isOpen && (isFollowing || (await read($, list)) !== null)) {
         await close($);
         isOpenDue = true;
       }
@@ -1825,6 +1993,7 @@ export const register: Register = (on) => {
       isOpen = false;
       if (e.origin.kind === "person") {
         letGo($);
+        await closeList($);
       }
     }
 
@@ -1877,7 +2046,7 @@ export const register: Register = (on) => {
   });
 
   // The row above the prompt: the project and worktree blocks, the live plan,
-  // and Monitor. A question takes the band, and outside a git repository there
+  // the counts of the backlog, and Monitor. A question takes the band, and outside a git repository there
   // is no row.
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
     const blocks = await read($, identity);
@@ -1891,6 +2060,8 @@ export const register: Register = (on) => {
       blocks,
       await read($, live),
       () => openFromChip($),
+      (await read($, backlog))?.counts ?? null,
+      e.props.bodyColumns,
     );
   });
 
@@ -1944,11 +2115,29 @@ export const register: Register = (on) => {
     );
     const problem = r?.problem !== undefined && <Text color="red">{cut(str(r.problem), width)}</Text>;
 
+    const items = await read($, backlog);
+    const openedList = await read($, list);
+    if (items !== null && openedList !== null) {
+      return drawBacklog($.ui.resolve(e), {
+        backlog: items,
+        view: openedList,
+        now: await $.clock.now(),
+        isTerminal,
+        back: () => closeList($),
+        refresh: () => void lookAtBacklog($, "refresh"),
+        close: () => dismiss($),
+        toggle: (id) => toggleItem($, id),
+        copyCommand: (command, surface) => copy($, "the plan command", command, surface),
+      });
+    }
+    const backlogLine = drawBacklogLine($.ui.resolve(e), items, isTerminal, () => openList($));
+
     if (!r) {
       return (
         <Box flexDirection="column">
           {buttons}
           <Text dimColor>No plan is open. Run /vwf-monitor.</Text>
+          {backlogLine}
         </Box>
       );
     }
@@ -1958,6 +2147,7 @@ export const register: Register = (on) => {
           {buttons}
           <Text>{str(r.message)}</Text>
           <Text dimColor>The pane closes in 10 s.</Text>
+          {backlogLine}
         </Box>
       );
     }
@@ -2020,6 +2210,7 @@ export const register: Register = (on) => {
 
           return copy($, "what opens the session", entry && openerOf(entry), surface);
         },
+        backlog: backlogLine,
       });
     }
     if (!p || r.line !== undefined) {
@@ -2030,6 +2221,7 @@ export const register: Register = (on) => {
         width,
         close: () => dismiss($),
         graph: toGraph,
+        backlog: backlogLine,
       });
     }
 
@@ -2146,11 +2338,13 @@ export const register: Register = (on) => {
             };
           }),
         copyResume: (surface: string) => copyResume($, p.folder, surface),
+        backlog: backlogLine,
       });
     }
 
     return (
       <Box flexDirection="column">
+        {backlogLine}
         <Box>
           {buttons}
           {toGraph !== undefined && <Text>{" "}</Text>}

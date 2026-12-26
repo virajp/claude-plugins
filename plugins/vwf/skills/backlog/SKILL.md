@@ -41,7 +41,11 @@ resolves the base first, the way
 `${CLAUDE_PLUGIN_ROOT}/assets/membership.md` resolves it, and reads the base's
 remote. Nothing is cached and no config key names the project: every verb
 resolves owner and title from the base repo's remote, then finds the project by
-title. There is no file in the tree — nothing to commit, nothing to diff.
+title. There is no file in the tree — nothing to commit, nothing to diff. The
+monitor of `/vwf-monitor` keeps a copy of the backlog, only to show it, and no
+verb reads this copy. The monitor reads the project again each 10 minutes; the
+copy is older when those reads fail, and the list in the monitor shows the time
+of the last good read.
 
 **The forge decides the backend.** The host of the base repo's `origin` is read
 first:
