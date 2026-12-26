@@ -282,6 +282,11 @@ async function closeList($: $) {
     return;
   }
   await update($, list, () => null);
+  await closeMessageLater($);
+}
+
+/** Starts the whole time of a closing message again, when the pane has one. */
+async function closeMessageLater($: $) {
   if ((isOpen || isOpenDue) && (await current($))?.message !== undefined) {
     closeLater($);
   }
@@ -290,7 +295,15 @@ async function closeList($: $) {
 /** Opens the list of the backlog, with the copy as it is, and reads the project when that is due. */
 async function openList($: $) {
   listings++;
-  await update($, list, () => ({}));
+  // The time of a closing message must not end during the write; `closeList` starts it again.
+  closer?.cancel();
+  closer = undefined;
+  try {
+    await update($, list, () => ({}));
+  } catch (error) {
+    await closeMessageLater($);
+    throw error;
+  }
   void lookAtBacklog($, "open");
 }
 
@@ -458,6 +471,10 @@ async function chipOf($: $, scene: Scene): Promise<LiveChip | RunChip | null> {
 /** Reads the row above the prompt, whatever the pane shows. No plan file can stop its blocks. */
 async function refreshLive($: $) {
   const cwd = await $.session.cwd();
+  if (cwd !== liveCwd) {
+    liveCwd = cwd;
+    unread.clear();
+  }
   await refreshIdentity($, cwd);
   try {
     const base = (await baseOf($, cwd)) ?? cwd;
@@ -598,6 +615,13 @@ let looks = 0;
 let drawnAge: number | undefined;
 // The base repo of each checkout, once resolved.
 const bases = new Map<string, string | undefined>();
+// The looks in a row that could not read a config file of a checkout, and the time of the last
+// one that counted. Looks at almost the same time count once.
+const unread = new Map<string, { count: number; at: number }>();
+const UNREAD_MAX = 3;
+const UNREAD_MS = 2500;
+// The folder of the session at the last read of the row: a new one starts these counts again.
+let liveCwd: string | undefined;
 // The last read of each index.json and each log, by path, with the size and
 // mtime it was read at: an unchanged file is not read again.
 const states = new Map<
@@ -851,23 +875,51 @@ async function mainOf($: $, base: string | undefined, onFail: () => undefined): 
   return common?.startsWith("/") === true && common.endsWith("/.git") ? common.slice(0, -5) : base;
 }
 
-/** The base repo of a checkout. One that a failed call can have changed is not `isSure`, and the next call looks again. */
+/** Counts a look that could not read a config file; true when that is no passing failure any more. */
+async function isNeverRead($: $, cwd: string): Promise<boolean> {
+  const now = await $.clock.now();
+  const last = unread.get(cwd);
+  const isNew = last === undefined || Math.abs(now - last.at) >= UNREAD_MS;
+  const count = (last?.count ?? 0) + (isNew ? 1 : 0);
+  if (isNew) {
+    unread.set(cwd, { count, at: now });
+  }
+
+  return count >= UNREAD_MAX;
+}
+
+/**
+ * The base repo of a checkout. One that a failed call can have changed is not
+ * `isSure`, and the next call looks again. A config file that some looks in a
+ * row could not read counts as missing.
+ */
 async function findBase($: $, cwd: string): Promise<{ base?: string | undefined; isSure: boolean }> {
   if (bases.has(cwd)) {
     return { base: bases.get(cwd), isSure: true };
   }
-  let isSure = true;
-  const fail = () => {
-    isSure = false;
+  let isGitSure = true;
+  let isRead = true;
+  const failGit = () => {
+    isGitSure = false;
+
+    return undefined;
+  };
+  const failRead = () => {
+    isRead = false;
 
     return undefined;
   };
   const found = await resolveBase(cwd, {
     // Most repos have none of these files: only a read of one that is there is a failure.
-    read: (path) => $.fs.read(path).catch(async () => await $.fs.exists(path).catch(() => true) ? fail() : undefined),
-    git: (dir, args) => git($, dir, args, fail),
+    read: (path) =>
+      $.fs.read(path).catch(async () => await $.fs.exists(path).catch(() => true) ? failRead() : undefined),
+    git: (dir, args) => git($, dir, args, failGit),
   });
-  const base = await mainOf($, found, fail);
+  const base = await mainOf($, found, failGit);
+  if (isRead && isGitSure) {
+    unread.delete(cwd);
+  }
+  const isSure = isGitSure && (isRead || await isNeverRead($, cwd));
   if (isSure) {
     bases.set(cwd, base);
   }

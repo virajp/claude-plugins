@@ -1,0 +1,11 @@
+```json
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 867,
+    "summary": "In a repo where one config file is there but can never be read, the backlog never shows, and no message says why. `findBase` counts each failed read of a file that exists (and each read whose `$.fs.exists` also rejects) as \"nobody knows\". `repoHere` then gives undefined on every look, `lookAtBacklog` returns early while `hereAt` is 0, and the base is never cached, so git runs again on each look. Fix: treat only a temporary failure this way. For example, after a few failed looks in a row use the fallback base as before, or show a problem sentence.",
+    "failure_scenario": "`.config/vwf.yaml` or `.config/bootstrap/repo.toml` has no read permission or is a directory, or the engine refuses a read of the `[home]` base outside the project. `$.fs.read` always rejects, and `$.fs.exists` gives true or rejects. `isSure` is false forever, so the row has no counts and the pane has no Backlog button for the whole session. If the session moves to such a repo later, the row keeps the counts of the earlier repo. Before this change the read counted as a missing file and the origin of the session's own repo was used.",
+    "severity": "important"
+  }
+]
+```

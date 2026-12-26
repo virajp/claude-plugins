@@ -121,8 +121,12 @@ type World = {
   cwd: string;
   /** The git command that does not start, by a word of it, and the file whose read fails, by its path. */
   broken: string[];
+  /** How often git gave the top level of a checkout. */
+  toplevels: number;
   /** The next read of the atom of the list gives its answer when this settles. */
   listGate?: Promise<unknown> | undefined;
+  /** The next write of the atom of the list goes on when this settles, and fails when it gives a text. */
+  listWrite?: Promise<unknown> | undefined;
   /** The person answers a question when this settles. */
   answer?: Promise<unknown> | undefined;
 };
@@ -140,6 +144,7 @@ function world(on: On, init: Partial<World> = {}): World {
     closed: 0,
     cwd: MAIN,
     broken: [],
+    toplevels: 0,
     ...init,
   };
   const out = (stdout: string, exitCode = 0) => ({
@@ -170,9 +175,11 @@ function world(on: On, init: Partial<World> = {}): World {
       throw new Error("git timed out");
     }
     if (e.argv.includes("--show-toplevel")) {
+      w.toplevels++;
       return out(`${w.cwd}\n`);
     }
-    return e.argv.includes("--git-common-dir") ? out(`${MAIN}/.git\n`) : out("", 1);
+    const root = w.cwd === OTHER ? OTHER : MAIN;
+    return e.argv.includes("--git-common-dir") ? out(`${root}/.git\n`) : out("", 1);
   });
   on("store.get", (_, e) => ({ value: held(e.key).value, version: held(e.key).version }) as never);
   on("store.set", (_, e) => {
@@ -234,6 +241,17 @@ function world(on: On, init: Partial<World> = {}): World {
     const held = await next(e);
     await gate;
     return held;
+  });
+  on("state.set", async (_, e, next) => {
+    const gate = e.key === "monitorBacklogView" ? w.listWrite : undefined;
+    if (gate !== undefined) {
+      w.listWrite = undefined;
+      const deny = await gate;
+      if (typeof deny === "string") {
+        return { deny } as never;
+      }
+    }
+    return next(e);
   });
   on("tool.call", async (_, e) => {
     if (e.tool === "AskUserQuestion") {
@@ -605,6 +623,56 @@ test("D8: a git call or a read that fails keeps the counts, the summary and the 
   await ui.unmount();
 });
 
+const OTHER = "/other";
+/** Another repo, with a config file that is there. */
+const otherFiles = () =>
+  files({
+    [`${OTHER}/.git/config`]: CONFIG.replace("Widget", "Other"),
+    [`${OTHER}/.config/vwf.yaml`]: "",
+  });
+
+test("D3: a config file that can never be read does not hold the counts back", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { broken: [`${MAIN}/.config/vwf.yaml`] });
+  await begin($);
+  await clock.settle();
+  const row = await band($, "terminal", 200);
+  expect(await row.find({ key: "backlog" })).toBe(undefined);
+  await clock.advance(31_000);
+  expect(await row.find({ key: "backlog", text: COUNTS })).toBeDefined();
+  // The base is known now: the row runs no git for it again.
+  const before = w.toplevels;
+  await clock.advance(20_000);
+  expect(w.toplevels).toBe(before);
+  await row.unmount();
+});
+
+test(
+  "D9: a move to a repo with a file that can never be read closes the list, a short failure does not",
+  async ($, on) => {
+    const clock = mock.clock(on, { now: NOW });
+    const w = world(on, { files: otherFiles() });
+    await begin($);
+    await clock.settle();
+    const ui = await pane($);
+    await monitor($);
+    await ui.press({ key: "backlog" });
+    w.broken = [`${OTHER}/.config/vwf.yaml`];
+    w.cwd = OTHER;
+    await clock.advance(6000);
+    expect(await isListOpen(ui)).toBe(true);
+    // Back in the first repo, and here again: the looks count from the start.
+    w.cwd = MAIN;
+    await clock.advance(6000);
+    w.cwd = OTHER;
+    await clock.advance(6000);
+    expect(await isListOpen(ui)).toBe(true);
+    await clock.advance(15_000);
+    expect(await isListOpen(ui)).toBe(false);
+    await ui.unmount();
+  },
+);
+
 test("D4: the list has its groups, its lines, and the text and the command of one open item", async ($, on) => {
   const clock = mock.clock(on, { now: NOW });
   const w = world(on);
@@ -805,6 +873,53 @@ test("D9: the list that opens as the closing message ends keeps the pane", async
   // Its 10 seconds start again.
   await ui.press({ key: "backlog-back" });
   await clock.advance(10_500);
+  expect(w.closed).toBe(1);
+  await ui.unmount();
+});
+
+test("D9: a closing message that ends during the write of the list keeps the pane", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { files: files(OLD_FORMAT) });
+  await begin($);
+  await clock.settle();
+  const ui = await pane($);
+  await clock.advance(1000);
+  await monitor($);
+  await clock.advance(9500);
+  const { gate, open } = gated();
+  w.listWrite = gate;
+  const pressed = ui.press({ key: "backlog" });
+  await clock.settle();
+  expect(w.listWrite).toBe(undefined);
+  await clock.advance(1000);
+  expect(w.closed).toBe(0);
+  open();
+  await pressed;
+  await clock.settle();
+  expect(await isListOpen(ui)).toBe(true);
+  await clock.advance(20_000);
+  expect(w.closed).toBe(0);
+  await ui.press({ key: "backlog-back" });
+  await clock.advance(10_500);
+  expect(w.closed).toBe(1);
+  await ui.unmount();
+});
+
+test("D9: a list that cannot open leaves the closing message its 10 seconds", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { files: files(OLD_FORMAT) });
+  await begin($);
+  await clock.settle();
+  const ui = await pane($);
+  await monitor($);
+  await clock.advance(5000);
+  w.listWrite = Promise.resolve("the state is locked");
+  await ui.press({ key: "backlog" }).catch(() => undefined);
+  await clock.settle();
+  expect(await isListOpen(ui)).toBe(false);
+  await clock.advance(9000);
+  expect(w.closed).toBe(0);
+  await clock.advance(1500);
   expect(w.closed).toBe(1);
   await ui.unmount();
 });
