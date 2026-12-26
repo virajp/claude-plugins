@@ -1,0 +1,65 @@
+# Security review: `63d543bf..e94f44f2` (new part `c866b8cf..e94f44f2`)
+
+**No HIGH or MEDIUM findings.** No candidate reached a confidence of 8 with a
+concrete exploit path.
+
+The engine collected its own diff from the main checkout, which lacks this
+branch. The review used `git diff 63d543bf..e94f44f2` in the worktree instead.
+It was static and read-only: no test and no repo script ran. One reviewer did it
+in one pass: the engine's sub-task for the search was not started, and with no
+candidate left there was no false-positive filter pass.
+
+## The new part
+
+It changes markdown rules and plan records only. `all.mjs` and its tests are the
+same as at `c866b8cf`.
+
+- A lost message (`sessions.md`, `all.md`): nothing is taken from it. The
+  `from-name` only selects which entry gets `SESSIONS` with `send again` and
+  which plans get a note of fixed text. It is compared in no command, and each
+  message that comes back passes the sender test again. The new limit of one
+  time makes the reaction to an unidentified message smaller.
+- A waiting session that sends `STATE stopped` after two lost messages: the
+  parent still tests its sender. It gives no permission.
+- An `ANSWER` after a `NO-ANSWER` (`questions.md`): now only recorded, and taken
+  up on the resume. It still needs the present parent as sender. The consent
+  gates still go to the user in the plan session, as `NEEDS-YOU`.
+- A resume that uses an `answer` event with no new question (`blocking.md`,
+  `update.md`): the event and the `decisions` entry are written by the run after
+  the sender test, so this adds no way in for another session.
+- A changed `DECISION`: always asked of the user now, where the earlier text
+  could replace a ruling unasked. This is stricter.
+- A `HELLO` with a `RUNNING` row (`all.md`): sets `starting`, `waiting` or
+  `stopped` only. The log path has its `~` replaced, then is checked and quoted.
+  The session id in the log is only compared.
+
+## Candidates traced and dropped, whole range
+
+1. Command injection through the sender value: the rules check and single-quote
+   it, and the script takes only a numeric pid from an anchored pattern.
+   Processes start with an argument list and no shell.
+2. Spoofing through a socket path: it needs a live pid whose rows in
+   `claude agents` give exactly one safe session id, and that id must match the
+   recorded entry.
+3. Prefix confusion with short ids: a value of more than one session or member
+   is refused.
+4. Fail-open when `claude agents` fails: a socket path and a short id give
+   `member: null`, exit 1. A `local_` id and a full id are compared with the run
+   file only.
+5. A desktop `HELLO` with a session id in its body that is not its own: it
+   affects only the entry of that sender, and the id of another member is
+   refused.
+6. A fresh session that takes over a `stopped` or `failed` plan: named to the
+   user, and it gives no consent.
+7. Commands taken from a message: the after-landing steps, the resume command
+   and the push command come from the plan folder or the parent.
+8. Path injection: `sender` opens no socket path and writes no file.
+9. Pid reuse between the send and the check: a theoretical race, excluded.
+
+## Not checked
+
+- Whether Claude Code itself sets the `from` and `from-session` attributes, or a
+  peer can forge them. The whole sender check depends on this.
+- The real output of `claude agents --json --all`.
+- Whether agents follow the written checks. The character check before the shell
+  call exists only as an instruction.

@@ -51,7 +51,7 @@ In order, all in the first turn:
 5. **An earlier run.** When the file held a run of this repo that did not end, do *A parent that ended*
    below before the next step.
 6. **The first sessions**, per *Starting the sessions*.
-7. Step 3 of *The wait*: it goes to *The end*, or starts the watch and ends the turn.
+7. Step 3 of *The wait*: it goes to *The end*, or starts the watch or the delay and ends the turn.
 
 ## Starting the sessions
 
@@ -145,13 +145,18 @@ app's note about a linked session. **At each wake, in order:**
    after-landing step, or step 2 of *A parent that ended* waits for its `STATE`.
 2. Act on the message, per *The messages*, or on the reason of the watch, below.
 3. When no session of the run is `starting`, `running` or `question`, and no plan can start (one that is only
-   named, or whose entry is `failed` or `stopped`, does not count) or the run starts nothing more: each session
-   that still waits gets `STOP`, and `set '<its plan>' stopped '<the reason>'`, then go to *The end*. Else
-   start the watch again, with `--pong` when *A session that got a PING* says so, and end the turn.
+   named, or whose entry is `failed` or `stopped`, does not count) or the run starts nothing more, the run
+   ends, in this order:
+   - **The delay, before any `STOP`.** It is due when a session that is recorded `stopped` or `failed` got
+     `send again` and its run can go on, or when an entry is `waiting` because its row reads `RUNNING` and its
+     folder has no `run` yet, per *A HELLO*. Run `sleep 300` in the background, in place of the watch, and end
+     the turn, with no `STOP` sent. At a wake while it runs, end the turn again. When it ended, or when each
+     such session sent its `HELLO`, `READY` or `STATE`, read the `run` of each such `waiting` entry again, per
+     the `RUNNING` row of *A HELLO*, then do this step again. The delay comes once for each such session.
+   - **The `STOP`.** Each session that still waits gets `STOP`, and `set '<its plan>' stopped '<the reason>'`.
+     Then go to *The end*.
 
-   One case delays the end. A session that is recorded `stopped` or `failed` got `send again`, and its run can
-   go on: run `sleep 300` once in the background, in place of the watch, and end the turn. The end comes when
-   that `sleep` ended, or when each such session sent its `HELLO` or its `STATE`.
+   Else start the watch again, with `--pong` when *A session that got a PING* says so, and end the turn.
 
 The watch prints `{reason, plan, session}`, and a `message` when `reason` is `null`:
 
