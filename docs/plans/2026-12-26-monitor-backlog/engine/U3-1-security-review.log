@@ -1,0 +1,53 @@
+# Security review: monitor-backlog
+
+**No HIGH or MEDIUM findings at confidence 0.8 or above.**
+
+Scope: `git diff origin/develop...HEAD` (12 files). The engine's own prompt
+listed a wider diff, against the default branch `main`; the changes in it that
+are already on `develop` were not reviewed in this run. The review was static:
+no tests and no exploit were run. No candidate came out of the identification
+step, so there was nothing for the false-positive step to filter.
+
+Paths are under `plugins/vwf/hooks/monitor/`.
+
+## Traced: git config and remote URL
+
+- Process launch (`repoHere` -> `originUrl` -> `repoOf` -> `gh`): the host must
+  equal `github.com`, with the default port only. Owner and name each pass the
+  anchored `isName`, so no leading `-`, slash, space or shell character gets
+  through. The arguments go as an argv array. `readRepo` tests the names that
+  `gh` returns again, and the project number must be a positive safe integer.
+  `GH_HOST` is fixed to `github.com`.
+- `gh` binary: the bare name, two fixed absolute paths, and the mise shim under
+  `HOME`. None comes from repo data.
+- File read: `<git-common-dir>/config`. A crafted `.git` pointer can change
+  which `config` is read, but only a valid github.com owner and name leave it.
+- Store key: a fixed prefix and validated names. `copyOf` checks the shape of
+  the stored values.
+- Credentials in a remote URL are matched but not captured.
+
+## Traced: GitHub titles, bodies and fields
+
+- Terminal rendering: `oneLine` and `plainText` remove the C0 (with ESC), DEL,
+  C1 and bidi control characters. The item `id` is not cleaned, but GitHub
+  generates it and it is never displayed.
+- Desktop rendering: plain `Text` and `Button` children, no raw HTML.
+- Clipboard: `commandOf` gives `/vwf:change-plan B<nn> <title>` on one line with
+  no control character, on a press of the user.
+- No item field reaches a process launch or a file path.
+- `JSON.parse` with type checks and fixed fields, no object merge.
+
+## Errors and secrets
+
+- `problemOf` maps the stderr of `gh` to fixed sentences. The raw text is
+  neither shown nor stored.
+- The code never reads or stores the `gh` token.
+
+## Below the threshold (not findings)
+
+- `gh` runs with no explicit `cwd`, so a `gh` that is a mise shim probably
+  resolves under the mise config of the checked-out repo. That relies on the
+  trust rules of mise, which were not tested. A `cwd` of the home folder in the
+  `run` call would remove the dependence.
+- The type file of the engine was not found, so "no shell" for `$.process.run`
+  rests on its argv-array form, not on its source.

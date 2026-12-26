@@ -437,7 +437,7 @@ export type BacklogItem = {
   group: string;
   /** It waits for a plan: the counts have it (D1). */
   isCounted: boolean;
-  /** Its body without control characters, cut after 10000 characters. */
+  /** Its body without control and invisible characters, cut after 10000 characters. */
   text: string;
 };
 

@@ -1,0 +1,45 @@
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1886,
+    "summary": "A session that ends during its read blocks the backlog read for every other session for 10 minutes, and they show the red `The backlog could not be read.` `session.start` starts a read in every session, also in a `claude -p` run that draws nothing, and writes a claim to the shared store that nothing takes back when the process exits. Fix: do not claim while no surface draws, and let the timer retry an expired claim (no result after 90 seconds) at once.",
+    "failure_scenario": "The shared copy is over 10 minutes old. A short `claude -p` run, a quick quit or a module reload claims `backlog:<owner>/<repo>` and exits before the three gh calls finish (about 4 s or more). For 90 s all sessions show `reading…`. After that `backlogOf` gives the UNREADABLE problem, and `isDue(..., \"timer\")` stays false until `triedAt` is 10 minutes old. A scheduled headless job in the repo can repeat this, so the counts stay old, or never show in a repo with no good read yet.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 313,
+    "summary": "One failed git call or config read removes the backlog counts and closes the list that the person has open. `repoHere` turns a failed `git rev-parse` or a failed `$.fs.read` of the config into the same `undefined` as a repo with no github.com remote, so `showBacklog` writes null and calls `closeList`. Fix: tell a failed command or read apart from a config with no matching origin, and keep the last `here` after a failure.",
+    "failure_scenario": "The list is open with an item unfolded, so `tickBacklog` runs git each 5 s. One `git rev-parse` cannot start or times out on a loaded machine, and `git()` catches this and gives undefined. `repoOf(\"\")` gives undefined, the atom `monitorBacklog` becomes null, the list closes, and the counts leave the row until the next good look. The plan says that a view never goes empty because of a failure (D8).",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/backlog.ts",
+    "line": 583,
+    "summary": "A real gh error can show as `gh is not installed.`, which sends the person to the wrong remedy. `firstRun` skips to the next program for each non-zero exit whose stderr starts with `mise `, and that also matches a `mise WARN …` line printed before gh itself runs and fails. Fix: skip only for a mise error (for example `mise ERROR`), or keep the last failed output and give its `problemOf` sentence when no other program works.",
+    "failure_scenario": "`gh` is a mise shim, and mise prints a `mise WARN …` line on stderr. gh then exits 4 with `gh auth login`, or 1 with `missing required scopes`. The output starts with `mise `, so it is dropped. The Homebrew paths do not exist, and the last path is the same shim and is dropped too. The list says `gh is not installed.` instead of `Run gh auth login`, and all sessions share that sentence through the store.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 795,
+    "summary": "The pane can close just after the person opened it again, or just after they opened the backlog list. The timer callback in `closeLater` now awaits `read($, list)` before it calls `close($)`, and in that gap `closer?.cancel()` no longer helps because the timer already fired. Before this change the callback closed at once. Fix: after the await, check that no newer opening came (compare the `opening` counter or a token of this timer) and that the list is still closed.",
+    "failure_scenario": "A closing message has been up for 10 s and the timer fires. While the atom read is pending, the person runs /vwf-monitor: `start()` sets `isOpen = true` and opens the pane. The callback then resumes with a null list and calls `close($)`, so the new pane goes away and `isOpen` is false.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/view.tsx",
+    "line": 913,
+    "summary": "The row above the prompt can show a wrong backlog count, such as `P2 3` for 30, with no sign that it was cut. The box of the counts has `flexShrink={0}` inside a parent with `overflow=\"hidden\"`, so the `wrap=\"truncate\"` of its text never applies and the parent cuts it off. The widths 80 and 120 do not take the length of the project and worktree blocks into account. Fix: let that box shrink with `overflow=\"hidden\"`, as the plan name does, so that a cut ends in `…`, or leave the counts out when they do not fit beside the blocks.",
+    "failure_scenario": "A terminal of about 90 columns in the worktree `monitor-backlog` of `virajp/claude-plugins`, in a session with no plan. The two powerline blocks take about 50 cells and the Monitor button about 11, so about 28 are left for `Backlog P0 7 · P1 14 · P2 30`. A column or two less cuts the last digit and the row reads `P2 3`; at 80 columns P1 and P2 are cut too. A longer project or worktree name moves this to wider terminals.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/backlog.ts",
+    "line": 93,
+    "summary": "The copied plan command can hold text that the person cannot see. `CONTROL` strips C0/C1 and bidi characters, but not zero-width characters (U+200B to U+200D, U+2060, U+FEFF) or the Unicode tag characters (U+E0000 to U+E007F), and `commandOf` puts the whole GitHub title in a command meant to be pasted into Claude. Fix: also strip the invisible format characters, with the `u` flag for the tag block, at least in `oneLine`.",
+    "failure_scenario": "Someone who can edit an item of the project, or the title of an issue linked in it, adds tag characters that spell an instruction to a `B12 — …` title. The list shows a normal title. `Copy plan command` copies the hidden instruction too, and the person pastes it into a session as a prompt.",
+    "severity": "nit",
+    "category": "security"
+  }
+]

@@ -88,9 +88,10 @@ export type Section = (typeof SECTIONS)[number];
 
 // Each way to end a line that is not a line feed.
 const LINE_ENDS = /\r\n?|[\u0085\u2028\u2029]/g;
-// The control characters but the line feed, and those that change the direction of a text.
+// The control characters but the line feed, and each character that shows nothing (D15): one could hide
+// an instruction in the command that a button copies.
 // eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const UNSEEN = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 
 function isObject(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -100,9 +101,9 @@ function stringOf(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/** A text with its line breaks and no control character; a tab becomes a space. */
+/** A text with its line breaks and no control or invisible character; a tab becomes a space. */
 export function plainText(text: string): string {
-  return text.replace(LINE_ENDS, "\n").replace(/\t/g, " ").replace(CONTROL, "");
+  return text.replace(LINE_ENDS, "\n").replace(/\t/g, " ").replace(UNSEEN, "");
 }
 
 /** The same on one line. */
@@ -209,7 +210,7 @@ export function readItems(stdout: string): ItemList | undefined {
 function itemOf(one: Json, id: string, status: string): BacklogItem {
   const content = isObject(one.content) ? one.content : {};
   const title = oneLine(stringOf(one.title) || stringOf(content.title));
-  const body = stringOf(content.body);
+  const body = plainText(stringOf(content.body));
   const ref = /^(B\d{2,}) — /.exec(title)?.[1] ?? "";
 
   return {
@@ -220,7 +221,7 @@ function itemOf(one: Json, id: string, status: string): BacklogItem {
     status,
     group: shorten(oneLine(stringOf(one.group)), MAX_GROUP),
     isCounted: status === "Backlog" || (status === "Partially done" && !/^Planned in:/m.test(body)),
-    text: cutAt(plainText(body), MAX_TEXT, `\n${TEXT_CUT}`),
+    text: cutAt(body, MAX_TEXT, `\n${TEXT_CUT}`),
   };
 }
 
@@ -232,9 +233,12 @@ function parse(text: string): unknown {
   }
 }
 
-/** The sentence for a run of gh that failed. It never has the text that gh printed. */
+/**
+ * The sentence for a run of gh that failed. It never has the text that gh
+ * printed. The lines of the mise shim do not count: mise has a rate limit too.
+ */
 export function problemOf(out: Pick<RunOutput, "exitCode" | "stderr">): string {
-  const text = out.stderr.toLowerCase();
+  const text = out.stderr.replace(/^mise .*/gm, "").toLowerCase();
   if (text.includes("missing required scopes")) {
     return NO_SCOPE;
   }
@@ -572,23 +576,38 @@ async function fetchBacklog(repo: Repo, io: BacklogIo): Promise<Found> {
   return items === undefined ? { problem: UNREADABLE } : { isNone: false, ...items };
 }
 
-/** The first command, with the first gh that works: the others use the same one. */
+/**
+ * The first command, with the first gh that works: the others use the same one.
+ * A mise shim can print a warning before gh itself runs and fails. The next
+ * program gets its try then too, and the known problem of that gh is the
+ * answer when none works (D16).
+ */
 async function firstRun(
   args: string[],
   io: BacklogIo,
 ): Promise<{ gh: string; stdout: string } | { problem: string }> {
   const shim = io.home ? [`${io.home}/.local/share/mise/shims/gh`] : [];
+  let known: string | undefined;
   for (const gh of ["gh", "/opt/homebrew/bin/gh", "/usr/local/bin/gh", ...shim]) {
     const out = await runGh(gh, args, io);
-    if (out === "not started" || (out !== "timeout" && out.exitCode !== 0 && out.stderr.startsWith("mise "))) {
+    if (out === "not started") {
+      continue;
+    }
+    if (out !== "timeout" && out.exitCode !== 0 && out.stderr.startsWith("mise ")) {
+      // After an error of mise itself, gh did not run.
+      const problem = /^mise ERROR/m.test(out.stderr) ? UNREADABLE : problemOf(out);
+      known = problem === UNREADABLE ? known : problem;
       continue;
     }
     const output = outputOf(out);
+    if ("problem" in output) {
+      return output.problem === UNREADABLE ? { problem: known ?? UNREADABLE } : output;
+    }
 
-    return "problem" in output ? output : { gh, ...output };
+    return { gh, ...output };
   }
 
-  return { problem: NOT_INSTALLED };
+  return { problem: known ?? NOT_INSTALLED };
 }
 
 async function runGh(gh: string, args: string[], io: BacklogIo): Promise<RunOutput | "not started" | "timeout"> {

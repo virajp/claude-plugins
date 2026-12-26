@@ -227,6 +227,37 @@ test("a text has its line breaks and no control character", () => {
   expect(itemsOf({ body: "x".repeat(10_001) })[0]!.text).toBe(`${"x".repeat(10_000)}\nThe rest is on GitHub.`);
 });
 
+test("no text of an item has an invisible character, and each cut is after they are gone", () => {
+  const unseen = "\u200b\u200d\u2060\ufeff\u00ad\u2062\u3164\ufe01\u{e0100}\u{e0041}";
+  const mixed = (text: string) => unseen + [...text].join(unseen) + unseen;
+  const [one] = itemsOf({
+    title: mixed("B07 — a b"),
+    body: mixed("a\nb"),
+    status: mixed("Backlog"),
+    priority: mixed("P0"),
+    group: mixed("g".repeat(30)),
+  });
+  expect(one).toMatchObject({
+    ref: "B07",
+    title: "a b",
+    text: "a\nb",
+    status: "Backlog",
+    priority: "P0",
+    group: "g".repeat(30),
+    isCounted: true,
+  });
+  expect(commandOf(one!)).toBe("/vwf:change-plan B07 a b");
+  expect(itemsOf({ status: "Partially done", body: `x\n${mixed("Planned in: y")}` })[0]!.isCounted).toBe(false);
+  expect(itemsOf({ body: mixed("x".repeat(10_000)) })[0]!.text).toBe("x".repeat(10_000));
+
+  // A cut inside a pair takes the whole character away.
+  const tree = "\u{1f332}";
+  expect(itemsOf({ body: `${"x".repeat(9999)}${unseen}${tree}` })[0]!.text)
+    .toBe(`${"x".repeat(9999)}\nThe rest is on GitHub.`);
+  expect(itemsOf({ group: `${"g".repeat(29)}${unseen}${tree}` })[0]!.group).toBe(`${"g".repeat(29)}…`);
+  expect(shorten(itemsOf({ title: `${"t".repeat(99)}${unseen}${tree}` })[0]!.title, 100)).toBe(`${"t".repeat(99)}…`);
+});
+
 test("the list draws 200 items, and its last line says that there are more", async () => {
   const entries = (count: number) =>
     Array.from({ length: count }, (_, i) => ({ id: `i${i}`, title: `B${100 + i} — x`, status: "Backlog", body: "t" }));
@@ -329,6 +360,8 @@ test("a failed run gives one of the sentences", () => {
   expect(sentence("HTTP 401: Bad credentials")).toBe(login);
   expect(sentence("To get started, run: gh auth login")).toBe(login);
   expect(sentence("a secret text")).toBe(UNREADABLE);
+  // A line of the mise shim is not from gh.
+  expect(sentence("mise WARN GitHub rate limit exceeded\nHTTP 401: Bad credentials")).toBe(login);
 });
 
 test("a read runs three commands with one gh, for github.com, and nothing that writes", async () => {
@@ -373,6 +406,33 @@ test("the next gh gets its try when one does not start, or is a shim with no ver
     "/usr/local/bin/gh",
     "/usr/local/bin/gh",
   ]);
+});
+
+test("a warning of mise does not hide why gh failed, when no other gh works", async () => {
+  const warning = "mise WARN a new version is available\n";
+  const problem = async (shim: Answer, other: Answer = "reject") => {
+    const on = world();
+    on.answer = ([gh]) => gh === "gh" ? shim : gh === "/opt/homebrew/bin/gh" ? other : "reject";
+
+    return (await look(on))?.problem;
+  };
+  const failed = (stderr: string, exitCode = 1) => ({ exitCode, stderr });
+  const login = "gh is not logged in to github.com. Run gh auth login.";
+  const noLogin = failed(`${warning}To get started, run: gh auth login`, 4);
+  const noScope = failed(`${warning}error: your token is missing required scopes [read:project]`);
+  const limit = "The GitHub rate limit is reached.";
+  expect(await problem(noLogin)).toBe(login);
+  expect(await problem(noScope)).toBe("gh cannot read projects. Run gh auth refresh -s read:project.");
+  expect(await problem(failed(`${warning}API rate limit exceeded`))).toBe(limit);
+  // The last known one, also when the last program failed with no known problem.
+  expect(await problem(noLogin, failed(`${warning}API rate limit exceeded`))).toBe(limit);
+  expect(await problem(noLogin, failed(`${warning}HTTP 500`))).toBe(login);
+  expect(await problem(noLogin, failed("HTTP 500"))).toBe(login);
+  expect(await problem(noLogin, "timeout")).toBe("GitHub did not answer in time.");
+  // gh did not run, whatever mise says.
+  expect(await problem(failed("mise ERROR No version is set for shim: gh"))).toBe("gh is not installed.");
+  expect(await problem(failed(`${warning}mise ERROR HTTP 403\nrate limit exceeded`))).toBe("gh is not installed.");
+  expect(await problem(noLogin, {})).toBe(null);
 });
 
 test("each failure of a read has its sentence", async () => {

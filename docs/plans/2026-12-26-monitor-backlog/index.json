@@ -113,14 +113,14 @@
         "U2"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-26T15:46:35.074Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "2040db63",
+        "to": "653feacd"
       }
     },
     {
@@ -186,8 +186,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-26T15:43:43.727Z",
       "ended": ""
     },
     {
@@ -347,6 +347,24 @@
       "rejected": "Open the graph of all plans, as Monitor does today in the parent role",
       "units": [
         "U2"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "Q3: From which texts of a backlog item must the monitor remove invisible characters (zero-width characters, variation selectors, tag characters)?",
+      "ruling": "From every text of an item: the row, the open text and the copied command agree, and text copied by hand is clean too. A joined emoji can show as its parts, and some scripts, such as Persian, lose their joiners.",
+      "rejected": "Only from the copied command",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Q4: When gh is a mise shim, mise can print a warning before gh itself runs and fails. What must the monitor do?",
+      "ruling": "Go to the next program as today, but when none works, give the sentence of the last program that did run and whose stderr fits a known problem (login, scope or rate limit). A real mise error still says gh is not installed.",
+      "rejected": "Go to the next program only when stderr starts with mise ERROR; Keep D6 as it is",
+      "units": [
+        "U1"
       ]
     }
   ],
