@@ -135,6 +135,8 @@ type World = {
   status?: string;
   /** The person answers a question when this settles. */
   answer?: Promise<unknown>;
+  /** The list of the agents comes when this settles: it holds a read. */
+  list?: Promise<unknown>;
 };
 
 function world(on: On, init: Partial<World> = {}): World {
@@ -199,7 +201,10 @@ function world(on: On, init: Partial<World> = {}): World {
       .map((one) => one.slice(e.path.length + 1).split("/")[0]!);
     return { value: [...new Set(names)].map((name) => ({ name, kind: "dir" as const })) } as never;
   });
-  on("agent.list", () => ({ value: [] }));
+  on("agent.list", async () => {
+    await w.list;
+    return { value: [] };
+  });
   on("ui.open", async () => {
     w.opened++;
     await w.openings?.shift();
@@ -222,6 +227,7 @@ function world(on: On, init: Partial<World> = {}): World {
   on("session.start", () => ({ cwd: MAIN }));
   on("session.end", () => ({ sessionId: ME }));
   on("prompt.submit", (_, e) => e);
+  on("turn.complete", () => ({ text: "" }));
 
   return w;
 }
@@ -1518,6 +1524,157 @@ test("the status line of a plan goes at the new claim, at a new wait and at a pr
   await ui.press({ key: "graph" });
   expect(w.status).toBe(undefined);
   await ui.unmount();
+});
+
+test("the status line stays while the pane shows its plan, and comes back with it", async ($, on) => {
+  const { w, clock, log, shows } = await claims($, on);
+  const ui = await pane($);
+  await monitor($);
+  await execute($, ALPHA);
+  await log(ALPHA, start(ME, 0));
+  await shows(ui, ALPHA);
+  const inTurn = async (text: RegExp) => {
+    const isKept = async () => {
+      await shows(ui, ALPHA);
+      expect(w.status).toMatch(text);
+    };
+    await isKept();
+    await monitor($);
+    await isKept();
+    await monitor($, ALPHA);
+    await isKept();
+    await ui.press({ key: "graph" });
+    expect(w.status).toBe(undefined);
+    await monitor($);
+    await isKept();
+    await monitor($, OLD);
+    expect(w.status).toBe(undefined);
+    await monitor($, ALPHA);
+    await isKept();
+  };
+  await log(ALPHA, start(ME, 0) + asked(0));
+  await inTurn(/alpha · waiting for your answer/i);
+  await log(ALPHA, start(ME, 0));
+  expect(w.status).toBe(undefined);
+  await clock.advance(11 * 60_000);
+  await inTurn(/alpha · paused or stopped/);
+  w.files[`${MAIN}/docs/plans/${ALPHA}/index.json`] = folder(ALPHA, "BLOCKED");
+  await clock.advance(3500);
+  await inTurn(/alpha · BLOCKED/);
+  // The run goes on.
+  w.files[`${MAIN}/docs/plans/${ALPHA}/index.json`] = folder(ALPHA, "RUNNING");
+  await log(ALPHA, start(ME, (await clock.now() - NOW) / 60_000));
+  expect(w.status).toBe(undefined);
+  await log(ALPHA, start(ME, (await clock.now() - NOW) / 60_000) + asked(0));
+  expect(w.status).toContain("alpha");
+  // A close by the person ends it.
+  await monitor($, "close");
+  expect(w.status).toBe(undefined);
+  await monitor($);
+  await shows(ui, ALPHA);
+  expect(w.status).toBe(undefined);
+  await ui.unmount();
+});
+
+test("the status line goes at once when the last state of an ended run shows", async ($, on) => {
+  const { ui, w, clock } = await ended($, on);
+  const now = (await clock.now() - NOW) / 60_000;
+  w.files[`${CACHE}/${ALPHA}.jsonl`] = start(ME, now);
+  await monitor($, ALPHA);
+  w.files[`${CACHE}/${ALPHA}.jsonl`] = start(ME, now) + asked(now);
+  await clock.advance(3500);
+  expect(w.status).toContain("alpha");
+  await ui.press({ key: "graph" });
+  expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
+  expect(w.status).toBe(undefined);
+  await ui.unmount();
+});
+
+test("D3: a pane that the person closed after a repeated next stays closed at the new claim", async ($, on) => {
+  const { w, clock, log, claim, shows } = await claims($, on);
+  const row = await band($);
+  await execute($, "next");
+  await log(ALPHA, start(ME, 0));
+  await monitor($, "close");
+  await skill($, "next");
+  // Monitor opens it with no new view; the person closes it again.
+  await row.press({ key: "vwf-chip" });
+  await monitor($, "close");
+  // Also while the read of the claim is in progress.
+  const { gate, open } = gated();
+  await skill($, "next");
+  w.opened = 0;
+  w.list = gate;
+  await claim(1);
+  await monitor($, "close");
+  open();
+  await clock.advance(100);
+  await clock.advance(3500);
+  expect(w.opened).toBe(0);
+  const ui = await pane($);
+  await shows(ui, GAMMA);
+  await ui.unmount();
+  await row.unmount();
+});
+
+test("D3: a press on Monitor in the wait for a named plan shows the plan of the row", async ($, on) => {
+  const { log, shows } = await claims($, on);
+  const ui = await pane($);
+  const row = await band($);
+  await execute($, ALPHA);
+  await log(ALPHA, start(ME, 0));
+  await execute($, GAMMA);
+  expect(await ui.find({ type: "Text", text: new RegExp(`Title of ${GAMMA}`) })).toBeDefined();
+  await row.press({ key: "vwf-chip" });
+  await shows(ui, ALPHA);
+  await row.unmount();
+  await ui.unmount();
+});
+
+test("D11: a read in progress does not bring the last state back after the pane closed", async ($, on) => {
+  const { ui, w, clock } = await ended($, on);
+  await execute($, "next");
+  const { gate, open } = gated();
+  w.list = gate;
+  await clock.advance(3500);
+  await monitor($, "close");
+  const opened = monitor($);
+  await clock.advance(100);
+  open();
+  await opened;
+  await clock.advance(100);
+  await ui.press({ key: "graph" });
+  expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBe(undefined);
+  expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
+  await ui.unmount();
+});
+
+test("D3: a question that never settles does not stop the opening at a later claim", async ($, on) => {
+  const { w, clock, log, claim } = await claims($, on);
+  w.answer = new Promise(() => {});
+  const over = [
+    () => $.turn.complete({ answer: "", durationMs: 1, isAborted: true, turnId: "t1", reason: "answer" } as never),
+    () => $.session.end({ reason: "clear", sessionId: ME } as Parameters<typeof $.session.end>[0]),
+  ];
+  for (const end of over) {
+    const minutes = (await clock.now() - NOW) / 60_000;
+    delete w.files[`${CACHE}/${GAMMA}.jsonl`];
+    await execute($, "next");
+    await log(ALPHA, start(ME, minutes));
+    w.opened = 0;
+    void ask($);
+    await clock.advance(100);
+    await end();
+    await clock.advance(100);
+    // The pane that stepped aside is back.
+    expect(w.opened).toBe(1);
+    await monitor($, "close");
+    await skill($, "next");
+    await claim(minutes + 1);
+    await clock.advance(3500);
+    expect(w.opened).toBe(2);
+    await clock.advance(5 * 60_000);
+  }
 });
 
 test("D3: a bare /vwf-monitor after a repeated next keeps its claim", async ($, on) => {

@@ -1,0 +1,39 @@
+```json
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 528,
+    "summary": "The status line of a plan that is still blocked, paused or waiting for an answer disappears for good when the person types `/vwf-monitor`, although the pane shows that same plan. `start()` now clears the status without a condition and resets `run`, so the next `refresh` has no `shown.plan` and `notify` returns early. `show()` has the same clear, so a visit to the graph and back also loses the line. Fix: clear only when the plan that shows after the read is another one, or set the status again from the phase of the plan that the read gives.",
+    "failure_scenario": "A followed run turns BLOCKED and the status line reads `vwf · alpha · BLOCKED · 2 of 6 units`. The person types `/vwf-monitor` (or `/vwf-monitor alpha`). The pane shows alpha as blocked, but the status line is gone and never comes back, because `notify` acts only on a change it sees. Before this change the line stayed. The manual says that it stays until the run moves on or the pane closes.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1504,
+    "summary": "The pane opens by itself after the person closed it. A repeated `next` with the pane closed stores `onClaim: \"open\"`, and neither a later close (`dismiss`, `/vwf-monitor close`, Esc in `ui.close`) nor an opening through Monitor that takes the plain `open($)` path changes it. Fix: when the person closes the pane, change a pending `onClaim: \"open\"` to `\"show\"`.",
+    "failure_scenario": "Alpha is live and the pane is closed. The model calls Skill `next`, which reads as a repeat and sets `onClaim: \"open\"`. The person presses Monitor (the row shows alpha, so only `open` runs), looks, and presses Esc. Gamma is then claimed, and the full-size pane opens again against that close. A `/vwf-monitor close` typed after the skill call is ignored in the same way.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 181,
+    "summary": "The last state of an ended run can come back after the pane was closed and opened again in the wait for a claim. `attach` drops `frozen` and `isParent` with `forgotten`, but it does not increase `opening`. A `refresh` that is already in progress then writes its older copy, with `frozen`, over it. Fix: call `opening++` before this update, as the `/clear` handler does for the same change.",
+    "failure_scenario": "The pane waits for the claim of `next` with an ended run behind it, and the person closes the pane. The 3 s timer still reads. The person types `/vwf-monitor` while a read is in progress: `forgotten` removes `frozen`, then the read finishes with `mine === opening` and writes the run with `frozen` again. The Graph button then opens the old ended run, not the current graph.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1709,
+    "summary": "One question that never settles would stop every automatic opening of the pane for the rest of the session. `asking` is module state that only the `finally` of this hook decreases, and `/clear` does not reset it. `openAside` only sets `isOpenDue` while it is above 0. Not confirmed: check whether the host settles `next(e)` when the person interrupts a question with Esc. Fix: if it does not, reset `asking` and `isOpenDue` at `turn.complete` and at a `/clear`.",
+    "failure_scenario": "The model asks a question, the person presses Esc, and the host drops the call without settling `next(e)`. `asking` stays at 1. Each later Skill `vwf:execute` call and each new claim then goes to `isOpenDue = true` and never opens the pane. Before this change only the reopening after that one question was lost.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 198,
+    "summary": "A press on Monitor no longer opens the plan that the row shows while the pane waits for a plan started by its folder. `openFromChip` now calls `attach`, which keeps any `waiting` run, not only the wait of `next`; before, it always started over on the row's plan. Fix: in `openFromChip`, keep the wait only for a `next` wait or a pending `repeat`, and otherwise call `start($, \"attached\", false)`.",
+    "failure_scenario": "The row shows alpha, the plan of this session. The person types `/vwf:execute docs/plans/2026-12-25-x`, and `start.mjs` refuses x, so its row stays APPROVED. The pane shows x with `claim in progress`. The person presses Monitor beside alpha, and the pane stays on x until the ten minutes of the wait are over. The manual says that the button opens the pane on the plan the row shows, and the comment of the function says the same.",
+    "severity": "important"
+  }
+]
+```

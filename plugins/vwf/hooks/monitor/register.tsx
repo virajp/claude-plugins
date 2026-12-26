@@ -133,8 +133,12 @@ const TALLEST = 200;
 // AskUserQuestion hook whether there is a pane to reopen.
 let isOpen = false;
 // The questions for the person that wait now, and whether the pane opens after the last one.
-let asking = 0;
+const asking = new Set<object>();
 let isOpenDue = false;
+// The last plan that got a status line, until its run moves on or the person closes the pane.
+let noted: string | undefined;
+// What the status line shows; null when a reload lost that.
+let statusText: string | undefined | null = null;
 
 async function open($: $, columns = WIDEST) {
   const opened = await $.ui.open({
@@ -151,7 +155,7 @@ async function open($: $, columns = WIDEST) {
 
 /** Opens the pane where nobody asked for it: never on top of a question, but after its answer. */
 async function openAside($: $) {
-  if (asking > 0) {
+  if (asking.size > 0) {
     isOpenDue = true;
   } else {
     await open($);
@@ -162,6 +166,14 @@ async function close($: $) {
   isOpen = false;
   isOpenDue = false;
   await $.ui.close({ id: PANE });
+}
+
+/** Opens the pane that stepped aside or waited for a question, when no question waits. */
+function openDue($: $) {
+  if (asking.size === 0 && isOpenDue) {
+    isOpenDue = false;
+    void open($);
+  }
 }
 
 /** True while a run of /vwf:execute all goes on with this session as its parent. */
@@ -178,9 +190,12 @@ async function attach($: $, columns?: number) {
   if (r?.waiting !== undefined && (r.line === undefined || r.line.kind === "wait")) {
     if (!isOpen) {
       // The person closed the pane: the last state of an ended run went with it.
+      // A read in progress would write it back.
+      opening++;
       await update($, run, (value) => value ? forgotten(value) : value);
     }
     await open($, columns);
+    await poke($, true);
   } else {
     await start($, "attached", false, () => open($, columns));
   }
@@ -195,7 +210,12 @@ async function openFromChip($: $) {
     : chip?.kind === "plan" && r?.plan !== undefined && nameOf(r.plan.folder) === chip.folder;
   // The person closed the pane: the last state of an ended run went with it.
   if (!isShown || (!isOpen && r?.frozen !== undefined)) {
-    await attach($);
+    if (r?.waiting !== undefined && !(r.isQueue && r.mode === "next")) {
+      // The wait for a named plan is not what the row shows.
+      await start($, "attached", false);
+    } else {
+      await attach($);
+    }
   } else {
     await open($);
   }
@@ -205,9 +225,19 @@ async function openFromChip($: $) {
   await poke($, true);
 }
 
-/** The person closes the pane: the status line goes with it. */
+/** The person closed the pane: the status line goes with it, and no earlier claim opens it again. */
+function letGo($: $) {
+  isOpenDue = false;
+  forgetStatus($);
+  if (repeat?.onClaim === "open") {
+    // In place, so that a read in progress sees it too.
+    repeat.onClaim = "show";
+  }
+}
+
+/** The person closes the pane. */
 async function dismiss($: $) {
-  $.ui.status(undefined);
+  letGo($);
   await close($);
 }
 
@@ -263,10 +293,42 @@ async function refreshLive($: $) {
   }
 }
 
+/** What the status line says of a plan that is blocked, paused or asks; undefined for each other one. */
+function statusOf({ folder, phase, replay }: PlanRun): string | undefined {
+  const word = replay.state === "BLOCKED"
+    ? "BLOCKED"
+    : phase === "question"
+    ? WAITING
+    : phase === "paused"
+    ? "paused or stopped"
+    : undefined;
+  const done = replay.units.filter((unit) => FINISHED.includes(unit.status)).length;
+
+  return word && `vwf · ${str(nameOf(folder))} · ${word} · ${done} of ${replay.units.length} units`;
+}
+
+/** Shows the status line only while the pane shows the plan it is for; that plan keeps it until its run moves on. */
+function settleStatus($: $, plan: PlanRun | undefined) {
+  const isNoted = plan !== undefined && plan.folder === noted;
+  const text = isNoted ? statusOf(plan) : undefined;
+  if (isNoted && text === undefined) {
+    noted = undefined;
+  }
+  if (text !== statusText) {
+    statusText = text;
+    $.ui.status(text);
+  }
+}
+
+function forgetStatus($: $) {
+  noted = undefined;
+  settleStatus($, undefined);
+}
+
 /**
- * Says what a run needs when it changes: a toast at the change, and a status
- * line while the plan is blocked or paused. Only a run seen going on does this,
- * so that opening an old plan says nothing.
+ * Says what a run needs when it changes: a toast at the change, and from then
+ * on a status line. Only a run seen going on does this, so that opening an old
+ * plan says nothing.
  */
 function notify($: $, before: PlanRun | undefined, after: PlanRun | undefined) {
   if (before === undefined || after === undefined || before.folder !== after.folder) {
@@ -276,23 +338,16 @@ function notify($: $, before: PlanRun | undefined, after: PlanRun | undefined) {
   if (!wasGoing || before.phase === after.phase && before.replay.state === after.replay.state) {
     return;
   }
-  const name = str(nameOf(after.folder));
-  const title = after.replay.title || name;
-  const units = after.replay.units;
-  const done = units.filter((unit) => FINISHED.includes(unit.status)).length;
+  const title = after.replay.title || str(nameOf(after.folder));
   if (after.replay.state === "BLOCKED") {
     $.ui.toast(`${title} is BLOCKED.`);
-    $.ui.status(`vwf · ${name} · BLOCKED · ${done} of ${units.length} units`);
-  } else if (after.phase === "question") {
-    $.ui.status(`vwf · ${name} · ${WAITING} · ${done} of ${units.length} units`);
   } else if (after.phase === "paused") {
     $.ui.toast(`${title} has no activity for 10 minutes.`);
-    $.ui.status(`vwf · ${name} · paused or stopped · ${done} of ${units.length} units`);
   } else if (after.phase === "ended") {
     $.ui.toast(`${title} is complete.`);
-    $.ui.status(undefined);
-  } else {
-    $.ui.status(undefined);
+  }
+  if (statusOf(after) !== undefined) {
+    noted = after.folder;
   }
 }
 
@@ -524,8 +579,6 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
 
     return value;
   });
-  // The status line was for the plan that showed before.
-  $.ui.status(undefined);
   startTimer($);
   await openPane();
   await poke($, true);
@@ -547,7 +600,7 @@ async function finish($: $, message: string) {
         refreshedAt: now,
       }
       : value);
-  $.ui.status(undefined);
+  forgetStatus($);
   closer?.cancel();
   closer = $.clock.after(CLOSE_MS, () => {
     closer = undefined;
@@ -1504,11 +1557,8 @@ async function refresh($: $) {
   if (isNewClaim && again.onClaim === "open" && !isOpen) {
     void openAside($);
   }
-  if (shown.plan !== undefined && shown.plan.folder !== next.plan?.folder) {
-    // Another plan or a line took its place: its status line goes too.
-    $.ui.status(undefined);
-  }
   notify($, shown.plan, next.plan);
+  settleStatus($, next.plan);
   await refreshLive($);
   const after = await current($);
   if (needsRefresh(after)) {
@@ -1527,9 +1577,10 @@ async function show($: $, change: (value: Run) => Run) {
     repeat = { ...repeat, onClaim: "keep" };
   }
   await update($, run, (value) => value ? change(value) : value);
-  $.ui.status(undefined);
   if ((await current($))?.isFrozen) {
     stopTimer();
+    // No read comes that settles the status line.
+    settleStatus($, undefined);
 
     return;
   }
@@ -1591,6 +1642,8 @@ export const register: Register = (on) => {
     if (e.reason === "clear") {
       clearedAt = await $.clock.now();
       repeat = undefined;
+      // A question that was interrupted may never settle.
+      asking.clear();
       if (probe.replaced !== undefined) {
         probe.replaced = forgotten(probe.replaced);
       }
@@ -1598,11 +1651,13 @@ export const register: Register = (on) => {
       const r = await current($);
       if (r?.isFrozen) {
         await update($, run, () => null);
+        forgetStatus($);
         await close($);
       } else if (r?.frozen !== undefined || r?.isParent) {
         opening++;
         await update($, run, (value) => value ? forgotten(value) : value);
       }
+      openDue($);
     }
 
     return next(e);
@@ -1619,7 +1674,11 @@ export const register: Register = (on) => {
     // After a reload: the pane may still be up, and a live run goes on.
     const panes = await $.ui.panes().catch(() => []);
     isOpen = panes.some((pane) => pane.id === PANE);
-    if (needsRefresh(await current($))) {
+    const r = await current($);
+    if (isOpen && r?.plan !== undefined && statusOf(r.plan) !== undefined) {
+      noted = r.plan.folder;
+    }
+    if (needsRefresh(r)) {
       startTimer($);
     }
     await refreshLive($);
@@ -1706,7 +1765,8 @@ export const register: Register = (on) => {
     if (e.agentId !== undefined) {
       return next(e);
     }
-    asking++;
+    const question = {};
+    asking.add(question);
     try {
       const r = await current($);
       if (r && r.endedAt === undefined && isOpen) {
@@ -1716,11 +1776,8 @@ export const register: Register = (on) => {
 
       return await next(e);
     } finally {
-      asking--;
-      if (asking === 0 && isOpenDue) {
-        isOpenDue = false;
-        void open($);
-      }
+      asking.delete(question);
+      openDue($);
     }
   });
 
@@ -1730,8 +1787,7 @@ export const register: Register = (on) => {
     if (e.id === PANE) {
       isOpen = false;
       if (e.origin.kind === "person") {
-        isOpenDue = false;
-        $.ui.status(undefined);
+        letGo($);
       }
     }
 
@@ -1752,6 +1808,11 @@ export const register: Register = (on) => {
   // The main loop ended its turn: read the plan again.
   on("turn.complete", async ($, e, next) => {
     const done = await next(e);
+    if (e.agentId === undefined) {
+      // A question that was interrupted may never settle.
+      asking.clear();
+      openDue($);
+    }
     const r = await current($);
     if (r && r.endedAt === undefined && e.agentId === undefined) {
       await poke($, true);
