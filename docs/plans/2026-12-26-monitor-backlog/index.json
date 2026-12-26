@@ -144,11 +144,11 @@
         "U3"
       ],
       "waits": "It describes the reviewed state.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-26T16:52:52.157Z",
+      "ended": "2026-12-26T17:04:11.691Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -192,8 +192,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-26T16:52:52.120Z",
       "ended": ""
     },
     {

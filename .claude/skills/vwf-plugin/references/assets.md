@@ -42,7 +42,8 @@ is a map of which file owns which subject, not a summary of their contents.
   `PostToolUse`, `SubagentStart`, `SubagentStop`, `SessionEnd` →
   `action-log.sh`, then `action-log.mjs` while a run is logging), and under
   `modules` the one hooks module, `hooks/monitor/register.tsx`, the
-  `/vwf:execute` progress pane, whose state contract is `types/index.d.ts`,
+  `/vwf:execute` progress pane, which also shows the backlog and keeps a copy of
+  it in the store of the plugin, and whose state contract is `types/index.d.ts`,
   named by the manifest's `types` key. The npm→pnpm/bun normalizer is not here:
   bootstrap's Mac `claude` tool ships it at user level. The workflow doctrine
   stays

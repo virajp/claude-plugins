@@ -77,16 +77,15 @@ blocker rather than a preference. Know this before you install.
   of them: it blocks on a missing `mise` once any stack axis is pinned (and
   `/vwf:setup` and `/vwf:execute` halt on it), reports a missing language server
   as an ordinary finding, and says nothing at all about `node`. Run
-  `/vwf:doctor` first regardless, but install what you use rather
-  than relying on it to tell you. Another, `gh`, logged in, is needed by
-  `/vwf:backlog`,
-  which keeps the backlog
-  in a GitHub Project and wants the `project` scope, by `init`'s **forge pass**
-  (the default branch and protection on each core branch on the `repo`
-  scope, the backlog project on `project` — on a GitLab remote, `glab`), and by
-  the doctor predicate that reads that forge state back; doctor reports its
-  absence as a **degradation** with the remedy, and init prints the by-hand list
-  and carries on.
+  `/vwf:doctor` first regardless, but install what you use rather than relying
+  on it to tell you. Another, `gh`, logged in, is needed by `/vwf:backlog`,
+  which keeps the backlog in a GitHub Project and wants the `project` scope, by
+  the monitor, which shows that backlog in each session and needs only
+  `read:project`, by `init`'s **forge pass** (the default branch and protection
+  on each core branch on the `repo` scope, the backlog project on `project` — on
+  a GitLab remote, `glab`), and by the doctor predicate that reads that forge
+  state back; doctor reports its absence as a **degradation** with the remedy,
+  and init prints the by-hand list and carries on.
 - **It is opinionated on purpose.** One workflow, one set of conventions, sized
   for a solo developer or a small team — not a configurable framework for a
   large org.

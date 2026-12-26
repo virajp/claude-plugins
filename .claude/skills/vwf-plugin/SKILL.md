@@ -484,7 +484,8 @@ The same `hooks/hooks.json` also lists one **hooks module** under `modules`:
 progress pane and registers `/vwf-monitor` (no colon: a registered command name
 refuses one).
 
-**What it reads**, and never writes: the rows of the base repo's
+**What it reads** — it writes no file of the repo, and only the backlog copy
+below in `$.store`: the rows of the base repo's
 `docs/plans/index.json`, with each plan's `started`, `ended` and parents, or a
 folder with no row under `docs/plans/` or `docs/plans/archived/`, and the names
 in `docs/plans/archived/` of the base repo and of each member, which count as
@@ -499,6 +500,21 @@ questions alone — it computes no time from it; and
 `~/Library/Caches/vwf/<repo>/all.json`, the run file of `/vwf:execute all`, for
 the parent and the session and state of each plan of the run. It does not honour
 `$VWF_LOG_ROOT` and never searches a worktree.
+
+**The backlog** (`backlog.ts`) is the GitHub Project of the base repo, read in
+each session with `gh repo view`, `gh project list` and `gh project item-list`,
+and never changed. `register.tsx` finds the repo from the `origin` of its main
+checkout; a host other than github.com, or no open project with the repo's name,
+shows nothing. The rules of the project and of an unplanned item are those of
+`skills/backlog/references/github.md`: change both together. One copy for each
+repo, with the texts, is in `$.store` under `backlog:<owner>/<name>`, at most
+400 KB each and 8 repos. A session claims a read with `ifVersion`, so only one
+reads. A session looks at the store each 30 s, and each 5 s while the list or a
+first read shows; the project is read again when the last try is 10 minutes old,
+over 1 minute old when the list opens, or over 10 s old on Refresh. No view
+waits for a read, and a problem is a fixed sentence, never the text that `gh`
+printed. Each text loses its control and invisible characters, because the pane
+shows it and the button copies it.
 
 **The role of the session** (`roleOf` in `plan.ts`, by `$.session.id()`, read
 again at each refresh) decides what shows by itself:
@@ -526,7 +542,18 @@ live parent goes on.
 `live` comes from `claude agents --json --all` and `ps`, tested once for each
 command and never waited for; a failed test counts as live and the line says so.
 Only the old markdown format and a missing `docs/plans/index.json` show one
-message for 10 s and close.
+message for 10 s and close, but not while the list of the backlog is open over
+the message: the 10 s start again when the list closes.
+
+**The backlog in the pane.** `drawBacklogLine` gives each view one line with the
+counts and a `Backlog` button, and `drawBacklog` draws the list in place of the
+view, in each role. The list has its own atom, apart from `monitorRun`, because
+a refresh builds that one again: a change of the view below does not close the
+list. Back, Close, Esc, each `/vwf-monitor` command, a press on Monitor, a new
+start of `/vwf:execute`, a `/clear` and another repo close it. A question closes
+the pane while the list is open, whatever is below, and the list is there again
+after the answer. An item opens its text, and an item that waits for a plan and
+has an id has a button that copies `/vwf:change-plan <id> <title>`.
 
 **The graph** (`layout` in `plan.ts`, `drawGraph` in `view.tsx`) has a box for
 each plan that is not complete, each plan of the run and each complete direct
@@ -562,37 +589,45 @@ box-drawing characters.
 
 **The row above the prompt.** `drawChip` draws the `AbovePrompt` band from the
 `monitorIdentity` and `monitorLive` states, which `refreshLive` reads on its own
-5 s timer in every session, separate from what the pane shows; outside a git
-repository there is no band. On the left, `project.ts` gives the project block
-and, in a folder under one that matches `worktreePattern`, the worktree block: a
-port of claude-status's `git.rs` identity (a linked worktree names its main
-checkout, a submodule its outermost superproject), its config layers (shipped
-defaults, then `~/.config/claude-status/config.json` whole, then `projectName`
-alone from the repo's `.config/claude-status.json`) and its colour resolve; the
-terminal draws them as claude-status's powerline, every other surface as
-text in each segment's `bg` color, a dim `·` between, with the private-use
-glyphs dropped. In the role none there is nothing more. In a plan session come
-the plan's colored `Text` glyphs, its name, its state, its open gaps by category
-with no zeros, and a `Monitor` `Button`, since a desktop `Button` draws one
-plain label; that plan stays with its final status until its row points under
-`docs/plans/archived/` or `session.end` says `clear`. In the parent come the
-counts of the plans of the run — running, waiting, done, failed, need you — and
-the button, until the run ends.
+5 s timer in every session, separate from what the pane shows, and from the
+counts of `monitorBacklog`; outside a git repository there is no band. On the
+left, `project.ts` gives the project block and, in a folder under one that
+matches `worktreePattern`, the worktree block: a port of claude-status's
+`git.rs` identity (a linked worktree names its main checkout, a submodule its
+outermost superproject), its config layers (shipped defaults, then
+`~/.config/claude-status/config.json` whole, then `projectName` alone from the
+repo's `.config/claude-status.json`) and its colour resolve; the terminal draws
+them as claude-status's powerline, every other surface as text in each segment's
+`bg` color, a dim `·` between, with the private-use glyphs dropped. In a plan
+session come the plan's colored `Text` glyphs, its name, its state, and its open
+gaps by category with no zeros; the glyphs are outside the `Monitor` `Button`,
+since a desktop `Button` draws one plain label; that plan stays with its final
+status until its row points under `docs/plans/archived/` or `session.end` says
+`clear`. In the parent come the counts of the plans of the run — running,
+waiting, done, failed, need you — until the run ends. In every role the counts
+of the backlog come last, from 80 columns in the role none and 120 in the
+others, and only when `hasRoom` finds their whole place: a cut count reads as
+another number. The `Monitor` button shows with a plan, the counts of a run or
+the counts of the backlog, also when the row has no room for the last. In the
+role none it opens what a bare `/vwf-monitor` opens, and so keeps a wait for a
+claim.
 
 `notify` in `register.tsx` raises a toast when a followed run changes, and
 `settleStatus` holds the status line of a plan that is blocked, paused or asks,
 while the pane shows that plan. `plan.ts` holds the parsers, the replay, the
 roles, the states and the layout, and strips terminal control characters from
-plan and log text before it renders; `view.tsx` holds the drawing.
-`plan.test.ts`, `project.test.ts`, `pane.test.tsx`, `graph.test.tsx`,
-`refresh.test.tsx` and `agents.test.tsx` are its tests. Its `$.state` keys
-(`monitorRun`, `monitorNoted`, `monitorQuiet`, `monitorViewing`, `monitorLive`,
-`monitorIdentity`) sit under the plugin name `vwf` and are declared in
-`types/index.d.ts`, which the manifest's `types` key names. It ties an agent to
-a unit through the log: the Agent call's `tool.start` summary names a unit
-(`U<n>`, `U<n>-late<k>`) or a wave review (`R<wave>`, `R<wave>-late`, `R-late`),
-or a `vwf:execute-*` review-row reviewer, and `tool.end` gives the child id. In
-an `all` run each plan has a log of its own.
+plan and log text before it renders; `backlog.ts` holds the read of the backlog,
+its copy and its counts; `view.tsx` holds the drawing. `plan.test.ts`,
+`project.test.ts`, `backlog.test.ts`, `backlog.test.tsx`, `pane.test.tsx`,
+`graph.test.tsx`, `refresh.test.tsx` and `agents.test.tsx` are its tests. Its
+`$.state` keys (`monitorRun`, `monitorNoted`, `monitorQuiet`, `monitorViewing`,
+`monitorLive`, `monitorIdentity`, `monitorBacklog`, `monitorBacklogView`) sit
+under the plugin name `vwf` and are declared in `types/index.d.ts`, which the
+manifest's `types` key names. It ties an agent to a unit through the log: the
+Agent call's `tool.start` summary names a unit (`U<n>`, `U<n>-late<k>`) or a
+wave review (`R<wave>`, `R<wave>-late`, `R-late`), or a `vwf:execute-*`
+review-row reviewer, and `tool.end` gives the child id. In an `all` run each
+plan has a log of its own.
 
 `claude plugin test plugins/vwf` and
 `claude plugin validate --strict plugins/vwf` are its gates, run locally — CI
@@ -603,7 +638,8 @@ rather than as its own plugin is
 the log and ties agents to units is
 `docs/memory/decisions/2026-10-25-pane-replays-the-log.md`, amended there by its
 *times live in the JSON* section; the roles, the graph and the run file are
-`docs/memory/decisions/2026-12-25-plan-monitor.md`.
+`docs/memory/decisions/2026-12-25-plan-monitor.md`; the backlog is
+`docs/memory/decisions/2026-12-26-monitor-backlog.md`.
 
 ## Documentation
 

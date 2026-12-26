@@ -52,12 +52,12 @@ Restart Claude Code afterward so the commands, hooks, and dependencies load.
 `vwf` shells out to a few external tools. Install them first — nothing checks
 them at install time, and the table below gives the command for each.
 
-| Tool            | Required?    | Why                                                   | Install                                                                  |
-| --------------- | ------------ | ----------------------------------------------------- | ------------------------------------------------------------------------ |
-| mise            | **required** | task runner + resolves the toolchain                  | `brew install mise`                                                      |
-| node            | **required** | runs vwf's own scripts                                | `node` in your global mise config, then `mise install`                   |
-| Claude Code CLI | **required** | hosts the commands                                    | `claude-code` in your global mise config, then `mise install`            |
-| gh              | recommended  | reads and writes the backlog project (`/vwf:backlog`) | `brew install gh`, then `gh auth login` and `gh auth refresh -s project` |
+| Tool            | Required?    | Why                                                                         | Install                                                                  |
+| --------------- | ------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| mise            | **required** | task runner + resolves the toolchain                                        | `brew install mise`                                                      |
+| node            | **required** | runs vwf's own scripts                                                      | `node` in your global mise config, then `mise install`                   |
+| Claude Code CLI | **required** | hosts the commands                                                          | `claude-code` in your global mise config, then `mise install`            |
+| gh              | recommended  | reads and writes the backlog project (`/vwf:backlog`); the monitor shows it | `brew install gh`, then `gh auth login` and `gh auth refresh -s project` |
 
 Your global mise config is `~/.config/mise/config.toml`: add each tool to its
 `[tools]` table at an exact version, then run `mise install`. Never a bare
@@ -71,17 +71,17 @@ and `/vwf:execute` halt on one — with one condition on `mise` since
 to resolve, so its absence degrades rather than blocks until one is — unless a
 project's platforms imply a harness task (`dev`, `screenshots`), whose read
 needs `mise`, and then doctor refuses to run without it. An earlier installer
-refused the install outright and
-printed the command to fix each; that gate did not come back when the
-installer's plugin flags did, so the failure now arrives at first use rather
-than at install. `gh` is the exception: [`/vwf:backlog`](#vwfbacklog) and the
-planners' recall of it need the GitHub CLI, and so do [`/vwf:init`](#vwfinit)'s
-**forge pass** — the default branch, the protection on each core branch, the
-backlog project; `glab` on a GitLab remote — and the `/vwf:doctor` predicate
-that reads that forge state back. Doctor reports a CLI that is absent, not
-logged in, or without the `project` scope as a **degradation** with the remedy,
-every run, and skips the forge-state predicate with a note; init prints the
-by-hand list and carries on.
+refused the install outright and printed the command to fix each; that gate did
+not come back when the installer's plugin flags did, so the failure now arrives
+at first use rather than at install. `gh` is the exception:
+[`/vwf:backlog`](#vwfbacklog), the planners' recall of it and [the backlog in
+the monitor](#the-progress-pane) (the `read:project` scope is enough there) need
+the GitHub CLI, and so do [`/vwf:init`](#vwfinit)'s **forge pass** — the default
+branch, the protection on each core branch, the backlog project; `glab` on a
+GitLab remote — and the `/vwf:doctor` predicate that reads that forge state
+back. Doctor reports a CLI that is absent, not logged in, or without the
+`project` scope as a **degradation** with the remedy, every run, and skips the
+forge-state predicate with a note; init prints the by-hand list and carries on.
 
 **Memory needs nothing installed.** vwf's cross-session memory is a markdown
 tree under `docs/memory/` in the repo — no server, no daemon, no tool to
@@ -184,13 +184,14 @@ adopting it.
 - **External prerequisites, checked at run time rather than install time.**
   `mise` and `node` must be on your `PATH`. Nothing refuses the install any
   more; `/vwf:setup` and `/vwf:execute` halt on a missing `mise` once a stack is
-  pinned. `gh`, logged in, is needed by
-  [`/vwf:backlog`](#vwfbacklog) (the `project` scope), by
-  [`/vwf:init`](#vwfinit)'s forge pass (the `repo` scope — `project` only for
-  its backlog step; `glab` on GitLab) and by the doctor predicate that reads the
-  forge state back; its absence is a **degradation** too, and init falls back to
-  a by-hand list. Dependency auto-install/enable needs Claude Code ≥ 2.1.143.
-  See [Prerequisites](#prerequisites).
+  pinned. `gh`, logged in, is needed by [`/vwf:backlog`](#vwfbacklog) (the
+  `project` scope), by [the backlog in the monitor](#the-progress-pane)
+  (`read:project` is enough), by [`/vwf:init`](#vwfinit)'s forge pass (the
+  `repo` scope — `project` only for its backlog step; `glab` on GitLab) and by
+  the doctor predicate that reads the forge state back; its absence is a
+  **degradation** too, and init falls back to a by-hand list. Dependency
+  auto-install/enable needs Claude Code ≥ 2.1.143. See
+  [Prerequisites](#prerequisites).
 - **Memory is plain files.** Every memory write is a markdown file under
   `docs/memory/` — `decisions/`, `gaps/` and `problems/` committed, `handoff/`
   gitignored, being one developer's state rather than the team's. Recall lists
@@ -3091,14 +3092,15 @@ the terminal. `/vwf-monitor` opens it by hand, also for a run already in
 progress. The command is `/vwf-monitor`, not `/vwf:monitor`, because a
 registered command name cannot contain a colon.
 
-**Your session decides what you see.** The pane has two views: the **graph** of
-all plans and the **details** of one plan. A session has one of three roles:
+**Your session decides what you see.** The pane shows the **graph** of all plans
+or the **details** of one plan, and in each session the **list** of the backlog
+can open over them. A session has one of three roles:
 
-| This session                                                  | The pane shows                    |
-| ------------------------------------------------------------- | --------------------------------- |
-| is the parent of a run of `/vwf:execute all`                  | the graph, until the run ends     |
-| runs a plan, or ran one that is complete and not yet archived | the details of that plan          |
-| neither                                                       | nothing, until you type a command |
+| This session                                                  | The pane shows                                                                     |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| is the parent of a run of `/vwf:execute all`                  | the graph, until the run ends                                                      |
+| runs a plan, or ran one that is complete and not yet archived | the details of that plan                                                           |
+| neither                                                       | nothing, until you press **Monitor** in the row above the prompt or type a command |
 
 **What each command shows.**
 
@@ -3198,6 +3200,49 @@ select a unit row or a wave-review line to open that subagent's transcript; the
 also shows the log's last tool call and its age, so a stuck command is easy to
 find.
 
+**The backlog.** Each view of the pane has one line with the number of backlog
+items that wait for a plan, for each priority, and a **Backlog** button (key `b`
+in the terminal):
+
+```text
+Backlog P0 7 · P1 14 · P2 30
+```
+
+- **What counts.** An item whose Status is `Backlog`, or `Partially done` with
+  no `Planned in:` line in its text: the rule of
+  [`/vwf:backlog unplanned`](#vwfbacklog). `P0` is red, `P1` is yellow, `P2` is
+  gray, and a zero is dim. A fourth count, `none 2`, shows only when items have
+  another priority or none. A `+` after each count, as in `P0 7+`, says that the
+  project has more items than the 500 that the monitor reads.
+- **Before the first good read.** The line says `Backlog: reading…`, or
+  `Backlog: not read` when the read failed. A failure never shows as zero.
+- **The list.** The **Backlog** button opens it in place of the view. It holds
+  each item that is not `Done` and not `Closed`, in the groups `P0`, `P1`, `P2`
+  and `No priority`, in the order of the ids. A word after an item gives its
+  state: `planned`, `partially done`, `partially done, planned`, `no status`, or
+  another Status as it is. An item in `Backlog` has no word. The list draws at
+  most 200 items, and a last line says when GitHub has more.
+- **One item.** Select an item to open its text, and select it again to close
+  it. One item is open at a time. Under the text of an item that waits for a
+  plan and has an id, **Copy plan command** copies
+  `/vwf:change-plan <id> <title>`.
+- **How fresh it is.** The head of the list gives the time since the last good
+  read. The monitor reads GitHub again when the last try is 10 minutes old, or
+  when you open the list and the last try is more than 1 minute old. **Refresh**
+  (key `r`) reads when the last try is more than 10 seconds old. After a failed
+  read, the list says why, and keeps the last items that were read.
+- **What it leaves out.** Invisible characters are removed from each text, so a
+  joined emoji can show as its parts, and a script that needs joiners, such as
+  Persian, loses them.
+- **Back to the view.** **Back** (key `b`) shows the view below as it is then.
+  **Close**, Esc, a press on **Monitor**, a `/vwf-monitor` command, a new start
+  of `/vwf:execute` and `/clear` close the list too.
+
+The list only reads: [`/vwf:backlog`](#vwfbacklog) changes the backlog. Nothing
+of the backlog shows in a repo whose `origin` is not on github.com, or whose
+owner has no open project with the name of the repo. In a multi-repo product,
+it is the backlog of the base repo.
+
 **When it tells you.** A run that the pane follows shows a toast when it goes
 blocked, paused or complete. A plan that is blocked, paused or waiting for your
 answer also has a status line under the prompt, with its full folder name, its
@@ -3237,10 +3282,18 @@ start it. Outside a git repository there is no row.
   `2 running · 3 waiting · 1 done`, then `1 failed` in red and `1 need you` in
   purple when there are any. Running includes a paused and a starting plan, and
   waiting includes a ready one. The counts go when the run ends.
-- **In any other session.** The row shows the project and the worktree, with no
-  plan, also while a plan runs in another session.
-- **Monitor.** With a plan or the counts, the **Monitor** button on the right
-  opens the pane on what the row shows.
+- **In any other session.** The row shows no plan, also while a plan runs in
+  another session.
+- **The backlog, in every session.** After its other parts, the row shows the
+  counts of [the backlog](#the-progress-pane), such as
+  `Backlog P0 7 · P1 14 · P2 30`. They show after the first good read. The row
+  leaves them out below 80 columns, or below 120 with a plan or the counts of a
+  run, and also when they do not fit whole beside the other parts: a cut count
+  would read as another number. With a plan they often need 125 to 150 columns.
+- **Monitor.** With a plan, the counts of a run or the counts of the backlog,
+  the **Monitor** button on the right opens the pane on the plan or the run that
+  the row shows. In any other session it opens what `/vwf-monitor` alone opens.
+  The button stays when the row has no room for the counts of the backlog.
 
 A question takes that band, and the row returns after your answer.
 
@@ -3254,7 +3307,8 @@ name opens its transcript. A gap shows one line, and its id unfolds the full
 text. Close is the surface's own close control there, and the pane shows no key
 hints.
 
-**Where it reads.** It reads these files and writes none:
+**Where it reads.** It writes no file of your repo. It reads these files, and
+the backlog from GitHub:
 
 - **The plan index**, `docs/plans/index.json` — the base repo's, in a multi-repo
   product. Its rows, with their parents, are the graph, and a row's `started`
@@ -3280,6 +3334,21 @@ hints.
   such file, the session names and the states of such a run are missing; the
   session of a plan that you started by hand still comes from its action log. A
   file in a format it does not know gives a line that says so.
+- **The backlog**, from the GitHub Project of the base repo, in each session.
+  The `origin` in the repo's git config names the repo, and three commands read
+  it: `gh repo view`, `gh project list` and `gh project item-list`. They need
+  [`gh`](#prerequisites), logged in, with the `read:project` scope. The monitor
+  never changes the project.
+
+**The copy of the backlog.** All your sessions share one copy of each backlog,
+so only one of them reads GitHub, each 10 minutes. The copy holds the titles and
+the texts of the items that are not `Done` and not `Closed`. Each text is cut
+after 10000 characters, with the last line `The rest is on GitHub.` The copy is
+on your machine, in the store that Claude Code keeps for the plugin,
+`plugins/store/` in its configuration folder (`~/.claude`). The store keeps the
+copies of at most 8 repos, each at most 400 KB. Above that, texts are left out
+from the end of the list, and then long titles are cut; the text of such an item
+says that it is on GitHub. No verb of `/vwf:backlog` reads this copy.
 
 **What it follows.** Every unit of a run of either kind. The pane ties a
 subagent to a unit through the log: the Agent call that started it names a unit
@@ -3306,9 +3375,11 @@ otherwise, with one line per open question:
 **How it closes.** `/vwf-monitor close`, Esc at an idle prompt, or `ctrl+x tab`
 then `c` in the terminal; the **Close** button on any surface. `/clear` closes a
 graph whose run has ended. When the run asks you a question, the pane steps
-aside until you answer. With nothing to show — no `docs/plans/index.json`, or a
+aside until you answer; while the list of the backlog is open, it does so for
+each question. With nothing to show — no `docs/plans/index.json`, or a
 repo still on the old markdown plan format — it shows one message for 10 seconds
-and closes.
+and closes. It does not close while the list of the backlog is open over that
+message: when you close the list, the 10 seconds start again.
 
 **Its limits.**
 
@@ -3731,6 +3802,11 @@ remote's host, with the `project` scope on its token — `gh auth login`, then
 unauthenticated or short of the scope as a **degradation** with the remedy,
 every run. A token carrying `read:project` alone is enough for `list`, `next`
 and `unplanned`, the three verbs that write nothing.
+
+**The monitor shows it.** Each session shows how many items wait for a plan, and
+[the progress pane](#the-progress-pane) lists them. The monitor keeps a copy
+only to show it, and no verb reads that copy. After a change by a verb, the
+monitor can show the old state for up to about 10 minutes.
 
 **There is no file fallback.** The project is the one store. When `gh` cannot
 reach it, every verb stops with the remedy, and a planner's recall reports the
