@@ -5,6 +5,9 @@ import type {
 
 import type {
   AgentRun,
+  Backlog,
+  BacklogCounts,
+  BacklogView,
   Block,
   GapCounts,
   GapSeverity,
@@ -19,6 +22,14 @@ import type {
   ReplayUnit,
   RunChip,
 } from "../../types";
+import {
+  commandOf,
+  groupsOf,
+  MAX_GROUP,
+  MAX_TITLE,
+  shorten,
+  wordOf,
+} from "./backlog";
 import {
   callOf,
   gapCounts,
@@ -208,6 +219,8 @@ export type Timeline = {
   toggleUnit: (id: string) => unknown;
   toggleGap: (id: string) => unknown;
   copyResume: (surface: string) => unknown;
+  /** The summary of the backlog, from `drawBacklogLine`. */
+  backlog: RenderChildren;
 };
 
 /** A log line older than this reads as a warning in the Now card. */
@@ -475,6 +488,7 @@ export function drawTimeline(ui: GraphicUi, p: Timeline) {
 
   return (
     <Box flexDirection="column" gap="sm">
+      {p.backlog}
       <Box flexDirection="row" justifyContent="space-between" gap="sm">
         <Box flexDirection="column" flexShrink={1}>
           <Text size="heading" weight="medium">{state.title || name}</Text>
@@ -816,6 +830,60 @@ function drawBlocks(ui: Ui, isTerminal: boolean, identity: Identity) {
   ];
 }
 
+// Each of these takes two cells of the terminal.
+const WIDE =
+  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f000}-\u{3fffd}]|\p{Extended_Pictographic}/u;
+/** The cells of a text in the terminal; never fewer than it takes. */
+const cellsOf = (text: string) => [...text].reduce((sum, one) => sum + (WIDE.test(one) ? 2 : 1), 0);
+
+// The Monitor button, `[ Monitor ]`, with the gap before it.
+const BUTTON_CELLS = 12;
+// What stays of a plan's name in the terminal when the row is narrow.
+const NAME_CELLS = 8;
+
+/**
+ * True when the counts of the backlog have their whole place in the row: a cut
+ * one would read as another number. The terminal gives the exact cells, and
+ * there the plan's name gives way first, as it does without the counts. Another
+ * surface draws a proportional font, so there this is an estimate, with the
+ * whole name in it.
+ */
+function hasRoom(
+  isTerminal: boolean,
+  identity: Identity,
+  chip: LiveChip | null,
+  counts: RunChip | null,
+  backlog: BacklogCounts,
+  width: number,
+): boolean {
+  const blocks = [identity.project, ...(identity.worktree === undefined ? [] : [identity.worktree])];
+  const parts = [
+    isTerminal
+      ? identity.cap
+        + blocks
+          .map((block, i) => ` ${blockText(block)} ${blocks[i + 1]?.bg === block.bg ? identity.sepThin : identity.sep}`)
+          .join("")
+      : blocks.map((block) => withoutPrivateUse(blockText(block))).filter((text) => text !== "").join(" · "),
+  ];
+  if (counts !== null) {
+    parts.push(runParts(counts).map((one) => one.text).join(" · "));
+  }
+  if (chip !== null) {
+    const gaps = SEVERITIES.filter((one) => chip.gaps[one] > 0).map((one) => ` · ${LETTERS[one]} ${chip.gaps[one]}`);
+    parts.push(
+      "▰".repeat(chip.glyphs.length),
+      isTerminal ? " ".repeat(Math.min(NAME_CELLS, cellsOf(chip.name))) : chip.name,
+      `${chip.count} ${chip.word}${gaps.join("")} ${chip.took}`,
+    );
+  }
+  const dots = (isTerminal ? 0 : 1) + (parts.length > 1 ? 1 : 0);
+  parts.push(...Array.from({ length: dots }, () => "·"));
+  parts.push(`Backlog ${backlogParts(backlog).map((one) => one.text).join(" · ")}`);
+
+  // One cell between two parts.
+  return cellsOf(parts.join(" ")) + BUTTON_CELLS <= width;
+}
+
 /** The counts of the run, for the row above the prompt of its parent. */
 function runParts(chip: RunChip): { key: string; text: string; color?: string }[] {
   return [
@@ -830,7 +898,8 @@ function runParts(chip: RunChip): { key: string; text: string; color?: string }[
 /**
  * The row above the prompt: the project and worktree blocks; then, in the
  * session of a plan, the plan in colored text, in the parent of a run the
- * counts of its plans, and for both a Monitor button on the right.
+ * counts of its plans; then, in each session, the counts of the backlog; and
+ * with one of the three a Monitor button on the right.
  * The glyphs sit outside the Button, since a desktop Button draws one plain
  * label.
  */
@@ -840,12 +909,17 @@ export function drawChip(
   identity: Identity,
   shown: LiveChip | RunChip | null,
   open: () => unknown,
+  backlog: BacklogCounts | null,
+  width: number,
 ) {
   const { Box, Text, Button } = ui;
   // A value that an older version stored has no kind: it shows nothing.
   const chip = shown?.kind === "plan" ? shown : null;
   const counts = shown?.kind === "run" ? shown : null;
   const hasPlan = chip !== null || counts !== null;
+  const hasBacklog = backlog !== null
+    && width >= (hasPlan ? BACKLOG_WIDTH.withPlan : BACKLOG_WIDTH.alone)
+    && hasRoom(isTerminal, identity, chip, counts, backlog, width);
 
   return (
     <Box
@@ -891,8 +965,15 @@ export function drawChip(
             </Box>
           </Box>
         )}
+        {hasBacklog && (!isTerminal || hasPlan) && <Text dimColor>·</Text>}
+        {hasBacklog && (
+          // Where the room is an estimate, a cut has to end in an ellipsis.
+          <Box key="backlog" {...(isTerminal ? { flexShrink: 0 } : { flexShrink: 1, overflow: "hidden" })}>
+            {backlogCounts(ui, backlog)}
+          </Box>
+        )}
       </Box>
-      {hasPlan && (
+      {(hasPlan || backlog !== null) && (
         <Box flexShrink={0}>
           <Button key="vwf-chip" label="Monitor" onPress={open} />
         </Box>
@@ -931,6 +1012,151 @@ export function countsOf(ui: Ui, key: string, gaps: GapCounts, options: { isShor
   );
 }
 
+/** The least characters of the row above the prompt that has the counts of the backlog. */
+const BACKLOG_WIDTH = { alone: 80, withPlan: 120 };
+
+const PRIORITY_HUES: Record<string, string> = { P0: "red", P1: "yellow" };
+/** The color of a priority: red, yellow, or gray for each other one and for none. */
+const priorityHue = (priority: string) => FILL[PRIORITY_HUES[priority] ?? "gray"]!;
+
+/** The counts that show, each with its text. */
+const backlogParts = (counts: BacklogCounts) =>
+  (["P0", "P1", "P2", "none"] as const)
+    .filter((one) => one !== "none" || counts.none > 0)
+    .map((one) => ({ one, text: `${one} ${counts[one]}${counts.hasMore ? "+" : ""}` }));
+
+/** The items that wait for a plan, `Backlog P0 7 · P1 14 · P2 30`: in the row, the summary and the list. */
+export function backlogCounts(ui: Ui, counts: BacklogCounts) {
+  const { Text } = ui;
+
+  return (
+    <Text key="backlog-counts" wrap="truncate">
+      <Text key="lead" dimColor>{"Backlog "}</Text>
+      {backlogParts(counts).flatMap(({ one, text }, i) => [
+        ...(i === 0 ? [] : [<Text key={`dot-${one}`} dimColor>{" · "}</Text>]),
+        <Text key={one} {...(counts[one] === 0 ? { dimColor: true } : { color: priorityHue(one) })}>
+          {text}
+        </Text>,
+      ])}
+    </Text>
+  );
+}
+
+/** The summary of the backlog in each view of the pane, with the button that opens the list. */
+export function drawBacklogLine(ui: Ui, backlog: Backlog | null, isTerminal: boolean, open: () => unknown) {
+  if (backlog === null) {
+    return false;
+  }
+  const { Box, Text, Button } = ui;
+
+  return (
+    <Box key="backlog-line" flexDirection="row" alignItems="center" gap={isTerminal ? 1 : "sm"}>
+      {backlog.counts !== null
+        ? backlogCounts(ui, backlog.counts)
+        : <Text dimColor>{backlog.problem === null ? "Backlog: reading…" : "Backlog: not read"}</Text>}
+      <Button key="backlog" label="Backlog" {...(isTerminal ? { hotkey: "b" } : {})} onPress={open} />
+    </Box>
+  );
+}
+
+export type BacklogList = {
+  backlog: Backlog;
+  view: BacklogView;
+  now: number;
+  isTerminal: boolean;
+  back: () => unknown;
+  refresh: () => unknown;
+  close: () => unknown;
+  /** Opens the text of an item, or closes it. */
+  toggle: (id: string) => unknown;
+  copyCommand: (command: string, surface: string) => unknown;
+};
+
+/** The list of the backlog, in place of the view of the pane. */
+export function drawBacklog(ui: Ui, p: BacklogList) {
+  const { Box, Text, Button } = ui;
+  const { backlog, isTerminal } = p;
+  const hotkey = (key: string) => isTerminal ? { hotkey: key } : {};
+  const age = backlog.isReading
+    ? "reading…"
+    : backlog.readAt === null
+    ? "not read yet"
+    : `read ${span(backlog.readAt, Math.max(p.now, backlog.readAt))} ago`;
+
+  const itemRow = (item: Backlog["items"][number]) => {
+    const isOpen = p.view.item?.id === item.id;
+    const title = [item.ref, shorten(item.title, MAX_TITLE)].filter((one) => one !== "").join(" ");
+    const head = `${isOpen ? "▾" : "▸"} ${title}`;
+    const rest = [shorten(item.group, MAX_GROUP), wordOf(item)].filter((one) => one !== "").join(" · ");
+    const command = commandOf(item);
+    const onPress = () => p.toggle(item.id);
+
+    return (
+      <Box key={`row-${item.id}`} flexDirection="column">
+        {isTerminal
+          ? (
+            <Button key={`item-${item.id}`} plain onPress={onPress}>
+              {head}
+              {rest !== "" && <Text dimColor>{` · ${rest}`}</Text>}
+            </Button>
+          )
+          : (
+            <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap="xs">
+              <Button key={`item-${item.id}`} plain label={head} onPress={onPress} />
+              {rest !== "" && <Text dimColor size="caption">{rest}</Text>}
+            </Box>
+          )}
+        {isOpen && (
+          <Box key="item-open" flexDirection="column" paddingLeft={2} gap={isTerminal ? 0 : "xs"}>
+            <Text key="item-text">{p.view.item?.text.trim() ? p.view.item.text : "This item has no text."}</Text>
+            {command !== undefined && (
+              <Box flexDirection="row">
+                <Button
+                  key="copy-command"
+                  label="Copy plan command"
+                  onPress={(press) => p.copyCommand(command, press.surface)}
+                />
+              </Box>
+            )}
+          </Box>
+        )}
+      </Box>
+    );
+  };
+
+  return (
+    <Box key="backlog-list" flexDirection="column" gap={isTerminal ? 0 : "sm"}>
+      <Box key="backlog-head" flexDirection="row" flexWrap="wrap" alignItems="center" gap={isTerminal ? 1 : "sm"}>
+        <Button key="backlog-back" label="Back" {...hotkey("b")} onPress={p.back} />
+        {backlog.counts !== null && backlogCounts(ui, backlog.counts)}
+        <Text key="backlog-age" dimColor>{age}</Text>
+        <Button key="backlog-refresh" label="Refresh" {...hotkey("r")} onPress={p.refresh} />
+        <Button
+          key="close"
+          label="Close"
+          {...(isTerminal ? { hotkey: "c" } : { role: "dismiss" as const })}
+          onPress={p.close}
+        />
+      </Box>
+      {backlog.problem !== null && <Text key="backlog-problem" color={FILL["red"]!}>{backlog.problem}</Text>}
+      {backlog.problem !== null && backlog.items.length > 0 && (
+        <Text key="backlog-old" dimColor>These are the last items that were read.</Text>
+      )}
+      {backlog.readAt === null && backlog.isReading && <Text key="backlog-wait" dimColor>Reading the backlog…</Text>}
+      {backlog.readAt !== null && backlog.items.length === 0 && (
+        <Text key="backlog-empty" dimColor>The backlog is empty.</Text>
+      )}
+      {groupsOf(backlog.items).map(({ section, items }) => (
+        <Box key={`section-${section}`} flexDirection="column" {...(isTerminal ? { marginTop: 1 } : {})}>
+          <Text bold color={priorityHue(section)}>{section}</Text>
+          {items.map(itemRow)}
+        </Box>
+      ))}
+      {backlog.last !== null && <Text key="backlog-last" dimColor>{backlog.last}</Text>}
+    </Box>
+  );
+}
+
 export type LineView = {
   text: string;
   isProblem: boolean;
@@ -939,6 +1165,8 @@ export type LineView = {
   close: () => unknown;
   /** Back to the graph, when it was open before. */
   graph?: (() => unknown) | undefined;
+  /** The summary of the backlog, from `drawBacklogLine`. */
+  backlog: RenderChildren;
 };
 
 /** The Graph and Close buttons of the line, the details and the graph. */
@@ -969,6 +1197,7 @@ export function drawLine(ui: Ui, p: LineView) {
     <Box flexDirection="column" gap="xs">
       {controlsOf(ui, p)}
       <Text {...(p.isProblem ? { color: FILL["red"]! } : {})}>{flat(p.text)}</Text>
+      {p.backlog}
     </Box>
   );
 }
@@ -1004,6 +1233,8 @@ export type GraphView = {
   /** Opens the details of a complete plan that is not in the columns. */
   pick: (id: string) => unknown;
   copyOpener: (id: string, surface: string) => unknown;
+  /** The summary of the backlog, from `drawBacklogLine`. */
+  backlog: RenderChildren;
 };
 
 /** The least characters of text in a column; with less, the graph is a list. */
@@ -1407,6 +1638,7 @@ export function drawGraph(ui: Ui, p: GraphView) {
         <Text size="heading" weight="medium">Plans</Text>
         {controlsOf(ui, { isTerminal, close: p.close })}
       </Box>
+      {p.backlog}
       {p.problem !== undefined && <Text key="problem" color={FILL["red"]!}>{flat(p.problem)}</Text>}
       {drawn.length === 0 && <Text key="empty" dimColor>No plan is open.</Text>}
       {drawn.length > 0 && (isList

@@ -1,0 +1,11 @@
+```json
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 772,
+    "summary": "The backlog of the wrong repo can stay for up to 30 seconds after the config file can be read again, and a list opened in that time closes under the user. `start` calls `forgetUnread()`, which clears `fallbacks`, the only record that `here` came from a fallback. If the one look that `start` fires still cannot read the file, the later good look in `findBase` gets `false` from `fallbacks.delete(cwd)` and starts no backlog look. The folder change in `refreshLive` (line 477) drops the record in the same way and fires no look at all. Fix: keep a separate mark that `here` came from a fallback (or the base that `here` was resolved from), call `lookAtBacklog` from `findBase` when a good look finds another base, and clear the mark only when a sure look sets `here`. Add a test where the start comes while the file is still broken and the file recovers a few seconds later.",
+    "failure_scenario": "The session is in a member repo and the base's `.config/vwf.yaml` cannot be read for about 40 s. The row's looks set a fallback, and the backlog timer sets `here` to the member repo. While the file is still broken, the user types `/vwf:execute x` or `/vwf-monitor x`. `hadFallback` is true, `fallbacks` is cleared, and the look that `start` fires is unsure, so `here` stays the member repo. Three seconds later the file is readable: `refresh` or `refreshLive` caches the right base, but `fallbacks.delete` returns false and no look starts. The counts stay missing, or show the member's own project, until the 30 s timer. If the member has its own project and the user opens the list meanwhile, the `open` look finds the other repo and `showBacklog` closes the list. The new D9 test guards against exactly that, but only for a file that is already readable at the start.",
+    "severity": "important"
+  }
+]
+```

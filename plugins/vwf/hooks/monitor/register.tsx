@@ -12,6 +12,7 @@ import {
 
 import type {
   AgentRun,
+  Backlog,
   GraphNode,
   LiveChip,
   PlanFolder,
@@ -27,6 +28,19 @@ import type {
   RunFile,
   RunStart,
 } from "../../types";
+import type {
+  Asker,
+  BacklogIo,
+  Repo,
+  Seen,
+} from "./backlog";
+import {
+  backlogOf,
+  keyOf,
+  readBacklog,
+  repoOf,
+  textOf,
+} from "./backlog";
 import {
   entryOf,
   expandHome,
@@ -57,10 +71,15 @@ import {
   time,
   whoOf,
 } from "./plan";
-import { identityOf } from "./project";
+import {
+  identityOf,
+  originUrl,
+} from "./project";
 import {
   chipProps,
   countsOf,
+  drawBacklog,
+  drawBacklogLine,
   drawChip,
   drawGraph,
   drawLine,
@@ -82,6 +101,9 @@ const isQuiet = atom({ plugin: "vwf", key: "monitorQuiet" } as const, true);
 const viewing = atom({ plugin: "vwf", key: "monitorViewing" } as const, null);
 const live = atom({ plugin: "vwf", key: "monitorLive" } as const, null);
 const identity = atom({ plugin: "vwf", key: "monitorIdentity" } as const, null);
+const backlog = atom({ plugin: "vwf", key: "monitorBacklog" } as const, null);
+// The list of the backlog: null while it is closed.
+const list = atom({ plugin: "vwf", key: "monitorBacklogView" } as const, null);
 
 type $ = EngineInterface;
 
@@ -207,6 +229,7 @@ async function attach($: $, columns?: number) {
 
 /** A press on Monitor: the pane shows what the row does, as /vwf-monitor with no name. */
 async function openFromChip($: $) {
+  await closeList($);
   const chip = await read($, live);
   const r = await current($);
   const isShown = chip?.kind === "run"
@@ -214,10 +237,11 @@ async function openFromChip($: $) {
     : chip?.kind === "plan" && r?.plan !== undefined && nameOf(r.plan.folder) === chip.folder;
   // The person closed the pane: the last state of an ended run went with it.
   if (!isShown || (!isOpen && r?.frozen !== undefined)) {
-    if (r?.waiting !== undefined && !(r.isQueue && r.mode === "next")) {
+    // With no plan and no run in the row, the pane keeps its wait, as /vwf-monitor does.
+    if (chip !== null && r?.waiting !== undefined && !(r.isQueue && r.mode === "next")) {
       // The wait for a named plan is not what the row shows, but its claim still comes.
       repeat = {
-        folder: chip?.kind === "plan" ? chip.folder : "",
+        folder: chip.kind === "plan" ? chip.folder : "",
         at: r.waitStartedAt ?? r.startedAt,
         onClaim: "show",
         isByFolder: true,
@@ -249,6 +273,164 @@ function letGo($: $) {
 async function dismiss($: $) {
   letGo($);
   await close($);
+  await closeList($);
+}
+
+/** Closes the list of the backlog. A closing message below it shows again, for its whole time. */
+async function closeList($: $) {
+  if ((await read($, list)) === null) {
+    return;
+  }
+  await update($, list, () => null);
+  await closeMessageLater($);
+}
+
+/** Starts the whole time of a closing message again, when the pane has one. */
+async function closeMessageLater($: $) {
+  if ((isOpen || isOpenDue) && (await current($))?.message !== undefined) {
+    closeLater($);
+  }
+}
+
+/** Opens the list of the backlog, with the copy as it is, and reads the project when that is due. */
+async function openList($: $) {
+  listings++;
+  // The time of a closing message must not end during the write; `closeList` starts it again.
+  closer?.cancel();
+  closer = undefined;
+  try {
+    await update($, list, () => ({}));
+  } catch (error) {
+    await closeMessageLater($);
+    throw error;
+  }
+  void lookAtBacklog($, "open");
+}
+
+/** Opens the text of an item of the list, or closes it. */
+async function toggleItem($: $, id: string) {
+  const text = here && textOf(seen.get(keyOf(here)), id);
+  await update($, list, (value) =>
+    value === null || (value.item?.id !== id && text === undefined)
+      ? value
+      : value.item?.id === id || text === undefined
+      ? {}
+      : { item: { id, text } });
+}
+
+/**
+ * The repo of the backlog (D5): the base repo, else that of the session's
+ * folder, and no `repo` for none on github.com. Undefined when a call failed,
+ * so that nobody knows.
+ */
+async function repoHere($: $): Promise<{ repo?: Repo } | undefined> {
+  const cwd = await $.session.cwd();
+  const { base = cwd, isSure } = await findBase($, cwd);
+  if (!isSure) {
+    return undefined;
+  }
+  let isFailed = false;
+  const fail = () => {
+    isFailed = true;
+
+    return undefined;
+  };
+  // A linked worktree has the config of its main checkout.
+  const common = (await git($, base, ["rev-parse", "--path-format=absolute", "--git-common-dir"], fail))?.trim();
+  const config = common?.startsWith("/") === true
+    ? await $.fs.read(`${common}/config`).catch(fail)
+    : undefined;
+  // A base that a look with no failure replaced meanwhile says nothing either.
+  if (isFailed || (bases.has(cwd) && (bases.get(cwd) ?? cwd) !== base)) {
+    return undefined;
+  }
+  const repo = repoOf(originUrl(config ?? ""));
+
+  return repo === undefined ? {} : { repo };
+}
+
+async function ioOf($: $): Promise<BacklogIo> {
+  const home = await $.env.get("HOME");
+
+  return {
+    run: (argv, init) => $.process.run([...argv], init),
+    store: {
+      get: (key) => $.store.get(key, { isVersioned: true }),
+      set: (key, value, ifVersion) => $.store.set(key, value, { ifVersion }),
+      delete: (key, ifVersion) => $.store.delete(key, { ifVersion }),
+      keys: () => $.store.keys(),
+    },
+    now: () => $.clock.now(),
+    ...(home === undefined ? {} : { home }),
+  };
+}
+
+/**
+ * Looks at the copy of the backlog, and reads the project again when that is
+ * due (D7). It can take as long as GitHub does, so nothing waits for it, and
+ * no failure of it gets out.
+ */
+async function lookAtBacklog($: $, asker: Asker) {
+  const mine = ++looks;
+  try {
+    const found = await repoHere($);
+    if (found === undefined && hereAt === 0) {
+      // After a reload the views can have a copy from before it: they keep that.
+      return;
+    }
+    if (found !== undefined && mine > hereAt) {
+      hereAt = mine;
+      here = found.repo;
+    }
+    // A look that failed says nothing of the repo: the last one stays (D8).
+    const repo = found === undefined ? here : found.repo;
+    if (repo !== undefined) {
+      await readBacklog(repo, asker, seen, await ioOf($), () => void showBacklog($).catch(() => undefined));
+    }
+    await showBacklog($);
+  } catch {
+    // The views keep what they show until the next look.
+  }
+}
+
+/** Gives the views the newest copy, and keeps the list right for it (D9). */
+async function showBacklog($: $) {
+  const now = await $.clock.now();
+  const value = (): Backlog | null => here === undefined ? null : backlogOf(here, seen.get(keyOf(here)), now);
+  const before = await read($, backlog);
+  const next = value();
+  if (JSON.stringify(before) !== JSON.stringify(next)) {
+    await update($, backlog, value);
+  }
+  if (next === null || (before !== null && before.repo !== next.repo)) {
+    await closeList($);
+    return;
+  }
+  const item = (await read($, list))?.item;
+  const text = item && here && textOf(seen.get(keyOf(here)), item.id);
+  if (item !== undefined && text !== item.text) {
+    await update(
+      $,
+      list,
+      (open) => open?.item?.id !== item.id ? open : text === undefined ? {} : { item: { id: item.id, text } },
+    );
+  }
+}
+
+/** Each 5 seconds: looks while the list or a first read shows, and draws the list again when its time changes. */
+async function tickBacklog($: $) {
+  const shown = await read($, backlog);
+  const isShown = isOpen && (await read($, list)) !== null;
+  if (isShown && shown?.readAt != null) {
+    const age = Math.round((await $.clock.now() - shown.readAt) / 60_000);
+    if (age !== drawnAge) {
+      drawnAge = age;
+      $.ui.invalidate("ui.render");
+    }
+  }
+  if (isShown || (shown?.isReading === true && shown.readAt === null)) {
+    await lookAtBacklog($, "timer");
+  }
 }
 
 /** Reads the project and worktree blocks of the row above the prompt, as claude-status names them. */
@@ -290,6 +472,10 @@ async function chipOf($: $, scene: Scene): Promise<LiveChip | RunChip | null> {
 /** Reads the row above the prompt, whatever the pane shows. No plan file can stop its blocks. */
 async function refreshLive($: $) {
   const cwd = await $.session.cwd();
+  if (cwd !== liveCwd) {
+    liveCwd = cwd;
+    forgetUnread();
+  }
   await refreshIdentity($, cwd);
   try {
     const base = (await baseOf($, cwd)) ?? cwd;
@@ -403,6 +589,8 @@ const CLOSE_MS = 10 * 1000;
 const THROTTLE_MS = 3000;
 // How often the row above the prompt reads the plan index.
 const LIVE_MS = 5000;
+// How often a session looks at the copy of the backlog while neither the list nor a first read shows.
+const BACKLOG_MS = 30_000;
 // $.fs.read refuses a file over 4 MiB: a larger log is read from its tail.
 const READ_MAX = 4194304;
 const TAIL_BYTES = "4000000";
@@ -411,13 +599,36 @@ let lastRefresh = -Infinity;
 // Each opening and each press that changes the view: a read that began before
 // one of them is dropped.
 let opening = 0;
+// Each opening of the list of the backlog, for a close of the pane that waits.
+let listings = 0;
 // The refresh timer: it runs only while a run is live, the pane waits, or it
 // shows the graph.
 let timer: Timer | undefined;
 // The closing message's timer.
 let closer: Timer | undefined;
-// The base repo of each checkout, once resolved.
+// The copies of the backlog that this session saw, with the texts: the atoms have none but that of the open item.
+const seen: Seen = new Map();
+// The repo of the backlog, by the newest look that found it; undefined for none.
+let here: Repo | undefined;
+let hereAt = 0;
+let looks = 0;
+// The minutes since the last good read, as the list shows them.
+let drawnAge: number | undefined;
+// The base repo of each checkout, once a look with no failure resolved it.
 const bases = new Map<string, string | undefined>();
+// The looks in a row that could not read a config file of a checkout, and the time of the last
+// one that counted. Looks at almost the same time count once.
+const unread = new Map<string, { count: number; at: number }>();
+const UNREAD_MAX = 3;
+const UNREAD_MS = 2500;
+// The base repo of a checkout with a config file that these looks could not read, and the time it
+// was found: it holds for FALLBACK_MS, because the file can be readable again.
+const fallbacks = new Map<string, { base: string | undefined; at: number }>();
+const FALLBACK_MS = 60_000;
+// Goes up when the looks start again: one that began before that changes none of these maps.
+let lookEra = 0;
+// The folder of the session at the last read of the row: a new one starts these counts again.
+let liveCwd: string | undefined;
 // The last read of each index.json and each log, by path, with the size and
 // mtime it was read at: an unchanged file is not read again.
 const states = new Map<
@@ -553,9 +764,16 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
   const token = args.trim().split(/\s+/)[0] ?? "";
   const named = folderIn(args) ?? (isExecute ? undefined : bareName(token));
   const mode = token || "next";
+  await closeList($);
   closer?.cancel();
   closer = undefined;
   bases.clear();
+  const hadFallback = fallbacks.has(cwd);
+  forgetUnread();
+  if (hadFallback) {
+    // The backlog can be that of the fallback: without this, it changes only after the list is open.
+    void lookAtBacklog($, "timer");
+  }
   states.clear();
   logs.clear();
   texts.clear();
@@ -629,51 +847,135 @@ async function finish($: $, message: string) {
       }
       : value);
   forgetStatus($);
+  closeLater($);
+}
+
+/** Closes the pane after CLOSE_MS, but not while the list of the backlog is over the message. */
+function closeLater($: $) {
   closer?.cancel();
-  closer = $.clock.after(CLOSE_MS, () => {
+  closer = $.clock.after(CLOSE_MS, async () => {
     closer = undefined;
-    void close($);
+    // Nothing can cancel this any more: an opening during the read keeps the pane.
+    const before = [opening, listings];
+    const isListShut = (await read($, list)) === null;
+    if (isListShut && before[0] === opening && before[1] === listings) {
+      await close($);
+    }
   });
 }
 
-/** A git command's stdout, or undefined when it failed. */
+/** A git command's stdout, or undefined when it failed; `onFail` hears of a call with no answer of git at all. */
 async function git(
   $: $,
   cwd: string,
   args: string[],
+  onFail: () => undefined = () => undefined,
 ): Promise<string | undefined> {
   const out = await $
     .process
     .run(["git", ...args], { cwd })
-    .catch(() => undefined);
+    .catch(onFail);
 
   return out && out.exitCode === 0 ? out.stdout : undefined;
 }
 
 /** The main checkout of a repo: a linked worktree has an old copy of the plan index. */
-async function mainOf($: $, base: string | undefined): Promise<string | undefined> {
+async function mainOf($: $, base: string | undefined, onFail: () => undefined): Promise<string | undefined> {
   const common = base === undefined
     ? undefined
-    : (await git($, base, ["rev-parse", "--path-format=absolute", "--git-common-dir"]))?.trim();
+    : (await git($, base, ["rev-parse", "--path-format=absolute", "--git-common-dir"], onFail))?.trim();
 
   return common?.startsWith("/") === true && common.endsWith("/.git") ? common.slice(0, -5) : base;
 }
 
-async function baseOf($: $, cwd: string): Promise<string | undefined> {
-  if (!bases.has(cwd)) {
-    bases.set(
-      cwd,
-      await mainOf(
-        $,
-        await resolveBase(cwd, {
-          read: (path) => $.fs.read(path).catch(() => undefined),
-          git: (dir, args) => git($, dir, args),
-        }),
-      ),
-    );
+/** Starts the count of the looks that could not read a config file again, with no base from them. */
+function forgetUnread() {
+  lookEra++;
+  unread.clear();
+  fallbacks.clear();
+}
+
+/** Counts a look that could not read a config file; true when that is no passing failure any more. */
+function isNeverRead(cwd: string, now: number): boolean {
+  const last = unread.get(cwd);
+  const isNew = last === undefined || Math.abs(now - last.at) >= UNREAD_MS;
+  const count = (last?.count ?? 0) + (isNew ? 1 : 0);
+  if (isNew) {
+    unread.set(cwd, { count, at: now });
   }
 
-  return bases.get(cwd);
+  return count >= UNREAD_MAX;
+}
+
+/** The base repo of a checkout as an earlier look found it, while that holds. */
+function knownBase(cwd: string, now: number): { base: string | undefined } | undefined {
+  if (bases.has(cwd)) {
+    return { base: bases.get(cwd) };
+  }
+  const last = fallbacks.get(cwd);
+
+  return last !== undefined && Math.abs(now - last.at) < FALLBACK_MS ? { base: last.base } : undefined;
+}
+
+/**
+ * The base repo of a checkout. One that a failed call can have changed is not
+ * `isSure`, and the next call looks again. A config file that some looks in a
+ * row could not read counts as missing for FALLBACK_MS, then for as long again
+ * after each look that still cannot read it.
+ */
+async function findBase($: $, cwd: string): Promise<{ base?: string | undefined; isSure: boolean }> {
+  const era = lookEra;
+  const known = knownBase(cwd, await $.clock.now());
+  if (known !== undefined) {
+    return { ...known, isSure: true };
+  }
+  let isGitSure = true;
+  let isRead = true;
+  const failGit = () => {
+    isGitSure = false;
+
+    return undefined;
+  };
+  const failRead = () => {
+    isRead = false;
+
+    return undefined;
+  };
+  const found = await resolveBase(cwd, {
+    // Most repos have none of these files: only a read of one that is there is a failure.
+    read: (path) =>
+      $.fs.read(path).catch(async () => await $.fs.exists(path).catch(() => true) ? failRead() : undefined),
+    git: (dir, args) => git($, dir, args, failGit),
+  });
+  const base = await mainOf($, found, failGit);
+  // Looks overlap: nothing below waits, so that no other one gets between a test and its write.
+  const now = await $.clock.now();
+  if (isRead && isGitSure) {
+    if (era === lookEra) {
+      bases.set(cwd, base);
+      unread.delete(cwd);
+      if (fallbacks.delete(cwd)) {
+        // The backlog can be that of the fallback: its own timer is slow.
+        void lookAtBacklog($, "timer");
+      }
+    }
+
+    return { base, isSure: true };
+  }
+  if (bases.has(cwd)) {
+    // A look that ended during this one had no failure.
+    return { base: bases.get(cwd), isSure: true };
+  }
+  if (era !== lookEra || !isGitSure || !isNeverRead(cwd, now)) {
+    return { base, isSure: false };
+  }
+  fallbacks.set(cwd, { base, at: now });
+
+  return { base, isSure: true };
+}
+
+async function baseOf($: $, cwd: string): Promise<string | undefined> {
+  return (await findBase($, cwd)).base;
 }
 
 async function stat($: $, path: string) {
@@ -1684,6 +1986,7 @@ export const register: Register = (on) => {
         probe.replaced = forgotten(probe.replaced);
       }
       await update($, live, () => null);
+      await closeList($);
       const r = await current($);
       if (r?.isFrozen) {
         await update($, run, () => null);
@@ -1720,6 +2023,9 @@ export const register: Register = (on) => {
     }
     await refreshLive($);
     $.clock.every(LIVE_MS, () => void refreshLive($));
+    void lookAtBacklog($, "timer");
+    $.clock.every(BACKLOG_MS, () => void lookAtBacklog($, "timer"));
+    $.clock.every(LIVE_MS, () => void tickBacklog($));
 
     return next(e);
   });
@@ -1732,6 +2038,7 @@ export const register: Register = (on) => {
 
       return { text: "The vwf:execute monitor is closed." };
     }
+    await closeList($);
     if (e.args.trim() === "") {
       await attach($, e.presentation.columns);
     } else {
@@ -1779,6 +2086,7 @@ export const register: Register = (on) => {
           await poke($, true);
         }
         repeat = { folder, at, onClaim: isOpen ? "show" : "open" };
+        await closeList($);
       }
     }
 
@@ -1806,7 +2114,8 @@ export const register: Register = (on) => {
     asking.add(question);
     try {
       const r = await current($);
-      if (r && r.endedAt === undefined && isOpen) {
+      const isFollowing = r !== null && r.endedAt === undefined;
+      if (isOpen && (isFollowing || (await read($, list)) !== null)) {
         await close($);
         isOpenDue = true;
       }
@@ -1825,6 +2134,7 @@ export const register: Register = (on) => {
       isOpen = false;
       if (e.origin.kind === "person") {
         letGo($);
+        await closeList($);
       }
     }
 
@@ -1877,7 +2187,7 @@ export const register: Register = (on) => {
   });
 
   // The row above the prompt: the project and worktree blocks, the live plan,
-  // and Monitor. A question takes the band, and outside a git repository there
+  // the counts of the backlog, and Monitor. A question takes the band, and outside a git repository there
   // is no row.
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
     const blocks = await read($, identity);
@@ -1891,6 +2201,8 @@ export const register: Register = (on) => {
       blocks,
       await read($, live),
       () => openFromChip($),
+      (await read($, backlog))?.counts ?? null,
+      e.props.bodyColumns,
     );
   });
 
@@ -1944,11 +2256,29 @@ export const register: Register = (on) => {
     );
     const problem = r?.problem !== undefined && <Text color="red">{cut(str(r.problem), width)}</Text>;
 
+    const items = await read($, backlog);
+    const openedList = await read($, list);
+    if (items !== null && openedList !== null) {
+      return drawBacklog($.ui.resolve(e), {
+        backlog: items,
+        view: openedList,
+        now: await $.clock.now(),
+        isTerminal,
+        back: () => closeList($),
+        refresh: () => void lookAtBacklog($, "refresh"),
+        close: () => dismiss($),
+        toggle: (id) => toggleItem($, id),
+        copyCommand: (command, surface) => copy($, "the plan command", command, surface),
+      });
+    }
+    const backlogLine = drawBacklogLine($.ui.resolve(e), items, isTerminal, () => openList($));
+
     if (!r) {
       return (
         <Box flexDirection="column">
           {buttons}
           <Text dimColor>No plan is open. Run /vwf-monitor.</Text>
+          {backlogLine}
         </Box>
       );
     }
@@ -1958,6 +2288,7 @@ export const register: Register = (on) => {
           {buttons}
           <Text>{str(r.message)}</Text>
           <Text dimColor>The pane closes in 10 s.</Text>
+          {backlogLine}
         </Box>
       );
     }
@@ -2020,6 +2351,7 @@ export const register: Register = (on) => {
 
           return copy($, "what opens the session", entry && openerOf(entry), surface);
         },
+        backlog: backlogLine,
       });
     }
     if (!p || r.line !== undefined) {
@@ -2030,6 +2362,7 @@ export const register: Register = (on) => {
         width,
         close: () => dismiss($),
         graph: toGraph,
+        backlog: backlogLine,
       });
     }
 
@@ -2146,11 +2479,13 @@ export const register: Register = (on) => {
             };
           }),
         copyResume: (surface: string) => copyResume($, p.folder, surface),
+        backlog: backlogLine,
       });
     }
 
     return (
       <Box flexDirection="column">
+        {backlogLine}
         <Box>
           {buttons}
           {toGraph !== undefined && <Text>{" "}</Text>}

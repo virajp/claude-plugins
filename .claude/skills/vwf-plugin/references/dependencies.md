@@ -60,20 +60,20 @@ stayed retired when the CLI's plugin installs came back as a thin wrapper.
 
 **Doctor does not fully replace it, and the gap is worth stating precisely.** Of
 the binaries vwf shells out to, `/vwf:doctor` — and `/vwf:execute`'s start
-checks, the same `checks.mjs` rows — blocks on **`mise` conditionally**
-— since `config_format` 16 a missing `mise` is blocking only once some axis in
-the repo is pinned, and a degradation before that, since a repo with no stack
-has no toolchain to resolve; since `config_format` 28, once a project's
-platforms imply a harness task (`dev`, `screenshots`), a missing `mise` is a
-refusal instead, since the capability read runs `mise tasks ls`. A missing
-language server is an ordinary finding; a **degradation** finding in its Repo
-tooling checks is,
-since 2026-09-18, a forge CLI (`gh`) that is absent, not logged in, or without
-the `project` scope, which leaves `/vwf:backlog` with nothing to read and every
+checks, the same `checks.mjs` rows — blocks on **`mise` conditionally** — since
+`config_format` 16 a missing `mise` is blocking only once some axis in the repo
+is pinned, and a degradation before that, since a repo with no stack has no
+toolchain to resolve; since `config_format` 28, once a project's platforms imply
+a harness task (`dev`, `screenshots`), a missing `mise` is a refusal instead,
+since the capability read runs `mise tasks ls`. A missing language server is an
+ordinary finding; a **degradation** finding in its Repo tooling checks is, since
+2026-09-18, a forge CLI (`gh`) that is absent, not logged in, or without the
+`project` scope, which leaves `/vwf:backlog` with nothing to read and every
 planner's recall of it empty, since the backlog is a GitHub Project with no file
-fallback. An MCP server a pack declares in its `## MCP servers` section is the
-user's install, and doctor reports one that is not listed by `claude mcp list`
-as drift, never blocking (an `(optional)` one not at all).
+fallback. The monitor then shows no counts, or the last ones it read; it needs
+only `read:project`. An MCP server a pack declares in its `## MCP servers`
+section is the user's install, and doctor reports one that is not listed by
+`claude mcp list` as drift, never blocking (an `(optional)` one not at all).
 
 So the trade is slightly worse than "doctor already blocked on it": one blocks
 once a stack is pinned, and one degrades. It was still worth

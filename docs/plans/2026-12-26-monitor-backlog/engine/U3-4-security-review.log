@@ -1,0 +1,46 @@
+# Security review: monitor-backlog (U3, round 4)
+
+No HIGH or MEDIUM vulnerabilities found with a confidence of 8 or more.
+
+No candidate finding came out of the identification step, so the
+false-positive filter had nothing to run on.
+
+## Scope
+
+- Primary: `origin/develop...HEAD` (d6ede8d7..169e6cd2). Read in full:
+  `plugins/vwf/hooks/monitor/backlog.ts`, `project.ts`, and the delta of
+  `register.tsx`, `view.tsx` and `plugins/vwf/types/index.d.ts`. `plan.ts`,
+  which the delta does not change, was read in part.
+- Secondary: a brief pass over the executable code of the larger delta against
+  `origin/HEAD`. Some of it was read only in part, or searched only for process
+  and delete sinks. The `checks.py` and `merge.py` diffs were not read.
+- Static review only: nothing was run. Tests, documentation and plan logs were
+  not reviewed.
+
+## Untrusted inputs and their sinks (primary scope)
+
+- Git remote URL to `gh repo view`: only github.com on its default port, with
+  two path parts that `isName` tests, so no part starts with `-` or has a slash,
+  a space or a control character. The spawn is an argument array with no shell.
+- Host: `GH_HOST=github.com` is set on each run of gh.
+- `gh repo view` output to `--owner`: tested again with `isName`.
+- Project number: must be a positive safe integer.
+- Program: a fixed list of candidates; no value of the repository selects it.
+- Base repo path from the bootstrap config: reaches only file reads and the
+  folder of `git rev-parse`; only the origin URL of that config is used, through
+  the checks above.
+- Item title, status, priority, group and body to the terminal: `plainText` and
+  `oneLine` remove the control, format and default-ignorable characters.
+- Title to the copied command: one line, with a strict reference pattern, and
+  only after a press on the button. Nothing submits or runs it.
+- gh stderr: mapped to fixed sentences, never shown or stored.
+- `$.store`: the key comes from tested names, and the shape of each value is
+  tested when it is read. The new code writes no file.
+- No eval, no dynamic import and no submitted prompt in the delta.
+
+## Considered and not reported
+
+- Issue text can hold instructions that the user pastes to Claude: content in an
+  AI prompt, which the exclusions name, and it needs a press and a paste.
+- gh starts by itself through `PATH` or a mise shim: an exploit needs control of
+  `PATH` or of a mise config that the user trusted.

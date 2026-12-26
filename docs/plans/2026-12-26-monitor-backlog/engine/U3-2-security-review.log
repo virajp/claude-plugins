@@ -1,0 +1,21 @@
+# Security review: monitor-backlog
+
+**No HIGH or MEDIUM vulnerabilities found.** The first pass gave no candidate, so there was nothing to put through the false-positive filter. The review read code only; no test was run.
+
+## What was traced
+
+- **GitHub project data to process runs** (`plugins/vwf/hooks/monitor/backlog.ts`): `gh` runs from an argument array with no shell. `isName` refuses an owner or a name with a leading `-` or a `/`, the project number must be a positive safe integer, and `GH_HOST` is fixed to github.com.
+- **GitHub project text to the views**: titles, groups and bodies lose their control and invisible characters and are drawn as text children, not as markup.
+- **GitHub project text to the clipboard**: the copied `/vwf:change-plan <ref> <title>` command is one line and needs a press of the button. A title that carries instructions is prompt content, which the review rules exclude.
+- **`gh` errors**: they become fixed sentences. The stderr of `gh` is not shown or stored.
+- **Plan and run files** (`plan.ts`, `register.tsx`): the resume and open commands must match strict patterns before a copy.
+- **Execute and plan-management scripts**: the child processes read take argument arrays. Plan names, session ids, refs and branch names are checked before use.
+- **mise tasks**: subprocess calls are argument lists with no `shell=True`, and forced removals come after the guards.
+
+## Coverage
+
+- Scope: the branch against `origin/HEAD` (main), which is wider than the delta against develop.
+- Read in full: `backlog.ts`, `all.mjs`, `execute/scripts/lib/files.mjs`, `execute/scripts/lib/sessions.mjs`, `graph.mjs`, `plan-management/scripts/lib/land.mjs`, `_scripts/land.py`, `setup/ai.py`.
+- Read as changed lines or in large part: `start.mjs`, `queue.mjs`, `schema.mjs`, `plan.mjs`, `log.mjs`, `merge.py`, `clean.py`, `update.py`, `worktree_checks.py`, `cloudflare.py`, `icons.py`, `git/land/*.py`, `git/worktree/create.py`, `git/worktree/setup.py`, the `setup` default tasks, `check.ts`, `site/src/pages`, the Cloudflare `conf.d` files.
+- Read in part: `register.tsx` and `view.tsx` (their changes against develop, and the file reads and process runs of `register.tsx`), `plan.ts` (path, clipboard and command helpers), `delete.py` and `checks.py` (subprocess calls).
+- Not read: the other changes of `register.tsx`, `view.tsx` and `plan.ts` that are already on develop but not on main, `types/index.d.ts`, tests, Markdown, lockfiles, the `.config/bootstrap` TOML files, and the deleted files.

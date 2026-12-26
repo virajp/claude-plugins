@@ -496,27 +496,35 @@ is the [`vwf-plugin`][vwf] skill's. What the pane shows by itself depends on the
 session: the parent of a running `/vwf:execute all` gets the graph of all plans
 of `docs/plans/index.json`, each with its state and its open gaps for each
 category; a session that runs a plan gets the details of that plan; any other
-session gets nothing until `/vwf-monitor`, which opens the graph, or a named
-plan in any status, of the archive too — save while a run of `all` with a live
-parent goes on, for the graph, and save a plan that runs in another live
-session: the pane then names that session. The details give the plan's times
-from its row, its state and the unit, wave and stage times from that folder's
-`index.json` — the copy in the run's worktree, else the main checkout's;
-`plan.mjs` stamps every `started` and `ended` as it sets a status — and from the
-plan's action log only each unit's agent, the log's freshness, which tells a
-live run from a paused one, the last tool call and its age, the session that
-started the run, and the open questions — a `question` event with no later
-`answer` — which show a run waiting for your answer. The parent and the session
-of each plan come from the run file of `all`,
+session gets no pane until `/vwf-monitor` or a press on the Monitor button of
+its row, which shows with the counts of the backlog: both open the graph, and
+the command also a named plan in any status, of the archive too — save while a
+run of `all` with a live parent goes on, for the graph, and save a plan that
+runs in another live session: the pane then names that session. The details give
+the plan's times from its row, its state and the unit, wave and stage times from
+that folder's `index.json` — the copy in the run's worktree, else the main
+checkout's; `plan.mjs` stamps every `started` and `ended` as it sets a status —
+and from the plan's action log only each unit's agent, the log's freshness,
+which tells a live run from a paused one, the last tool call and its age, the
+session that started the run, and the open questions — a `question` event with
+no later `answer` — which show a run waiting for your answer. The parent and the
+session of each plan come from the run file of `all`,
 `~/Library/Caches/vwf/<repo>/all.json`. In any git repository its row above the
 prompt names the project and the worktree as
 [claude-status](https://claude-status.virajp.dev) does, with a port of its logic
 in `hooks/monitor/project.ts` that reads claude-status's config files when they
 exist — the one place vwf knows that tool's name; beside them it shows the plan
-of a plan session or, in the parent, the counts of the plans of its run. The
-three host rules that bite any command hook — BSD `sed`, never in
-`settings.json`, the per-event verdict shape — and the local gates of a hooks
-module are the [`plugin-authoring`][auth] skill's.
+of a plan session or, in the parent, the counts of the plans of its run, and in
+every session how many backlog items wait for a plan, for each priority, when
+they fit whole. The same counts are in each view of the pane, whose Backlog
+button opens the list of the items over that view. The module reads the backlog
+from the base repo's GitHub Project with `gh` (`gh repo view`,
+`gh project list`, `gh project item-list`), each 10 minutes for all sessions
+together, never changes it, writes no file of the repo, and keeps one copy with
+the texts in the store of the plugin (`$.store`). The three host rules that bite
+any command hook — BSD `sed`, never in `settings.json`, the per-event verdict
+shape — and the local gates of a hooks module are the [`plugin-authoring`][auth]
+skill's.
 
 ## Adding a Plugin
 

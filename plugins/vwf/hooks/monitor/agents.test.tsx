@@ -1009,12 +1009,12 @@ test("D8: the timer runs only while a run is live", async ($, on) => {
     surface: "terminal",
     isInteractive: true,
   });
-  // No run: only the timer of the row above the prompt.
-  expect(periods.length).toBe(1);
+  // No run: only the timer of the row above the prompt and the two of the backlog.
+  expect(periods.length).toBe(3);
   await $.prompt.submit(execute(`docs/plans/${A}`));
-  expect(periods.length).toBe(2);
+  expect(periods.length).toBe(4);
   await tick();
-  expect(periods.length).toBe(2);
+  expect(periods.length).toBe(4);
   // The run ends: the timer stops asking for periods.
   w.files[`${MAIN}/docs/plans/${A}/index.json`] = plan(
     A,
@@ -1024,5 +1024,5 @@ test("D8: the timer runs only while a run is live", async ($, on) => {
   );
   await tick();
   await tick();
-  expect(periods.length).toBe(1);
+  expect(periods.length).toBe(3);
 });

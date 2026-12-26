@@ -5,8 +5,12 @@ account the base repo's `origin` names, titled with the repo's name, created by
 the user from the **Team planning** template. This reference carries the `gh`
 invocation behind every verb, the JSON each one reads, the one-time field
 bootstrap, and the procedure for a project that does not exist yet. Every
-command runs in the **base** repo; nothing is cached between runs. The skill
-never runs `gh project create` — a project made that way carries no template.
+command runs in the **base** repo; nothing is cached between runs. The monitor
+of `/vwf-monitor` keeps a copy, only to show it, and no verb reads this copy.
+The monitor reads the project again each 10 minutes; the copy is older when
+those reads fail, and the list in the monitor shows the time of the last good
+read. The skill never runs `gh project create` — a project made that way
+carries no template.
 
 ## Parsing
 

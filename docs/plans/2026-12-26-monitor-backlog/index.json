@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-26 by the user"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-26 — f99bca4b, 169e6cd2, 8ed4c269"
   },
   "consent": {
     "merge": true,
@@ -65,11 +65,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T14:24:59.442Z",
+      "ended": "2026-12-26T15:10:02.825Z",
+      "commit": "f99bca4b",
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -94,11 +94,11 @@
         "U1"
       ],
       "waits": "It draws the types and calls the functions of U1.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T15:15:28.997Z",
+      "ended": "2026-12-26T15:37:46.787Z",
+      "commit": "169e6cd2",
+      "rounds": 2
     },
     {
       "id": "U3",
@@ -113,14 +113,14 @@
         "U2"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-26T15:46:35.074Z",
+      "ended": "2026-12-26T16:47:28.941Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 4,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "83405755",
+        "to": "169e6cd2"
       }
     },
     {
@@ -144,11 +144,11 @@
         "U3"
       ],
       "waits": "It describes the reviewed state.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T16:52:52.157Z",
+      "ended": "2026-12-26T17:04:11.691Z",
+      "commit": "8ed4c269",
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -164,43 +164,43 @@
         "U4"
       ],
       "waits": "The gates need all files.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-26T17:05:46.945Z",
+      "ended": "2026-12-26T17:11:39.998Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T14:24:59.404Z",
+      "ended": "2026-12-26T15:14:21.813Z"
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T15:15:28.956Z",
+      "ended": "2026-12-26T15:42:17.743Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T15:43:43.727Z",
+      "ended": "2026-12-26T16:52:19.471Z"
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T16:52:52.120Z",
+      "ended": "2026-12-26T17:05:06.858Z"
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T17:05:46.907Z",
+      "ended": "2026-12-26T17:11:40.077Z"
     }
   ],
   "shared_files": [
@@ -330,35 +330,97 @@
       "units": [
         "U5"
       ]
+    },
+    {
+      "id": "D13",
+      "decision": "Q1: The stored copy of the backlog of a repo is at most 400 KB, and the copied command has the whole title. When the copy is above 400 KB with all its texts gone, what gives way?",
+      "ruling": "Cut the long titles after 100 characters with …, from the last item back, until it fits. The code does this now. The copied command of such an item has the cut title.",
+      "rejected": "Keep the whole titles and let the copy go above 400 KB; Leave out the last items, and say More items are on GitHub.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Q2: In a session with no plan, after /vwf:execute <folder> and before the claim of that plan, what does a press on the Monitor button open?",
+      "ruling": "Keep the view that waits for the plan, as /vwf-monitor with no name does. The two always open the same.",
+      "rejected": "Open the graph of all plans, as Monitor does today in the parent role",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "Q3: From which texts of a backlog item must the monitor remove invisible characters (zero-width characters, variation selectors, tag characters)?",
+      "ruling": "From every text of an item: the row, the open text and the copied command agree, and text copied by hand is clean too. A joined emoji can show as its parts, and some scripts, such as Persian, lose their joiners.",
+      "rejected": "Only from the copied command",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Q4: When gh is a mise shim, mise can print a warning before gh itself runs and fails. What must the monitor do?",
+      "ruling": "Go to the next program as today, but when none works, give the sentence of the last program that did run and whose stderr fits a known problem (login, scope or rate limit). A real mise error still says gh is not installed.",
+      "rejected": "Go to the next program only when stderr starts with mise ERROR; Keep D6 as it is",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Q5: What must the row do when the whole backlog counts do not fit at the widths of D2?",
+      "ruling": "Keep the code: leave the counts out when they do not fit whole. A number is never cut on the terminal, but in a session with a plan the counts often need about 125 to 150 columns. This extends D2.",
+      "rejected": "Always show the counts from 80 and 120 columns, and let them end in … when they do not fit",
+      "units": [
+        "U2"
+      ]
     }
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T16:49:54.945Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T16:49:54.727Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T16:49:54.835Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T16:49:55.054Z"
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U1",
+      "stage": "",
+      "text": "The node import line of the Verification of U1 fails as written, because the root package.json has the type commonjs · closed: the same import works on a copy of the file with the name backlog.mts, and U5 uses such a copy",
+      "severity": "small",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U2",
+      "stage": "",
+      "text": "register.tsx:957: when /vwf:execute or /vwf-monitor starts while the config file of the base repo still cannot be read, the counts of the member repo can stay for up to 30 seconds after the file is readable again, because the start removes the mark of the fallback. The fix: in the good-look branch of findBase, always look at the backlog again",
+      "severity": "small",
+      "state": "open"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/monitor-backlog",

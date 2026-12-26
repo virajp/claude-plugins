@@ -343,8 +343,9 @@ earlier than 65/90/80), never loosen.
   the envelope's `errors` text on a failure, per
   `${CLAUDE_PLUGIN_ROOT}/assets/bootstrap-contract.md`. The one exception is
   the `/vwf:execute` progress pane, which reads `[members.*]` and `[home]` of
-  `repo.toml` itself and writes nothing. A moved key still present in this
-  file is `26` drift and is never read as a value.
+  `repo.toml` itself; it writes no file of the repo, and keeps one copy of the
+  backlog in the store of the plugin. A moved key still present in this file is
+  `26` drift and is never read as a value.
 - **`projects.<name>.repo`** names a key of `repo.members`; a project without
   it lives in the base repo.
 - **`design.viewports.<project>.<platform>`** sets the **sizes** of one device
