@@ -1,0 +1,46 @@
+```json
+[
+  {
+    "file": "plugins/vwf/skills/execute/references/questions.md",
+    "line": 265,
+    "summary": "A late answer to a question that `setup` or a wave `W<n>` owns is recorded but never carried out. The commit replaces \"then resume the owner\" with the reset steps, \"in place of that resume\". Step 3 (line 281) continues only a stage that is `failed`, and *No one to answer* never marks `setup` or `W<n>` as `failed`: it only marks pending units `skipped`. An answer that accepts a gap or authorises one action is lost the same way. Fix: after the reset, still apply the *Resuming the owner* table for stage and wave owners, and for accept or authorise answers. Skip only the `SendMessage` to the old agent of a reset unit.",
+    "failure_scenario": "The wave review of W1 leaves a blocking finding that maps to no unit, so Q4 has the owner `W1`. It gets `NO-ANSWER`, and every pending unit is `skipped`. A new parent asks Q4 again and sends `ANSWER: fix it in direction X`. The session closes the gap, sets the skipped units of wave 2 to `pending`, and goes on from \"the first wave with a pending unit\", which is wave 2. No step runs the fix for W1. The gap reads `closed`, so it no longer blocks the landing, and the plan can land with the defect.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/workflows/all.md",
+    "line": 262,
+    "summary": "A plan can stay `starting` for ever, and `/vwf:execute all` then never ends. The new \"no `run` yet\" branch sets no state and says to look again at the next wake, but nothing makes that wake happen. The `sleep 300` of *An answer that is due* runs only when no session is `starting`, `running` or `question`, so an entry that is itself `starting` gets only the watch. The watch has no reason to end for a live, idle, `starting` session that already sent its HELLO. Fix: run the timed re-check for this HELLO also while an entry is `starting`, beside the watch.",
+    "failure_scenario": "The parent sends `START` for member plan B and sets it `starting`, but the START is lost. Another session claims B, and the base row reads `RUNNING` while the member's `run` has not landed or waits on a pull request. B's waiting session sends its HELLO again, and the parent finds no `run` and sets no state. B's session stays live and idle, `quiet` needs the state `running`, and `no-hello` needs an empty session id. So with no other session active, no wake comes, the entry is never set to `stopped`, and the end of the run and its after-landing steps never happen.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/references/sessions.md",
+    "line": 386,
+    "summary": "When a changed ruling of another plan contradicts this plan, the outdated ruling stays in force after the user answers. The new text says \"the last entry of a source is the one that holds\", but only the *It fits* branch appends a `From <plan> <D<n>>` entry with `Supersedes`. The *It contradicts one* branch records the answer as a `Q<n>: …` entry, so the old `From` entry is still the last one of its source. Fix: in the contradiction branch, also say that the recorded answer supersedes the earlier `From <plan> <D<n>>` entry, by its id.",
+    "failure_scenario": "Plan B holds `D7: From A D5: use format X`. The user changes A's D5 to format Y, and Y contradicts B's own D9. B asks, and the user picks Y. B appends `D12: Q6: …` with the ruling Y and no `Supersedes`. D7 is still the last `From A D5` entry, so by the new rule it holds. Unit agents and reviewers of B now read two active rulings, X and Y, and can build or review against X.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/workflows/all.md",
+    "line": 121,
+    "summary": "A waiting session that cannot identify its parent now repeats HELLO and START without end. The commit makes a message that is still unknown after five tries a lost one, and a lost one makes the session send HELLO again. The parent answers each such HELLO with a new `START` while the row reads `APPROVED`, and that START is lost in the same way. The parent side has a stop (\"never for an answer that is lost too\"), but this prompt and the plan-session rule at sessions.md line 243 have none. Fix: send HELLO again only once for a run of lost messages, then tell the user and stop.",
+    "failure_scenario": "`claude agents` fails or times out every time in the waiting session of plan B, while it works for the parent. The parent is a terminal session, so its sender value is a socket that needs that list. `START` arrives, five tries over about 75 seconds give `claude agents failed`, and B sends HELLO again. The parent sends `START` again, and the cycle repeats. It uses model turns in both sessions, and B never starts. Before this change B refused the message once and named it to the user.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/references/sessions.md",
+    "line": 383,
+    "summary": "A plan can land half on an old ruling and half on the new one when another plan changes a decision in the middle of its run. *It fits* now records the changed ruling as one that supersedes the earlier `From` entry, and it leaves that earlier entry out of the comparison, so nobody is asked. No step then looks at units that are already `green` and were built with the old text, and the wave reviews that follow read only the range since the last green commit. Fix: when an entry supersedes an earlier one, list the finished units that used the old ruling and dispatch them again, or ask the user.",
+    "failure_scenario": "Plan B holds `D7: From A D5: use format X`, and its unit U1 is green and committed with format X. The user changes A's D5 to format Y. Y contradicts no other ruling of B, so B appends `D12: From A D5: use format Y`, which supersedes D7, and goes on. U4 in the next wave writes format Y, and U1 stays on X. The next wave review does not read U1's files, so B can land with two formats that do not agree. Before this change B ignored the second message and stayed on X in all its units.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/references/questions.md",
+    "line": 284,
+    "summary": "In a `teams` wave, a unit that is reset after a late answer can get a second teammate with the name of the first one. The new text says that the wave dispatches the unit again with a new agent, but it gives no name for it. The normal dispatch in edit-unit.md uses `name: \"U<n>\"`, and the old teammate of that name can still be there, idle. Elsewhere edit-unit.md gives a new agent another name, `U<n>-2` or `U<n>-a<k>`. Fix: name the new agent `U<n>-2` here too, and make it the live agent of the unit. Check what Claude Code does with a repeated teammate name.",
+    "failure_scenario": "U3 of a `teams` wave got `NO-ANSWER` for Q4, and its teammate `U3` is idle. The `ANSWER` comes, U3 goes to `pending`, and the wave dispatches it again as `name: \"U3\"`. The wave review then finds a defect, and the orchestrator sends the finding to `U3`, the live agent by the rule. If the name still resolves to the first teammate, that agent wakes with the old context and edits the same files as the new one, which is the double edit that this commit wants to prevent.",
+    "severity": "important"
+  }
+]
+```

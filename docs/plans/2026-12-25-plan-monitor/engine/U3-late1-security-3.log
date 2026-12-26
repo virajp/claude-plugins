@@ -1,0 +1,51 @@
+# Security review: `63d543bf..c866b8cf` (new part `611704a4..c866b8cf`)
+
+**No HIGH or MEDIUM findings.** No candidate reached a confidence of 8 with a
+concrete exploit path, so no false-positive filter pass was needed.
+
+The engine collected its own diff from the main checkout, which lacks this
+branch. The review used `git diff 63d543bf..c866b8cf` in the worktree instead.
+It was static and read-only: no test and no repo script ran.
+
+## The new part
+
+- `all.mjs`, `sender`: a live pid with no row now gives "the session is not
+  listed yet" only when its command matches `/claude|^$/i`. `ps` runs with a
+  numeric pid and no shell, and its output is only matched. Both outcomes are
+  `member: null`, exit 1, so the change cannot grant membership.
+- The parent's address from the `get_session` title: it goes only into a
+  `SendMessage` parameter. It picks a recipient and authorizes no sender.
+- A sender still unknown after five tries: the message is discarded, and each
+  resent message is tested again.
+- A `DECISION` with changed text, and `Supersedes`: the ruling still comes from
+  the plan folder, and a contradiction still goes to the user.
+- A `HELLO` with a `RUNNING` row and no `run` yet: sets no state, grants nothing.
+
+## Candidates traced and dropped
+
+1. Command injection through the sender value: checked and single-quoted before
+   use; the script uses only the numeric pid of an anchored pattern.
+2. Injection through `from-name`, `<to>`, the HELLO session id or a row id: each
+   is checked by the instructions and again by the script.
+3. Spoofing through a socket: needs a live pid whose rows give exactly one safe
+   session id that matches the recorded entry.
+4. Prefix confusion with short ids: ambiguous prefixes are refused.
+5. Fail-open when `claude agents` fails: socket and short values get `null`.
+6. Desktop HELLO with a false session id in its body: the id is not proven to be
+   the sender's, but it affects only the sender's own entry, and the base rule
+   already accepted this.
+7. A fresh session that takes over a `stopped` or `failed` plan: allowed in the
+   base too, named to the user, gives no consent.
+8. Consent bypass through a late `ANSWER` after a `NO-ANSWER`: still needs the
+   parent as sender, and the consent gates stay in the plan session.
+9. Commands from messages: still built from the plan folder, not the message.
+10. Path injection: the socket path is never opened, and `sender` writes nothing.
+11. Pid reuse between the send and the check: a theoretical race, excluded.
+
+## Not checked
+
+- Whether Claude Code itself fills in the `from` and `from-session` attributes,
+  or a peer can forge them. The whole sender check depends on this.
+- The real output of `claude agents --json --all`.
+- Whether agents follow the written checks. The character check before the shell
+  call exists only as an instruction.
