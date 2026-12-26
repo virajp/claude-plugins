@@ -57,9 +57,12 @@
 //           run), or null: nobody, and reason says why. session is the full id,
 //           "" when only a desktop ref is known; ref is what add takes, the
 //           local_ id or the short id, never a socket path. The value is a
-//           local_ id, a full or a short session id, or
-//           uds:/tmp/cc-socks/<pid>.sock, whose pid must be live and in the
-//           rows of one session of `claude agents`. The path is not opened. A
+//           local_ id, a full session id, a short one of 8 hex characters, a
+//           ref of the run file, or uds:/tmp/cc-socks/<pid>.sock, whose pid
+//           must be live and in the rows of one session of `claude agents`: a
+//           live pid with no row has the reason "the session is not listed
+//           yet", and the caller tries again. When `claude agents` fails, only
+//           a local_ id and a full id are known. The path is not opened. A
 //           new process can have the pid of an old one, so a pid is never kept,
 //           and the session of its row must be the session of the entry; with
 //           none known yet, the ref of a cli entry must start it.
@@ -144,6 +147,7 @@ const NAME_MAX = 59;
 
 const LOCAL_RE = /^local_[A-Za-z0-9_-]+$/;
 const FULL_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const SHORT_RE = /^[0-9a-f]{8}$/;
 /** The socket of a session in a terminal, as Claude Code names it: its pid is the name of the file. */
 const SOCKET_RE = /^uds:(?:\/private)?\/tmp\/cc-socks(?:-(?:0|[1-9]\d*))?\/([1-9]\d{0,9})\.sock$/;
 
@@ -484,49 +488,56 @@ function sender(args) {
   if (run === null) {
     return nobody("there is no run");
   }
+  const everyone = [{ ...run.parent, plan: null }, ...run.sessions];
+  const full = FULL_RE.test(value);
+  if (pid === 0 && !local && !full && !SHORT_RE.test(value) && !everyone.some((who) => who.ref === value)) {
+    return nobody("the value is no session id and no ref of the run");
+  }
   const rows = local ? null : agents();
-  if (pid !== 0 && rows === null) {
+  if (rows === null && !local && !full) {
     return nobody("claude agents failed");
   }
   let session = "";
   if (pid !== 0) {
-    session = pidExists(pid) ? onlySession(rows.filter((r) => r.pid === pid)) : null;
+    const mine = rows.filter((r) => r.pid === pid);
+    if (mine.length === 0 && pidExists(pid)) {
+      return nobody("the session is not listed yet");
+    }
+    session = pidExists(pid) ? onlySession(mine) : null;
     if (session === null) {
       return nobody("the pid of the socket is not that of one live session");
     }
-  } else if (FULL_RE.test(value)) {
+  } else if (full) {
     session = value;
   } else if (!local) {
-    const started = (rows ?? []).filter((r) => typeof r.sessionId === "string" && r.sessionId.startsWith(value));
+    const started = rows.filter((r) => typeof r.sessionId === "string" && r.sessionId.startsWith(value));
     session = onlySession(started) ?? "";
     if (started.length > 0 && session === "") {
       return nobody("more than one session has an id that starts with the value");
     }
   }
-  const everyone = [{ ...run.parent, plan: null }, ...run.sessions];
+  // With no row, a short id is only the ref or the start of the id of a member.
   const found = everyone.filter((who) =>
-    (session !== "" && hasId(who, session))
-    || (pid === 0
-      && (who.ref === value
-        || who.session === value
-        || (!local && who.host === "cli" && who.session.startsWith(value))))
+    session !== ""
+      ? hasId(who, session)
+      : who.ref === value || (!local && who.host === "cli" && who.session.startsWith(value))
   );
   if (found.length > 1) {
     return nobody("the value is the id of more than one member of the run");
   }
   if (found.length === 1) {
     const [who] = found;
-    const full = who.session || session;
+    const id = who.session || session;
     return [0, {
       member: who.plan === null ? "parent" : "plan",
       plan: who.plan,
       host: who.host,
-      session: full,
-      ref: who.ref || (who.host === "cli" ? shortId(full, rows) : ""),
+      session: id,
+      ref: who.ref || (who.host === "cli" ? shortId(id, rows) : ""),
     }];
   }
   if (!local && session === "") {
-    return nobody(rows === null ? "claude agents failed" : "no session has this id");
+    return nobody("no session has this id");
   }
   if (everyone.some((who) => who.host === "cli" && who.ref !== "" && session.startsWith(who.ref))) {
     return nobody("the id starts with the ref of a member of the run that is another session");

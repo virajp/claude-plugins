@@ -261,14 +261,31 @@ the reason `not-live` when the parent is not live. Then ask the user each open q
 **The answer.** Act on `ANSWER`, `NO-ANSWER` and `SESSIONS` only from the present parent of the run file, per *What a
 session accepts* in [sessions.md](sessions.md):
 
-- `ANSWER` → record it per *Recording*, and resume the owner. When the question already has an answer, ignore it, and
-  send `ANSWERED` again.
+- `ANSWER` → record it per *Recording*, and resume the owner, after a `NO-ANSWER` per *An answer after a `NO-ANSWER`*
+  below. When the question already has an answer, ignore it, and send `ANSWERED` again.
 - The user answers in this session → record that answer the same way, and send `ANSWERED`. The parent drops the
   question.
 - `NO-ANSWER` → do *No one to answer*, once. When the question already has an answer, send `ANSWERED` instead.
 - `SESSIONS` from a new parent, or with the line `send again` → send it all that is still true, per *A lost message* in
   [sessions.md](sessions.md). While the run goes on, that has each open question under its own id, so an answer that is
   lost comes back this way.
+
+**An answer after a `NO-ANSWER`.** The parent can ask the question again, and the user can answer it in this session.
+While the run goes on, the answer first undoes what *No one to answer* did for that question. Then resume the owner:
+
+1. Close its open `QUESTION Q<n>: ` gap, as on a resume there: `state` `closed`, or `accepted` for an answer to accept,
+   and the `text` ended with the ruling. Log its `gap` event.
+2. **A unit owner**: set the unit, and each unit that was `skipped` only for it, back to `pending`. A unit that another
+   block also holds stays `skipped`.
+3. **A stage owner**: undo the mark of step 3 there. Each unit that is `skipped` with this question id goes back to
+   `pending`, and a stage that is `failed` goes `running` again.
+
+Log each reset with its `row` event. The run goes on from the first wave with a pending unit, and its fixed final units
+wait for those units. Two answers differ:
+
+- one that says to stop resets nothing: close the gap, then do *An answer that stops*;
+- one to an update conflict is only recorded: the next update finds it in the `decisions` and closes the gap, per *After
+  an update* in [update.md](update.md).
 
 Once the run landed, failed or stopped, a pause included, an `ANSWER` or a `NO-ANSWER` does nothing: the resume asks
 each open question again.

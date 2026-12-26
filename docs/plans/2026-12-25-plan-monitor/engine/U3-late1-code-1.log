@@ -1,0 +1,39 @@
+```json
+[
+  {
+    "file": "plugins/vwf/skills/execute/scripts/all.mjs",
+    "line": 495,
+    "summary": "The first HELLO of a new terminal session can be thrown away as a \"lost message\" while its sender is alive. `sender` gives one reason, \"the pid of the socket is not that of one live session\", both when the process is gone and when it lives but `claude agents` does not list it yet. The same file allows a minute for that listing delay (`LISTED`, line 159), and sessions.md line 184 retries only on `claude agents failed` or exit 2. Fix: when `pidExists(pid)` is true but no row has the pid, return a separate reason, such as \"not listed yet\". Then make sessions.md and the waiting prompt in all.md retry on it, or wait inside `sender`.",
+    "failure_scenario": "`claude --bg` starts a plan session, and its first act is to send HELLO. The parent runs `all.mjs sender 'uds:/tmp/cc-socks/<pid>.sock'` before `claude agents` lists the session. The pid lives and `rows.filter(r => r.pid === pid)` is empty, so `onlySession` returns null and the call prints `member: null` with the lost-message reason. The parent does not retry. It takes nothing from the HELLO and starts the lost-message steps against a healthy session, so the entry gets no session id.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/references/sessions.md",
+    "line": 263,
+    "summary": "Recovery from a lost first HELLO has no defined address, and it can mark a live plan session as stopped. Step 2 tells the parent to send `SESSIONS` with `send again` to the session of the entry. The only address rule is `all.mjs address <session id>`, and that id is empty until a HELLO is accepted. Fix: say that an entry with no session id is addressed by the `name` in its entry (or its `ref` through `ListAgents`), and that a missing address is not a failed send.",
+    "failure_scenario": "The first HELLO of plan A is lost, so `entry.session` is \"\". The parent follows step 2 and runs `all.mjs address ''`, which exits 2 because the empty id fails `ID_RE`. With no address the send fails, and the text then says to do *A session that ended*. The row reads `APPROVED` or `RUNNING`, so the parent records `stopped`, `the session ended`, for a session that is still running the plan.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/workflows/all.md",
+    "line": 244,
+    "summary": "A run of `all` can stay open with nothing to wake it when a waiting session says HELLO again and its row no longer reads `APPROVED`. The new rule \"With any other row, set no state\" leaves the entry as it was. An entry left at `starting` blocks *The end*, and the watch gives no reason for a live, idle session in that state. The old text always set `waiting` or `starting`. Fix: when the row is not `APPROVED` and this session did not claim the plan (the `run` of its folder or the log names another session), set the entry to `waiting` or `stopped` with a detail.",
+    "failure_scenario": "The parent sends START to B, sets B `starting` and ends, and the START is lost. The user runs `/vwf:execute B` by hand elsewhere, so the row reads `RUNNING`. A new parent takes over and sends `SESSIONS`, and the waiting session answers `HELLO B: waiting`. The row is not `APPROVED`, so B stays `starting`. Step 3 of *The wait* needs no session in `starting`, and `reasonsOf` reports `quiet` only for `running`. If the other run of B pauses or blocks, the parent never reaches *The end*, so the after-landing steps and the report never come.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/references/sessions.md",
+    "line": 289,
+    "summary": "An answer that comes after a `NO-ANSWER` does not unblock the plan, and the user is asked the same question again on the resume. The new rule makes the parent ask a question again after a `NO-ANSWER`. By then the plan session did *No one to answer*: it appended an open `QUESTION Q<n>: ` gap, marked the unit `unresolved` and skipped its dependents. The `ANSWER` bullet in questions.md line 264 says only to record the answer and resume the owner. Fix: in questions.md, say what an `ANSWER` after a `NO-ANSWER` also does: close the gap, and reset the unit and the units skipped for it to `pending`.",
+    "failure_scenario": "`AskUserQuestion` fails in the parent, so Q4 gets `NO-ANSWER`. The session records an open gap for Q4, marks U3 `unresolved`, skips U5 and goes on with other units. A new parent sends `SESSIONS`. Q4 has no `answer` event, so it still counts as open and is sent again. The user answers it, and the session records the answer and resumes U3. Nothing closes the gap or resets U5, so the run stops with skipped units. The resume then asks Q4 again, because it asks every open gap whose text starts with `QUESTION Q<n>: `.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/references/sessions.md",
+    "line": 269,
+    "summary": "The parent can report that an ended session had no open questions when it had some. *A session that ended* reads `log.mjs summary` for the log of the plan's `run`, and the claim writes that path with a literal `~`. *Values in a command* requires single quotes, so the shell does not expand it, and `log.mjs` does not either: `read()` catches the error and prints `empty log` with exit 0. Fix: tell the parent to replace the leading `~` with the absolute home path before it quotes the value, or make `log.mjs summary` expand it. Also say that `empty log` is no proof that there are no questions.",
+    "failure_scenario": "Plan A's session ends with Q3 open. Its `run.log` is `~/Library/Caches/vwf/<repo>/A.jsonl`. The parent runs `log.mjs summary '~/Library/Caches/vwf/<repo>/A.jsonl'`. `readFileSync` fails on the literal `~`, `read()` returns `[]`, and the call prints `empty log` and exits 0. The parent finds no `QUESTIONS` block, so it does not name Q3 to the user.",
+    "severity": "important"
+  }
+]
+```

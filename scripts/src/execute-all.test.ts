@@ -589,15 +589,28 @@ describe("sender", () => {
     expect(all(["sender"])).toMatchObject({ status: 2, json: null });
   });
 
-  it("refuses a socket whose pid has two sessions, no row, or no process", () => {
+  it("refuses a socket whose pid has two sessions, a bad id, or no process, as one of no live session", () => {
+    const lost = {
+      ...nobody,
+      json: { ...nobody.json, reason: "the pid of the socket is not that of one live session" },
+    };
     agents([...rows(), row(THREE, pids.one)]);
-    expect(all(["sender", socket(pids.one)])).toMatchObject(nobody);
-    agents(rows().filter((r) => r.pid !== pids.one));
-    expect(all(["sender", socket(pids.one)])).toMatchObject(nobody);
-    agents([row(ONE, GONE)]);
-    expect(all(["sender", socket(GONE)])).toMatchObject(nobody);
+    expect(all(["sender", socket(pids.one)])).toMatchObject(lost);
+    for (const list of [[row(ONE, GONE)], []]) {
+      agents(list);
+      expect(all(["sender", socket(GONE)])).toMatchObject(lost);
+    }
     agents([row("$(id)", pids.one)]);
-    expect(all(["sender", socket(pids.one)])).toMatchObject(nobody);
+    expect(all(["sender", socket(pids.one)])).toMatchObject(lost);
+  });
+
+  it("gives a reason of its own for a live pid that claude does not list yet", () => {
+    agents(rows().filter((r) => r.pid !== pids.one));
+    const r = all(["sender", socket(pids.one)]);
+    expect(r).toMatchObject(nobody);
+    expect(r.json.reason).toBe("the session is not listed yet");
+    agents(rows());
+    expect(all(["sender", socket(pids.one)])).toMatchObject({ status: 0, json: alpha });
   });
 
   it("refuses an id that is of two members", () => {
@@ -643,21 +656,50 @@ describe("sender", () => {
 
   it("takes a full and a short session id as they are", () => {
     all(["hello", A, ONE]);
-    for (const list of [rows(), null]) {
-      agents(list);
-      for (const value of [ONE, ONE.slice(0, 8)]) {
-        expect(all(["sender", value])).toMatchObject({ status: 0, json: alpha });
-      }
-      for (const value of [PARENT, PARENT.slice(0, 8)]) {
-        expect(all(["sender", value])).toMatchObject({ status: 0, json: parent });
-      }
+    for (const value of [ONE, ONE.slice(0, 8)]) {
+      expect(all(["sender", value])).toMatchObject({ status: 0, json: alpha });
     }
-    agents(rows());
+    for (const value of [PARENT, PARENT.slice(0, 8)]) {
+      expect(all(["sender", value])).toMatchObject({ status: 0, json: parent });
+    }
     for (const value of [THREE, THREE.slice(0, 8)]) {
       expect(all(["sender", value])).toMatchObject({ status: 1, json: { member: "other", session: THREE } });
     }
     expect(all(["sender", "ffffffff"])).toMatchObject(nobody);
     agents([...rows(), row(`${ONE.slice(0, -1)}2`, pids.three)]);
+    expect(all(["sender", ONE.slice(0, 8)])).toMatchObject(nobody);
+  });
+
+  it("takes only a full id when claude fails", () => {
+    all(["hello", A, ONE]);
+    agents(null);
+    expect(all(["sender", ONE])).toMatchObject({ status: 0, json: alpha });
+    expect(all(["sender", PARENT])).toMatchObject({ status: 0, json: parent });
+    for (const session of [ONE, PARENT, THREE]) {
+      const r = all(["sender", session.slice(0, 8)]);
+      expect(r).toMatchObject(nobody);
+      expect(r.json.reason).toBe("claude agents failed");
+    }
+  });
+
+  it("refuses the start of an id that is not 8 characters long", () => {
+    all(["hello", A, ONE]);
+    for (const session of [ONE, PARENT, THREE]) {
+      for (const length of [1, 7, 9, 35]) {
+        expect(all(["sender", session.slice(0, length)]), `${length}`).toMatchObject(nobody);
+      }
+    }
+  });
+
+  it("takes a recorded ref of another length, as it is only", () => {
+    all(["add", A, "--name", "vwf alpha 0001", "--host", "cli", "--ref", ONE.slice(0, 6)]);
+    expect(all(["sender", ONE.slice(0, 6)])).toMatchObject({ status: 0, json: { member: "plan", plan: A } });
+    expect(all(["sender", ONE.slice(0, 5)])).toMatchObject(nobody);
+  });
+
+  it("does not take another session with the same short id for the known one", () => {
+    all(["hello", A, ONE]);
+    agents([row(`${ONE.slice(0, -1)}2`, pids.three)]);
     expect(all(["sender", ONE.slice(0, 8)])).toMatchObject(nobody);
   });
 

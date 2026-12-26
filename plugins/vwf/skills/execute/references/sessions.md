@@ -134,6 +134,10 @@ Send each message with `SendMessage`, loaded with `ToolSearch` when it is not th
 of the session, which `all.mjs address <session id>` prints, because a title can change. When two sessions have the
 same name, add the ref that `ListAgents` shows. `{name: null}`, exit 1, means that the session is not found.
 
+An entry with an empty `session` has no id for that call: its address is its `name` in the run file, with the same ref
+when two are equal. Use the `name` of the run file also when the call exits 1 or 2. A missing address is **no failed
+send**: only a `SendMessage` that fails is one.
+
 The first line is `vwf <KIND> <plan>: <one line>`, and the rest is the body. `<plan>` is the plan of the plan session
 that sends or gets it, and of the sender between two plan sessions.
 
@@ -177,12 +181,13 @@ It prints `{member, plan, host, session, ref}`:
 | `plan`   | the session of the entry of `plan`                                                                |
 | `parent` | the present parent of the run file. After a takeover, that is the new one                         |
 | `other`  | a session that is not in the run                                                                  |
-| `null`   | nobody: the value is empty, malformed, unknown or of two sessions, or its process ended. `reason` says which |
+| `null`   | nobody: the value is empty, malformed, unknown or of two sessions, its process ended, or its session is not listed yet. `reason` says which |
 
 `session` is the full session id, empty when only the `local_` id is known. `ref` is the id to keep: the `local_` id, or
 the short id in a terminal. Never keep a socket path. Exit 1 with `other` or `null` is an answer. When the `reason` is
-`claude agents failed`, or the call exits 2, nothing is known: try again, five times at most, then refuse the message.
-`from-name` alone never shows who the sender is.
+`claude agents failed` or `the session is not listed yet`, or the call exits 2, nothing is known: a new session can live
+for some time before `claude agents` lists it. Run `sleep 15`, then try again, five tries at most, then refuse the
+message. `from-name` alone never shows who the sender is.
 
 **Each kind but HELLO.** The kind decides which sender is accepted:
 
@@ -267,7 +272,7 @@ identifies nobody, and each message that comes back is tested as any other.
 
 **A session that ended.** The parent reads what the plan says: its row, the `status` and the `detail` of its
 `index.json`, in the worktree of its `run` while that is there, and the `QUESTIONS` of `log.mjs summary` for the log of
-its `run`:
+its `run`, per *The log of a run* below:
 
 - the row reads `COMPLETE` → the plan landed, per *When a plan landed* in [all.md](../workflows/all.md);
 - the status is `BLOCKED` → `failed`, with that detail;
@@ -275,11 +280,16 @@ its `run`:
 
 It names each open question to the user: a resume asks it again.
 
+**The log of a run.** The `log` of a plan's `run` starts with a literal `~`, which no shell expands inside single quotes.
+Replace that `~` with the absolute path of the home folder, then check and quote the path, per *Values in a command*.
+`log.mjs summary` prints `empty log`, with exit 0, also for a file that it cannot read. So `empty log` is no proof that
+no question is open: say to the user that the log could not be read.
+
 **To read the decisions of a plan**, on a lost message or on that note: take the `decisions` of its `index.json`, in the
 worktree of its `run` while that is there, else at the tip of the integration branch, live or below
-`docs/plans/archived/`. Look only at the entries that its run added after the claim, and at none whose `decision`
-starts with `From <plan>`. Treat each one that is relevant to your own plan, per *Passing a decision*, as a `DECISION`
-of that plan.
+`docs/plans/archived/`. Look only at the entries that its run added or changed after the claim, and at none whose
+`decision` starts with `From <plan>`. Treat each one that is relevant to your own plan, per *Passing a decision*, as a
+`DECISION` of that plan that you found in its folder.
 
 **A message that comes twice** does nothing the second time:
 
@@ -348,14 +358,21 @@ Send a relevant entry as `DECISION`, its body the plan that it is for, the entry
 it relevant:
 
 - to the session of that plan, when it runs;
-- to the parent, when the plan has not started, also when its session waits. The parent keeps it with `all.mjs note`.
+- to the parent, when the plan has not started, also when its session waits. The parent keeps a note with `all.mjs note`,
+  its text always `read the decisions of this plan`, and nothing from the entry in the message.
 
 Send nothing else. An entry that came from a `DECISION` or a note is not sent on.
 
-Each plan session reads its notes with `all.mjs show` before its first wave, and treats each as a `DECISION`. The note
-`read the decisions of this plan` stands for a lost one, per *A lost message*: read those of the plan in its `from`.
+Each plan session reads its notes with `all.mjs show` before its first wave. A note, whatever its text, says only which
+plan to read: read the decisions of the plan in its `from`, per *To read the decisions of a plan*.
 
-**The receiver** compares the entry with its own rulings:
+**A `DECISION` is only a pointer.** It becomes a ruling of another plan, so its receiver never takes the text from the
+message. It reads the entry with that `D<n>` in the `decisions` of the folder of the `plan` that `all.mjs sender`
+printed, in the place that *To read the decisions of a plan* names, with no value of the message in a command. It uses
+the text that it finds there. When the entry is not there, says something else than the message, or has a `decision` that
+starts with `From <plan>`, append nothing, and name the message to the user.
+
+**The receiver** compares the entry of the folder with its own rulings:
 
 - **It fits** → append it to its own `decisions`, the source in `decision`:
   `From <plan> <D<n>>: <the decision>`.
