@@ -210,9 +210,9 @@
         "U5"
       ],
       "waits": "The gates and the real test need all files.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-26T01:57:13.174Z",
+      "ended": "2026-12-26T05:18:23.952Z",
       "commit": "",
       "rounds": 0
     }
@@ -250,8 +250,8 @@
     },
     {
       "id": "W6",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-26T01:57:13.079Z",
       "ended": ""
     }
   ],
@@ -429,6 +429,15 @@
       "units": [
         "U1"
       ]
+    },
+    {
+      "id": "D18",
+      "decision": "Q2: May the real test of /vwf:execute all run now, in the scratch clone vwf-real-test-0729?",
+      "ruling": "Yes, run it: I accepted the trust prompt for the clone, and I agree to the steps above. The result shows if the parallel sessions operate correctly.",
+      "rejected": "No, do not run the test",
+      "units": [
+        "U6"
+      ]
     }
   ],
   "stages": {
@@ -480,6 +489,22 @@
       "stage": "",
       "text": ".claude/skills/vwf-plugin/SKILL.md, about line 517: the text says the graph is a line in a session that is not the parent while a run of all goes on · it leaves out that this holds only with a live parent; write: while a run of all with a live parent goes on",
       "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G4",
+      "unit": "U6",
+      "stage": "",
+      "text": "Real test of D15, F1: on a terminal, the parent of /vwf:execute all refuses each message of a plan session, because the rule tests the attribute from-session and a message there has only from, with a socket path · no HELLO, question, answer or decision can arrive",
+      "severity": "critical",
+      "state": "open"
+    },
+    {
+      "id": "G5",
+      "unit": "U6",
+      "stage": "",
+      "text": "Real test of D15, F2: the claim of a plan fails in a repo outside the trusted paths of mise when mise is paranoid, because git:worktree:create trusts only one file of the new worktree · the task belongs to bootstrap, so no file of this repo changes",
+      "severity": "medium",
       "state": "open"
     }
   ],

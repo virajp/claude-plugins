@@ -495,6 +495,178 @@ describe("live", () => {
   });
 });
 
+describe("sender", () => {
+  const THREE = "dddddddd-0000-0000-0000-000000000001";
+  const LOCAL = "local_2";
+  const socket = (pid: number, dir = "/tmp/cc-socks") => `uds:${dir}/${pid}.sock`;
+  const nobody = { status: 1, json: { member: null, plan: null, host: "", session: "", ref: "" } };
+  let pids: Record<"one" | "two" | "three" | "parent", number>;
+
+  /** The pid of a process of its own that lives until the end of the test. */
+  function alive() {
+    const p = spawn("sleep", ["60"]);
+    running.push(p);
+    return p.pid as number;
+  }
+
+  const row = (sessionId: string, pid: number, over: Json = {}) =>
+    live(sessionId, { pid, id: sessionId.slice(0, 8), ...over });
+
+  /** The rows of this Mac: the parent, the sessions of A and B, and one that is in no run. */
+  const rows = (): Json[] => [
+    row(PARENT, pids.parent),
+    row(ONE, pids.one),
+    row(TWO, pids.two),
+    row(THREE, pids.three),
+  ];
+
+  /** A terminal parent, a terminal entry of A with no HELLO, and a desktop entry of B. */
+  beforeEach(() => {
+    pids = { one: alive(), two: alive(), three: alive(), parent: alive() };
+    all(["open", "--session", PARENT, "--host", "cli"]);
+    all(["add", A, "--name", "vwf alpha 0001", "--host", "cli", "--ref", ONE.slice(0, 8)]);
+    all(["add", B, "--name", "vwf beta 0001", "--host", "desktop", "--ref", LOCAL]);
+    agents(rows());
+  });
+
+  const alpha = { member: "plan", plan: A, host: "cli", session: ONE, ref: ONE.slice(0, 8) };
+  const parent = { member: "parent", plan: null, host: "cli", session: PARENT, ref: PARENT.slice(0, 8) };
+
+  it("finds the entry of a socket, before and after its HELLO", () => {
+    expect(all(["sender", socket(pids.one)])).toMatchObject({ status: 0, json: alpha });
+    all(["hello", A, ONE]);
+    for (const dir of ["/tmp/cc-socks", "/private/tmp/cc-socks", "/tmp/cc-socks-502"]) {
+      expect(all(["sender", socket(pids.one, dir)])).toMatchObject({ status: 0, json: alpha });
+    }
+  });
+
+  it("finds the parent of a socket, and writes nothing", () => {
+    const before = readFileSync(file(), "utf8");
+    expect(all(["sender", socket(pids.parent)])).toMatchObject({ status: 0, json: parent });
+    expect(readFileSync(file(), "utf8")).toBe(before);
+  });
+
+  it("reads the socket of another session of the Mac as no member, also with the name of an entry", () => {
+    agents([...rows().slice(0, 3), row(THREE, pids.three, { name: "vwf alpha 0001" })]);
+    expect(all(["sender", socket(pids.three)])).toMatchObject({
+      status: 1,
+      json: { member: "other", plan: null, host: "cli", session: THREE, ref: THREE.slice(0, 8) },
+    });
+  });
+
+  it("gives no socket path as a ref: the short id also of a row with no id, or a bad one", () => {
+    for (const id of [undefined, "$(id)", "eeeeeeee"]) {
+      agents([row(THREE, pids.three, { id })]);
+      expect(all(["sender", socket(pids.three)]).json.ref).toBe(THREE.slice(0, 8));
+    }
+  });
+
+  it("refuses a malformed socket path, and an empty value", () => {
+    const one = pids.one;
+    for (
+      const value of [
+        "",
+        " ",
+        "uds:",
+        `/tmp/cc-socks/${one}.sock`,
+        `uds:/tmp/cc-socks/${one}`,
+        `uds:/tmp/cc-socks/${one}.sock\n`,
+        `uds:/tmp/cc-socks/${one}.sock; id`,
+        ` uds:/tmp/cc-socks/${one}.sock`,
+        `uds:/tmp/cc-socks/0${one}.sock`,
+        `uds:/tmp/cc-socks/../cc-socks/${one}.sock`,
+        `uds:/tmp/other/${one}.sock`,
+        `uds:/home/x/tmp/cc-socks/${one}.sock`,
+        "uds:/tmp/cc-socks/0.sock",
+        "uds:/tmp/cc-socks/-1.sock",
+        "vwf alpha 0001",
+        "-x",
+        "$(id)",
+      ]
+    ) {
+      expect(all(["sender", value]), value).toMatchObject(nobody);
+    }
+    expect(all(["sender"])).toMatchObject({ status: 2, json: null });
+  });
+
+  it("refuses a socket whose pid has two sessions, no row, or no process", () => {
+    agents([...rows(), row(THREE, pids.one)]);
+    expect(all(["sender", socket(pids.one)])).toMatchObject(nobody);
+    agents(rows().filter((r) => r.pid !== pids.one));
+    expect(all(["sender", socket(pids.one)])).toMatchObject(nobody);
+    agents([row(ONE, GONE)]);
+    expect(all(["sender", socket(GONE)])).toMatchObject(nobody);
+    agents([row("$(id)", pids.one)]);
+    expect(all(["sender", socket(pids.one)])).toMatchObject(nobody);
+  });
+
+  it("refuses an id that is of two members", () => {
+    edit((doc) => doc.sessions[1] = { ...doc.sessions[0], plan: B });
+    expect(all(["sender", socket(pids.one)])).toMatchObject(nobody);
+    expect(all(["sender", ONE.slice(0, 8)])).toMatchObject(nobody);
+  });
+
+  it("does not take a pid that another session has now for the known session of the entry", () => {
+    all(["hello", A, ONE]);
+    const twin = `${ONE.slice(0, -1)}2`;
+    agents([row(twin, pids.one)]);
+    expect(all(["sender", socket(pids.one)])).toMatchObject(nobody);
+    agents([row(THREE, pids.one)]);
+    expect(all(["sender", socket(pids.one)]).json).toMatchObject({ member: "other", session: THREE });
+  });
+
+  it("says that nothing is known of a socket when claude fails", () => {
+    agents(null);
+    const r = all(["sender", socket(pids.one)]);
+    expect(r).toMatchObject(nobody);
+    expect(r.json.reason).toBe("claude agents failed");
+  });
+
+  it("takes a local id as it is, also when claude fails", () => {
+    agents(null);
+    const beta = { member: "plan", plan: B, host: "desktop", session: "", ref: LOCAL };
+    expect(all(["sender", LOCAL])).toMatchObject({ status: 0, json: beta });
+    all(["hello", B, TWO]);
+    expect(all(["sender", LOCAL])).toMatchObject({ status: 0, json: { ...beta, session: TWO } });
+    expect(all(["sender", "local_"])).toMatchObject(nobody);
+    expect(all(["sender", "local_3"])).toMatchObject({
+      status: 1,
+      json: { member: "other", host: "desktop", session: "", ref: "local_3" },
+    });
+    all(["close"]);
+    open();
+    expect(all(["sender", "local_1"])).toMatchObject({
+      status: 0,
+      json: { member: "parent", host: "desktop", session: PARENT, ref: "local_1" },
+    });
+  });
+
+  it("takes a full and a short session id as they are", () => {
+    all(["hello", A, ONE]);
+    for (const list of [rows(), null]) {
+      agents(list);
+      for (const value of [ONE, ONE.slice(0, 8)]) {
+        expect(all(["sender", value])).toMatchObject({ status: 0, json: alpha });
+      }
+      for (const value of [PARENT, PARENT.slice(0, 8)]) {
+        expect(all(["sender", value])).toMatchObject({ status: 0, json: parent });
+      }
+    }
+    agents(rows());
+    for (const value of [THREE, THREE.slice(0, 8)]) {
+      expect(all(["sender", value])).toMatchObject({ status: 1, json: { member: "other", session: THREE } });
+    }
+    expect(all(["sender", "ffffffff"])).toMatchObject(nobody);
+    agents([...rows(), row(`${ONE.slice(0, -1)}2`, pids.three)]);
+    expect(all(["sender", ONE.slice(0, 8)])).toMatchObject(nobody);
+  });
+
+  it("knows nobody with no run", () => {
+    rmSync(file());
+    expect(all(["sender", socket(pids.one)])).toMatchObject(nobody);
+  });
+});
+
 describe("watch", () => {
   const reason = (r: Json) => r.json?.reason;
 

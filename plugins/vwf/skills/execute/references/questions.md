@@ -265,8 +265,13 @@ session accepts* in [sessions.md](sessions.md):
   send `ANSWERED` again.
 - The user answers in this session → record that answer the same way, and send `ANSWERED`. The parent drops the
   question.
-- `NO-ANSWER` → do *No one to answer*.
-- `SESSIONS` from a new parent → send it each open question again, under its own id.
+- `NO-ANSWER` → do *No one to answer*, once. When the question already has an answer, send `ANSWERED` instead.
+- `SESSIONS` from a new parent, or with the line `send again` → send it all that is still true, per *A lost message* in
+  [sessions.md](sessions.md). While the run goes on, that has each open question under its own id, so an answer that is
+  lost comes back this way.
+
+Once the run landed, failed or stopped, a pause included, an `ANSWER` or a `NO-ANSWER` does nothing: the resume asks
+each open question again.
 
 After a recorded answer, compare it with the other plans, per *Passing a decision* in [sessions.md](sessions.md).
 
