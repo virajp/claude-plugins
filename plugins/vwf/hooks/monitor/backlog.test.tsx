@@ -1,4 +1,7 @@
-import type { On } from "claude-code";
+import type {
+  On,
+  PaneCloseInput,
+} from "claude-code";
 import type { TestBody } from "claude-code/testing";
 import {
   expect,
@@ -7,6 +10,7 @@ import {
 } from "claude-code/testing";
 
 import { readBacklog } from "./backlog";
+import { register } from "./register";
 
 type Engine = Parameters<TestBody>[0];
 type Surface = "terminal" | "desktop";
@@ -113,6 +117,12 @@ type World = {
   copies: string[];
   opened: number;
   closed: number;
+  /** The folder of the session. */
+  cwd: string;
+  /** The git command that does not start, by a word of it, and the file whose read fails, by its path. */
+  broken: string[];
+  /** The next read of the atom of the list gives its answer when this settles. */
+  listGate?: Promise<unknown> | undefined;
   /** The person answers a question when this settles. */
   answer?: Promise<unknown> | undefined;
 };
@@ -128,6 +138,8 @@ function world(on: On, init: Partial<World> = {}): World {
     copies: [],
     opened: 0,
     closed: 0,
+    cwd: MAIN,
+    broken: [],
     ...init,
   };
   const out = (stdout: string, exitCode = 0) => ({
@@ -141,7 +153,7 @@ function world(on: On, init: Partial<World> = {}): World {
     return w.store.get(key) ?? { value: undefined, version: 0 };
   };
   mock.env(on, { HOME });
-  on("session.cwd", () => ({ value: MAIN }));
+  on("session.cwd", () => ({ value: w.cwd }));
   on("session.id", () => ({ value: ME }));
   on("process.run", async (_, e) => {
     if (e.argv[0] === "gh") {
@@ -154,8 +166,11 @@ function world(on: On, init: Partial<World> = {}): World {
         ? out(JSON.stringify({ projects: w.hasProject ? [{ title: "Widget", closed: false, number: 7 }] : [] }))
         : out(w.items ?? "", w.items === undefined ? 4 : 0);
     }
+    if (e.argv.some((one) => w.broken.includes(one))) {
+      throw new Error("git timed out");
+    }
     if (e.argv.includes("--show-toplevel")) {
-      return out(`${MAIN}\n`);
+      return out(`${w.cwd}\n`);
     }
     return e.argv.includes("--git-common-dir") ? out(`${MAIN}/.git\n`) : out("", 1);
   });
@@ -181,12 +196,16 @@ function world(on: On, init: Partial<World> = {}): World {
     return { value: { kind: "file", size: text.length, mtimeMs, isLink: false } };
   });
   on("fs.read", (_, e) => {
+    if (w.broken.includes(e.path)) {
+      throw new Error("fs.read failed: EIO");
+    }
     const text = w.files[e.path];
     if (text === undefined) {
       throw new Error("ENOENT");
     }
     return { value: text };
   });
+  on("fs.exists", (_, e) => ({ value: w.files[e.path] !== undefined || w.broken.includes(e.path) }));
   on("fs.list", () => ({ value: [] }));
   on("agent.list", () => ({ value: [] }));
   on("ui.open", () => {
@@ -207,6 +226,15 @@ function world(on: On, init: Partial<World> = {}): World {
   on("session.start", () => ({ cwd: MAIN }));
   on("session.end", () => ({ sessionId: ME }));
   on("prompt.submit", (_, e) => e);
+  on("state.get", async (_, e, next) => {
+    const gate = e.key === "monitorBacklogView" ? w.listGate : undefined;
+    if (gate !== undefined) {
+      w.listGate = undefined;
+    }
+    const held = await next(e);
+    await gate;
+    return held;
+  });
   on("tool.call", async (_, e) => {
     if (e.tool === "AskUserQuestion") {
       await w.answer;
@@ -259,6 +287,38 @@ const monitor = ($: Engine, args = "") =>
     >[0],
   );
 const clear = ($: Engine) => $.session.end({ reason: "clear", sessionId: ME } as Parameters<typeof $.session.end>[0]);
+const skill = ($: Engine, args: string) =>
+  $.tool.call({ tool: "Skill", skill: "vwf:execute", args } as unknown as Parameters<typeof $.tool.call>[0]);
+/**
+ * What a close of the pane leaves of an open list. The test kit has no call
+ * that closes a pane as the person does, so this runs the hook that the module
+ * registers for a close, over a state of its own.
+ */
+const listAfterClose = async (kind: PaneCloseInput["origin"]["kind"]) => {
+  type Hook = ($: unknown, e: PaneCloseInput, next: () => Promise<void>) => Promise<unknown>;
+  const hooks: Hook[] = [];
+  const collect = (event: string, ...rest: unknown[]) => {
+    if (event === "ui.close") {
+      hooks.push(rest.at(-1) as Hook);
+    }
+  };
+  register(collect as unknown as On, {} as never);
+  expect(hooks.length).toBe(1);
+  const state = new Map<string, unknown>([["monitorBacklogView", {}]]);
+  const engine = {
+    state: {
+      get: async ({ key }: { key: string }) => ({ value: state.get(key), version: 1 }),
+      set: async ({ key }: { key: string }, value: unknown) => {
+        state.set(key, value);
+        return { isSet: true, version: 1 };
+      },
+    },
+    ui: { status: () => undefined },
+  };
+  await hooks[0]!(engine, { id: "vwf-monitor", origin: { kind } }, async () => {});
+
+  return state.get("monitorBacklogView");
+};
 const ask = ($: Engine) => $.tool.call({ tool: "AskUserQuestion" } as never);
 const has = async (ui: Pane, text: string | RegExp) => (await ui.find({ type: "Text", text })) !== undefined;
 /** The text of the open item: a Text of its box; undefined when no item is open. */
@@ -463,6 +523,88 @@ test("D3: the summary shows in each view of the pane, on each surface", async ($
   }
 });
 
+const FAR = `${MAIN}/.worktrees/a-very-long-name-of-a-branch-that-takes-most-of-the-row`;
+const farFiles = (extra: Record<string, string> = {}) =>
+  files({
+    [`${MAIN}/.git/worktrees/far/HEAD`]: "ref: refs/heads/far\n",
+    [`${MAIN}/.git/worktrees/far/commondir`]: "../..\n",
+    [`${FAR}/.git`]: `gitdir: ${MAIN}/.git/worktrees/far\n`,
+    ...extra,
+  });
+
+test("D2: the row leaves the counts out where they have no room beside the blocks", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { cwd: FAR, files: farFiles() });
+  await begin($);
+  await clock.settle();
+  for (const { extra, from } of [
+    { extra: {}, from: 80 },
+    { extra: PLAN_ROLE, from: 120 },
+    { extra: PARENT_ROLE, from: 120 },
+  ]) {
+    w.files = farFiles(extra);
+    await clock.advance(5500);
+    for (const surface of SURFACES) {
+      let least = 0;
+      for (let width = from; width <= 200 && least === 0; width++) {
+        const row = await band($, surface, width);
+        const shown = await row.find({ key: "backlog" });
+        expect(await row.find({ key: "vwf-chip" })).toBeDefined();
+        if (shown !== undefined) {
+          least = width;
+          expect(shown.text).toMatch(COUNTS);
+          // The terminal has the exact cells; elsewhere a cut ends in an ellipsis.
+          expect(shown.props.flexShrink).toBe(surface === "terminal" ? 0 : 1);
+          expect((await row.find({ type: "Text", text: COUNTS }))?.props.wrap).toBe("truncate");
+          const text = (await row.findAll({ type: "Box" }))[0]!.text;
+          expect(width).toBeGreaterThan([...text].length);
+          if (surface === "terminal" && from === 80) {
+            // Two gaps, the brackets of the button, and the tree glyph that takes two cells.
+            expect(width).toBe([...text].length + 2 + 4 + 1);
+          }
+        }
+        await row.unmount();
+      }
+      expect(least).toBeGreaterThan(from);
+    }
+  }
+});
+
+test("D8: a git call or a read that fails keeps the counts, the summary and the open list", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on);
+  await begin($);
+  await clock.settle();
+  const ui = await pane($);
+  const row = await band($, "terminal", 200);
+  // An opening of the pane forgets the base repo, so that each call below is made again.
+  for (const broken of ["--git-common-dir", "--show-toplevel", `${MAIN}/.git/config`, `${MAIN}/.config/vwf.yaml`]) {
+    w.broken = [];
+    await monitor($);
+    await ui.press({ key: "backlog" });
+    await ui.press({ key: "item-i2" });
+    w.broken = [broken];
+    await clock.advance(31_000);
+    expect(await isListOpen(ui), broken).toBe(true);
+    expect(await openText(ui), broken).toBe("First line\nSecond line");
+    expect(await row.find({ key: "backlog", text: COUNTS }), broken).toBeDefined();
+    await monitor($);
+    await clock.advance(31_000);
+    expect(await ui.find({ key: "backlog-line", text: /Backlog P0 1/ }), broken).toBeDefined();
+    // The list opens during the failure too.
+    await ui.press({ key: "backlog" });
+    expect(await ui.find({ key: "row-i2" }), broken).toBeDefined();
+  }
+  // It is over: a real change of the repo counts again.
+  w.broken = [];
+  w.files[`${MAIN}/.git/config`] = "";
+  await clock.advance(6000);
+  expect(await isListOpen(ui)).toBe(false);
+  expect(await row.find({ key: "backlog" })).toBe(undefined);
+  await row.unmount();
+  await ui.unmount();
+});
+
 test("D4: the list has its groups, its lines, and the text and the command of one open item", async ($, on) => {
   const clock = mock.clock(on, { now: NOW });
   const w = world(on);
@@ -610,6 +752,13 @@ test(
   },
 );
 
+test("D9: Esc closes the list, and a close that is not the person's keeps it", async () => {
+  // Esc and the close mark raise ui.close with the origin person.
+  expect(await listAfterClose("person")).toBe(null);
+  expect(await listAfterClose("plugin")).toEqual({});
+  expect(await listAfterClose("unload")).toEqual({});
+});
+
 test(
   "D9: the pane stays while the list is over a closing message, whose 10 seconds then start again",
   async ($, on) => {
@@ -632,6 +781,57 @@ test(
     await ui.unmount();
   },
 );
+
+test("D9: the list that opens as the closing message ends keeps the pane", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { files: files(OLD_FORMAT) });
+  await begin($);
+  await clock.settle();
+  const ui = await pane($);
+  // The end of the 10 seconds is then not at a tick of the 5 seconds, which reads the list too.
+  await clock.advance(1000);
+  await monitor($);
+  await clock.advance(9500);
+  const { gate, open } = gated();
+  w.listGate = gate;
+  // The 10 seconds end, and the read of the list goes on while the person presses.
+  await clock.advance(1000);
+  expect(w.listGate).toBe(undefined);
+  await ui.press({ key: "backlog" });
+  open();
+  await clock.settle();
+  expect(w.closed).toBe(0);
+  expect(await isListOpen(ui)).toBe(true);
+  // Its 10 seconds start again.
+  await ui.press({ key: "backlog-back" });
+  await clock.advance(10_500);
+  expect(w.closed).toBe(1);
+  await ui.unmount();
+});
+
+test("D9: a new start by the Skill tool closes the list, also when the earlier plan is claimed", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on);
+  await begin($);
+  await clock.settle();
+  const ui = await pane($);
+  await execute($, "next");
+  await ui.press({ key: "backlog" });
+  // The same start, seen twice.
+  await skill($, "next");
+  expect(await isListOpen(ui)).toBe(true);
+  // Its plan is claimed, so the next start is one of its own.
+  Object.assign(w.files, PLAN_ROLE, { [`${CACHE}/${PLAN}.jsonl`]: log((await clock.now() - NOW) / MINUTE) });
+  await clock.advance(6000);
+  expect(await isListOpen(ui)).toBe(true);
+  w.opened = 0;
+  await skill($, "next");
+  expect(await isListOpen(ui)).toBe(false);
+  // The branch that waits for a new claim opens no pane now.
+  expect(w.opened).toBe(0);
+  expect(await ui.find({ key: "unit-U1" })).toBeDefined();
+  await ui.unmount();
+});
 
 test("D9: a question closes the pane in each state, and the list is there after the answer", async ($, on) => {
   const clock = mock.clock(on, { now: NOW });

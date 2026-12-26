@@ -289,6 +289,7 @@ async function closeList($: $) {
 
 /** Opens the list of the backlog, with the copy as it is, and reads the project when that is due. */
 async function openList($: $) {
+  listings++;
   await update($, list, () => ({}));
   void lookAtBacklog($, "open");
 }
@@ -304,17 +305,34 @@ async function toggleItem($: $, id: string) {
       : { item: { id, text } });
 }
 
-/** The repo of the backlog (D5): the base repo, else that of the session's folder; undefined for none on github.com. */
-async function repoHere($: $): Promise<Repo | undefined> {
+/**
+ * The repo of the backlog (D5): the base repo, else that of the session's
+ * folder, and no `repo` for none on github.com. Undefined when a call failed,
+ * so that nobody knows.
+ */
+async function repoHere($: $): Promise<{ repo?: Repo } | undefined> {
   const cwd = await $.session.cwd();
-  const base = (await baseOf($, cwd)) ?? cwd;
-  // A linked worktree has the config of its main checkout.
-  const common = (await git($, base, ["rev-parse", "--path-format=absolute", "--git-common-dir"]))?.trim();
-  const config = common?.startsWith("/") === true
-    ? await $.fs.read(`${common}/config`).catch(() => undefined)
-    : undefined;
+  const { base = cwd, isSure } = await findBase($, cwd);
+  if (!isSure) {
+    return undefined;
+  }
+  let isFailed = false;
+  const fail = () => {
+    isFailed = true;
 
-  return repoOf(originUrl(config ?? ""));
+    return undefined;
+  };
+  // A linked worktree has the config of its main checkout.
+  const common = (await git($, base, ["rev-parse", "--path-format=absolute", "--git-common-dir"], fail))?.trim();
+  const config = common?.startsWith("/") === true
+    ? await $.fs.read(`${common}/config`).catch(fail)
+    : undefined;
+  if (isFailed) {
+    return undefined;
+  }
+  const repo = repoOf(originUrl(config ?? ""));
+
+  return repo === undefined ? {} : { repo };
 }
 
 async function ioOf($: $): Promise<BacklogIo> {
@@ -341,11 +359,17 @@ async function ioOf($: $): Promise<BacklogIo> {
 async function lookAtBacklog($: $, asker: Asker) {
   const mine = ++looks;
   try {
-    const repo = await repoHere($);
-    if (mine > hereAt) {
-      hereAt = mine;
-      here = repo;
+    const found = await repoHere($);
+    if (found === undefined && hereAt === 0) {
+      // After a reload the views can have a copy from before it: they keep that.
+      return;
     }
+    if (found !== undefined && mine > hereAt) {
+      hereAt = mine;
+      here = found.repo;
+    }
+    // A look that failed says nothing of the repo: the last one stays (D8).
+    const repo = found === undefined ? here : found.repo;
     if (repo !== undefined) {
       await readBacklog(repo, asker, seen, await ioOf($), () => void showBacklog($).catch(() => undefined));
     }
@@ -557,6 +581,8 @@ let lastRefresh = -Infinity;
 // Each opening and each press that changes the view: a read that began before
 // one of them is dropped.
 let opening = 0;
+// Each opening of the list of the backlog, for a close of the pane that waits.
+let listings = 0;
 // The refresh timer: it runs only while a run is live, the pane waits, or it
 // shows the graph.
 let timer: Timer | undefined;
@@ -792,50 +818,65 @@ function closeLater($: $) {
   closer?.cancel();
   closer = $.clock.after(CLOSE_MS, async () => {
     closer = undefined;
-    if ((await read($, list)) === null) {
+    // Nothing can cancel this any more: an opening during the read keeps the pane.
+    const before = [opening, listings];
+    const isListShut = (await read($, list)) === null;
+    if (isListShut && before[0] === opening && before[1] === listings) {
       await close($);
     }
   });
 }
 
-/** A git command's stdout, or undefined when it failed. */
+/** A git command's stdout, or undefined when it failed; `onFail` hears of a call with no answer of git at all. */
 async function git(
   $: $,
   cwd: string,
   args: string[],
+  onFail: () => undefined = () => undefined,
 ): Promise<string | undefined> {
   const out = await $
     .process
     .run(["git", ...args], { cwd })
-    .catch(() => undefined);
+    .catch(onFail);
 
   return out && out.exitCode === 0 ? out.stdout : undefined;
 }
 
 /** The main checkout of a repo: a linked worktree has an old copy of the plan index. */
-async function mainOf($: $, base: string | undefined): Promise<string | undefined> {
+async function mainOf($: $, base: string | undefined, onFail: () => undefined): Promise<string | undefined> {
   const common = base === undefined
     ? undefined
-    : (await git($, base, ["rev-parse", "--path-format=absolute", "--git-common-dir"]))?.trim();
+    : (await git($, base, ["rev-parse", "--path-format=absolute", "--git-common-dir"], onFail))?.trim();
 
   return common?.startsWith("/") === true && common.endsWith("/.git") ? common.slice(0, -5) : base;
 }
 
-async function baseOf($: $, cwd: string): Promise<string | undefined> {
-  if (!bases.has(cwd)) {
-    bases.set(
-      cwd,
-      await mainOf(
-        $,
-        await resolveBase(cwd, {
-          read: (path) => $.fs.read(path).catch(() => undefined),
-          git: (dir, args) => git($, dir, args),
-        }),
-      ),
-    );
+/** The base repo of a checkout. One that a failed call can have changed is not `isSure`, and the next call looks again. */
+async function findBase($: $, cwd: string): Promise<{ base?: string | undefined; isSure: boolean }> {
+  if (bases.has(cwd)) {
+    return { base: bases.get(cwd), isSure: true };
+  }
+  let isSure = true;
+  const fail = () => {
+    isSure = false;
+
+    return undefined;
+  };
+  const found = await resolveBase(cwd, {
+    // Most repos have none of these files: only a read of one that is there is a failure.
+    read: (path) => $.fs.read(path).catch(async () => await $.fs.exists(path).catch(() => true) ? fail() : undefined),
+    git: (dir, args) => git($, dir, args, fail),
+  });
+  const base = await mainOf($, found, fail);
+  if (isSure) {
+    bases.set(cwd, base);
   }
 
-  return bases.get(cwd);
+  return { base, isSure };
+}
+
+async function baseOf($: $, cwd: string): Promise<string | undefined> {
+  return (await findBase($, cwd)).base;
 }
 
 async function stat($: $, path: string) {
@@ -1946,6 +1987,7 @@ export const register: Register = (on) => {
           await poke($, true);
         }
         repeat = { folder, at, onClaim: isOpen ? "show" : "open" };
+        await closeList($);
       }
     }
 

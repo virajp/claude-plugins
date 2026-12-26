@@ -830,6 +830,60 @@ function drawBlocks(ui: Ui, isTerminal: boolean, identity: Identity) {
   ];
 }
 
+// Each of these takes two cells of the terminal.
+const WIDE =
+  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f000}-\u{3fffd}]|\p{Extended_Pictographic}/u;
+/** The cells of a text in the terminal; never fewer than it takes. */
+const cellsOf = (text: string) => [...text].reduce((sum, one) => sum + (WIDE.test(one) ? 2 : 1), 0);
+
+// The Monitor button, `[ Monitor ]`, with the gap before it.
+const BUTTON_CELLS = 12;
+// What stays of a plan's name in the terminal when the row is narrow.
+const NAME_CELLS = 8;
+
+/**
+ * True when the counts of the backlog have their whole place in the row: a cut
+ * one would read as another number. The terminal gives the exact cells, and
+ * there the plan's name gives way first, as it does without the counts. Another
+ * surface draws a proportional font, so there this is an estimate, with the
+ * whole name in it.
+ */
+function hasRoom(
+  isTerminal: boolean,
+  identity: Identity,
+  chip: LiveChip | null,
+  counts: RunChip | null,
+  backlog: BacklogCounts,
+  width: number,
+): boolean {
+  const blocks = [identity.project, ...(identity.worktree === undefined ? [] : [identity.worktree])];
+  const parts = [
+    isTerminal
+      ? identity.cap
+        + blocks
+          .map((block, i) => ` ${blockText(block)} ${blocks[i + 1]?.bg === block.bg ? identity.sepThin : identity.sep}`)
+          .join("")
+      : blocks.map((block) => withoutPrivateUse(blockText(block))).filter((text) => text !== "").join(" · "),
+  ];
+  if (counts !== null) {
+    parts.push(runParts(counts).map((one) => one.text).join(" · "));
+  }
+  if (chip !== null) {
+    const gaps = SEVERITIES.filter((one) => chip.gaps[one] > 0).map((one) => ` · ${LETTERS[one]} ${chip.gaps[one]}`);
+    parts.push(
+      "▰".repeat(chip.glyphs.length),
+      isTerminal ? " ".repeat(Math.min(NAME_CELLS, cellsOf(chip.name))) : chip.name,
+      `${chip.count} ${chip.word}${gaps.join("")} ${chip.took}`,
+    );
+  }
+  const dots = (isTerminal ? 0 : 1) + (parts.length > 1 ? 1 : 0);
+  parts.push(...Array.from({ length: dots }, () => "·"));
+  parts.push(`Backlog ${backlogParts(backlog).map((one) => one.text).join(" · ")}`);
+
+  // One cell between two parts.
+  return cellsOf(parts.join(" ")) + BUTTON_CELLS <= width;
+}
+
 /** The counts of the run, for the row above the prompt of its parent. */
 function runParts(chip: RunChip): { key: string; text: string; color?: string }[] {
   return [
@@ -863,7 +917,9 @@ export function drawChip(
   const chip = shown?.kind === "plan" ? shown : null;
   const counts = shown?.kind === "run" ? shown : null;
   const hasPlan = chip !== null || counts !== null;
-  const hasBacklog = backlog !== null && width >= (hasPlan ? BACKLOG_WIDTH.withPlan : BACKLOG_WIDTH.alone);
+  const hasBacklog = backlog !== null
+    && width >= (hasPlan ? BACKLOG_WIDTH.withPlan : BACKLOG_WIDTH.alone)
+    && hasRoom(isTerminal, identity, chip, counts, backlog, width);
 
   return (
     <Box
@@ -910,7 +966,12 @@ export function drawChip(
           </Box>
         )}
         {hasBacklog && (!isTerminal || hasPlan) && <Text dimColor>·</Text>}
-        {hasBacklog && <Box key="backlog" flexShrink={0}>{backlogCounts(ui, backlog)}</Box>}
+        {hasBacklog && (
+          // Where the room is an estimate, a cut has to end in an ellipsis.
+          <Box key="backlog" {...(isTerminal ? { flexShrink: 0 } : { flexShrink: 1, overflow: "hidden" })}>
+            {backlogCounts(ui, backlog)}
+          </Box>
+        )}
       </Box>
       {(hasPlan || backlog !== null) && (
         <Box flexShrink={0}>
@@ -958,18 +1019,23 @@ const PRIORITY_HUES: Record<string, string> = { P0: "red", P1: "yellow" };
 /** The color of a priority: red, yellow, or gray for each other one and for none. */
 const priorityHue = (priority: string) => FILL[PRIORITY_HUES[priority] ?? "gray"]!;
 
+/** The counts that show, each with its text. */
+const backlogParts = (counts: BacklogCounts) =>
+  (["P0", "P1", "P2", "none"] as const)
+    .filter((one) => one !== "none" || counts.none > 0)
+    .map((one) => ({ one, text: `${one} ${counts[one]}${counts.hasMore ? "+" : ""}` }));
+
 /** The items that wait for a plan, `Backlog P0 7 · P1 14 · P2 30`: in the row, the summary and the list. */
 export function backlogCounts(ui: Ui, counts: BacklogCounts) {
   const { Text } = ui;
-  const shown = (["P0", "P1", "P2", "none"] as const).filter((one) => one !== "none" || counts.none > 0);
 
   return (
     <Text key="backlog-counts" wrap="truncate">
       <Text key="lead" dimColor>{"Backlog "}</Text>
-      {shown.flatMap((one, i) => [
+      {backlogParts(counts).flatMap(({ one, text }, i) => [
         ...(i === 0 ? [] : [<Text key={`dot-${one}`} dimColor>{" · "}</Text>]),
         <Text key={one} {...(counts[one] === 0 ? { dimColor: true } : { color: priorityHue(one) })}>
-          {`${one} ${counts[one]}${counts.hasMore ? "+" : ""}`}
+          {text}
         </Text>,
       ])}
     </Text>
