@@ -495,9 +495,9 @@
       "id": "G4",
       "unit": "U6",
       "stage": "",
-      "text": "Real test of D15, F1: on a terminal, the parent of /vwf:execute all refused each message of a plan session, because the rule tested the attribute from-session · corrected with the verb sender of all.mjs, script tests and a late review; the correction is not proved with real sessions, so repeat the real test after the landing",
+      "text": "Real test of D15, F1: on a terminal, the parent of /vwf:execute all refused each message of a plan session, because the rule tested the attribute from-session · corrected with the verb sender of all.mjs, script tests and a late review · closed: the second real test on 2026-12-26 passed on a terminal with vwf 26.2.0+5; the desktop app is not tested",
       "severity": "medium",
-      "state": "open"
+      "state": "closed"
     },
     {
       "id": "G5",
