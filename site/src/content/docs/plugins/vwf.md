@@ -2633,7 +2633,9 @@ either: it records each question as an `open` gap whose text starts
 breaking-API gap, whose text also holds the mark `[security]` or
 `[breaking-api]`; it marks the asking unit `unresolved` and its dependents
 skipped, carries on with the rest, and stops at the final report; the resume
-asks every such question first, under its own id. A question of an update
+asks every such question that still has no answer first, under its own id. An
+answer that comes later in the run is recorded, and the resume uses it. A
+question of an update
 conflict is the exception: the run aborts that merge, records the gap and skips
 no unit, and the resume's first update decides whether to ask it again. Between
 waves the run goes on; at the landing it stops there, the row still `RUNNING`.
@@ -2891,8 +2893,8 @@ The parent then tells you which session needs you.
 An answer can also matter to another plan of the run: it names a path which that
 plan owns, or it changes a rule, a name or a format which that plan uses. The
 decision is then recorded in the folder of that plan too, with its source:
-`From <plan> <D<n>>: …`. When it contradicts a ruling of that plan, you are
-asked.
+`From <plan> <D<n>>: …`. You are asked in two cases: it contradicts a ruling of
+that plan, or it changes a decision that was already passed to that plan.
 
 ##### When a plan or the parent stops
 
@@ -2903,6 +2905,11 @@ wait. The table shows one of two states:
 - `failed` — the plan cannot go on by itself. Correct the cause that the report
   names first.
 
+When a session ends without a report, the parent reads the state from the plan
+index and the plan folder: the plan landed, or it is `failed` when the folder
+reads `BLOCKED`, else `stopped`. A resume asks the open questions of that plan
+again.
+
 The resume command is `/vwf:execute <folder> --parent <session id>` while the
 parent lives. It makes the plan a part of the run again, also from a fresh
 session.
@@ -2910,6 +2917,10 @@ session.
 When the parent itself ended, type `/vwf:execute all` in a **new session**. It
 takes over the run, and asks you once about the running plans whose session is
 gone: resume them, or leave them.
+
+A message between two sessions can be lost, when nothing shows which session
+sent it. The sender then sends again what is still true, once. When the next
+message is lost too, you are told which session to open.
 
 A plan session cannot become the parent: `all` refuses a session that has an
 entry in the open run. It also refuses in two more cases:

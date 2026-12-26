@@ -163,8 +163,15 @@ parent as a `QUESTION` message, and the parent asks and sends `ANSWER` or
 whose `consent.merge` is `false`, is asked in the plan session itself. Each plan
 has its own worktree and lands itself, one landing at a time. A plan that stops
 leaves the other sessions running, only its descendants wait, and the parent
-prints its resume command at once. The rules are `workflows/all.md` and
-`references/sessions.md` of the execute skill. A resume after the user stopped a
+prints its resume command at once. Which member of the run sent a message comes
+from the read-only verb `all.mjs sender <value>` alone, never from the name in
+the message: a sender in a terminal shows only a socket path, which the verb
+resolves by its process id. A lost message is sent again once, a repeated one
+does nothing, and for a session that ended the parent reads the plan index and
+the plan folder. A `DECISION` or a note is only a pointer to the `decisions` of
+the plan that made it, and a changed ruling of another plan is always asked. The
+rules are `workflows/all.md` and `references/sessions.md` of the execute skill.
+A resume after the user stopped a
 run asks nothing
 first (`start.mjs`'s `open_questions.stopped_outside`). On the old markdown plan
 format — a `docs/plans/index.md` in the base repo, or a live folder with
@@ -514,7 +521,8 @@ shows the details of a plan in any status, save one that runs in another live
 session, and a bare `/vwf-monitor` starts over with what the role gives: the
 plan, else the graph, and it keeps only a wait for a claim. A plan that runs in
 another live session gives one line, `<plan> runs in the session <name>`, and so
-does the graph in a session that is not the parent while a run of `all` goes on.
+does the graph in a session that is not the parent while a run of `all` with a
+live parent goes on.
 `live` comes from `claude agents --json --all` and `ps`, tested once for each
 command and never waited for; a failed test counts as live and the line says so.
 Only the old markdown format and a missing `docs/plans/index.json` show one

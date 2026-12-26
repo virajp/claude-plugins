@@ -17,6 +17,10 @@ everywhere, and with parallel sessions no one place showed them all.
 The code is `plugins/vwf/hooks/monitor/`: `plan.ts` for the roles, the states
 and the layout, `view.tsx` for the drawing, `register.tsx` for the rest.
 
+The real test of 2026-12-26 failed: a message from a terminal session has no
+`from-session`. The sender is now found by its process id (`all.mjs sender`).
+The correction is not proved with real sessions yet.
+
 ## What this reverses
 
 - **The flat list of plans, its order, and any plan in any session.**

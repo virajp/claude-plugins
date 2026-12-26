@@ -1,0 +1,18 @@
+```json
+[
+  {
+    "file": "plugins/vwf/skills/execute/workflows/all.md",
+    "line": 152,
+    "summary": "`/vwf:execute all` can still end while a member plan is being claimed, because the new delay is one fixed `sleep 300` that \"comes once for each such session\". A member claim makes its second landing after the base row reads `RUNNING`. That landing runs every hook over the whole tree (\"takes minutes\" in claim.md), tries again up to five times on a conflict, and waits with no limit when the member's landing model is `pr`. Fix: keep such an entry `starting` in *A HELLO* (its session did begin the claim), or repeat the delay while the row reads `RUNNING`, `run` is absent and the session is live. Send `STOP` only when the session is not live or the row went back to `APPROVED`.",
+    "failure_scenario": "Member plan B is the last active plan. Its late `HELLO B: waiting` is read after the base row landed as `RUNNING` and before the member's `run` landed, so the entry becomes `waiting`. The member's integration branch lands through a pull request, or its hook pass takes six minutes. The 300 seconds end, `run` is still absent, and the delay is used up. The parent sends `STOP`, sets B to `stopped`, runs the after-landing steps and calls `all.mjs close`. B ignores the `STOP` because its run began. Its `READY` then meets a closed run, its questions no longer reach the parent, its plugin files can change under it, and the plans that wait for B were stopped too.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/workflows/all.md",
+    "line": 153,
+    "summary": "The delay for a session in the middle of its claim can end at once, because its end condition is already true when it starts. The text ends the delay \"when each such session sent its `HELLO`, `READY` or `STATE`\", but a `waiting` entry with a `RUNNING` row and no `run` exists only because that session just sent its `HELLO`. The condition was written for the `stopped`/`failed` sessions that got `send again`, and does not fit the case that this change adds. Fix: split the condition. A `stopped` or `failed` session ends the delay with a `HELLO` or `STATE`; a `waiting` one ends it only with a `READY`, a `STATE`, or a `run` that is now in its folder.",
+    "failure_scenario": "B's `HELLO B: waiting` arrives, its row reads `RUNNING` with no `run`, and the parent starts `sleep 300`. Ten seconds later another wake comes, for example a `PONG`, a user message or a second `HELLO`. The parent checks whether each such session sent its `HELLO`, and B did. It reads `run` again, finds none, and does step 3 again. The one delay of B is used, so B gets `STOP` and `stopped` seconds after its claim began. The run goes to *The end*, which is the failure that this commit is meant to prevent.",
+    "severity": "important"
+  }
+]
+```

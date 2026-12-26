@@ -213,7 +213,7 @@
       "status": "green",
       "started": "2026-12-26T01:57:13.174Z",
       "ended": "2026-12-26T05:18:23.952Z",
-      "commit": "e94f44f2",
+      "commit": "7280b70a",
       "rounds": 0
     }
   ],
@@ -489,14 +489,14 @@
       "stage": "",
       "text": ".claude/skills/vwf-plugin/SKILL.md, about line 517: the text says the graph is a line in a session that is not the parent while a run of all goes on · it leaves out that this holds only with a live parent; write: while a run of all with a live parent goes on",
       "severity": "small",
-      "state": "open"
+      "state": "closed"
     },
     {
       "id": "G4",
       "unit": "U6",
       "stage": "",
-      "text": "Real test of D15, F1: on a terminal, the parent of /vwf:execute all refuses each message of a plan session, because the rule tests the attribute from-session and a message there has only from, with a socket path · no HELLO, question, answer or decision can arrive",
-      "severity": "critical",
+      "text": "Real test of D15, F1: on a terminal, the parent of /vwf:execute all refused each message of a plan session, because the rule tested the attribute from-session · corrected with the verb sender of all.mjs, script tests and a late review; the correction is not proved with real sessions, so repeat the real test after the landing",
+      "severity": "medium",
       "state": "open"
     },
     {
@@ -505,6 +505,30 @@
       "stage": "",
       "text": "Real test of D15, F2: the claim of a plan fails in a repo outside the trusted paths of mise when mise is paranoid, because git:worktree:create trusts only one file of the new worktree · the task belongs to bootstrap, so no file of this repo changes",
       "severity": "medium",
+      "state": "open"
+    },
+    {
+      "id": "G6",
+      "unit": "U6",
+      "stage": "",
+      "text": "plugins/vwf/skills/execute/workflows/all.md, step 3 of The wait: the end of the delay names HELLO also for a waiting entry whose HELLO caused the delay · only wording; a waiting entry ends the delay with its READY, its STATE or a run in its folder",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G7",
+      "unit": "U6",
+      "stage": "",
+      "text": "plugins/vwf/skills/execute/references/sessions.md, about line 357: the sentence on the note of a DECISION can be read in two ways · no effect; write: The note holds nothing of the entry that the message has",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G8",
+      "unit": "U5",
+      "stage": "",
+      "text": "site/src/content/docs/plugins/vwf.md, about line 3076: the log is a record and never an input, save in one place · there are two places now: the parent of /vwf:execute all also reads from it which session claimed a plan",
+      "severity": "small",
       "state": "open"
     }
   ],

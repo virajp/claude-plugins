@@ -1,0 +1,58 @@
+# Security review: `63d543bf..7280b70a` (new part `e94f44f2..7280b70a`)
+
+**No HIGH or MEDIUM findings.** No candidate reached a confidence of 8 with a
+concrete exploit path.
+
+The engine collected its own diff from the main checkout, which lacks this
+branch. The review used `git diff 63d543bf..7280b70a` in the worktree instead,
+and did not review the rest of the engine's diff. It was static and read-only:
+no test and no repo script ran. One reviewer did it in one pass: the engine's
+sub-task for the search was not started, and with no candidate left there was no
+false-positive filter pass.
+
+## The new part
+
+In the shipped plugin and the scripts it changes one file, `workflows/all.md`:
+step 7 of *The start* and step 3 of *The wait*. `all.mjs` is the same as at
+`c866b8cf`.
+
+- The delay before the end of a run (`sleep 300`) is a fixed command with no
+  value from a message in it.
+- The delay sends nothing and gives no permission. At its end the parent reads
+  the `run` of the folder again, per the `RUNNING` row of *A HELLO*, where the
+  log path has its `~` replaced, then is checked and quoted. The session id in
+  the log is only compared.
+- The messages that can end the delay early (`HELLO`, `READY`, `STATE`) still
+  pass the sender test of `sessions.md`. An early end only brings the next read
+  of the folder and the index forward.
+- The `STOP` and its `set '<its plan>' stopped '<the reason>'` are as before,
+  only later. The plan name is that of the entry, not of a message.
+
+## Candidates traced and dropped, whole range
+
+1. Command injection through the sender value (`all.mjs`, `sender`): the value
+   is tested against `ID_RE` or the anchored `SOCKET_RE`, which gives a numeric
+   pid only. `ps` and `claude` start with an argument list and no shell.
+2. Path traversal through the socket path: `sender` opens no path and writes no
+   file.
+3. Spoofing through a socket path: it needs a live pid whose rows in
+   `claude agents` give exactly one safe session id, and that id must match the
+   entry.
+4. Prefix confusion with short ids: a value that fits more than one session or
+   member is refused, and so is an id that starts with the ref of a member that
+   is another session.
+5. Fail-open when `claude agents` fails: a socket path and a short id give
+   `member: null` and exit 1.
+6. Takeover of a `stopped` or `failed` plan by a fresh session: named to the
+   user, and it gives no consent.
+7. Commands taken from a message: the after-landing steps, the resume command
+   and the push command come from the plan folder or the parent.
+8. Pid reuse between the send and the check: a theoretical race, excluded.
+
+## Not checked
+
+- Whether Claude Code itself sets the `from` and `from-session` attributes, or a
+  peer can forge them. The whole sender check depends on this.
+- The real output of `claude agents --json --all`.
+- Whether agents follow the written checks. The character check before the shell
+  call exists only as an instruction.
