@@ -1,0 +1,18 @@
+```json
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 217,
+    "summary": "After a press on Monitor in the wait for a named plan, the pane can stay on the old plan although the new one was claimed. `openFromChip` replaces the polled wait with the module variable `repeat`, but `needsRefresh` and `isLive` do not look at `repeat`. When the plan in the row is already COMPLETE (or its last state is frozen), the refresh stops the timer, and only a later tool call, agent spawn or turn end reads the claim; tool calls go through a 3 s throttle. Fix: keep the timer running while a `repeat` with `isByFolder` is pending, for example by checking it where `refresh` and `openFromChip` call `needsRefresh`.",
+    "failure_scenario": "Alpha landed in this session with an open gap, so its row reads COMPLETE, is not archived, and the row above the prompt still shows it. The person types `/vwf:execute …-gamma` and presses Monitor. The pane shows alpha with phase `ended`, so `needsRefresh` is false and `stopTimer` runs. `start.mjs` claims gamma, and its tool result arrives less than 3 s after the last read (or before the `run.start` line is visible), so `poke` drops it. The row changes to gamma within 5 s, but the pane stays on alpha until another tool call or the end of the turn. Before the press, the `waiting` state was polled every 3 s.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1700,
+    "summary": "A status line that the person just closed can come back after a reload, or a new one can get lost. `session.start` does `noted = (await read($, notedPlan)) ?? undefined` with no check that `noted` changed during the read. The `update` in `note` reads the module variable only at the write, so it then stores the overwritten value too. Not confirmed: this needs a hook such as `ui.close`, `tool.call` or `command.run` to run while `session.start` waits. Fix: restore the stored value only when `note` was not called since the module loaded, for example with a flag that `note` sets.",
+    "failure_scenario": "The plugin reloads while alpha is BLOCKED and the stored value is alpha. While `session.start` waits for the read, the person closes the pane: `letGo` sets `noted = undefined` and queues the write of null. The read then returns alpha, `noted` becomes alpha again, and the queued updater writes alpha. The next refresh that shows alpha puts `vwf · alpha · BLOCKED` back although the person ended it. In the other direction, a refresh that notes a newly blocked plan during that read is overwritten with null, and its line disappears.",
+    "severity": "important"
+  }
+]
+```

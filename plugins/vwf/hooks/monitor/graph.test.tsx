@@ -1677,54 +1677,85 @@ test("D3: a plan picked after that press on Monitor stays at the claim, which is
   await ui.unmount();
 });
 
-/**
- * Gives what a reload does: the variables of the module go, and its state and
- * the status line stay. The close by the person clears the variables here.
- */
-function reloads($: Engine, on: On) {
-  const kept = new Map<string, unknown>();
-  let phase: "before" | "closing" | "after" = "before";
-  let isUp = false;
+/** A session whose plan is complete, and that waits for a named plan behind the view of the first one. */
+async function waitsBehind($: Engine, on: On) {
+  const { w, clock, log, shows } = await claims($, on);
+  const ui = await pane($);
+  const row = await band($);
+  const ends = (rows: Row[]) => {
+    w.files[`${MAIN}/docs/plans/index.json`] = index([{ id: ALPHA, status: "COMPLETE" }, ...rows]);
+  };
+  await execute($, ALPHA);
+  await log(ALPHA, start(ME, 0));
+  ends([{ id: GAMMA, status: "APPROVED" }]);
+  w.files[`${MAIN}/docs/plans/${ALPHA}/index.json`] = folder(ALPHA, "COMPLETE");
+  await clock.advance(6000);
+  await execute($, GAMMA);
+  await row.press({ key: "vwf-chip" });
+  await shows(ui, ALPHA);
+  // Only the timer reads the claim.
+  const claimAfter = async (minutes: number) => {
+    await clock.advance(minutes * 60_000);
+    await shows(ui, ALPHA);
+    ends([{ id: GAMMA, status: "RUNNING" }]);
+    w.files[`${MAIN}/docs/plans/${GAMMA}/index.json`] = folder(GAMMA, "RUNNING");
+    await log(GAMMA, start(ME, (await clock.now() - NOW) / 60_000));
+  };
+
+  return { ui, row, shows, claimAfter };
+}
+
+test("D3: after a press on Monitor the timer alone shows the claim, also over a complete plan", async ($, on) => {
+  const { ui, row, shows, claimAfter } = await waitsBehind($, on);
+  await claimAfter(9);
+  await shows(ui, GAMMA);
+  await row.unmount();
+  await ui.unmount();
+});
+
+test("D3: the timer stops ten minutes after the command when no claim came", async ($, on) => {
+  const { ui, row, shows, claimAfter } = await waitsBehind($, on);
+  await claimAfter(11);
+  await shows(ui, ALPHA);
+  await row.unmount();
+  await ui.unmount();
+});
+
+/** Gives the module the state that a reload keeps; the map has each later value too. `hold` can delay a read. */
+function stored(on: On, state: Record<string, unknown> = {}, hold?: (key: string) => Promise<void> | undefined) {
+  const kept = new Map(Object.entries(state));
   on("state.set", (_, e, next) => {
-    if (phase === "before") {
-      kept.set(e.key, e.value);
-    } else if (phase === "after") {
-      kept.delete(e.key);
-    }
+    kept.set(e.key, e.value);
 
     return next(e);
   });
   on("state.get", async (_, e, next) => {
     const got = await next(e);
-    if (phase !== "after" || !kept.has(e.key)) {
+    if (!kept.has(e.key)) {
       return got;
     }
     const { value } = got as { value: object };
+    const held = kept.get(e.key);
+    await hold?.(e.key);
 
-    return { value: { ...value, value: kept.get(e.key) } } as never;
+    return { value: { ...value, value: held } } as never;
   });
-  on("ui.panes", () => ({ value: isUp ? [{ id: "vwf-monitor" }] : [] }) as never);
 
-  return async (w: World, isPaneUp: boolean) => {
-    isUp = isPaneUp;
-    const { status } = w;
-    phase = "closing";
-    await monitor($, "close");
-    phase = "after";
-    w.status = status;
-    await $.session.start({ cwd: MAIN, surface: "terminal", isInteractive: true });
-  };
+  return kept;
 }
 
 test("an old plan that is BLOCKED has no status line, also after a reload", async ($, on) => {
-  const reload = reloads($, on);
+  const kept = stored(on);
+  on("ui.panes", () => ({ value: [{ id: "vwf-monitor" }] }) as never);
   const { w, clock, shows } = await claims($, on);
   w.files[`${MAIN}/docs/plans/archived/${OLD}/index.json`] = folder(OLD, "BLOCKED", { run: {} });
   await monitor($, OLD);
   const ui = await pane($);
   await shows(ui, OLD);
   expect(w.status).toBe(undefined);
-  await reload(w, true);
+  // A reload would read this.
+  expect(kept.get("monitorNoted") ?? null).toBe(null);
+  await $.session.start({ cwd: MAIN, surface: "terminal", isInteractive: true });
   await clock.advance(3500);
   expect(w.status).toBe(undefined);
   await shows(ui, OLD);
@@ -1732,17 +1763,48 @@ test("an old plan that is BLOCKED has no status line, also after a reload", asyn
 });
 
 test("the status line of a run that asks stays after a reload with no pane open", async ($, on) => {
-  const reload = reloads($, on);
-  const { w, clock, log } = await claims($, on);
-  await execute($, ALPHA);
-  await log(ALPHA, start(ME, 0));
+  const waiting: Run = {
+    mode: ALPHA,
+    cwd: MAIN,
+    startedAt: NOW,
+    named: ALPHA,
+    waiting: "claim",
+    waitStartedAt: NOW,
+  };
+  const kept = stored(on, { monitorRun: waiting, monitorNoted: `docs/plans/${ALPHA}` });
+  const { w, log } = await claims($, on);
   await log(ALPHA, start(ME, 0) + asked(0));
-  expect(w.status).toContain("alpha");
-  await reload(w, false);
-  await clock.advance(3500);
   expect(w.status).toContain("alpha");
   // The run goes on.
   await log(ALPHA, start(ME, 0));
+  expect(w.status).toBe(undefined);
+  expect(kept.get("monitorNoted")).toBe(null);
+  // The next question stores the plan for a reload.
+  await log(ALPHA, start(ME, 0) + asked(0));
+  expect(kept.get("monitorNoted")).toBe(`docs/plans/${ALPHA}`);
+});
+
+test("a close by the person during the read of a reload ends the status line", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on);
+  const { gate, open } = gated();
+  let isReached = false;
+  stored(on, { monitorNoted: `docs/plans/${ALPHA}` }, (key) => {
+    if (key !== "monitorNoted") {
+      return undefined;
+    }
+    isReached = true;
+
+    return gate;
+  });
+  const starting = $.session.start({ cwd: MAIN, surface: "terminal", isInteractive: true });
+  await clock.advance(100);
+  expect(isReached).toBe(true);
+  await monitor($, "close");
+  open();
+  await starting;
+  w.files[`${CACHE}/${ALPHA}.jsonl`] = start(ME, 0) + asked(0);
+  await monitor($, ALPHA);
   expect(w.status).toBe(undefined);
 });
 

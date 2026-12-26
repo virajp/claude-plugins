@@ -139,6 +139,8 @@ let isOpenDue = false;
 // The last plan that got a status line, until its run moves on or the person closes the pane.
 // `notedPlan` has the same, for a reload; only `note` changes it.
 let noted: string | undefined;
+// Whether `note` was called since the module loaded: the stored plan is then an old one.
+let isNoteCalled = false;
 // What the status line shows; null when a reload lost that.
 let statusText: string | undefined | null = null;
 
@@ -227,7 +229,7 @@ async function openFromChip($: $) {
   } else {
     await open($);
   }
-  if (needsRefresh(await current($))) {
+  if (needsRefresh(await current($), await $.clock.now())) {
     startTimer($);
   }
   await poke($, true);
@@ -317,6 +319,7 @@ function statusOf({ folder, phase, replay }: PlanRun): string | undefined {
 
 /** Sets the plan that keeps a status line, and stores it for a reload. */
 function note($: $, folder: string | undefined) {
+  isNoteCalled = true;
   noted = folder;
   // The value at the write, so that the last of two calls holds.
   void update($, notedPlan, () => noted ?? null);
@@ -482,17 +485,23 @@ function isLive(r: Run | null): boolean {
       || r.plan?.phase === "question");
 }
 
+/** True while the claim of a named plan can still come after a press on Monitor. */
+function isClaimDue(now: number): boolean {
+  return repeat?.isByFolder === true && now - repeat.at < PATIENCE_MS;
+}
+
 /** True while a read can change what the pane shows. */
-function needsRefresh(r: Run | null): boolean {
+function needsRefresh(r: Run | null, now: number): boolean {
   return r !== null
     && r.endedAt === undefined
-    && r.isFrozen !== true
-    && (isLive(r)
-      || (isOpen
-        && (r.isGraphOpen === true
-          || (r.plan === undefined
-            ? r.line?.kind !== "session"
-            : r.plan.phase !== "ended" || r.plan.replay.state === "BLOCKED"))));
+    && (isClaimDue(now)
+      || (r.isFrozen !== true
+        && (isLive(r)
+          || (isOpen
+            && (r.isGraphOpen === true
+              || (r.plan === undefined
+                ? r.line?.kind !== "session"
+                : r.plan.phase !== "ended" || r.plan.replay.state === "BLOCKED"))))));
 }
 
 /** The plan's phase from its row, its folder, its live agents and its log (T8). */
@@ -1525,6 +1534,10 @@ async function refresh($: $) {
     return;
   }
   if (shown.isFrozen && !isNewClaim) {
+    if (!needsRefresh(shown, now)) {
+      stopTimer();
+    }
+
     return;
   }
   const r = isNewClaim
@@ -1584,7 +1597,7 @@ async function refresh($: $) {
   settleStatus($, next.plan);
   await refreshLive($);
   const after = await current($);
-  if (needsRefresh(after)) {
+  if (needsRefresh(after, now)) {
     if (timer === undefined) {
       startTimer($);
     }
@@ -1697,9 +1710,12 @@ export const register: Register = (on) => {
     // After a reload: the pane may still be up, and a live run goes on.
     const panes = await $.ui.panes().catch(() => []);
     isOpen = panes.some((pane) => pane.id === PANE);
-    noted = (await read($, notedPlan)) ?? undefined;
+    const stored = (await read($, notedPlan)) ?? undefined;
+    if (!isNoteCalled) {
+      noted = stored;
+    }
     const r = await current($);
-    if (needsRefresh(r)) {
+    if (needsRefresh(r, await $.clock.now())) {
       startTimer($);
     }
     await refreshLive($);
