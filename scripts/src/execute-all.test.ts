@@ -502,9 +502,9 @@ describe("sender", () => {
   const nobody = { status: 1, json: { member: null, plan: null, host: "", session: "", ref: "" } };
   let pids: Record<"one" | "two" | "three" | "parent", number>;
 
-  /** The pid of a process of its own that lives until the end of the test. */
-  function alive() {
-    const p = spawn("sleep", ["60"]);
+  /** The pid of a claude process, or of another program, that lives until the end of the test. */
+  function alive(argv0 = "/opt/fake/bin/claude") {
+    const p = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60_000)"], { argv0 });
     running.push(p);
     return p.pid as number;
   }
@@ -611,6 +611,13 @@ describe("sender", () => {
     expect(r.json.reason).toBe("the session is not listed yet");
     agents(rows());
     expect(all(["sender", socket(pids.one)])).toMatchObject({ status: 0, json: alpha });
+  });
+
+  it("does not wait for a pid that another program has now", () => {
+    expect(all(["sender", socket(alive("other"))])).toMatchObject({
+      ...nobody,
+      json: { ...nobody.json, reason: "the pid of the socket is not that of one live session" },
+    });
   });
 
   it("refuses an id that is of two members", () => {

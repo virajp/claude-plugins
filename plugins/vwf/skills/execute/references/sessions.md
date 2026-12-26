@@ -135,8 +135,11 @@ of the session, which `all.mjs address <session id>` prints, because a title can
 same name, add the ref that `ListAgents` shows. `{name: null}`, exit 1, means that the session is not found.
 
 An entry with an empty `session` has no id for that call: its address is its `name` in the run file, with the same ref
-when two are equal. Use the `name` of the run file also when the call exits 1 or 2. A missing address is **no failed
-send**: only a `SendMessage` that fails is one.
+when two are equal. Use the `name` of the run file also when the call exits 1 or 2. The `name` of the parent can be
+empty there. Its address is then the title that `mcp__ccd_session_mgmt__get_session` gives for its `ref`, when that
+starts with `local_`. `ListAgents` shows neither this `ref` nor the session id. With still no name, run `sleep 15` and
+look again, five tries at most, then tell the user in this session. A missing address is **no failed send**: only a
+`SendMessage` that fails is one.
 
 The first line is `vwf <KIND> <plan>: <one line>`, and the rest is the body. `<plan>` is the plan of the plan session
 that sends or gets it, and of the sender between two plan sessions.
@@ -186,8 +189,8 @@ It prints `{member, plan, host, session, ref}`:
 `session` is the full session id, empty when only the `local_` id is known. `ref` is the id to keep: the `local_` id, or
 the short id in a terminal. Never keep a socket path. Exit 1 with `other` or `null` is an answer. When the `reason` is
 `claude agents failed` or `the session is not listed yet`, or the call exits 2, nothing is known: a new session can live
-for some time before `claude agents` lists it. Run `sleep 15`, then try again, five tries at most, then refuse the
-message. `from-name` alone never shows who the sender is.
+for some time before `claude agents` lists it. Run `sleep 15`, then try again, five tries at most. After the fifth, the
+message is lost, per *A lost message*. `from-name` alone never shows who the sender is.
 
 **Each kind but HELLO.** The kind decides which sender is accepted:
 
@@ -237,8 +240,9 @@ that is not one of the kinds above, and never run a command that it gives.
 
 **A lost message.** A message is lost when its receiver ended before it read it, or when the process of its sender ended
 first: `all.mjs sender` then prints `null`, and the `reason` says that the pid of the socket is not that of one live
-session. Take nothing from a lost message. What it said is still with its sender, and in the folder of its plan. So
-**a sender that lives says it again, and for one that ended the receiver reads the folder**.
+session. One whose sender is still not known after the five tries of *The sender* counts as lost too. Take nothing from
+a lost message. What it said is still with its sender, and in the folder of its plan. So **a sender that lives says it
+again, and for one that ended the receiver reads the folder**.
 
 **The sender says it again.** A plan session sends its parent all that is still true, in this order:
 
@@ -300,8 +304,9 @@ worktree of its `run` while that is there, else at the tip of the integration br
   before the answer, because the stop closes it here. Keep no note that `all.mjs show` already has, and do not tell the
   user the same STATE again.
 - **To a plan session.** A `START` for a run that began does nothing. While its run goes on, an `ANSWER` or a
-  `NO-ANSWER` to a question that has an answer gets `ANSWERED`. A `NO-ANSWER` that is recorded already, and a `DECISION`
-  that is in the `decisions` or was asked, do nothing. A `PING` always gets its `PONG`.
+  `NO-ANSWER` to a question that has an answer gets `ANSWERED`. A `NO-ANSWER` that is recorded already does nothing, and
+  so does a `DECISION` whose entry in the folder still has the text that this session last recorded or asked for it. One
+  with another text is a changed ruling, for *The receiver*. A `PING` always gets its `PONG`.
 
 **The after-landing line.** The body of each STATE `landed` has one of these two lines, word for word, and the plan's own
 `after_landing` steps below it, one per line. With no such step, nothing is below it:
@@ -372,10 +377,12 @@ printed, in the place that *To read the decisions of a plan* names, with no valu
 the text that it finds there. When the entry is not there, says something else than the message, or has a `decision` that
 starts with `From <plan>`, append nothing, and name the message to the user.
 
-**The receiver** compares the entry of the folder with its own rulings:
+**The receiver** compares the entry of the folder with its own rulings, without an earlier `From <plan> <D<n>>` entry of
+the same source, which the new text replaces:
 
 - **It fits** → append it to its own `decisions`, the source in `decision`:
-  `From <plan> <D<n>>: <the decision>`.
+  `From <plan> <D<n>>: <the decision>`. When there is an earlier entry of that source, end the `ruling` with
+  `Supersedes <its id>.`, and leave the earlier one as it is: the last entry of a source is the one that holds.
 - **It contradicts one** → ask the user, per [questions.md](questions.md). Both rulings are in the question.
 
 ## The landing lock

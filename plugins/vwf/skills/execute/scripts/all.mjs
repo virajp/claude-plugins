@@ -60,9 +60,10 @@
 //           local_ id, a full session id, a short one of 8 hex characters, a
 //           ref of the run file, or uds:/tmp/cc-socks/<pid>.sock, whose pid
 //           must be live and in the rows of one session of `claude agents`: a
-//           live pid with no row has the reason "the session is not listed
-//           yet", and the caller tries again. When `claude agents` fails, only
-//           a local_ id and a full id are known. The path is not opened. A
+//           live pid of a claude process with no row has the reason "the
+//           session is not listed yet", and the caller tries again. When
+//           `claude agents` fails, only a local_ id and a full id are known.
+//           The path is not opened. A
 //           new process can have the pid of an old one, so a pid is never kept,
 //           and the session of its row must be the session of the entry; with
 //           none known yet, the ref of a cli entry must start it.
@@ -500,7 +501,8 @@ function sender(args) {
   let session = "";
   if (pid !== 0) {
     const mine = rows.filter((r) => r.pid === pid);
-    if (mine.length === 0 && pidExists(pid)) {
+    // With no command from ps, nothing shows that another program has the pid.
+    if (mine.length === 0 && pidExists(pid) && /claude|^$/i.test(commandOf(pid))) {
       return nobody("the session is not listed yet");
     }
     session = pidExists(pid) ? onlySession(mine) : null;
