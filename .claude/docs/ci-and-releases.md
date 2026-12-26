@@ -89,8 +89,9 @@ The second line is the **local half** of a release: it publishes nothing,
 commits nothing and cuts no tag. `/vwf:execute` — the folder named, `next`, or
 each plan `all` runs — runs it as the plan folder's after-landing step, recorded
 `run` at the interview: it runs on a green landing without a prompt — except
-that under `all` each distinct step runs once, from the main checkout, after the
-landing phase's last landing (`workflows/all.md` in the execute skill) — and the
+that under `all` the parent runs each distinct step once, from the main
+checkout, when each session of the run is `landed`, `failed` or `stopped`
+(`workflows/all.md` in the execute skill) — and the
 author's next **restarted** session is on the plugin that just landed.
 `consent.end_all_run` in the folder's `index.json` is always written `false`:
 a user who runs `/vwf:execute all` means to run every plan.

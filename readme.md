@@ -20,15 +20,17 @@ reviewed product through four disciplined phases.
 3. **Plan** — diff the blueprint against the real code for one slice, planning
    its unbuilt dependencies as their own chained plans first, and write the
    delta to apply.
-4. **Execute** — implement the plan under strict TDD, asking you only what the
-   plan missed, with code review, security review, E2E acceptance, and UX
+4. **Execute** — implement the plan under strict TDD, asking you what the plan
+   missed and what to do about a gap that still blocks after three fresh
+   attempts, with code review, security review, E2E acceptance, and UX
    conformance per the rules, landing per the consent the plan recorded at
    approval — merged on green when consent says yes, stopped at the report
    otherwise — with post-deploy verification and a production-feedback intake
    closing the loop.
 
 You drive it with slash commands. Claude does the work — asking one question at
-a time while authoring, and while executing only what the plan missed — and
+a time while authoring, and while executing what the plan missed and whether to
+fix or accept a gap that still blocks after three fresh attempts — and
 never merges until you approve. The whole manual, command by command, is **[the
 vwf manual](https://claude-plugins.virajp.dev/plugins/vwf/)**. Journey-shaped
 guides — starting fresh, adopting vwf in a codebase that already works, and
@@ -261,22 +263,29 @@ branch at hand-off with a row in `docs/plans/index.json`, the one plan index, so
 the fresh session can see it. One node script, `plan.mjs`, reads, validates and
 writes both JSON files; a repo still on the old markdown format is pointed to
 the migration guide, `docs/plans/migrate.md`, and nothing runs until it is
-migrated. One executor runs both: `/vwf:execute <folder>` runs a folder of
-either kind in a fresh context — a `code` unit through TDD and coverage, the
-code and security review at the plan's `review` rows, an `edit` unit through the
-wave review — and `/vwf:execute next` picks the runnable plan with the lowest
-`priority` value from that index, of either kind, and runs it, running each
-after-landing step the plan recorded `run` and asking you, at run time, only
-what the plan missed — one question at a time, the recommendation first, each
-answer recorded in the folder. No plan releases anything: each records a release
-level per project it changes, which the landing raises in
-`.config/bootstrap/releases.toml` through `bootstrap config set`, and a release
-is always a hand step. `/vwf:execute all` runs every runnable plan in turn,
-highest priority first, each in its own `execute-runner` subagent, and stops at
-the first plan that stops — keeping one line per plan in the session, running
-every plan in one shared worktree and landing them together at the end, each
-after-landing step once, and asking one question only when a plan recorded not
-to merge; a question a runner meets is relayed to you and its answer sent back.
+migrated. The plans form a graph: a plan names its parents, none, one or many,
+and starts when they are complete, and when one request gives several plans the
+last one corrects the documents for all of them. One executor runs both:
+`/vwf:execute <folder>` runs a folder of either kind in a fresh context — a
+`code` unit through TDD and coverage, the code and security review at the plan's
+`review` rows, an `edit` unit through the wave review — and `/vwf:execute next`
+picks the oldest plan of that index whose parents are all complete, of either
+kind, by the date prefix of the folder and then its name, and runs it, running
+each after-landing step the plan recorded `run` and asking you, at run time,
+what the plan missed and, for each gap that still blocks after three fresh
+attempts of its review loop, whether to fix it in a direction or accept it — one
+question at a time, the recommendation first, each answer recorded in the
+folder. No plan releases anything: each records a release level per project it
+changes, which the landing raises in `.config/bootstrap/releases.toml` through
+`bootstrap config set`, and a release is always a hand step. `/vwf:execute all`
+starts one full Claude session for each plan that can start, all at the same
+time, with no limit on their number. The session where you typed it is the
+parent: it starts the sessions, asks you their questions, sends your answers
+back and reports, and it runs no plan. Each plan has its own worktree and lands
+itself, one landing at a time; when one stops, the others go on and only the
+plans that need it wait. A plan recorded not to merge asks in its own session
+whether to land, and the parent runs each after-landing step once, at the end of
+the run.
 Beside both sits
 `/vwf:backlog`, the sole writer of the backlog project on the repo's forge — a
 GitHub Project named for the base repo, the prioritised list of work that cannot

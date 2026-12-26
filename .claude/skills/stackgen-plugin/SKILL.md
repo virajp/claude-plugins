@@ -348,7 +348,9 @@ bit and a known shebang on any pack `hooks/*.sh`.
 
 Any change to stackgen's behaviour must reconcile `readme.md`, `CLAUDE.md` and
 `site/src/content/docs/plugins/stackgen.md` in the **same commit** — the repo's
-hard rule. Delegate the sweep to `/vwf:docs-sync`. A behaviour change also bumps
+hard rule. Delegate the sweep to `/vwf:docs-sync`. One exception: when one
+request gives several plans, each earlier plan lists the untrue passages in its
+`docs-owed.md`, and the last plan corrects them. A behaviour change also bumps
 `version` in `plugin.json` (plain `X.Y.Z`) and regenerates the marketplace with
 `mise run p:plugins:marketplace`. A new pack, bundle or kind
 regenerates `stacks/inventory.md` with `mise run p:plugins:inventory` —

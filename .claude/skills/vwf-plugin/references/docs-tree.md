@@ -41,13 +41,18 @@ only the system docs), `docs/plans/` (one folder per plan, of either kind —
 `/vwf:plan`'s cycle plans as `<date>-<HHMM>-<slice>/`, `/vwf:change-plan`'s
 ad-hoc change plans as `<date>-<name>/` — each an `index.json` holding every
 structured fact, an `index.md` holding the prose, and one `NN-<unit>.md` per
-unit, shaped by `assets/templates/plan-folder.md`; a cycle folder lives in the
+unit, shaped by `assets/templates/plan-folder.md`, plus a `docs-owed.md` that
+the docs unit of an earlier plan of several writes at run time; a cycle folder
+lives in the
 target repo under `multi-repo`, a change folder in the base. Both are discovered
 through the base repo's `docs/plans/index.json` (`"format": 1`), a `plans` list
 of rows per `skills/plan-management/references/plan-index.md` — keys `id`,
-`folder`, `kind`, `title`, `target_repo`, `priority`, `status`, `gaps` (`null`
-until landing, then `{open, moved_to}`, `moved_to` naming the later plan whose
-`gaps_of` takes them), `requires`, `backlog`, `backlog_pieces`, statuses
+`folder`, `kind`, `title`, `target_repo`, `status`, `started`, `ended`, `gaps`
+(`null` until landing, then
+`{open, critical, high, medium, small, moved_to}`, `open` the sum of the four
+counts and `moved_to` naming the later plans whose `gaps_of` takes them),
+`requires` (the parents of the plan; an old row can still hold `priority`, which
+nothing reads), `backlog`, `backlog_pieces`, statuses
 `APPROVED`/`RUNNING`/`COMPLETE` only, every edit landed on the
 integration branch through bootstrap's `git:land:*` tasks, never a direct commit
 —
@@ -68,7 +73,8 @@ are written by one skill-invoked skill, `plan-management`, whose verbs the
 planners and `/vwf:execute` call: the landing moves the folder into `archived/`
 and re-points the row when no gap is open, and leaves it live with the row
 `COMPLETE` when one is; the `archive` verb, invoked when the user asks in prose,
-moves a folder of either kind whole, only its `status` rewritten, and re-points
+asks about each open gap first, then moves a folder of either kind whole, only
+its `status` rewritten, and re-points
 the row, after which the sweep drops a `COMPLETE` row nobody's `requires` names
 — its `backlog` and `backlog_pieces` lists carry the `Bnn` ids of the backlog
 project's items, since 2026-09-18 the backlog is **not in the tree**: it is a

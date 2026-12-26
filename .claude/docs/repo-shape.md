@@ -241,8 +241,10 @@ one: a stack's own gates are bootstrap's.
   Two of those are worth the extra sentence. The technology-free guard bans vwf
   naming a concrete technology **only where the mention prescribes**, which is
   subtler than it sounds — and it refuses any `mcp__` server prefix in vwf
-  prose but `mcp__claude-artifacts__`, the Claude host's own server for Claude
-  Design, since vwf installs no MCP server. Beside it the checker refuses an
+  prose but three: `mcp__claude-artifacts__`, the Claude host's own server for
+  Claude Design, and `mcp__ccd_session__` and `mcp__ccd_session_mgmt__` of the
+  desktop app, through which `/vwf:execute all` starts its sessions, since vwf
+  installs no MCP server. Beside it the checker refuses an
   `mcpServers` key in any plugin manifest and a retired `user_mcp_servers:` key
   in any pack, because a plugin installs no MCP server — the user does. And the
   plugin-root rule caught a defect that had shipped in all four render trees for
