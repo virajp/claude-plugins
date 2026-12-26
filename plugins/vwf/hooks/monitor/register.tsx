@@ -77,6 +77,7 @@ const ENDED = ["completed", "failed", "killed"];
 const FINISHED = ["green", "skipped"];
 
 const run = atom({ plugin: "vwf", key: "monitorRun" } as const, null);
+const notedPlan = atom({ plugin: "vwf", key: "monitorNoted" } as const, null);
 const isQuiet = atom({ plugin: "vwf", key: "monitorQuiet" } as const, true);
 const viewing = atom({ plugin: "vwf", key: "monitorViewing" } as const, null);
 const live = atom({ plugin: "vwf", key: "monitorLive" } as const, null);
@@ -136,6 +137,7 @@ let isOpen = false;
 const asking = new Set<object>();
 let isOpenDue = false;
 // The last plan that got a status line, until its run moves on or the person closes the pane.
+// `notedPlan` has the same, for a reload; only `note` changes it.
 let noted: string | undefined;
 // What the status line shows; null when a reload lost that.
 let statusText: string | undefined | null = null;
@@ -211,7 +213,13 @@ async function openFromChip($: $) {
   // The person closed the pane: the last state of an ended run went with it.
   if (!isShown || (!isOpen && r?.frozen !== undefined)) {
     if (r?.waiting !== undefined && !(r.isQueue && r.mode === "next")) {
-      // The wait for a named plan is not what the row shows.
+      // The wait for a named plan is not what the row shows, but its claim still comes.
+      repeat = {
+        folder: chip?.kind === "plan" ? chip.folder : "",
+        at: r.waitStartedAt ?? r.startedAt,
+        onClaim: "show",
+        isByFolder: true,
+      };
       await start($, "attached", false);
     } else {
       await attach($);
@@ -307,12 +315,19 @@ function statusOf({ folder, phase, replay }: PlanRun): string | undefined {
   return word && `vwf · ${str(nameOf(folder))} · ${word} · ${done} of ${replay.units.length} units`;
 }
 
+/** Sets the plan that keeps a status line, and stores it for a reload. */
+function note($: $, folder: string | undefined) {
+  noted = folder;
+  // The value at the write, so that the last of two calls holds.
+  void update($, notedPlan, () => noted ?? null);
+}
+
 /** Shows the status line only while the pane shows the plan it is for; that plan keeps it until its run moves on. */
 function settleStatus($: $, plan: PlanRun | undefined) {
   const isNoted = plan !== undefined && plan.folder === noted;
   const text = isNoted ? statusOf(plan) : undefined;
   if (isNoted && text === undefined) {
-    noted = undefined;
+    note($, undefined);
   }
   if (text !== statusText) {
     statusText = text;
@@ -321,7 +336,7 @@ function settleStatus($: $, plan: PlanRun | undefined) {
 }
 
 function forgetStatus($: $) {
-  noted = undefined;
+  note($, undefined);
   settleStatus($, undefined);
 }
 
@@ -347,7 +362,7 @@ function notify($: $, before: PlanRun | undefined, after: PlanRun | undefined) {
     $.ui.toast(`${title} is complete.`);
   }
   if (statusOf(after) !== undefined) {
-    noted = after.folder;
+    note($, after.folder);
   }
 }
 
@@ -445,13 +460,17 @@ const newProbe = (): Probe => ({ isAsking: true, asked: new Map(), verdicts: new
 // The one of the last command; the answer of an earlier one is dropped.
 let probe: Probe = { ...newProbe(), isAsking: false };
 /**
- * The last skill call that read as a repeat of the claim of `folder`. No file
+ * The last skill call that read as a repeat of the claim of `folder`, or the
+ * wait for a named plan that a press on Monitor left for `folder`. No file
  * tells it from a new next, so a plan that this session starts since then is a
  * new claim. `onClaim` is what the pane does then: `open` opens it for that
  * plan, `show` changes it to that plan, and `keep` leaves the view that the
- * person picked since. A new /vwf:execute drops it.
+ * person picked since. `isByFolder` is for a named plan, whose start is no claim
+ * of next. A new /vwf:execute drops it.
  */
-let repeat: { folder: string; at: number; onClaim: "open" | "show" | "keep" } | undefined;
+let repeat:
+  | { folder: string; at: number; onClaim: "open" | "show" | "keep"; isByFolder?: boolean }
+  | undefined;
 
 /** True while the pane waits for a claim or follows a run that did not end. */
 function isLive(r: Run | null): boolean {
@@ -1307,12 +1326,12 @@ function lastState(r: Run, frozen: Run): Run {
   return r.nextAt === undefined ? next : { ...next, nextAt: r.nextAt };
 }
 
-/** The run that shows the plan which the next at `nextAt` claimed, in place of any view (D3). */
-function followed(r: Run, folder: string, nextAt: number): Run {
+/** The run that shows a new claim, of the next at `nextAt` if there is one, in place of any view (D3). */
+function followed(r: Run, folder: string, nextAt: number | undefined): Run {
   return {
     ...cleared(r),
     named: nameOf(folder),
-    nextAt,
+    ...(nextAt === undefined ? {} : { nextAt }),
     ...(r.isGraphOpen ? { hasGraphBefore: true } : {}),
     ...(r.isFrozen ? { frozen: r } : {}),
   };
@@ -1490,12 +1509,16 @@ async function refresh($: $) {
   const scene = await lookAt($, base);
   const { own } = scene;
   const again = repeat;
-  const isNewClaim = again !== undefined && own !== undefined && own.folder !== again.folder && isSince(own, again.at);
+  const isNewClaim = again !== undefined
+    && own !== undefined
+    && nameOf(own.folder) !== nameOf(again.folder)
+    && isSince(own, again.at);
+  const nextAt = again?.isByFolder ? undefined : again?.at;
   if (isNewClaim && again.onClaim === "keep") {
     if (mine === opening) {
       // The view stays, but the next call compares with this claim.
       repeat = undefined;
-      await update($, run, (value) => value ? { ...value, nextAt: again.at } : value);
+      await update($, run, (value) => value && nextAt !== undefined ? { ...value, nextAt } : value);
       await refresh($);
     }
 
@@ -1505,7 +1528,7 @@ async function refresh($: $) {
     return;
   }
   const r = isNewClaim
-    ? followed(shown, own.folder, again.at)
+    ? followed(shown, own.folder, nextAt)
     : isAnswered && shown.line?.kind === "session" && replaced !== undefined
     ? lastState(shown, replaced)
     : shown;
@@ -1674,10 +1697,8 @@ export const register: Register = (on) => {
     // After a reload: the pane may still be up, and a live run goes on.
     const panes = await $.ui.panes().catch(() => []);
     isOpen = panes.some((pane) => pane.id === PANE);
+    noted = (await read($, notedPlan)) ?? undefined;
     const r = await current($);
-    if (isOpen && r?.plan !== undefined && statusOf(r.plan) !== undefined) {
-      noted = r.plan.folder;
-    }
     if (needsRefresh(r)) {
       startTimer($);
     }
@@ -1807,10 +1828,12 @@ export const register: Register = (on) => {
 
   // The main loop ended its turn: read the plan again.
   on("turn.complete", async ($, e, next) => {
+    // A later turn can ask while this waits: its question is not of this turn.
+    const before = [...asking];
     const done = await next(e);
     if (e.agentId === undefined) {
       // A question that was interrupted may never settle.
-      asking.clear();
+      before.forEach((question) => asking.delete(question));
       openDue($);
     }
     const r = await current($);

@@ -426,6 +426,8 @@ declare module "claude-code" {
   interface PluginState {
     vwf: {
       monitorRun: Run | null;
+      /** The folder of the plan that keeps a status line; null for none. */
+      monitorNoted: string | null;
       monitorQuiet: boolean;
       monitorViewing: string | null;
       /** The plan of this session, or the run of which it is the parent; null for neither. */

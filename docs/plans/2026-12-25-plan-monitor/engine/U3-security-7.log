@@ -1,0 +1,53 @@
+# Security review: `cd304e44..29a4233d`
+
+**No HIGH or MEDIUM vulnerabilities found.**
+
+Scope: the branch delta in the worktree, read with `git diff cd304e44..HEAD`,
+because the diff that the engine collected came from the main checkout, which
+lacks this branch. The review was one inline read. The engine asks for a
+sub-task for the identification pass; none was started. There was no candidate,
+so no false-positive filter ran. The review was a static read: no code and no
+test ran. The newest range was read whole. Of the whole delta, `register.tsx`
+was read from its file reads to its hooks (about lines 640 to 1945), and
+`plan.ts` and `view.tsx` were searched for sinks, with the validators and the
+SVG helpers read. The test files were not reviewed.
+
+Paths below are in `plugins/vwf/hooks/monitor/`.
+
+## Newest range, `20a33d3b..29a4233d`
+
+- It changes `register.tsx` and its test `graph.test.tsx`. The code decides when
+  the status line shows (`statusOf`, `settleStatus`, `forgetStatus`), when a
+  claim can open the pane (`letGo`), and how open questions are counted
+  (`asking` is now a set, cleared at `turn.complete` and at `/clear`).
+- It adds no process, file-system or clipboard call.
+- The status line text is the folder name with control characters stripped by
+  `str`, a fixed word and two counts.
+- The `AskUserQuestion` hook still returns the result of `next(e)` unchanged.
+  Clearing `asking` only lets the pane open again. It neither answers nor
+  suppresses a question.
+
+## Flows and sinks checked in the whole delta
+
+- Subprocesses: each call passes an argument array.
+  - `git` and `claude agents --json --all` take no text of a plan file as an
+    option.
+  - `ps -p <pid>` takes only positive integers, which `sessionOf` checks.
+  - `tail -c <constant> <path>` takes a path from `run.log`. `logOf` accepts
+    only a path that starts with `/`, so it cannot be read as an option.
+- Clipboard: `openerOf` accepts only an 8-digit hex id or `local_<uuid>`, and
+  `resumeOf` only a folder that matches the anchored `PLAN_PATH`. When a check
+  fails, nothing is copied.
+- SVG markup: `rect`, `svgOf`, `segmentsSvg`, `trackSvg` and `stripSvg` take
+  computed numbers and colours. No text of a plan file was seen to go into them.
+- File paths: `folder`, `run.worktree`, `run.log` and member folders can point
+  outside the repository. The module only reads these files and shows selected
+  fields in the local user's own pane. A search of the module found no
+  `fs.write`, `fs.remove`, `fetch` or HTTP call.
+- Session identity: a forged log or run file can change which view shows. It
+  authorizes no action, so it is not an access-control bypass.
+
+## Not checked
+
+- The host engine is not in this repository: how `$.process.run`, `$.ui.*` and
+  `Svg` work inside. That no shell runs is taken from the argument arrays.

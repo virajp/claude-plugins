@@ -137,6 +137,8 @@ type World = {
   answer?: Promise<unknown>;
   /** The list of the agents comes when this settles: it holds a read. */
   list?: Promise<unknown>;
+  /** The end of a turn comes through when this settles. */
+  turn?: Promise<unknown>;
 };
 
 function world(on: On, init: Partial<World> = {}): World {
@@ -227,7 +229,10 @@ function world(on: On, init: Partial<World> = {}): World {
   on("session.start", () => ({ cwd: MAIN }));
   on("session.end", () => ({ sessionId: ME }));
   on("prompt.submit", (_, e) => e);
-  on("turn.complete", () => ({ text: "" }));
+  on("turn.complete", async () => {
+    await w.turn;
+    return { text: "" };
+  });
 
   return w;
 }
@@ -1629,6 +1634,141 @@ test("D3: a press on Monitor in the wait for a named plan shows the plan of the 
   await shows(ui, ALPHA);
   await row.unmount();
   await ui.unmount();
+});
+
+test("D3: a press on Monitor in the wait for a named plan keeps its claim", async ($, on) => {
+  const { clock, log, claim, shows, waits } = await claims($, on);
+  const ui = await pane($);
+  const row = await band($);
+  await execute($, ALPHA);
+  await log(ALPHA, start(ME, 0));
+  await clock.advance(60_000);
+  await execute($, GAMMA);
+  await row.press({ key: "vwf-chip" });
+  await shows(ui, ALPHA);
+  await clock.advance(3500);
+  await shows(ui, ALPHA);
+  await claim(2);
+  await shows(ui, GAMMA);
+  // A folder started it: a next is a new wait.
+  await clock.advance(2 * 60_000);
+  await skill($, "next");
+  await waits(ui);
+  await row.unmount();
+  await ui.unmount();
+});
+
+test("D3: a plan picked after that press on Monitor stays at the claim, which is none of next", async ($, on) => {
+  const { clock, log, claim, shows, waits } = await claims($, on);
+  const ui = await pane($);
+  const row = await band($);
+  await execute($, ALPHA);
+  await log(ALPHA, start(ME, 0));
+  await clock.advance(60_000);
+  await execute($, GAMMA);
+  await row.press({ key: "vwf-chip" });
+  await monitor($, OLD);
+  await claim(2);
+  await shows(ui, OLD);
+  await clock.advance(2 * 60_000);
+  await skill($, "next");
+  await waits(ui);
+  await row.unmount();
+  await ui.unmount();
+});
+
+/**
+ * Gives what a reload does: the variables of the module go, and its state and
+ * the status line stay. The close by the person clears the variables here.
+ */
+function reloads($: Engine, on: On) {
+  const kept = new Map<string, unknown>();
+  let phase: "before" | "closing" | "after" = "before";
+  let isUp = false;
+  on("state.set", (_, e, next) => {
+    if (phase === "before") {
+      kept.set(e.key, e.value);
+    } else if (phase === "after") {
+      kept.delete(e.key);
+    }
+
+    return next(e);
+  });
+  on("state.get", async (_, e, next) => {
+    const got = await next(e);
+    if (phase !== "after" || !kept.has(e.key)) {
+      return got;
+    }
+    const { value } = got as { value: object };
+
+    return { value: { ...value, value: kept.get(e.key) } } as never;
+  });
+  on("ui.panes", () => ({ value: isUp ? [{ id: "vwf-monitor" }] : [] }) as never);
+
+  return async (w: World, isPaneUp: boolean) => {
+    isUp = isPaneUp;
+    const { status } = w;
+    phase = "closing";
+    await monitor($, "close");
+    phase = "after";
+    w.status = status;
+    await $.session.start({ cwd: MAIN, surface: "terminal", isInteractive: true });
+  };
+}
+
+test("an old plan that is BLOCKED has no status line, also after a reload", async ($, on) => {
+  const reload = reloads($, on);
+  const { w, clock, shows } = await claims($, on);
+  w.files[`${MAIN}/docs/plans/archived/${OLD}/index.json`] = folder(OLD, "BLOCKED", { run: {} });
+  await monitor($, OLD);
+  const ui = await pane($);
+  await shows(ui, OLD);
+  expect(w.status).toBe(undefined);
+  await reload(w, true);
+  await clock.advance(3500);
+  expect(w.status).toBe(undefined);
+  await shows(ui, OLD);
+  await ui.unmount();
+});
+
+test("the status line of a run that asks stays after a reload with no pane open", async ($, on) => {
+  const reload = reloads($, on);
+  const { w, clock, log } = await claims($, on);
+  await execute($, ALPHA);
+  await log(ALPHA, start(ME, 0));
+  await log(ALPHA, start(ME, 0) + asked(0));
+  expect(w.status).toContain("alpha");
+  await reload(w, false);
+  await clock.advance(3500);
+  expect(w.status).toContain("alpha");
+  // The run goes on.
+  await log(ALPHA, start(ME, 0));
+  expect(w.status).toBe(undefined);
+});
+
+test("the end of a turn drops no question that a later turn asked meanwhile", async ($, on) => {
+  const { w, clock, log } = await claims($, on);
+  await execute($, "next");
+  await log(ALPHA, start(ME, 0));
+  const turn = gated();
+  const answer = gated();
+  w.turn = turn.gate;
+  w.answer = answer.gate;
+  w.opened = 0;
+  const over = $.turn.complete(
+    { answer: "", durationMs: 1, isAborted: false, turnId: "t1", reason: "answer" } as never,
+  );
+  await clock.advance(100);
+  const question = ask($);
+  await clock.advance(100);
+  turn.open();
+  await over;
+  await clock.advance(100);
+  expect(w.opened).toBe(0);
+  answer.open();
+  await question;
+  await clock.advance(100);
+  expect(w.opened).toBe(1);
 });
 
 test("D11: a read in progress does not bring the last state back after the pane closed", async ($, on) => {
