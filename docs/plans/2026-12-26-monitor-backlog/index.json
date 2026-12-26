@@ -97,7 +97,7 @@
       "status": "green",
       "started": "2026-12-26T15:15:28.997Z",
       "ended": "2026-12-26T15:37:46.787Z",
-      "commit": "0110f844",
+      "commit": "169e6cd2",
       "rounds": 2
     },
     {
@@ -113,14 +113,14 @@
         "U2"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-26T15:46:35.074Z",
-      "ended": "",
+      "ended": "2026-12-26T16:47:28.941Z",
       "commit": "",
-      "rounds": 3,
+      "rounds": 4,
       "range": {
-        "from": "0110f844",
-        "to": "83405755"
+        "from": "83405755",
+        "to": "169e6cd2"
       }
     },
     {
@@ -186,9 +186,9 @@
     },
     {
       "id": "W3",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-26T15:43:43.727Z",
-      "ended": ""
+      "ended": "2026-12-26T16:52:19.471Z"
     },
     {
       "id": "W4",
@@ -366,32 +366,41 @@
       "units": [
         "U1"
       ]
+    },
+    {
+      "id": "D17",
+      "decision": "Q5: What must the row do when the whole backlog counts do not fit at the widths of D2?",
+      "ruling": "Keep the code: leave the counts out when they do not fit whole. A number is never cut on the terminal, but in a session with a plan the counts often need about 125 to 150 columns. This extends D2.",
+      "rejected": "Always show the counts from 80 and 120 columns, and let them end in … when they do not fit",
+      "units": [
+        "U2"
+      ]
     }
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T16:49:54.945Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T16:49:54.727Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T16:49:54.835Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T16:49:55.054Z"
     }
   },
   "gaps": [
@@ -402,6 +411,14 @@
       "text": "The node import line of the Verification of U1 fails as written, because the root package.json has the type commonjs · closed: the same import works on a copy of the file with the name backlog.mts, and U5 uses such a copy",
       "severity": "small",
       "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U2",
+      "stage": "",
+      "text": "register.tsx:957: when /vwf:execute or /vwf-monitor starts while the config file of the base repo still cannot be read, the counts of the member repo can stay for up to 30 seconds after the file is readable again, because the start removes the mark of the fallback. The fix: in the good-look branch of findBase, always look at the backlog again",
+      "severity": "small",
+      "state": "open"
     }
   ],
   "overrides": [],
