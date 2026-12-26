@@ -27,6 +27,11 @@
 # mise trust or git:worktree:setup, which leaves untrusted only a config file
 # that exists on that branch alone (mise already trusts the shared config
 # paths), and it prints the two commands to run after a review of the branch.
+# In the paranoid mode of mise, `mise trust` trusts one config file only, and
+# each config file and each task file needs its own trust. When mise does not
+# trust the worktree by its path (trusted_config_paths), the task trusts each
+# file below its mise config by name. It never runs `mise trust --all`, which
+# also trusts the parent folders.
 # A new branch goes to origin with an upstream directly after the add, only
 # when the landing of the default branch ([branches.<default>].landing of
 # `.config/bootstrap/repo.toml`) is pr and the repository has origin. Under
@@ -160,6 +165,52 @@ if NEW_BRANCH and not NO_PUSH:
       helpers.print_warn(f"  git -C {shlex.quote(WORKTREE)} push -u origin {shlex.quote(refspec)}")
 
 
+def paranoid():
+  """Whether mise is in the paranoid mode. It reads the setting in the main
+  checkout, so it loads no config of the worktree."""
+  result = subprocess.run(
+    ["mise", "settings", "get", "paranoid"], check=False, capture_output=True, text=True, cwd=MAIN_WORKTREE_PATH
+  )
+  return result.returncode == 0 and result.stdout.strip() == "true"
+
+
+# The mise files that bootstrap writes, and the root files that mise also reads.
+MISE_FILES = [
+  ".config/mise.toml",
+  ".config/mise.*.toml",
+  ".config/mise",
+  "mise.toml",
+  "mise.*.toml",
+  ".mise.toml",
+  ".mise.*.toml",
+]
+
+
+def mise_trust(*args):
+  """Runs mise trust in the worktree. A failure stops the task."""
+  result = subprocess.run(
+    ["mise", "trust", *args], check=False, cwd=WORKTREE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+  )
+  if result.returncode != 0:
+    helpers.print_error()
+    sys.stderr.write(f"{result.stdout.rstrip(chr(10))}\n")
+    sys.stderr.flush()
+    keep_worktree(f"mise trust failed in {WORKTREE}.")
+
+
+def trust_each_file():
+  """Trusts each mise file of the worktree by name."""
+  listed = subprocess.run(
+    ["git", "-C", WORKTREE, "ls-files", "-z", "--", *MISE_FILES], check=False, capture_output=True, text=True
+  )
+  if listed.returncode != 0:
+    helpers.print_error()
+    keep_worktree(f"git ls-files failed in {WORKTREE}.")
+  for file in listed.stdout.split("\0"):
+    if file:
+      mise_trust(f"./{file}")
+
+
 def keep_worktree(message):
   """Stops the task after the add. The worktree stays, and the output gives the
   commands that complete it or undo it."""
@@ -197,19 +248,20 @@ if FROM_ORIGIN:
       f"Skipped {steps}: the branch comes from origin/{BRANCH}. "
       "Review the branch before you run a mise command in the worktree, then run:"
     )
-    helpers.print_warn(f"  mise -C {quoted} trust")
+    if paranoid():
+      files = shlex.join(MISE_FILES)
+      helpers.print_warn(f"  git -C {quoted} ls-files -z -- {files} | xargs -0 -n 1 mise -C {quoted} trust")
+    else:
+      helpers.print_warn(f"  mise -C {quoted} trust")
     if NO_SETUP != "true":
       helpers.print_warn(f"  mise run --cd {quoted} git:worktree:setup")
     sys.exit(0)
 helpers.print_wait("Trusting the mise config of the worktree ... ")
-trust = subprocess.run(
-  ["mise", "trust"], check=False, cwd=WORKTREE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
-)
-if trust.returncode != 0:
-  helpers.print_error()
-  sys.stderr.write(f"{trust.stdout.rstrip(chr(10))}\n")
-  sys.stderr.flush()
-  keep_worktree(f"mise trust failed in {WORKTREE}.")
+mise_trust()
+# `mise tasks ls` reads each config file and each task file, so it passes when
+# mise trusts the worktree by its path.
+if paranoid() and subprocess.run(["mise", "tasks", "ls"], check=False, capture_output=True, cwd=WORKTREE).returncode:
+  trust_each_file()
 helpers.print_success()
 
 if NO_SETUP == "true":
