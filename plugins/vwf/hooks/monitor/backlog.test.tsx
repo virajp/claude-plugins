@@ -178,7 +178,7 @@ function world(on: On, init: Partial<World> = {}): World {
       w.toplevels++;
       return out(`${w.cwd}\n`);
     }
-    const root = w.cwd === OTHER ? OTHER : MAIN;
+    const root = (e.init?.cwd ?? w.cwd) === OTHER ? OTHER : MAIN;
     return e.argv.includes("--git-common-dir") ? out(`${root}/.git\n`) : out("", 1);
   });
   on("store.get", (_, e) => ({ value: held(e.key).value, version: held(e.key).version }) as never);
@@ -672,6 +672,89 @@ test(
     await ui.unmount();
   },
 );
+
+const BASE_CONFIG = `${MAIN}/.config/vwf.yaml`;
+/** A member with no backlog of its own, whose base repo has the backlog and the plan of the session. */
+const memberFiles = () =>
+  files({
+    ...PLAN_ROLE,
+    [BASE_CONFIG]: "",
+    [`${OTHER}/.git/HEAD`]: "ref: refs/heads/main\n",
+    [`${OTHER}/.git/config`]: "",
+    [`${OTHER}/.config/bootstrap/repo.toml`]: "[home]\nfolder = \"../repo\"\n",
+  });
+
+test("D5, D8: a member gets its base repo back when the config file of that can be read again", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { cwd: OTHER, files: memberFiles() });
+  await begin($);
+  await clock.settle();
+  const row = await band($, "terminal", 200);
+  const hasBase = async () =>
+    (await row.find({ key: "backlog", text: COUNTS })) !== undefined
+    && (await row.find({ type: "Text", text: /^alpha$/i })) !== undefined;
+  expect(await hasBase()).toBe(true);
+  // A start looks again; then the file cannot be read for longer than the first looks and one expiry.
+  // Each wait for the return ends before the timer of the backlog, which is slower.
+  for (const { seconds, back } of [{ seconds: 35, back: 43 }, { seconds: 120, back: 27 }]) {
+    w.broken = [BASE_CONFIG];
+    await monitor($);
+    await clock.advance(seconds * 1000);
+    expect(await hasBase(), `${seconds}`).toBe(false);
+    w.broken = [];
+    await clock.advance(back * 1000);
+    expect(await hasBase(), `${seconds}`).toBe(true);
+    // A look with no failure holds: no git runs for the base again.
+    const before = w.toplevels;
+    await clock.advance(70_000);
+    expect(w.toplevels, `${seconds}`).toBe(before);
+  }
+  await row.unmount();
+});
+
+test("D8: a start counts the failed reads of a config file from the beginning", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { cwd: OTHER, files: memberFiles() });
+  await begin($);
+  await clock.settle();
+  const ui = await pane($);
+  // The row looks often enough to give up on the file before the backlog looks again.
+  w.broken = [BASE_CONFIG];
+  await monitor($);
+  await clock.advance(16_000);
+  w.broken = [];
+  await clock.settle();
+  // One short failure after the next start is no file that can never be read.
+  w.broken = [BASE_CONFIG];
+  await monitor($);
+  await ui.press({ key: "backlog" });
+  await clock.settle();
+  expect(await isListOpen(ui)).toBe(true);
+  w.broken = [];
+  await clock.advance(31_000);
+  expect(await isListOpen(ui)).toBe(true);
+  expect(await ui.find({ key: "backlog-head", text: /Backlog P0 1/ })).toBeDefined();
+  await ui.unmount();
+});
+
+test("D9: a start gives a member its base repo back before the list opens", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { cwd: OTHER, files: memberFiles() });
+  await begin($);
+  await clock.settle();
+  const ui = await pane($);
+  w.broken = [BASE_CONFIG];
+  await monitor($);
+  await clock.advance(35_000);
+  expect(await ui.find({ key: "backlog-line" })).toBe(undefined);
+  w.broken = [];
+  await monitor($);
+  await clock.settle();
+  await ui.press({ key: "backlog" });
+  await clock.advance(31_000);
+  expect(await isListOpen(ui)).toBe(true);
+  await ui.unmount();
+});
 
 test("D4: the list has its groups, its lines, and the text and the command of one open item", async ($, on) => {
   const clock = mock.clock(on, { now: NOW });

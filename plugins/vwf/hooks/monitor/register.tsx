@@ -340,7 +340,8 @@ async function repoHere($: $): Promise<{ repo?: Repo } | undefined> {
   const config = common?.startsWith("/") === true
     ? await $.fs.read(`${common}/config`).catch(fail)
     : undefined;
-  if (isFailed) {
+  // A base that a look with no failure replaced meanwhile says nothing either.
+  if (isFailed || (bases.has(cwd) && (bases.get(cwd) ?? cwd) !== base)) {
     return undefined;
   }
   const repo = repoOf(originUrl(config ?? ""));
@@ -473,7 +474,7 @@ async function refreshLive($: $) {
   const cwd = await $.session.cwd();
   if (cwd !== liveCwd) {
     liveCwd = cwd;
-    unread.clear();
+    forgetUnread();
   }
   await refreshIdentity($, cwd);
   try {
@@ -613,13 +614,19 @@ let hereAt = 0;
 let looks = 0;
 // The minutes since the last good read, as the list shows them.
 let drawnAge: number | undefined;
-// The base repo of each checkout, once resolved.
+// The base repo of each checkout, once a look with no failure resolved it.
 const bases = new Map<string, string | undefined>();
 // The looks in a row that could not read a config file of a checkout, and the time of the last
 // one that counted. Looks at almost the same time count once.
 const unread = new Map<string, { count: number; at: number }>();
 const UNREAD_MAX = 3;
 const UNREAD_MS = 2500;
+// The base repo of a checkout with a config file that these looks could not read, and the time it
+// was found: it holds for FALLBACK_MS, because the file can be readable again.
+const fallbacks = new Map<string, { base: string | undefined; at: number }>();
+const FALLBACK_MS = 60_000;
+// Goes up when the looks start again: one that began before that changes none of these maps.
+let lookEra = 0;
 // The folder of the session at the last read of the row: a new one starts these counts again.
 let liveCwd: string | undefined;
 // The last read of each index.json and each log, by path, with the size and
@@ -761,6 +768,12 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
   closer?.cancel();
   closer = undefined;
   bases.clear();
+  const hadFallback = fallbacks.has(cwd);
+  forgetUnread();
+  if (hadFallback) {
+    // The backlog can be that of the fallback: without this, it changes only after the list is open.
+    void lookAtBacklog($, "timer");
+  }
   states.clear();
   logs.clear();
   texts.clear();
@@ -875,9 +888,15 @@ async function mainOf($: $, base: string | undefined, onFail: () => undefined): 
   return common?.startsWith("/") === true && common.endsWith("/.git") ? common.slice(0, -5) : base;
 }
 
+/** Starts the count of the looks that could not read a config file again, with no base from them. */
+function forgetUnread() {
+  lookEra++;
+  unread.clear();
+  fallbacks.clear();
+}
+
 /** Counts a look that could not read a config file; true when that is no passing failure any more. */
-async function isNeverRead($: $, cwd: string): Promise<boolean> {
-  const now = await $.clock.now();
+function isNeverRead(cwd: string, now: number): boolean {
   const last = unread.get(cwd);
   const isNew = last === undefined || Math.abs(now - last.at) >= UNREAD_MS;
   const count = (last?.count ?? 0) + (isNew ? 1 : 0);
@@ -888,14 +907,27 @@ async function isNeverRead($: $, cwd: string): Promise<boolean> {
   return count >= UNREAD_MAX;
 }
 
+/** The base repo of a checkout as an earlier look found it, while that holds. */
+function knownBase(cwd: string, now: number): { base: string | undefined } | undefined {
+  if (bases.has(cwd)) {
+    return { base: bases.get(cwd) };
+  }
+  const last = fallbacks.get(cwd);
+
+  return last !== undefined && Math.abs(now - last.at) < FALLBACK_MS ? { base: last.base } : undefined;
+}
+
 /**
  * The base repo of a checkout. One that a failed call can have changed is not
  * `isSure`, and the next call looks again. A config file that some looks in a
- * row could not read counts as missing.
+ * row could not read counts as missing for FALLBACK_MS, then for as long again
+ * after each look that still cannot read it.
  */
 async function findBase($: $, cwd: string): Promise<{ base?: string | undefined; isSure: boolean }> {
-  if (bases.has(cwd)) {
-    return { base: bases.get(cwd), isSure: true };
+  const era = lookEra;
+  const known = knownBase(cwd, await $.clock.now());
+  if (known !== undefined) {
+    return { ...known, isSure: true };
   }
   let isGitSure = true;
   let isRead = true;
@@ -916,15 +948,30 @@ async function findBase($: $, cwd: string): Promise<{ base?: string | undefined;
     git: (dir, args) => git($, dir, args, failGit),
   });
   const base = await mainOf($, found, failGit);
+  // Looks overlap: nothing below waits, so that no other one gets between a test and its write.
+  const now = await $.clock.now();
   if (isRead && isGitSure) {
-    unread.delete(cwd);
-  }
-  const isSure = isGitSure && (isRead || await isNeverRead($, cwd));
-  if (isSure) {
-    bases.set(cwd, base);
-  }
+    if (era === lookEra) {
+      bases.set(cwd, base);
+      unread.delete(cwd);
+      if (fallbacks.delete(cwd)) {
+        // The backlog can be that of the fallback: its own timer is slow.
+        void lookAtBacklog($, "timer");
+      }
+    }
 
-  return { base, isSure };
+    return { base, isSure: true };
+  }
+  if (bases.has(cwd)) {
+    // A look that ended during this one had no failure.
+    return { base: bases.get(cwd), isSure: true };
+  }
+  if (era !== lookEra || !isGitSure || !isNeverRead(cwd, now)) {
+    return { base, isSure: false };
+  }
+  fallbacks.set(cwd, { base, at: now });
+
+  return { base, isSure: true };
 }
 
 async function baseOf($: $, cwd: string): Promise<string | undefined> {

@@ -1,0 +1,18 @@
+```json
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 922,
+    "summary": "A read failure of only 5 to 10 seconds can fix the wrong base repo for the rest of the session. In `findBase`, the third counted failed look makes `isSure` true, and `bases.set` then stores the fallback base. The file is not read again until `start` clears `bases`. Fix: after `UNREAD_MAX` looks, return the fallback as sure but do not put it in `bases` (or store it with a short expiry), so that a later good read corrects it. Add a test where the fallback is a different repo; the D8 test has the same repo as fallback, so it cannot see this.",
+    "failure_scenario": "The session is in a member repo whose `.config/bootstrap/repo.toml` has a `home` that points to the base repo. The base's `.config/vwf.yaml` exists, but its reads fail for about 10 seconds (EIO, a slow volume, a denied read). `refreshLive` looks every 5 s and `refresh` every 3 s, so the count reaches 3. `resolveBase` returns undefined and the cached base becomes the member repo. The next backlog look sets `here` to the member repo, closes the open list, and shows the counts of the wrong project or none. The plan chip and graph also read the member repo's `docs/plans`. The file is readable again seconds later, but nothing recovers until a new `/vwf:execute` or `/vwf-monitor` start. Before this change an unsure base was never cached, so it recovered on the next look.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 763,
+    "summary": "After one long failure, a single later failed read is at once taken as \"can never be read\", although the rule asks for some looks in a row. `start` clears `bases` but not `unread`, and `findBase` returns early while the base is cached, so a count that reached 3 stays there. Fix: delete the `unread` entry when its base is cached, or clear `unread` beside `bases.clear()`, or restart the count when `last.at` is old.",
+    "failure_scenario": "A config file cannot be read for 10 seconds, so the count reaches 3 and the base is cached. The file then works for hours, but no look reads it, so `unread.delete` never runs. The user types `/vwf:execute` or `/vwf-monitor <plan>`, `bases.clear()` runs, and the first read has one short failure. `isNeverRead` returns true at once, and the wrong fallback base is cached until the next start.",
+    "severity": "important"
+  }
+]
+```

@@ -1,0 +1,25 @@
+# Security review: monitor-backlog
+
+**No HIGH or MEDIUM vulnerabilities found.** The first pass gave no candidate, so there was nothing to put through the false-positive filter. The review read code only, at HEAD 83405755; no test was run.
+
+## What was traced
+
+- **Git remote to `gh` runs** (`plugins/vwf/hooks/monitor/backlog.ts`): `repoOf` accepts github.com only, with the default port. `isName` refuses an owner or a name with a leading `-`, a `/`, a space or a shell character, and it tests the names that GitHub returns again. The project number must be a positive safe integer. Each run is an argument array with no shell, and `GH_HOST` is fixed to github.com.
+- **Which `gh` runs**: `gh` on the PATH, two fixed paths, or the mise shim below the home folder. No content of a repo selects the program.
+- **GitHub project text to the views**: titles, groups and bodies lose their control and invisible characters and are drawn as text children, not as markup.
+- **GitHub project text to the clipboard**: the copied `/vwf:change-plan <ref> <title>` command is one line and needs a press of the button. The list shows 100 characters of a title and the button copies all of it; this is prompt content, which the review rules exclude, so it is not a finding.
+- **`gh` errors**: they become fixed sentences. The stderr of `gh` is not shown or stored.
+- **The shared store**: the keys come from tested names, `copyOf` checks the shape of each copy, and `dropOldest` deletes only keys with the `backlog:` prefix. The copies hold no credential.
+- **Repo config to the base repo**: a `home` value can point at another local folder. The effect is only that the same user sees the backlog of another local repo.
+- **Plan and run files** (`plan.ts`, `register.tsx`): the resume and open commands must match strict patterns before a copy, and the log path given to `tail` must be absolute.
+- **Execute and plan-management scripts**: the child processes take argument arrays. Plan names, session ids, refs and branch names are checked before use.
+- **mise tasks**: subprocess calls are argument lists with no `shell=True`, and forced removals come after the guards.
+
+## Coverage
+
+- Scope: the delta against `origin/develop` first, then the executable code of the wider delta against `origin/HEAD` (main).
+- Read in full: `backlog.ts`; the changes of `register.tsx`, `view.tsx` and `types/index.d.ts` against develop; `files.mjs`, `sessions.mjs`, `graph.mjs`, `plan-management/scripts/lib/land.mjs`, `_scripts/land.py`, `worktree_checks.py`, `cloudflare.py`, `icons.py`, `git/worktree/clean.py`, `git/worktree/update.py`, `git/land/open.py`, `git/land/close.py`, `setup/deps/_default.py`, `setup/secrets/_default.py`; all code of `all.mjs` and `start.mjs`.
+- Read as changed lines: `queue.mjs`, `schema.mjs`, `plan.mjs`, `log.mjs`, `membership.mjs`, `merge.py`, `checks.py`, `git/worktree/create.py`, `delete.py`, `setup.py`, `setup/_default.py`, `setup/ai.py`, `check.ts`, `site/src/pages`.
+- Read in part: `plan.ts` (path, run-file, clipboard and command helpers), and the changes of `register.tsx`, `view.tsx` and `types/index.d.ts` that are already on develop but not on main.
+- Searched for process and file calls, not read: `git/land/abandon.py`, `git/land/finish.py`.
+- Not read: tests, Markdown, lockfiles, configuration files and the deleted files.
