@@ -175,15 +175,20 @@
         "docs/plans/**/2026-12-24-gap-severity/docs-owed.md",
         "docs/plans/**/2026-12-25-plan-graph/docs-owed.md",
         "docs/plans/**/2026-12-25-parallel-sessions/docs-owed.md",
-        "docs/memory/decisions/2026-12-25-plan-monitor.md"
+        "docs/memory/decisions/2026-12-25-plan-monitor.md",
+        "installer/CLAUDE.md",
+        ".claude/skills/stackgen-plugin/SKILL.md",
+        ".claude/skills/release/SKILL.md",
+        "plugins/vwf/.claude-plugin/plugin.json",
+        ".claude-plugin/marketplace.json"
       ],
       "depends_on": [
         "U4"
       ],
       "waits": "It marks the three lists after U4 corrected its lines.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-26T01:39:35.647Z",
+      "ended": "2026-12-26T01:53:37.554Z",
       "commit": "",
       "rounds": 0
     },
@@ -239,8 +244,8 @@
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-26T01:39:35.551Z",
       "ended": ""
     },
     {
@@ -460,6 +465,22 @@
       "text": "The gap-severity docs-owed.md names site/src/pages/index.astro and site/src/pages/llms.txt.ts, which the owned paths of U4 did not hold · D13 gives U4 each line that names site/, so its owned paths were widened to these two files",
       "severity": "small",
       "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U5",
+      "stage": "",
+      "text": "Four documents that no unit owned hold passages the four plans made untrue: installer/CLAUDE.md, the stackgen-plugin and release skills, and the description in the vwf manifest with its generated copy · the owned paths of U5 were widened to them, because the Goal asks for the documents of all four plans",
+      "severity": "small",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U5",
+      "stage": "",
+      "text": ".claude/skills/vwf-plugin/SKILL.md, about line 517: the text says the graph is a line in a session that is not the parent while a run of all goes on · it leaves out that this holds only with a live parent; write: while a run of all with a live parent goes on",
+      "severity": "small",
+      "state": "open"
     }
   ],
   "overrides": [

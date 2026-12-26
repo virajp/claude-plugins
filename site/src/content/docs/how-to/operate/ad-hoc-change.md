@@ -420,7 +420,7 @@ that is missing. Resuming is two steps:
    the first unit that is not `green`.
 
 A context cap ends the same way: run state written, green units committed, the
-status set to `RUNNING — paused at wave <n> for context`, and the launch line to
+status set to `RUNNING — paused at unit <n> for context`, and the launch line to
 re-run. Nothing that has landed is redone.
 
 A **merge conflict at the landing** comes up in the worktree of the run, never
