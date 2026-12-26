@@ -360,5 +360,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/monitor-backlog",
+    "log": "~/Library/Caches/vwf/claude-plugins/2026-12-26-monitor-backlog.jsonl"
+  }
 }
