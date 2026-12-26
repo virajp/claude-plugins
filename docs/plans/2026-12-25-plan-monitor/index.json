@@ -17,8 +17,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING — green, held to land at the end of the all run on all-2026-12-25-1944"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-26 — U1 b564e301, U2 0c46b50a, U4 4abc15b5, U5 aa591e2d, U6 7280b70a; 2 medium and 3 small gaps open"
   },
   "consent": {
     "merge": true,
