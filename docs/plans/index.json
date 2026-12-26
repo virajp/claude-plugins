@@ -93,6 +93,22 @@
         "B121"
       ],
       "backlog_pieces": []
+    },
+    {
+      "id": "2026-12-26-monitor-backlog",
+      "folder": "docs/plans/2026-12-26-monitor-backlog",
+      "kind": "change",
+      "title": "The monitor shows the backlog",
+      "target_repo": null,
+      "status": "APPROVED",
+      "started": "",
+      "ended": "",
+      "gaps": null,
+      "requires": [
+        "2026-12-25-plan-monitor"
+      ],
+      "backlog": [],
+      "backlog_pieces": []
     }
   ]
 }
