@@ -422,6 +422,78 @@ export type Replay = {
   skipped: number;
 };
 
+/** One item of the backlog, as the copy keeps it. An item that is Done or Closed is not kept. */
+export type BacklogItem = {
+  /** The id that GitHub gives it, which a new read keeps. */
+  id: string;
+  /** The `B<nn>` of its title; "" when it has none. */
+  ref: string;
+  /** The whole title without its `B<nn>`, on one line. */
+  title: string;
+  /** "" when not set, as `status` and `group`. */
+  priority: string;
+  status: string;
+  /** Cut to the length that the list shows. */
+  group: string;
+  /** It waits for a plan: the counts have it (D1). */
+  isCounted: boolean;
+  /** Its body without control characters, cut after 10000 characters. */
+  text: string;
+};
+
+/** How many items wait for a plan, for each priority; `none` is for another priority or none. */
+export type BacklogCounts = {
+  P0: number;
+  P1: number;
+  P2: number;
+  none: number;
+  /** The project has more items than were read: each count has a `+`. */
+  hasMore: boolean;
+};
+
+/** The copy of the backlog of one repo, which $.store shares between the sessions. */
+export type BacklogCopy = {
+  format: number;
+  /** When the last try started. */
+  triedAt: number;
+  /** That try has no result yet; after 90 seconds it counts as failed. */
+  isClaim: boolean;
+  /** When the last good read ended; null before the first one. */
+  readAt: number | null;
+  /** The sentence of the last try, if it failed. */
+  problem: string | null;
+  /** The last good read found no project of this repo: nothing of the backlog shows. */
+  isNone: boolean;
+  /** In the order of the list. */
+  items: BacklogItem[];
+  /** How many items were read, with the Done and the Closed ones. */
+  read: number;
+  /** How many items the project has. */
+  total: number;
+};
+
+/** The backlog as the row, the summary and the list show it: a copy without the texts. */
+export type Backlog = {
+  /** `<owner>/<name>` in lower case: another one closes the list. */
+  repo: string;
+  /** A read goes on. */
+  isReading: boolean;
+  readAt: number | null;
+  problem: string | null;
+  /** Null before the first good read. */
+  counts: BacklogCounts | null;
+  /** The items that the list draws, in its order: 200 at most. */
+  items: Omit<BacklogItem, "text">[];
+  /** The last line of the list, when not all items are in it. */
+  last: string | null;
+};
+
+/** The list of the backlog while it is open. */
+export type BacklogView = {
+  /** The item that is open in the list, by the id of GitHub, with its text. */
+  item?: { id: string; text: string };
+};
+
 declare module "claude-code" {
   interface PluginState {
     vwf: {
@@ -434,6 +506,10 @@ declare module "claude-code" {
       monitorLive: LiveChip | RunChip | null;
       /** The project and worktree blocks of the session's folder; null outside a git repository. */
       monitorIdentity: Identity | null;
+      /** The backlog of the base repo; null when it has none, and before the first look at the store. */
+      monitorBacklog: Backlog | null;
+      /** The list of the backlog, over each other view; null while it is closed. */
+      monitorBacklogView: BacklogView | null;
     };
   }
 }
