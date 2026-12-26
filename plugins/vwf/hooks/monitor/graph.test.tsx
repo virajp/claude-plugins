@@ -129,6 +129,8 @@ type World = {
   reads: string[];
   copies: string[];
   closed: string[];
+  /** How many times a pane opened. */
+  opened: number;
 };
 
 function world(on: On, init: Partial<World> = {}): World {
@@ -141,6 +143,7 @@ function world(on: On, init: Partial<World> = {}): World {
     reads: [],
     copies: [],
     closed: [],
+    opened: 0,
     ...init,
   };
   const ok = (stdout: string, exitCode = 0) => ({
@@ -194,6 +197,7 @@ function world(on: On, init: Partial<World> = {}): World {
   });
   on("agent.list", () => ({ value: [] }));
   on("ui.open", async () => {
+    w.opened++;
     await w.openings?.shift();
     return { value: { isPlaced: true } };
   });
@@ -1274,7 +1278,7 @@ async function claims($: Engine, on: On) {
   const waits = async (ui: Awaited<ReturnType<typeof pane>>) =>
     expect(await ui.find({ type: "Text", text: /^Waiting for the claim$/ })).toBeDefined();
 
-  return { clock, log, claim, shows, waits };
+  return { w, clock, log, claim, shows, waits };
 }
 const runEnd = (minutes: number) => JSON.stringify({ ts: at(minutes), session: ME, event: "run.end" }) + "\n";
 
@@ -1326,6 +1330,105 @@ test("D3: the skill next after a pause of the claimed plan is a new wait", async
   await ui.unmount();
 });
 
+const line = (minutes: number, event: string, extra: Record<string, unknown>) =>
+  JSON.stringify({ ts: at(minutes), session: ME, event, ...extra }) + "\n";
+
+test("D3: the skill next after an interrupted run with an open agent waits for the new claim", async ($, on) => {
+  const { clock, log, claim, shows, waits } = await claims($, on);
+  await execute($, "next");
+  // Esc: no agent.end and no run.end comes, and the session lists no agent.
+  await log(
+    ALPHA,
+    start(ME, 0)
+      + line(0, "tool.start", { tool: "Agent", tool_use_id: "x", summary: "U2 the unit" })
+      + line(0, "agent.start", { agent: "a1", agent_type: "vwf:execute-coder" }),
+  );
+  const ui = await pane($);
+  await shows(ui, ALPHA);
+  await clock.advance(11 * 60_000);
+  await skill($, "next");
+  await waits(ui);
+  await claim(12);
+  await shows(ui, GAMMA);
+  await ui.unmount();
+});
+
+test("D3: the skill next after an interrupted run with fresh log lines shows the new claim", async ($, on) => {
+  const { log, claim, shows } = await claims($, on);
+  const ui = await pane($);
+  await execute($, "next");
+  // The marker of the session stays, so its later tool calls go to the same log.
+  await log(ALPHA, start(ME, 0) + line(0, "tool.start", { tool: "Bash", tool_use_id: "x", summary: "ls" }));
+  await shows(ui, ALPHA);
+  await ui.press({ key: "unit-U1" });
+  await skill($, "next");
+  await shows(ui, ALPHA);
+  await claim(1);
+  await shows(ui, GAMMA);
+  expect(await ui.find({ key: "details-U1" })).toBe(undefined);
+  // The same call again is a plain repeat of the new claim.
+  await skill($, "next");
+  await shows(ui, GAMMA);
+  await ui.unmount();
+});
+
+test("D3: the skill next again right after the new claim does not lose it", async ($, on) => {
+  const { w, clock, log, shows } = await claims($, on);
+  const ui = await pane($);
+  await execute($, "next");
+  await log(ALPHA, start(ME, 0));
+  await clock.advance(60_000);
+  await skill($, "next");
+  // The claim comes, and the skill runs again before the next read.
+  w.files[`${MAIN}/docs/plans/index.json`] = index([ALPHA, GAMMA].map((id) => ({ id, status: "RUNNING" })));
+  w.files[`${MAIN}/docs/plans/${GAMMA}/index.json`] = folder(GAMMA, "RUNNING");
+  w.files[`${CACHE}/${GAMMA}.jsonl`] = start(ME, 2);
+  await skill($, "next");
+  await clock.advance(3500);
+  await shows(ui, GAMMA);
+  await ui.unmount();
+});
+
+test("D3: a repeated skill next keeps a view that the person picked since, also at a new claim", async ($, on) => {
+  const { log, claim, shows } = await claims($, on);
+  const ui = await pane($);
+  await monitor($);
+  await execute($, "next");
+  await log(ALPHA, start(ME, 0));
+  await skill($, "next");
+  await shows(ui, ALPHA);
+  await ui.press({ key: "graph" });
+  await claim(1);
+  expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
+  await ui.unmount();
+});
+
+test("D3: a closed pane opens again at the new claim of a next that read as a repeat", async ($, on) => {
+  const { w, log, claim, shows } = await claims($, on);
+  await execute($, "next");
+  await log(ALPHA, start(ME, 0));
+  await monitor($, "close");
+  w.opened = 0;
+  await skill($, "next");
+  expect(w.opened).toBe(0);
+  await claim(1);
+  expect(w.opened).toBe(1);
+  const ui = await pane($);
+  await shows(ui, GAMMA);
+  await ui.unmount();
+});
+
+test("D3: the skill with a folder that has no date keeps the view while its plan runs", async ($, on) => {
+  const { log, shows } = await claims($, on);
+  const ui = await pane($);
+  await skill($, "docs/plans/alpha");
+  await log(ALPHA, start(ME, 0));
+  await shows(ui, ALPHA);
+  await skill($, "docs/plans/alpha");
+  await shows(ui, ALPHA);
+  await ui.unmount();
+});
+
 test("D3: a press or /vwf-monitor before the claim does not lose which plan next claimed", async ($, on) => {
   const { claim, shows } = await claims($, on);
   await monitor($);
@@ -1353,6 +1456,15 @@ test("D3, D11: the last state of an old run does not lose which plan next claime
   await ui.press({ key: "graph" });
   expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
   await skill($, "next");
+  expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
+  // That call was a new next: its claim takes the pane, and the last state stays behind it.
+  w.files[`${MAIN}/docs/plans/index.json`] = index([ALPHA, GAMMA].map((id) => ({ id, status: "RUNNING" })));
+  w.files[`${CACHE}/${ALPHA}.jsonl`] = start(ME, now + 1);
+  await clock.advance(3500);
+  await $.tool.call({ tool: "Bash", command: "ls" } as never);
+  await clock.advance(100);
+  expect(await ui.find({ type: "Text", text: new RegExp(`Title of ${ALPHA}`) })).toBeDefined();
+  await ui.press({ key: "graph" });
   expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
   await ui.unmount();
 });

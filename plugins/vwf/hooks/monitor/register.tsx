@@ -214,7 +214,7 @@ async function chipOf($: $, scene: Scene): Promise<LiveChip | RunChip | null> {
 
   return found.kind === "problem"
     ? null
-    : chipProps(phased({ ...found.plan, replay: settle(found.plan.replay, listed, now, scene.session) }, now), now);
+    : chipProps(settled(found.plan, listed, now, scene.session), now);
 }
 
 /** Reads the row above the prompt, whatever the pane shows. No plan file can stop its blocks. */
@@ -359,6 +359,12 @@ type Probe = {
 const newProbe = (): Probe => ({ isAsking: true, asked: new Map(), verdicts: new Map(), isAnswered: false });
 // The one of the last command; the answer of an earlier one is dropped.
 let probe: Probe = { ...newProbe(), isAsking: false };
+/**
+ * The last skill call that read as a repeat of the claim of `folder`. No file
+ * tells it from a new next, so a plan that this session starts since then takes
+ * the pane. A new opening or a press on another view drops it.
+ */
+let repeat: { folder: string; at: number; isPaneOpen: boolean } | undefined;
 
 /** True while the pane waits for a claim or follows a run that did not end. */
 function isLive(r: Run | null): boolean {
@@ -440,6 +446,7 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
   texts.clear();
   const mine = newProbe();
   probe = mine;
+  repeat = undefined;
   opening++;
   const isAll = isExecute && named === undefined && mode === "all";
   await update($, run, (before) => {
@@ -1173,6 +1180,16 @@ function settle(
   };
 }
 
+/** The plan with its settled replay, and the phase that this gives. */
+function settled(
+  plan: PlanRun,
+  listed: AgentInfo[] | undefined,
+  listedAt: number,
+  session: string | undefined,
+): PlanRun {
+  return phased({ ...plan, replay: settle(plan.replay, listed, listedAt, session) }, listedAt);
+}
+
 /** The run without what one view shows, before another one. `isParent` stays: the graph can come back. */
 function cleared(r: Run): Run {
   const next: Run = { ...r };
@@ -1194,6 +1211,16 @@ function lastState(r: Run, frozen: Run): Run {
   delete next.nextAt;
 
   return r.nextAt === undefined ? next : { ...next, nextAt: r.nextAt };
+}
+
+/** The run that shows the plan which a new next claimed, in place of any view (D3). */
+function followed(r: Run, folder: string): Run {
+  return {
+    ...cleared(r),
+    named: nameOf(folder),
+    ...(r.isGraphOpen ? { hasGraphBefore: true } : {}),
+    ...(r.isFrozen ? { frozen: r } : {}),
+  };
 }
 
 /** What the pane shows at this read (D1, D3, D4, D11). */
@@ -1338,7 +1365,7 @@ async function view(
     return { ...cleared(next), named: nameOf(found.plan.folder), line: { kind: "session", text: line } };
   }
   delete next.line;
-  next.plan = phased({ ...found.plan, replay: settle(found.plan.replay, listed, now, scene.session) }, now);
+  next.plan = settled(found.plan, listed, now, scene.session);
   if (found.problem !== undefined) {
     next.problem = found.problem;
   }
@@ -1353,20 +1380,30 @@ async function refresh($: $) {
   const test = probe;
   const { isAnswered, replaced } = test;
   const shown = await current($);
-  if (!shown || shown.endedAt !== undefined || shown.isFrozen) {
+  if (!shown || shown.endedAt !== undefined || (shown.isFrozen && repeat === undefined)) {
     return;
   }
-  const r = isAnswered && shown.line?.kind === "session" ? replaced ?? shown : shown;
   const now = await $.clock.now();
   // The list first: an agent the log shows starting after this was not listed.
   const listed = await $.agent.list().catch(() => undefined);
   const cwd = await $.session.cwd();
-  const base = (await baseOf($, cwd)) ?? (await baseOf($, r.cwd)) ?? r.cwd;
+  const base = (await baseOf($, cwd)) ?? (await baseOf($, shown.cwd)) ?? shown.cwd;
   if ((await stat($, `${base}/docs/plans/index.md`)) !== undefined) {
     await finish($, OLD_FORMAT);
     return;
   }
   const scene = await lookAt($, base);
+  const { own } = scene;
+  const again = repeat;
+  const isNewClaim = again !== undefined && own !== undefined && own.folder !== again.folder && isSince(own, again.at);
+  if (shown.isFrozen && !isNewClaim) {
+    return;
+  }
+  const r = isNewClaim
+    ? followed(shown, own.folder)
+    : isAnswered && shown.line?.kind === "session"
+    ? replaced ?? shown
+    : shown;
   if (!scene.hasIndex) {
     await finish($, `No docs/plans/index.json in ${base}.`);
     return;
@@ -1386,7 +1423,7 @@ async function refresh($: $) {
     test.replaced = shown;
   }
   await update($, run, (value) => {
-    if (!value) {
+    if (!value || isNewClaim) {
       return next;
     }
     // A press during this read stays.
@@ -1405,6 +1442,12 @@ async function refresh($: $) {
       ...(isMoreOpen === undefined ? {} : { isMoreOpen }),
     };
   });
+  if (isNewClaim) {
+    repeat = undefined;
+    if (!again.isPaneOpen && !isOpen) {
+      void open($);
+    }
+  }
   notify($, shown.plan, next.plan);
   if (shown.plan !== undefined && next.plan === undefined) {
     // The plan went to another session: its status line goes too.
@@ -1424,6 +1467,7 @@ async function refresh($: $) {
 /** Changes the view of the pane on a press, and reads it. */
 async function show($: $, change: (value: Run) => Run) {
   opening++;
+  repeat = undefined;
   await update($, run, (value) => value ? change(value) : value);
   if ((await current($))?.isFrozen) {
     stopTimer();
@@ -1435,25 +1479,29 @@ async function show($: $, change: (value: Run) => Run) {
 }
 
 /**
- * True while the plan that the last `next` claimed still runs, whatever the
- * pane shows. A plan that its folder started is no such claim, and a run that
- * paused is over.
+ * The folder of the plan that the last `next` claimed, while that plan still
+ * runs, whatever the pane shows. A plan that its folder started is no such
+ * claim, and a run that paused is over.
  */
-async function isClaimGoing($: $, { nextAt }: Run): Promise<boolean> {
+async function claimOf($: $, { nextAt }: Run): Promise<string | undefined> {
   if (nextAt === undefined) {
-    return false;
+    return undefined;
   }
+  const now = await $.clock.now();
+  const listed = await $.agent.list().catch(() => undefined);
   const cwd = await $.session.cwd();
-  const { base, rows, own } = await lookAt($, (await baseOf($, cwd)) ?? cwd);
+  const { base, rows, own, session } = await lookAt($, (await baseOf($, cwd)) ?? cwd);
   const row = own !== undefined && isSince(own, nextAt) ? rows.find((one) => one.folder === own.folder) : undefined;
   if (row?.status !== "RUNNING") {
-    return false;
+    return undefined;
   }
   const found = await loadPlan($, base, row);
+  if (found.kind === "problem" || found.plan.replay.isOver === true) {
+    return undefined;
+  }
+  const { phase } = settled(found.plan, listed, now, session);
 
-  return found.kind === "plan"
-    && found.plan.replay.isOver !== true
-    && (found.plan.phase === "live" || found.plan.phase === "question");
+  return phase === "live" || phase === "question" ? row.folder : undefined;
 }
 
 /** The run without the last state of an ended one, which a /clear drops. */
@@ -1470,6 +1518,7 @@ export const register: Register = (on) => {
   on("session.end", async ($, e, next) => {
     if (e.reason === "clear") {
       clearedAt = await $.clock.now();
+      repeat = undefined;
       if (probe.replaced !== undefined) {
         probe.replaced = forgotten(probe.replaced);
       }
@@ -1539,27 +1588,31 @@ export const register: Register = (on) => {
 
   // The model ran the skill: the pane opens where the terminal is wide enough.
   on("tool.call", { tool: "Skill" }, async ($, e, next) => {
+    if (e.skill !== SKILL) {
+      return next(e);
+    }
     const r = await current($);
     const args = e.args ?? "";
-    const named = e.skill === SKILL ? folderIn(args) : undefined;
-    // The typed command opened it already, or an earlier call of the skill did.
-    // Each all can be a new run, so it always starts over with the live graph.
-    const isAll = named === undefined && args.trim().split(/\s+/)[0] === "all";
-    // Each next is a new wait, but the one that still waits or whose claimed plan still runs.
+    const named = folderIn(args);
     const token = args.trim().split(/\s+/)[0] || "next";
-    const isSame = async () => {
-      if (isAll || r === null || r.endedAt !== undefined) {
-        return false;
+    // Each all can be a new run, so it always starts over with the live graph.
+    const isAll = named === undefined && token === "all";
+    const shown = isAll || r?.endedAt !== undefined ? null : r;
+    // The typed command opened it already, or an earlier call of the skill did.
+    const isSame = shown !== null && !shown.isFrozen && (named !== undefined
+      ? shown.named === named
+      : shown.mode === token && shown.isQueue === true && shown.waiting !== undefined);
+    if (!isSame) {
+      const at = await $.clock.now();
+      const folder = shown === null || named !== undefined
+        ? undefined
+        : await claimOf($, shown).catch(() => undefined);
+      if (folder === undefined) {
+        await start($, args, true, () => void open($));
+      } else if (repeat === undefined || repeat.folder === folder) {
+        // With another folder, the pane did not read the new claim yet: the first call shows it.
+        repeat = { folder, at, isPaneOpen: isOpen };
       }
-      if (named !== undefined) {
-        return !r.isFrozen && r.named === named;
-      }
-      const isWaiting = !r.isFrozen && r.mode === token && r.isQueue === true && r.waiting !== undefined;
-
-      return isWaiting || (token === "next" && await isClaimGoing($, r).catch(() => false));
-    };
-    if (e.skill === SKILL && !await isSame()) {
-      await start($, args, true, () => void open($));
     }
 
     return next(e);
