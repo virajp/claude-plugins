@@ -1,0 +1,32 @@
+```json
+[
+  {
+    "file": "plugins/vwf/skills/execute/workflows/all.md",
+    "line": 257,
+    "summary": "`/vwf:execute all` can end while a member plan is still being claimed. When a `waiting` HELLO finds a `RUNNING` row with no `run` yet, the parent now sets the entry to `waiting`. In the same wake, step 3 of *The wait* sees no active session, sends `STOP`, sets the entry to `stopped` and goes to *The end*. The old text delayed the end for this case (\"a claim that has no `run` yet ... is due in the same way\"), and that delay is gone. Fix: keep the entry `starting`, or add this case to the 300-second delay at line 152, and look at `run` again before `STOP` goes out.",
+    "failure_scenario": "Member plan B is the last plan of the run. Its session answers a `SESSIONS` with `HELLO B: waiting`, then gets `START` and begins the claim. The parent reads that HELLO after the base row landed as `RUNNING`, but before the member's `run` landed (or while that claim waits on a pull request). It sets B to `waiting`, step 3 sets B to `stopped`, and the parent runs the after-landing steps and `all.mjs close`. B ignores the `STOP`, because its run began, and goes on. Its `READY` then meets a closed run, where `all.mjs set` exits 1. B's plugin files can change under it, its questions no longer reach the parent, and plans that wait for B never start.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/workflows/all.md",
+    "line": 149,
+    "summary": "A dependent plan is stopped for good before the parent waits to see whether its ancestor still runs. Step 3 now sends `STOP` to each waiting session and sets it to `stopped`, then says to go to *The end*. The 300-second delay for a session that got `send again` comes only after that, as \"One case delays the end\". The old text did the delay first and sent `STOP` \"then\". Fix: put the delay before the `STOP` step, and send `STOP` only when no such answer is due.",
+    "failure_scenario": "Plan A is recorded `stopped`, but its session still runs. Plan B waits for A. A message of A is lost, so the parent sends A `send again`. No other session is active, so step 3 sends B `STOP` and sets B to `stopped`, then starts the 300-second sleep. A answers with `HELLO` and later lands. B's session was told to do nothing more, and an entry that is `stopped` does not count as a plan that can start. So B never runs, although its ancestor landed in this run.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/workflows/all.md",
+    "line": 121,
+    "summary": "A waiting plan can report itself `stopped` after two unrelated lost messages, even when its parent is healthy. The new rule counts a second lost message \"with none that counts between them\". A parent that gets the repeated `HELLO` and has nothing due sends nothing back, so the count never goes back to zero. The same rule at sessions.md line 271 makes a running plan session send nothing after its second lost message. Fix: make the parent confirm each repeated `HELLO`, for example with `SESSIONS` or `PING`, or limit the count to lost messages that follow each other in a short time.",
+    "failure_scenario": "`claude agents` fails for a minute while plan B waits, so one message of the parent is lost. B sends `HELLO` again. B's ancestor still runs, so the parent only sets `waiting` and sends nothing. Two hours later the ancestor lands and the parent sends `START`, during another short failure. This is the second lost message with none between, so B sends `STATE B: stopped` in place of a new `HELLO`. The parent records B as `stopped` and never starts it. In a running plan session, the second lost message can be an `ANSWER`: the session does not ask for it again, the parent has the plan as `running`, and the question waits until the user opens that session.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/references/sessions.md",
+    "line": 373,
+    "summary": "A resumed plan can ask the user again about a changed ruling that they already settled. The receiver now asks whenever \"an earlier text of the same source is recorded here\", and it records the answer as a `Q<n>` entry, not as a new `From <plan> <D<n>>` entry. The only test against a repeat, at line 299, is the text that \"this session\" last recorded or asked for, and a resume is a fresh session that reads its notes again. Fix: compare the text with the latest entry that supersedes the `From` entry too, and record in the folder which text was asked, also when the user kept the old one.",
+    "failure_scenario": "Plan B started with a note to read plan A, and holds `D7: From A D5: use format X`. The user changes A's D5 to format Y. B asks, the user picks Y, and B records `D12: Q6: …` with `Supersedes D7.` B then pauses at a resource cap and is resumed in a fresh session. Setup reads the note for A again (setup.md line 101), finds D5 with Y, and finds the `From A D5` entry with X. By the rule it asks the same question again. This happens at each resume, and an unattended run stops there to wait for an answer that the folder already has.",
+    "severity": "important"
+  }
+]
+```

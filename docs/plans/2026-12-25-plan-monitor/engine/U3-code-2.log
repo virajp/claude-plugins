@@ -1,0 +1,30 @@
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1236,
+    "summary": "`/vwf:execute all` can show the details of an old plan in place of the graph, for the whole run. In `view`, the first read replaces the open graph with the line for the old parent, and `cleared` drops `isGraphOpen`. When the test then says that parent ended, the new `isOwn &&` condition does not set `isGraphOpen` again, so a session with the role `plan` falls through to `next.named = nameOf(role.folder)`. Fix: remember that the line replaced the graph (all, or a press on Graph), and set `isGraphOpen` again when the answer is `ended`.",
+    "failure_scenario": "This session ran plan X, whose row reads COMPLETE and is not archived (a gap is open), so its role is `plan`. all.json is still open from a parent session that died. The user types `/vwf:execute all`. The pane shows \"/vwf:execute all runs in the session ...\", then the test answers `ended`, and the pane opens the details of plan X. When this session becomes the parent, `named` is still X, so the graph never opens. Before this change the liveness test was awaited in the same read, and the graph opened.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 471,
+    "summary": "The pane can stay on \"runs in the session ...\" for a session that is dead, until the user types the command again. `start` now awaits `openPane()` after it stores the new run and before it sets `canTest = true`. A read that a tool call or an agent event starts in that window writes the session line with no test asked. The forced read that follows sees `line.kind === \"session\"` and returns early, so `asked` stays empty and `testAsked` does nothing. Fix: set `canTest` before `openPane()`, or let a read with `canTest` pass the early return as `isAnswered` does.",
+    "failure_scenario": "Background subagents work in the session and the last refresh is more than 3 s old. The user types `/vwf-monitor <plan>` for a RUNNING plan whose session ended. While `$.ui.open` is pending, a subagent's tool call ends and calls `poke($)`, which stores the line with `canTest` false. The next read returns at the `!isOwn && !isAnswered` check, `claude agents` never runs, and the details never open.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 476,
+    "summary": "Two openings close together can leave the liveness test undone, so a dead session counts as live and its details stay hidden. `canTest` is one global flag: the `finally` of the first `start` sets it to false while the forced read of the second `start` still waits or runs. The second `start` also cleared `asked`, so a question of the first read can be lost. Fix: tie the permission to test to the opening, for example pass it to the read or compare an opening number, and do not use a shared boolean.",
+    "failure_scenario": "The user presses Monitor twice, or runs `/vwf-monitor` twice, while the first read still runs git and file reads. The first read asks for the session, then the second `start` clears `asked`. The first `start` ends and sets `canTest = false` before the second read reaches `view`. `livenessOf` returns `live` and asks nothing, so the line for the ended session stays. The old code kept the verdict of the first read for the second one.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1501,
+    "summary": "A repeated Skill call of `/vwf:execute next` can replace the view of a running plan with \"Waiting for the claim\", and later \"No plan was claimed\". The new `isSame` test looks at `r.plan`, which is what the pane shows, not what this session runs. After a press on Graph, or on another plan in the graph, `r.plan` is undefined or is an ended plan, so the hook calls `start` again. Fix: decide by the plan of this session (its role, or the live chip), not by the plan in the pane.",
+    "failure_scenario": "The graph was open, then `/vwf:execute next` claimed plan A, which runs. The user presses Graph, which deletes `isQueue` and clears `plan`; `mode` stays `next`. The model calls the skill with `next` again in the same run. `isSame` is false, `start` sets `isQueue`, and `own.at >= startedAt - 1000` is false because the claim was earlier. The pane waits 10 minutes and then says that no plan was claimed, while plan A runs. The old test compared only `mode` and did not start over.",
+    "severity": "important"
+  }
+]

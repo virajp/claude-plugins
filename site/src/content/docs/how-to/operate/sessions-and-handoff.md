@@ -137,13 +137,15 @@ the bar gets high.
 
 You do not have to watch the bar during a
 [`/vwf:execute`](../../plugins/vwf.md#vwfexecute) run — it asks you only what
-the plan missed, so stay near it for that: it carries its own resource cap,
-hands off on its own when it hits one, and the same `/vwf:recall` surfaces the
-`/vwf:execute <folder>` launch line — you re-run it in a fresh session, and the
-run resumes from the run state in the plan folder's `index.json`. Under
-`/vwf:execute all` the same pause ends the loop, and the stopped plan's
-`/vwf:execute <folder>` is the line to re-run. That pause is delivered by an
-external `PostToolUse` caps hook, because a command cannot measure its own
+the plan missed and what to do about a gap that still blocks after three fresh
+attempts, so stay near it for that: it carries its own resource cap, hands off
+on its own when it hits one, and the same `/vwf:recall` surfaces the
+`/vwf:execute <folder>` launch line (`/vwf:recall <plan folder>` for a session
+that `/vwf:execute all` started) — you re-run it in a fresh session, and the run
+resumes from the run state in the plan folder's `index.json`. Under
+`/vwf:execute all` the parent then starts nothing more, the sessions that run go
+on, and each paused plan has its own resume command. That pause is delivered by
+an external `PostToolUse` caps hook, because a command cannot measure its own
 context window — `brew install virajp/tap/claude-status` provides one (macOS on
 Apple silicon only). **Without it the pause never fires** and the run keeps
 going into a full window; vwf cannot detect its absence, so this is worth

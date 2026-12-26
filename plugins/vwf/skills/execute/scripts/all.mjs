@@ -17,6 +17,7 @@
 //   node all.mjs show
 //   node all.mjs close
 //   node all.mjs address <session id>
+//   node all.mjs sender <value>
 //   node all.mjs watch [--pong <plan>]…
 //   node all.mjs watch --parent
 //   node all.mjs lock <plan> [--wait <seconds>]
@@ -50,6 +51,22 @@
 //           no proof of an end.
 // close   → {run}, with ended
 // address → {name}: the present name of a session, or null
+// sender  → {member, plan, host, session, ref[, reason]}: who sent a message, by
+//           the from-session or the from of its tag, as it is. member is plan
+//           (plan names the entry), parent, other (a session that is not in the
+//           run), or null: nobody, and reason says why. session is the full id,
+//           "" when only a desktop ref is known; ref is what add takes, the
+//           local_ id or the short id, never a socket path. The value is a
+//           local_ id, a full session id, a short one of 8 hex characters, a
+//           ref of the run file, or uds:/tmp/cc-socks/<pid>.sock, whose pid
+//           must be live and in the rows of one session of `claude agents`: a
+//           live pid of a claude process with no row has the reason "the
+//           session is not listed yet", and the caller tries again. When
+//           `claude agents` fails, only a local_ id and a full id are known.
+//           The path is not opened. A
+//           new process can have the pid of an old one, so a pid is never kept,
+//           and the session of its row must be the session of the entry; with
+//           none known yet, the ref of a cli entry must start it.
 // watch   → {reason, plan, session} at the first new reason, read each 20
 //           seconds: not-live, prompt (it waits at a prompt), no-hello (none in
 //           five minutes), quiet (running, idle, and its action log is 30
@@ -75,8 +92,9 @@
 //           --force is for the user: it removes the lock of another session.
 //
 // It prints one JSON object on stdout; warnings go to stderr. Exit 0; 1 when
-// the answer is no (opened, locked or unlocked false, a null name or reason, no
-// open run to change); 2 on a usage or internal error, with nothing on stdout.
+// the answer is no (opened, locked or unlocked false, a null name or reason, a
+// sender that is no member, no open run to change); 2 on a usage or internal
+// error, with nothing on stdout.
 
 import { randomBytes } from "node:crypto";
 import {
@@ -103,6 +121,7 @@ import {
   commandOf,
   isLive,
   liveRows,
+  pidExists,
   sleep,
 } from "./lib/sessions.mjs";
 
@@ -117,6 +136,7 @@ const USAGE = `usage:
   all.mjs show
   all.mjs close
   all.mjs address <session id>
+  all.mjs sender <value>
   all.mjs watch [--pong <plan>… | --parent]
   all.mjs lock <plan> [--wait <seconds>]
   all.mjs unlock <plan> [--force]`;
@@ -125,6 +145,12 @@ const HOSTS = ["desktop", "cli"];
 const FINAL = ["landed", "failed", "stopped"];
 const STATES = ["starting", "waiting", "running", "question", ...FINAL];
 const NAME_MAX = 59;
+
+const LOCAL_RE = /^local_[A-Za-z0-9_-]+$/;
+const FULL_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const SHORT_RE = /^[0-9a-f]{8}$/;
+/** The socket of a session in a terminal, as Claude Code names it: its pid is the name of the file. */
+const SOCKET_RE = /^uds:(?:\/private)?\/tmp\/cc-socks(?:-(?:0|[1-9]\d*))?\/([1-9]\d{0,9})\.sock$/;
 
 const MINUTE = 60_000;
 /** The time between two looks of watch; a test shortens it. */
@@ -432,6 +458,101 @@ function address(args) {
   return [found === null ? 1 : 0, { name: found }];
 }
 
+const isSafe = (id) => typeof id === "string" && ID_RE.test(id) && !id.startsWith("-");
+
+/** The full id of the one session that `rows` are of, or null. */
+function onlySession(rows) {
+  const ids = new Set(rows.map((r) => r.sessionId));
+  const [id] = ids;
+  return ids.size === 1 && isSafe(id) ? id : null;
+}
+
+/** The short id of a session: that of its row, else the start of the full id. */
+function shortId(session, rows) {
+  const id = rows?.find((r) => r.sessionId === session)?.id;
+  return isSafe(id) && session.startsWith(id) ? id : session.slice(0, 8);
+}
+
+/** Whether a member of the run is the session with this full id. Its own session id decides when it is known. */
+const hasId = (who, session) =>
+  who.session ? who.session === session : who.host === "cli" && who.ref !== "" && session.startsWith(who.ref);
+
+function sender(args) {
+  const { values: [value] } = parse(args, 1);
+  const nobody = (reason) => [1, { member: null, plan: null, host: "", session: "", ref: "", reason }];
+  const pid = Number(value.match(SOCKET_RE)?.[1] ?? 0);
+  const local = LOCAL_RE.test(value);
+  if (pid === 0 && !local && (!isSafe(value) || value.startsWith("local_"))) {
+    return nobody("the value is no session id and no socket path of a session");
+  }
+  const run = readRun(runFile(base()));
+  if (run === null) {
+    return nobody("there is no run");
+  }
+  const everyone = [{ ...run.parent, plan: null }, ...run.sessions];
+  const full = FULL_RE.test(value);
+  if (pid === 0 && !local && !full && !SHORT_RE.test(value) && !everyone.some((who) => who.ref === value)) {
+    return nobody("the value is no session id and no ref of the run");
+  }
+  const rows = local ? null : agents();
+  if (rows === null && !local && !full) {
+    return nobody("claude agents failed");
+  }
+  let session = "";
+  if (pid !== 0) {
+    const mine = rows.filter((r) => r.pid === pid);
+    // With no command from ps, nothing shows that another program has the pid.
+    if (mine.length === 0 && pidExists(pid) && /claude|^$/i.test(commandOf(pid))) {
+      return nobody("the session is not listed yet");
+    }
+    session = pidExists(pid) ? onlySession(mine) : null;
+    if (session === null) {
+      return nobody("the pid of the socket is not that of one live session");
+    }
+  } else if (full) {
+    session = value;
+  } else if (!local) {
+    const started = rows.filter((r) => typeof r.sessionId === "string" && r.sessionId.startsWith(value));
+    session = onlySession(started) ?? "";
+    if (started.length > 0 && session === "") {
+      return nobody("more than one session has an id that starts with the value");
+    }
+  }
+  // With no row, a short id is only the ref or the start of the id of a member.
+  const found = everyone.filter((who) =>
+    session !== ""
+      ? hasId(who, session)
+      : who.ref === value || (!local && who.host === "cli" && who.session.startsWith(value))
+  );
+  if (found.length > 1) {
+    return nobody("the value is the id of more than one member of the run");
+  }
+  if (found.length === 1) {
+    const [who] = found;
+    const id = who.session || session;
+    return [0, {
+      member: who.plan === null ? "parent" : "plan",
+      plan: who.plan,
+      host: who.host,
+      session: id,
+      ref: who.ref || (who.host === "cli" ? shortId(id, rows) : ""),
+    }];
+  }
+  if (!local && session === "") {
+    return nobody("no session has this id");
+  }
+  if (everyone.some((who) => who.host === "cli" && who.ref !== "" && session.startsWith(who.ref))) {
+    return nobody("the id starts with the ref of a member of the run that is another session");
+  }
+  return [1, {
+    member: "other",
+    plan: null,
+    host: local ? "desktop" : "cli",
+    session,
+    ref: local ? value : shortId(session, rows),
+  }];
+}
+
 // --- watch ---------------------------------------------------------------------
 
 /** Stop an earlier watch; a pid that another program has now is left alone. */
@@ -602,7 +723,7 @@ function unlock(args) {
   return [out.unlocked ? 0 : 1, out];
 }
 
-const VERBS = { open, name, add, hello, set, note, after, show, close, address, watch, lock, unlock };
+const VERBS = { open, name, add, hello, set, note, after, show, close, address, sender, watch, lock, unlock };
 
 const [verb, ...rest] = process.argv.slice(2);
 try {

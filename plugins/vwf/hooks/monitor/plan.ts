@@ -1,16 +1,30 @@
 import type {
+  GapCounts,
+  GapSeverity,
+  Graph,
+  GraphEdge,
+  GraphNode,
+  GraphSlot,
   PlanFolder,
   PlanGap,
   PlanIndexRow,
+  PlanSession,
   PlanStage,
+  PlanState,
   PlanUnit,
   PlanWave,
-  QueueRow,
   Replay,
   ReplayAgent,
   ReplayQuestion,
   ReplayUnit,
+  Role,
+  RowGaps,
+  RunCounts,
+  RunFile,
+  RunParent,
   RunPhase,
+  RunSession,
+  RunStart,
 } from "../../types";
 
 const FOLDER = /\b(\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*)\b/;
@@ -38,7 +52,6 @@ const UNIT_START = /^(U\d+)(?:-late\d+)?\b/;
 const REVIEW_START = /^(R\d+(?:-late)?|R-late)\b/;
 const ROW_ID = /\bU\d+(?:-late\d+)?\b/g;
 const PREFIX = "vwf:execute-";
-const RUNNER = "vwf:execute-runner";
 
 /**
  * The wave review an agent's name, else the start of its description, says it
@@ -233,8 +246,8 @@ function isObject(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A string field, control characters stripped; "" when absent. */
-function str(value: unknown): string {
+/** A string field, control characters stripped; "" when absent. Also for each other text that is drawn. */
+export function str(value: unknown): string {
   return typeof value === "string" ? value.replace(CONTROL, "") : "";
 }
 
@@ -307,10 +320,10 @@ function parse(text: string): { value?: unknown; problem?: string } {
 /**
  * The unit an agent is for, from the type and the name of its Agent
  * `tool.start` summary: a unit name (`U<n>`, `U<n>-late<k>`, a `-<n>`
- * suffix) first; then a description that starts with a unit id, for any agent
- * other than the runner; then, for a `vwf:execute-*` agent other than the runner,
- * today's rules over `text` (the summary's description) — a review-row
- * reviewer by the row id, any other by a unit file's name.
+ * suffix) first; then a description that starts with a unit id; then, for a
+ * `vwf:execute-*` agent, today's rules over `text` (the summary's
+ * description) — a review-row reviewer by the row id, any other by a unit
+ * file's name.
  */
 export function unitForAgent(
   type: string,
@@ -322,9 +335,6 @@ export function unitForAgent(
   if (named && units.some((unit) => unit.id === named)) {
     return named;
   }
-  if (type === RUNNER) {
-    return undefined;
-  }
   const started = text.match(UNIT_START)?.[1];
   if (started && units.some((unit) => unit.id === started)) {
     return started;
@@ -334,6 +344,27 @@ export function unitForAgent(
   }
 
   return unitOf(text, units, undefined, type);
+}
+
+/** The categories of a gap, the highest first. */
+export const SEVERITIES: GapSeverity[] = ["critical", "high", "medium", "small"];
+
+/** A row's `gaps`; one with an `open` and no categories has all in `medium`. */
+function rowGaps(value: unknown): RowGaps | null {
+  if (!isObject(value)) {
+    return null;
+  }
+  const isOld = !SEVERITIES.some((one) => typeof value[one] === "number");
+
+  return {
+    critical: num(value["critical"]),
+    high: num(value["high"]),
+    medium: num(value[isOld ? "open" : "medium"]),
+    small: num(value["small"]),
+    moved_to: (Array.isArray(value["moved_to"]) ? value["moved_to"] : [])
+      .map(str)
+      .filter((one) => one !== ""),
+  };
 }
 
 /** Every row of a docs/plans/index.json text. */
@@ -366,6 +397,7 @@ export function indexRows(
       requires: (Array.isArray(row["requires"]) ? row["requires"] : [])
         .map((one) => nameOf(str(one)))
         .filter((one) => one !== ""),
+      gaps: rowGaps(row["gaps"]),
     }))
     .filter((row) => row.folder !== "");
 
@@ -382,74 +414,6 @@ export function runningRows(
     rows: rows.filter((row) => row.status === "RUNNING"),
     ...(problem === undefined ? {} : { problem }),
   };
-}
-
-/** The row that started or ended last; undefined when no row has a time. */
-export function latestRow(rows: PlanIndexRow[]): PlanIndexRow | undefined {
-  const at = (row: PlanIndexRow) => Math.max(time(row.ended) ?? -1, time(row.started) ?? -1);
-  const sorted = rows
-    .filter((row) => at(row) >= 0)
-    .sort((a, b) => at(b) - at(a));
-
-  return sorted[0];
-}
-
-/**
- * The plan list: RUNNING rows; ready rows, numbered, in the order of the plan
- * index's `next` (the folder's date prefix, then its name);
- * rows that wait for a required plan, in that order; other rows, the latest
- * first. A requirement is satisfied when its row reads COMPLETE or the index
- * has no row for it: an archived plan has none.
- */
-export function queueRows(rows: PlanIndexRow[]): QueueRow[] {
-  const status = new Map(rows.map((row) => [nameOf(row.folder), row.status]));
-  const waitsFor = (row: PlanIndexRow) =>
-    row.requires.filter((one) => {
-      const of = status.get(one);
-
-      return of !== undefined && of !== "COMPLETE";
-    });
-  const order = (a: QueueRow, b: QueueRow) => {
-    const left = nameOf(a.folder);
-    const right = nameOf(b.folder);
-
-    return left.slice(0, 10).localeCompare(right.slice(0, 10))
-      || left.localeCompare(right);
-  };
-  const late = (row: QueueRow) => Math.max(time(row.ended) ?? -1, time(row.started) ?? -1);
-  const out: QueueRow[] = rows.map((row) => {
-    const wait = waitsFor(row);
-
-    return {
-      folder: row.folder,
-      title: row.title,
-      kind: row.kind,
-      status: row.status,
-      started: row.started,
-      ended: row.ended,
-      waitsFor: wait,
-      group: row.status === "RUNNING"
-        ? "running"
-        : row.status !== "APPROVED"
-        ? "complete"
-        : wait.length > 0
-        ? "waiting"
-        : "ready",
-    };
-  });
-  const ready = out.filter((row) => row.group === "ready").sort(order);
-  ready.forEach((row, i) => {
-    row.number = i + 1;
-  });
-
-  return [
-    ...out.filter((row) => row.group === "running").sort(order),
-    ...ready,
-    ...out.filter((row) => row.group === "waiting").sort(order),
-    ...out
-      .filter((row) => row.group === "complete")
-      .sort((a, b) => late(b) - late(a)),
-  ];
 }
 
 /**
@@ -480,6 +444,7 @@ export function rowFromFolder(
     ended: ends[ends.length - 1] ?? "",
     target_repo: null,
     requires: [],
+    gaps: null,
   };
 }
 
@@ -523,6 +488,7 @@ export function readFolder(
       stage: str(gap["stage"]),
       text: str(gap["text"]),
       state: str(gap["state"]),
+      severity: SEVERITIES.find((one) => one === gap["severity"]) ?? "medium",
     }));
   const waves: PlanWave[] = (Array.isArray(value["waves"]) ? value["waves"] : [])
     .filter(isObject)
@@ -549,6 +515,7 @@ export function readFolder(
     waves,
     stages,
     gaps,
+    endsAllRun: isObject(value["consent"]) && value["consent"]["end_all_run"] === true,
     run: {},
   };
   if (str(run["worktree"]) !== "") {
@@ -601,7 +568,7 @@ export function replay(
 ): Replay {
   let skipped = 0;
   let lastSession: string | undefined;
-  let runSession: string | undefined;
+  const starts: RunStart[] = [];
   let lastAt: number | undefined;
   let lastTool: Replay["lastTool"];
   // The Agent calls, by tool_use_id; the agents, by id.
@@ -661,7 +628,7 @@ export function replay(
     }
     switch (str(e["event"])) {
       case "run.start":
-        runSession = session;
+        starts.push({ session, ...(ts === undefined ? {} : { at: ts }) });
         lastStart = count;
         break;
       case "run.end":
@@ -759,7 +726,7 @@ export function replay(
     }
   }
 
-  const session = runSession ?? lastSession;
+  const session = starts[starts.length - 1]?.session ?? lastSession;
 
   // Each agent with its call, oldest first.
   const tied: {
@@ -823,6 +790,8 @@ export function replay(
     waves: folder.waves,
     stages: folder.stages,
     gaps: folder.gaps.filter((gap) => gap.state === "open"),
+    accepted: folder.gaps.filter((gap) => gap.state === "accepted"),
+    starts,
     reviews,
     live: [...agents]
       .filter(([, agent]) => agent.started && !agent.ended)
@@ -836,6 +805,9 @@ export function replay(
   }
   if (lastAt !== undefined) {
     state.lastAt = lastAt;
+  }
+  if (lastStart >= 0 && lastEnd > lastStart) {
+    state.isOver = true;
   }
   if (lastTool !== undefined) {
     state.lastTool = lastTool;
@@ -852,4 +824,545 @@ export function replay(
   }
 
   return state;
+}
+
+// By the lines and the folder that each one was made from.
+const replays = new WeakMap<string[], WeakMap<PlanFolder, Replay>>();
+
+/** The replay of a log, made again only when the log or the folder was read again. */
+export function replayOf(log: { lines: string[]; partial: boolean }, folder: PlanFolder): Replay {
+  const byFolder = replays.get(log.lines) ?? new WeakMap<PlanFolder, Replay>();
+  replays.set(log.lines, byFolder);
+  const made = byFolder.get(folder) ?? replay(log.lines, folder, { partial: log.partial });
+  byFolder.set(folder, made);
+
+  return made;
+}
+
+/**
+ * The gaps of a plan for each category: from the `gaps` of its folder (the
+ * open and the accepted ones are enough), else from its row. A row whose gaps
+ * moved to a later plan holds over the folder.
+ */
+export function gapCounts(row: { gaps: RowGaps | null } | undefined, gaps?: PlanGap[]): GapCounts {
+  const held = row?.gaps ?? undefined;
+  const isRow = gaps === undefined || (held !== undefined && held.moved_to.length > 0);
+  const count = (one: GapSeverity) =>
+    isRow
+      ? held?.[one] ?? 0
+      : gaps.filter((gap) => gap.state === "open" && gap.severity === one).length;
+
+  return {
+    critical: count("critical"),
+    high: count("high"),
+    medium: count("medium"),
+    small: count("small"),
+    accepted: (gaps ?? []).filter((gap) => gap.state === "accepted").length,
+  };
+}
+
+// all.json, the run file of `/vwf:execute all`, and the sessions.
+
+/**
+ * The run of an all.json text. `root` is the main checkout of the base repo,
+ * also when the session is in a worktree. A text that is no run file, or that
+ * is of another root, reads as a missing file; only an unknown format gives a
+ * problem.
+ */
+export function readRunFile(text: string, root: string): { run?: RunFile; problem?: string } {
+  const { value } = parse(text);
+  if (!isObject(value)) {
+    return {};
+  }
+  const own = str(value["root"]);
+  const bare = (path: string) => path.replace(/\/+$/, "");
+  if (own !== "" && bare(own) !== bare(root)) {
+    return {};
+  }
+  if (value["format"] !== 1) {
+    const format = value["format"];
+    const shown = typeof format === "number" || typeof format === "string" ? ` ${str(String(format))}` : "";
+
+    return { problem: `all.json: unknown format${shown}` };
+  }
+  if (own === "" || !isObject(value["parent"]) || !Array.isArray(value["sessions"])) {
+    return {};
+  }
+  const who = (one: Json): RunParent => ({
+    session: str(one["session"]),
+    ref: str(one["ref"]),
+    name: str(one["name"]),
+    host: str(one["host"]),
+  });
+
+  return {
+    run: {
+      root: own,
+      started: str(value["started"]),
+      ended: str(value["ended"]),
+      parent: who(value["parent"]),
+      sessions: value["sessions"]
+        .filter(isObject)
+        .map((one): RunSession => ({
+          ...who(one),
+          plan: nameOf(str(one["plan"])),
+          state: str(one["state"]),
+          detail: str(one["detail"]),
+          started: str(one["started"]),
+          ended: str(one["ended"]),
+        }))
+        .filter((one) => one.plan !== ""),
+    },
+  };
+}
+
+const ARCHIVED = "docs/plans/archived/";
+
+/**
+ * What the session is (D1). `plans` has, for each row that reads RUNNING or
+ * COMPLETE, the starts of its log; the caller can leave the other rows in.
+ */
+export function roleOf(
+  session: string | undefined,
+  run: RunFile | undefined,
+  plans: { folder: string; status: string; starts: RunStart[] }[],
+): Role {
+  if (session === undefined || session === "") {
+    return { kind: "none" };
+  }
+  if (run !== undefined && run.ended === "" && run.parent.session === session) {
+    return { kind: "parent" };
+  }
+  const mine = plans
+    .filter((plan) =>
+      plan.status === "RUNNING"
+      || (plan.status === "COMPLETE" && !plan.folder.startsWith(ARCHIVED))
+    )
+    .map((plan) => ({ folder: plan.folder, start: plan.starts[plan.starts.length - 1] }))
+    .filter((plan) => plan.start?.session === session)
+    .sort((a, b) => (b.start?.at ?? 0) - (a.start?.at ?? 0))[0];
+
+  return mine === undefined ? { kind: "none" } : { kind: "plan", folder: mine.folder };
+}
+
+/** The starts of a plan after its entry in all.json. */
+const startsAfter = (entry: RunSession, starts: RunStart[]) => {
+  const from = time(entry.started) ?? 0;
+
+  return starts.filter((one) => (one.at ?? 0) > from);
+};
+
+/**
+ * The entry of a plan in all.json, unless another session started the plan
+ * after it. Before its HELLO an entry has no session id, and its ref tells: a
+ * refused start has none, so each start is of another session; that of a
+ * terminal starts the id; that of the desktop does not show in the log, so
+ * only a second session is known to be another one.
+ */
+export function entryOf(run: RunFile | undefined, id: string, starts: RunStart[]): RunSession | undefined {
+  const entry = run?.sessions.find((one) => one.plan === id);
+  if (entry === undefined) {
+    return undefined;
+  }
+  const later = startsAfter(entry, starts).map((one) => one.session);
+  const isOwn = (session: string) => {
+    if (entry.session !== "") {
+      return session === entry.session;
+    }
+    if (entry.ref === "") {
+      return false;
+    }
+
+    return entry.host === "cli" ? session.startsWith(entry.ref) : session === later[0];
+  };
+
+  return later.every(isOwn) ? entry : undefined;
+}
+
+/**
+ * The session of a plan: that of its entry in all.json, else that of the last
+ * run.start. Undefined when nothing names one. The id is empty for an entry
+ * whose session did not start the plan yet; its name then finds the session.
+ */
+export function planSession(
+  run: RunFile | undefined,
+  id: string,
+  starts: RunStart[],
+): PlanSession | undefined {
+  const entry = entryOf(run, id, starts);
+  const lastOf = (some: RunStart[]) => some[some.length - 1]?.session ?? "";
+  // An entry with neither is a refused start: it has no session.
+  if (entry !== undefined && (entry.session !== "" || entry.ref !== "")) {
+    return { id: entry.session || lastOf(startsAfter(entry, starts)), entry };
+  }
+  const last = lastOf(starts);
+
+  return last === "" ? undefined : { id: last };
+}
+
+/**
+ * The pids that the text of `claude agents --json --all` gives for a session,
+ * by its name when its id is not known: it is live when one of these processes
+ * exists. Undefined when the text is no list, which is no proof of an end.
+ */
+export function sessionOf(
+  text: string,
+  who: { session: string; name?: string },
+): { pids: number[] } | undefined {
+  const { value } = parse(text);
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const isMine = (row: Json) =>
+    who.session !== ""
+      ? row["sessionId"] === who.session
+      : who.name !== undefined && who.name !== "" && row["name"] === who.name;
+
+  return {
+    pids: value
+      .filter(isObject)
+      .filter(isMine)
+      .map((row) => num(row["pid"]))
+      .filter((pid) => Number.isInteger(pid) && pid > 0),
+  };
+}
+
+/**
+ * The state of a plan in the graph: the first that fits (D6). `phase` is that
+ * of phaseOf, `isAsking` says that a question of the log waits now, and
+ * `folderState` is the state of the folder's index.json.
+ */
+export function stateOf(
+  node: Pick<GraphNode, "id" | "isComplete" | "row" | "openParents">,
+  facts: {
+    run?: RunFile;
+    starts?: RunStart[];
+    folderState?: string;
+    phase?: RunPhase;
+    isAsking?: boolean;
+  } = {},
+): PlanState {
+  const said = facts.run?.ended === ""
+    ? entryOf(facts.run, node.id, facts.starts ?? [])?.state
+    : undefined;
+  const isRunning = node.row?.status === "RUNNING";
+  if (node.isComplete) {
+    return "done";
+  }
+  if (said === "question" || facts.isAsking === true) {
+    return "needs-you";
+  }
+  if (said === "failed" || facts.folderState === "BLOCKED") {
+    return "failed";
+  }
+  if ((isRunning && said === "stopped") || facts.phase === "paused") {
+    return "paused";
+  }
+  if (isRunning || said === "running") {
+    return "running";
+  }
+  if (said === "starting") {
+    return "starting";
+  }
+
+  return node.openParents.length === 0 ? "ready" : "waits";
+}
+
+/**
+ * The plans of the run (D2): those in all.json, and those that `all` can start
+ * later: the row reads APPROVED, and each open ancestor is a plan of the run
+ * and not failed. `complete` has the ids of the complete plans. With
+ * `isClosed`, after a plan that ends the run, only those in all.json count.
+ */
+export function runPlans(
+  rows: PlanIndexRow[],
+  run: RunFile,
+  options: { complete: Set<string>; failed: Set<string>; isClosed: boolean },
+): string[] {
+  const inFile = new Set(run.sessions.map((one) => one.plan));
+  // What a later plan can wait for: a loop or an unknown parent never gets in.
+  const good = new Set(options.complete);
+  const open = rows
+    .map((row) => ({ id: nameOf(row.folder), row }))
+    .filter(({ id, row }) =>
+      !good.has(id) && !options.failed.has(id) && (inFile.has(id) || (!options.isClosed && row.status === "APPROVED"))
+    );
+  for (let size = -1; size !== good.size;) {
+    size = good.size;
+    open.filter(({ row }) => row.requires.every((one) => good.has(one))).forEach(({ id }) => good.add(id));
+  }
+
+  return [...new Set([...inFile, ...open.map(({ id }) => id).filter((id) => good.has(id))])];
+}
+
+/** The counts of the row of the parent (D2). */
+export function runCounts(states: PlanState[]): RunCounts {
+  const count = (...some: PlanState[]) => states.filter((one) => some.includes(one)).length;
+
+  return {
+    running: count("running", "paused", "starting"),
+    waiting: count("waits", "ready"),
+    done: count("done"),
+    failed: count("failed"),
+    needYou: count("needs-you"),
+  };
+}
+
+const SHORT_ID = /^[0-9a-f]{8}$/;
+const APP_ID = /^local_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * The text that opens the session of an entry: a command for a terminal, a
+ * link for the app. Undefined for an id of another form: a text of the file
+ * never gets into a command.
+ */
+export function openerOf(entry: RunSession): string | undefined {
+  if (entry.host === "cli") {
+    return SHORT_ID.test(entry.ref) ? `claude attach ${entry.ref}` : undefined;
+  }
+
+  return entry.host === "desktop" && APP_ID.test(entry.ref) ? `claude://claude.ai/epitaxy/${entry.ref}` : undefined;
+}
+
+const PLAN_PATH = /^docs\/plans\/(?:archived\/)?[A-Za-z0-9_][A-Za-z0-9._-]*$/;
+
+/** The command that resumes a plan; undefined when its folder is no plain path. */
+export const resumeOf = (folder: string) => PLAN_PATH.test(folder) ? `/vwf:execute ${folder}` : undefined;
+
+/** What a session is called: its name, else the start of its id; "" for neither. */
+export const callOf = (who: { session: string; name?: string }) => who.name || who.session.slice(0, 8);
+
+/** The name and the id of a plan's session; with neither, what opens it. */
+export const whoOf = ({ id, entry }: PlanSession): { session: string; name?: string } => {
+  const name = entry?.name || (id === "" ? entry?.ref : undefined);
+
+  return { session: id, ...(name ? { name } : {}) };
+};
+
+/** The one line in place of what runs in another session; `isTested` is false when nothing shows that it is live. */
+export function sessionLine(
+  what: string,
+  who: { session: string; name?: string } | undefined,
+  isTested = true,
+): string {
+  const name = who === undefined ? "" : callOf(who);
+
+  return `${what} runs in ${name === "" ? "a session with no known name" : `the session ${name}`}${
+    isTested ? "" : ", but the monitor could not test whether that session is live"
+  }`;
+}
+
+// The graph of the plans.
+
+/** A folder name with its date, and its time of day, dropped. */
+export const shortName = (id: string) => id.replace(/^\d{4}-\d{2}-\d{2}-(?:\d{4}-)?(?=.)/, "");
+
+/** The date starts the id, so this is by date, then by name. */
+const byId = (a: { id: string }, b: { id: string }) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+
+/** The shortest loop that the parent closes, from `id`, each plan before its parent. */
+function loopThrough(
+  parentsOf: (id: string) => string[],
+  id: string,
+  parent: string,
+): string[] | undefined {
+  if (id === parent) {
+    return [id];
+  }
+  const child = new Map<string, string>([[parent, id]]);
+  // A Map keeps its order and goes on over what is added: a queue.
+  for (const [at] of child) {
+    for (const next of parentsOf(at)) {
+      if (next === id) {
+        const loop = [at];
+        for (let one = child.get(at); one !== undefined; one = child.get(one)) {
+          loop.unshift(one);
+        }
+
+        return loop;
+      }
+      if (!child.has(next)) {
+        child.set(next, at);
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * The graph of the plans (D6): each plan that is not complete, each plan of
+ * `inRun` (folder names), and each complete parent of those. A plan is in the
+ * column after the last of its parents. A plan with a loop or an unknown
+ * parent, and each plan that waits for one, is in the column after all others.
+ * A line that a longer path covers is left out, also when that path goes
+ * through a plan that is not in the graph, and so is one inside a column.
+ * `archived` has the folders of docs/plans/archived, of each repo.
+ */
+export function layout(
+  rows: PlanIndexRow[],
+  options: { archived?: { id: string; member?: string }[]; inRun?: string[] } = {},
+): Graph {
+  const archived = new Map((options.archived ?? []).map((one) => [
+    str(one.id),
+    one.member === undefined ? undefined : str(one.member),
+  ]));
+  const all = new Map<string, GraphNode>();
+  for (const row of rows) {
+    const id = nameOf(row.folder);
+    if (!all.has(id)) {
+      all.set(id, {
+        id,
+        name: shortName(id),
+        folder: row.folder,
+        title: row.title,
+        ...(row.target_repo === null ? {} : { member: row.target_repo }),
+        row,
+        isComplete: row.status === "COMPLETE" || row.folder.startsWith(ARCHIVED) || archived.has(id),
+        parents: [...new Set(row.requires)],
+        openParents: [],
+        column: 0,
+        place: 0,
+      });
+    }
+  }
+  for (const [id, member] of archived) {
+    if (id !== "" && !all.has(id)) {
+      all.set(id, {
+        id,
+        name: shortName(id),
+        folder: `${ARCHIVED}${id}`,
+        title: "",
+        ...(member === undefined ? {} : { member }),
+        isComplete: true,
+        parents: [],
+        openParents: [],
+        column: 0,
+        place: 0,
+      });
+    }
+  }
+
+  // The open parents, the loops and the unknown parents, over all plans.
+  const parentsOf = (id: string) => all.get(id)?.parents ?? [];
+  for (const node of all.values()) {
+    const problems = new Set<string>();
+    let loop: string[] | undefined;
+    for (const id of node.parents) {
+      const parent = all.get(id);
+      const through = parent === undefined ? undefined : loopThrough(parentsOf, node.id, id);
+      loop ??= through;
+      if (parent === undefined && !node.isComplete) {
+        problems.add(`unknown parent: ${id}`);
+      }
+      // plan.mjs never takes a parent on a loop as landed.
+      if (parent?.isComplete !== true || through !== undefined) {
+        node.openParents.push(id);
+      }
+    }
+    if (loop !== undefined) {
+      problems.add(`loop: ${loop.join(", ")}`);
+    }
+    if (problems.size > 0) {
+      node.problem = [...problems].join("; ");
+    }
+  }
+
+  const inRun = new Set((options.inRun ?? []).map(nameOf));
+  const shown = new Map<string, GraphNode>();
+  for (const node of all.values()) {
+    if (!node.isComplete || inRun.has(node.id)) {
+      shown.set(node.id, node);
+    }
+  }
+  for (const node of [...shown.values()]) {
+    for (const parent of node.parents.map((id) => all.get(id))) {
+      if (parent !== undefined) {
+        shown.set(parent.id, parent);
+      }
+    }
+  }
+  const nodes = [...shown.values()].sort(byId);
+  const near = (node: GraphNode) =>
+    node.parents.map((id) => shown.get(id)).filter((one): one is GraphNode => one !== undefined);
+
+  // The plans of the last column: those with a problem, and all that follow.
+  const late = new Set(nodes.filter((node) => node.problem !== undefined));
+  for (let size = -1; size !== late.size;) {
+    size = late.size;
+    nodes.filter((node) => near(node).some((one) => late.has(one))).forEach((node) => late.add(node));
+  }
+  const depths = new Map<GraphNode, number>();
+  const depth = (node: GraphNode): number => {
+    const known = depths.get(node);
+    if (known !== undefined) {
+      return known;
+    }
+    const found = Math.max(-1, ...near(node).map(depth)) + 1;
+    depths.set(node, found);
+
+    return found;
+  };
+  const normal = nodes.filter((node) => !late.has(node));
+  const last = Math.max(-1, ...normal.map(depth)) + 1;
+  const columns: GraphSlot[][] = [];
+  for (const node of nodes) {
+    node.column = depths.get(node) ?? last;
+    const slots = columns[node.column] ??= [];
+    node.place = slots.length;
+    slots.push({ kind: "plan", id: node.id });
+  }
+  nodes.sort((a, b) => a.column - b.column || a.place - b.place);
+
+  // The lines. A parent inside the column has no line, so it covers none.
+  const lines: { from: GraphNode; to: GraphNode }[] = [];
+  for (const node of nodes) {
+    const parents = near(node).filter((one) => one.column < node.column);
+    const others = node.parents.filter((id) => (shown.get(id)?.column ?? -1) < node.column);
+    for (const from of parents) {
+      // Over all plans: the parents of `other` lead up to `from`.
+      const isCovered = others.some((other) =>
+        other !== from.id && loopThrough(parentsOf, from.id, other) !== undefined
+      );
+      if (!isCovered) {
+        lines.push({ from, to: node });
+      }
+    }
+  }
+
+  // One lane for each parent in each column that its lines pass.
+  const lanes = new Map<GraphNode, Map<number, number>>();
+  for (const from of nodes) {
+    const mine = lines.filter((line) => line.from === from).map((line) => line.to);
+    const places = new Map([[from.column, from.place]]);
+    for (let column = from.column + 1;; column++) {
+      const to = mine.filter((one) => one.column > column).map((one) => one.id);
+      if (to.length === 0) {
+        break;
+      }
+      const slots = columns[column] ??= [];
+      places.set(column, slots.length);
+      slots.push({ kind: "lane", from: from.id, to });
+    }
+    lanes.set(from, places);
+  }
+  const edges = lines.map(({ from, to }): GraphEdge => {
+    const places: number[] = [];
+    for (let column = from.column; column < to.column; column++) {
+      places.push(lanes.get(from)?.get(column) ?? 0);
+    }
+
+    return { from: from.id, to: to.id, places: [...places, to.place] };
+  });
+
+  return {
+    columns,
+    nodes,
+    edges,
+    more: [...all.values()]
+      .filter((node) => node.isComplete && !shown.has(node.id))
+      .sort(byId)
+      .reverse()
+      .map((node) => node.id),
+  };
 }

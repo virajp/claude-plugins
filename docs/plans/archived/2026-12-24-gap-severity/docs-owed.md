@@ -1,3 +1,5 @@
+Corrected by 2026-12-25-plan-monitor
+
 # Owed documents — gap categories, review rounds and accepted gaps
 
 This list is for the last of the four plans, the monitor plan, which corrects the documents

@@ -1,3 +1,5 @@
+Corrected by 2026-12-25-plan-monitor
+
 # Owed documents — the plan graph, and the end of the priority of plans
 
 This list is for the last of the four plans, the monitor plan, which corrects the documents

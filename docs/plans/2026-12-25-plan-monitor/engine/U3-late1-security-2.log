@@ -1,0 +1,75 @@
+# Security review: `63d543bf..611704a4`
+
+No HIGH or MEDIUM vulnerabilities found.
+
+Scope: the engine collected its diff from the main checkout, which lacks this
+branch. The review read `git diff 63d543bf..611704a4` in the worktree instead,
+with `ee5aa727..611704a4` read most closely. It was a static review: no test
+and no project code was run. One sub-task looked for vulnerabilities. It
+reported none, so no false-positive sub-task ran.
+
+## Examined
+
+- `plugins/vwf/skills/execute/scripts/all.mjs`, `scripts/lib/sessions.mjs` and
+  `scripts/lib/files.mjs`, whole.
+- `references/sessions.md` and `workflows/all.md`, nearly whole; in
+  `references/questions.md`, the no-answer and parent sections.
+- The quoting rules in `git-rules.md`, `bootstrap-contract.md`, `action-log.md`
+  and `plan-files.md`.
+
+## Candidates rejected
+
+1. Command injection through the sender value. The character check (letters,
+   digits, `_ - . / :`, no `-` at the start) comes before any command holds the
+   value, which is then quoted. In `sender` it reaches no subprocess, and each
+   spawn uses an argument array with no shell.
+2. Injection through `from-name`, `<to>` or the session id of a HELLO.
+   `from-name` can hold no control character or backslash, its `'` is escaped,
+   and `add` checks the first two again. `<to>` must equal a known plan id, and
+   `note` enforces `ID_RE`. `hello` runs `safeSession` on the session id.
+3. The text of a `DECISION` or a note that becomes a ruling or a command. The
+   change reduces this risk: the text of the note is fixed, and the receiver
+   reads the entry from the folder of the plan that `sender` printed.
+4. A session accepted as the parent or as another plan. A socket needs a live
+   pid whose rows give exactly one session id, and that id must equal the
+   recorded session, or start with the `cli` ref when none is recorded. The new
+   code is stricter: with a full id resolved, only `hasId` decides. Short values
+   must be 8 hex characters or an exact ref of the run. Ambiguity gives `null`.
+5. The new result "the session is not listed yet". It gives `member: null` and
+   exit 1, and the message is refused after five tries.
+6. A failed `claude agents`. Only `local_` ids and full ids still resolve, both
+   against recorded values. Socket and short values are refused.
+7. A desktop HELLO that claims another session id. The id in the body is not
+   proven to be that of the sender, but the id of the parent or of another plan
+   is refused when it is recorded or matches a `cli` ref. So a sender changes
+   only its own entry.
+8. A fresh session that takes over a stopped or failed entry. This was possible
+   before. It needs a session of the same user, is named to the user, and gives
+   no consent.
+9. A consent bypass through *An answer after a `NO-ANSWER`*. An answer can now
+   set a gap to `accepted`, but *What only the plan session asks* still forbids
+   an `ANSWER` for a security or `[breaking-api]` gap, H8, a landing with
+   `consent.merge` `false`, or a blocked action. `ANSWER` still needs
+   `member: parent`.
+10. After-landing steps, push and resume commands from a message. They still
+    come from the plan folder at the tip of the branch. An unknown command is
+    only named to the user.
+11. Path traversal. `SOCKET_RE` is anchored, only the pid is used, and the path
+    is never opened. The new log lookup takes its path from the plan index,
+    checks and quotes it, and only reads the file.
+12. The new `RUNNING` branch of a HELLO. It sets a state with a fixed detail. A
+    wrong log could at most mark an entry `stopped`.
+13. Reuse of a pid between the send and the check. This is a theoretical race,
+    which the scope excludes; the instructions also forbid keeping an answer.
+
+## Not checked
+
+- How Claude Code fills in `from`, `from-session` and `from-name`, and whether
+  a peer can forge them. A process of the same user could already edit
+  `all.json` directly, so that case crosses no privilege boundary.
+- The real output of `claude agents --json --all`, and so whether its `pid` and
+  `sessionId` fields match what the code expects.
+- Whether agents follow the written checks. The character check before the shell
+  call exists only as an instruction.
+- `scripts/src/execute-all.test.ts` (a test file), most of the text of the two
+  committed engine logs, and the uncommitted change of the plan's `index.json`.

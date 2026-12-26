@@ -104,7 +104,9 @@ the plugin that loads the module, and they are declared in a `types` contract
 `claude plugin test <plugin>`, which runs only the `*.test.ts(x)` inside the
 plugin folder, and `claude plugin validate --strict <plugin>`, which
 `p:plugins:check` also runs when `claude` is on `PATH`. CI has no `claude`, so
-neither runs there. The three rules above are for command hooks; a module has no
+neither runs there, and `p:plugins:check` never runs the tests of a module: each
+plan that changes a module names `claude plugin test <plugin>` as a gate line.
+The three rules above are for command hooks; a module has no
 script, verdict or `sed`.
 
 `p:plugins:check`'s hook *rule* reads only the command hooks of a plugin's own
@@ -187,6 +189,9 @@ kind now, per `plugins/stackgen/assets/kinds.md`.
 
 Any change to plugin behaviour must reconcile `readme.md`, `CLAUDE.md` and
 `site/src/content/docs/plugins/<plugin>.md` in the **same commit** — the repo's
-hard rule. Delegate the sweep to `/vwf:docs-sync` (its surveyor agent reads the
+hard rule. In a request with several plans, the last plan corrects the
+documents, from the `docs-owed.md` of each earlier plan; a request with one plan
+keeps the rule. Delegate the sweep to `/vwf:docs-sync` (its surveyor agent reads
+the
 docs) rather than reading those files inline; `CLAUDE.md` and the vwf manual are
 large enough that loading them costs the rest of the session.

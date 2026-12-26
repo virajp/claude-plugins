@@ -300,3 +300,6 @@ through the local stage above, that the own task's `--dry-run` names the
 version the user expects, and that the change being released has its docs
 reconciled — `readme.md`, `CLAUDE.md` and
 `site/src/content/docs/plugins/<plugin>.md` ship with the change, not after it.
+One exception: when one request gives several plans, each earlier plan lists the
+untrue passages in its `docs-owed.md`, and the last plan corrects them. Release
+nothing of that request before its last plan lands.

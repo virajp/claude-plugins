@@ -17,8 +17,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-25 by the user"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-26 — U1 b564e301, U2 0c46b50a, U4 4abc15b5, U5 aa591e2d, U6 7280b70a; 2 medium and 3 small gaps open"
   },
   "consent": {
     "merge": true,
@@ -76,11 +76,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-25T20:32:08.280Z",
+      "ended": "2026-12-25T20:37:21.401Z",
+      "commit": "b564e301",
+      "rounds": 2
     },
     {
       "id": "U2",
@@ -107,11 +107,11 @@
         "U1"
       ],
       "waits": "It draws the types and calls the functions of U1.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-25T22:44:51.916Z",
+      "ended": "2026-12-25T23:00:58.259Z",
+      "commit": "0c46b50a",
+      "rounds": 3
     },
     {
       "id": "U3",
@@ -126,14 +126,14 @@
         "U2"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-25T23:17:49.406Z",
+      "ended": "2026-12-26T01:16:06.713Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 9,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "d980fc75",
+        "to": "0c46b50a"
       }
     },
     {
@@ -144,16 +144,18 @@
       "kind": "edit",
       "model": "opus",
       "owns": [
-        "site/src/content/docs/**"
+        "site/src/content/docs/**",
+        "site/src/pages/index.astro",
+        "site/src/pages/llms.txt.ts"
       ],
       "depends_on": [
         "U3"
       ],
       "waits": "The manual describes the reviewed state of the monitor.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
+      "status": "green",
+      "started": "2026-12-26T01:20:44.068Z",
+      "ended": "2026-12-26T01:36:35.401Z",
+      "commit": "4abc15b5",
       "rounds": 0
     },
     {
@@ -173,16 +175,21 @@
         "docs/plans/**/2026-12-24-gap-severity/docs-owed.md",
         "docs/plans/**/2026-12-25-plan-graph/docs-owed.md",
         "docs/plans/**/2026-12-25-parallel-sessions/docs-owed.md",
-        "docs/memory/decisions/2026-12-25-plan-monitor.md"
+        "docs/memory/decisions/2026-12-25-plan-monitor.md",
+        "installer/CLAUDE.md",
+        ".claude/skills/stackgen-plugin/SKILL.md",
+        ".claude/skills/release/SKILL.md",
+        "plugins/vwf/.claude-plugin/plugin.json",
+        ".claude-plugin/marketplace.json"
       ],
       "depends_on": [
         "U4"
       ],
       "waits": "It marks the three lists after U4 corrected its lines.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
+      "status": "green",
+      "started": "2026-12-26T01:39:35.647Z",
+      "ended": "2026-12-26T01:53:37.554Z",
+      "commit": "aa591e2d",
       "rounds": 0
     },
     {
@@ -203,49 +210,49 @@
         "U5"
       ],
       "waits": "The gates and the real test need all files.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
+      "status": "green",
+      "started": "2026-12-26T01:57:13.174Z",
+      "ended": "2026-12-26T05:18:23.952Z",
+      "commit": "7280b70a",
       "rounds": 0
     }
   ],
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-25T20:32:08.147Z",
+      "ended": "2026-12-25T22:44:18.691Z"
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-25T22:44:51.811Z",
+      "ended": "2026-12-25T23:17:18.710Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-25T23:17:49.266Z",
+      "ended": "2026-12-26T01:20:24.072Z"
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T01:20:43.965Z",
+      "ended": "2026-12-26T01:39:15.315Z"
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T01:39:35.551Z",
+      "ended": "2026-12-26T01:56:53.597Z"
     },
     {
       "id": "W6",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T01:57:13.079Z",
+      "ended": "2026-12-26T06:23:40.868Z"
     }
   ],
   "shared_files": [
@@ -413,36 +420,124 @@
       "units": [
         "U3"
       ]
+    },
+    {
+      "id": "D17",
+      "decision": "Q1: What does the plan graph show for a parent and a child that are both in the last column, because of a loop or an unknown parent?",
+      "ruling": "No line inside the last column; a line from an earlier column stays unless drawn lines already cover it. No plan loses its visible link, but one line can be more than the rule asks for.",
+      "rejected": "No line inside the last column, and also no line to a parent that is an ancestor through a plan of the last column.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "Q2: May the real test of /vwf:execute all run now, in the scratch clone vwf-real-test-0729?",
+      "ruling": "Yes, run it: I accepted the trust prompt for the clone, and I agree to the steps above. The result shows if the parallel sessions operate correctly.",
+      "rejected": "No, do not run the test",
+      "units": [
+        "U6"
+      ]
     }
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no unit has covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T01:36:34.243Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no unit has covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T01:36:34.527Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no unit has covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T01:36:34.819Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no unit has covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T01:36:35.109Z"
     }
   },
-  "gaps": [],
-  "overrides": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U4",
+      "stage": "",
+      "text": "The gap-severity docs-owed.md names site/src/pages/index.astro and site/src/pages/llms.txt.ts, which the owned paths of U4 did not hold · D13 gives U4 each line that names site/, so its owned paths were widened to these two files",
+      "severity": "small",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U5",
+      "stage": "",
+      "text": "Four documents that no unit owned hold passages the four plans made untrue: installer/CLAUDE.md, the stackgen-plugin and release skills, and the description in the vwf manifest with its generated copy · the owned paths of U5 were widened to them, because the Goal asks for the documents of all four plans",
+      "severity": "small",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U5",
+      "stage": "",
+      "text": ".claude/skills/vwf-plugin/SKILL.md, about line 517: the text says the graph is a line in a session that is not the parent while a run of all goes on · it leaves out that this holds only with a live parent; write: while a run of all with a live parent goes on",
+      "severity": "small",
+      "state": "closed"
+    },
+    {
+      "id": "G4",
+      "unit": "U6",
+      "stage": "",
+      "text": "Real test of D15, F1: on a terminal, the parent of /vwf:execute all refused each message of a plan session, because the rule tested the attribute from-session · corrected with the verb sender of all.mjs, script tests and a late review; the correction is not proved with real sessions, so repeat the real test after the landing",
+      "severity": "medium",
+      "state": "open"
+    },
+    {
+      "id": "G5",
+      "unit": "U6",
+      "stage": "",
+      "text": "Real test of D15, F2: the claim of a plan fails in a repo outside the trusted paths of mise when mise is paranoid, because git:worktree:create trusts only one file of the new worktree · the task belongs to bootstrap, so no file of this repo changes",
+      "severity": "medium",
+      "state": "open"
+    },
+    {
+      "id": "G6",
+      "unit": "U6",
+      "stage": "",
+      "text": "plugins/vwf/skills/execute/workflows/all.md, step 3 of The wait: the end of the delay names HELLO also for a waiting entry whose HELLO caused the delay · only wording; a waiting entry ends the delay with its READY, its STATE or a run in its folder",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G7",
+      "unit": "U6",
+      "stage": "",
+      "text": "plugins/vwf/skills/execute/references/sessions.md, about line 357: the sentence on the note of a DECISION can be read in two ways · no effect; write: The note holds nothing of the entry that the message has",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G8",
+      "unit": "U5",
+      "stage": "",
+      "text": "site/src/content/docs/plugins/vwf.md, about line 3076: the log is a record and never an input, save in one place · there are two places now: the parent of /vwf:execute all also reads from it which session claimed a plan",
+      "severity": "small",
+      "state": "open"
+    }
+  ],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-12-25-1944; hold landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-12-25-1944",
     "log": "~/Library/Caches/vwf/claude-plugins/2026-12-25-plan-monitor.jsonl"

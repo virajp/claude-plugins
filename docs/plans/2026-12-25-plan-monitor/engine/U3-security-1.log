@@ -1,0 +1,22 @@
+# Security review: U3, round 1
+
+Scope: `cd304e44..HEAD` in the worktree `all-2026-12-25-1944`, committed changes only.
+
+How this run differed from the engine's defaults:
+
+- The engine collected its status, file list and diff from the main checkout on `develop`, which does not contain this branch's delta. The review used `git diff cd304e44..HEAD` and the files in the worktree instead.
+- The analysis ran inline, not in sub-tasks. No candidate finding was left to send to a false-positive filter.
+- Test files were not reviewed, by the engine's exclusions.
+
+## Findings
+
+No HIGH or MEDIUM vulnerabilities found.
+
+## What was examined
+
+- Process execution, `plugins/vwf/hooks/monitor/register.tsx`: `git`, `tail`, `claude agents` and `ps` run from argument arrays, with no shell. The log path given to `tail` must be absolute (`logOf`), so it cannot read as an option. The pid given to `ps` must be a positive integer (`sessionOf`). The `claude` candidates are fixed names and a path below `HOME`.
+- Clipboard text, `plugins/vwf/hooks/monitor/plan.ts`: `openerOf` accepts only an 8-digit hex id or a `local_<uuid>` id, and `resumeOf` accepts only a plain path below `docs/plans/`. Both patterns are anchored, and other values copy nothing.
+- Session roles, `roleOf`, `entryOf` and `planSession`: they decide what the pane displays. They grant no access and start no action.
+- File access: the monitor code only reads files. The paths come from the repository's own plan files and `repo.toml`, and the content goes only to the local pane.
+- Rendering, `plugins/vwf/hooks/monitor/view.tsx`: the SVG sources added here are built from numbers and fixed colors. Plan text goes to Text and Button components, not into markup.
+- Changed documents in `plugins/vwf/assets/` and `plugins/vwf/skills/`: descriptive text only.

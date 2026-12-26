@@ -78,7 +78,9 @@
   `p:i:release` or `p:site:release` — `--dry-run` alone excepted
 - **Docs ship with the change.** Any change to plugin behavior must reconcile
   `readme.md`, this file, and the manual under `site/src/content/docs/` in the
-  same commit — stale docs are more harmful than no docs
+  same commit — stale docs are more harmful than no docs. One exception: when
+  one request gives several plans, each earlier plan lists the untrue passages
+  in its `docs-owed.md`, and the last plan corrects them
 
 ## What This Repo Is
 
@@ -131,28 +133,41 @@ tool and validated, every later change made through `plan.mjs set`, `append` or
 next item to plan, and `/vwf:change-plan` always printing it, with the next item
 to plan above it when one is left — and run, in a fresh context, by the one
 executor, `/vwf:execute <folder>` — or `/vwf:execute next`, which reads that
-index alone, of either kind, and picks the runnable plan with the lowest
-`priority` value, or `/vwf:execute all`, which runs every runnable plan in turn,
-each in its own `execute-runner` subagent, until one stops — which refuses a
-folder that is not on that branch, and starts with one script call, `start.mjs`,
+index
+alone, of either kind, and picks the oldest plan whose parents (its `requires`)
+are all satisfied, by the date prefix of the folder, then by its name, or
+`/vwf:execute all`, which starts one full Claude session for each plan that can
+start, all at the same time, the session where you typed it being the parent,
+which asks you, passes messages and reports, and runs no plan; each plan session
+has its own worktree and lands its own plan, one landing at a time, and when one
+stops the others go on and only its descendants wait — which refuses a folder
+that is not on that branch, and starts with one script call, `start.mjs`,
 that runs its start checks and claims the row `RUNNING` with a commit landed
 through the same tasks — never a direct commit — before it cuts a worktree — the
 same commit writing the folder's `run`, the worktree and action-log paths — and
 marks it `COMPLETE` once the merge lands (archiving the folder there and
 re-pointing the row when no gap is open; leaving it live when one is, archived
-once you ask) — each plan folder carries this repo's gate lines in three tiers
+once you
+ask and each open gap has a decision: accepted, or fixed in a new plan) — each
+plan folder carries this repo's gate lines in three tiers
 (a unit gate before each unit commit, a wave gate after each wave, a plan gate
-once at the end), `mise run p:plugins:local` as an after-landing step, recorded
+once at the end, run again at the landing when the update there moved something
+or a merge was made by hand), `mise run p:plugins:local` as an after-landing
+step, recorded
 `run` unasked, and the release levels it derives per
 project, which `/vwf:execute` writes to `.config/bootstrap/releases.toml`
 through `bootstrap config set` at landing, moving an old `.config/releases.yaml`
-there at first sight: it runs the step on a green landing without a prompt,
-bumps no version, releases nothing, and at run time asks you only what the plan
-missed — one question at a time, the recommendation first, the answer recorded
-in the folder's `decisions` — beside the one landing question `/vwf:execute all`
-asks when a held plan was recorded not to merge; every stop is a report with its
-resume
-command. A repo still on the old markdown plan format (a `docs/plans/index.md`)
+there at first sight: it runs the step on a green landing without a prompt
+— under `all` the parent runs each distinct step once, when each session of the
+run is `landed`, `failed` or `stopped` — bumps no version, releases nothing, and
+at run time asks you what the plan missed, and about each gap that still blocks
+after three fresh attempts of its review loop, fix it in a direction or accept
+it — one question at a time, the recommendation first, the answer recorded in
+the folder's `decisions`; a session of `all` whose plan
+was recorded not to merge asks there whether to land now; every stop is a report
+with its resume command, save a completion write whose push was refused, whose
+report gives the push command and the after-landing steps to run by hand. A repo
+still on the old markdown plan format (a `docs/plans/index.md`)
 is stopped before any change and pointed to `docs/plans/migrate.md`.
 
 | Read                                                         | For                                                                                                                                                                                                                                                                                                                                                           |
@@ -477,18 +492,28 @@ a run is logging; on `SessionEnd` it appends `session.end` and deletes the
 session's run marker), plus one hooks module, `hooks/monitor/register.tsx`,
 listed under `modules` in `hooks/hooks.json`, which draws the `/vwf:execute`
 progress pane against the state contract the manifest's `types` key names — and
-is the [`vwf-plugin`][vwf] skill's. The pane shows any plan of
-`docs/plans/index.json` or of its archive, in any status, with a plan list, and
-the plan's times from its row, its state and the unit, wave and stage times from
-that folder's `index.json` — the copy in the run's worktree, else the main
-checkout's; `plan.mjs` stamps every `started` and `ended` as it sets a status —
-and from the plan's action log only each unit's agent, the log's freshness,
-which tells a live run from a paused one, and the open questions — a `question`
-event with no later `answer` — which show a run waiting for your answer. In any
-git repository its row above the prompt also names the project and the worktree
-as [claude-status](https://claude-status.virajp.dev) does, with a port of its
-logic in `hooks/monitor/project.ts` that reads claude-status's config files when
-they exist — the one place vwf knows that tool's name. The
+is the [`vwf-plugin`][vwf] skill's. What the pane shows by itself depends on the
+session: the parent of a running `/vwf:execute all` gets the graph of all plans
+of `docs/plans/index.json`, each with its state and its open gaps for each
+category; a session that runs a plan gets the details of that plan; any other
+session gets nothing until `/vwf-monitor`, which opens the graph, or a named
+plan in any status, of the archive too — save while a run of `all` with a live
+parent goes on, for the graph, and save a plan that runs in another live
+session: the pane then names that session. The details give the plan's times
+from its row, its state and the unit, wave and stage times from that folder's
+`index.json` — the copy in the run's worktree, else the main checkout's;
+`plan.mjs` stamps every `started` and `ended` as it sets a status — and from the
+plan's action log only each unit's agent, the log's freshness, which tells a
+live run from a paused one, the last tool call and its age, the session that
+started the run, and the open questions — a `question` event with no later
+`answer` — which show a run waiting for your answer. The parent and the session
+of each plan come from the run file of `all`,
+`~/Library/Caches/vwf/<repo>/all.json`. In any git repository its row above the
+prompt names the project and the worktree as
+[claude-status](https://claude-status.virajp.dev) does, with a port of its logic
+in `hooks/monitor/project.ts` that reads claude-status's config files when they
+exist — the one place vwf knows that tool's name; beside them it shows the plan
+of a plan session or, in the parent, the counts of the plans of its run. The
 three host rules that bite any command hook — BSD `sed`, never in
 `settings.json`, the per-event verdict shape — and the local gates of a hooks
 module are the [`plugin-authoring`][auth] skill's.

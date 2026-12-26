@@ -1,0 +1,39 @@
+```json
+[
+  {
+    "file": "plugins/vwf/skills/execute/scripts/all.mjs",
+    "line": 504,
+    "summary": "A message whose sender really ended is dropped with no recovery when macOS has given its pid to any other process. `sender` now prints `the session is not listed yet` for every live pid with no row, and never checks that the pid is a Claude process. sessions.md line 188 and the waiting prompt (all.md line 119) then retry five times and refuse the message, and they start the lost-message steps only on the other reason. A real session that stays unlisted for the five tries also loses its HELLO this way. Fix: return the new reason only when the process is a `claude` one (`commandOf(pid)`), else the lost reason, and say that a message still unlisted after five tries is handled as a lost one.",
+    "failure_scenario": "Terminal plan session A sends a `DECISION` for waiting plan B and then ends. Its pid goes to an unrelated process before the parent reads the message. `rows.filter(r => r.pid === pid)` is empty and `pidExists(pid)` is true, so `sender` says `the session is not listed yet`. The parent sleeps and retries five times, then refuses the message. It keeps no note `read the decisions of this plan` and sends no `send again`, so B runs without A's decision. Before this change the same case gave the lost-message reason and was recovered.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/references/questions.md",
+    "line": 278,
+    "summary": "A late answer after a `NO-ANSWER` can make two agents work on the same unit in the same worktree. The new steps set the owner unit back to `pending` and then resume that owner, which *Resuming the owner* does with a `SendMessage` to its old agent. Line 283 then continues the run from the first wave with a pending unit, and that wave dispatches the same unit again. Fix: set only the skipped dependents to `pending` and the resumed owner to `running`, or leave the owner `pending` and do not resume its agent. Also say that the run goes back to the earlier wave only when no unit is in flight.",
+    "failure_scenario": "Q4 of U3 (wave 1) got `NO-ANSWER`, so U3 is `unresolved`, U5 is skipped and the run is in wave 2. A new parent asks Q4 again and sends the `ANSWER`. The session sets U3 and U5 to `pending`, sends the answer to U3's old agent, and goes on from wave 1 because U3 is pending there. Wave 1 dispatches a fresh U3 agent while the old one edits the same `owns` paths, so edits overwrite each other or are applied twice.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/references/sessions.md",
+    "line": 138,
+    "summary": "The new fallback address can be an empty string for the parent, so a plan session cannot reach a live parent. The text says to use the `name` of the run file when `all.mjs address` exits 1 or 2. `open` stores `name: \"\"` for the parent when `claude agents` failed at that moment or its row has no name (all.mjs line 311), and nothing fills it in later. Fix: give a rule for an empty name, such as the parent's `ref` or id through `ListAgents`, or let the parent refresh its own name in the run file.",
+    "failure_scenario": "`claude agents` fails while the user starts `/vwf:execute all`, so `open` writes `parent.name` as \"\". Later a plan session has a `QUESTION`, and `all.mjs address '<parent>'` exits 1 because `claude agents` fails again. The session falls back to the run file's name, which is empty. The `SendMessage` fails, and by the new text that counts as a real failed send, although the parent lives.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/workflows/all.md",
+    "line": 261,
+    "summary": "The parent can mark a plan `stopped, the plan runs in another session` while its own session is claiming it. This hits a plan of a member repo: `claim` in queue.mjs lands the base row as `RUNNING` first and writes the folder's `run` in a second landing. Between the two, or while the member's claim waits on a pull request, the folder has no `run`, so the parent finds no log and takes the \"no log on this Mac\" branch. Fix: when the folder has no `run`, set no state and look again at the next wake. Use `stopped` only when a log names another session.",
+    "failure_scenario": "Waiting plan B of a member repo answers a `SESSIONS` with `HELLO B: waiting`, then gets `START` and starts its claim. The parent was busy with a user question and reads that HELLO only now. The base row reads `RUNNING` and the member folder has no `run` yet, so the parent sets B `stopped` and tells the user that B runs elsewhere. When B was the last active plan, step 3 of *The wait* then goes to *The end*, runs the after-landing steps and closes the run while B is about to work.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/skills/execute/references/sessions.md",
+    "line": 290,
+    "summary": "A ruling that a plan changes after it was passed on can stay old in the other plan. This change makes the receiver also look at entries that were `changed after the claim`, but line 304 still says that a `DECISION` that is in the `decisions` does nothing. A changed ruling keeps its `D<n>`, and *The receiver* only has a rule to append, none to replace an earlier `From <plan> <D<n>>` entry. Fix: say that a `DECISION` counts as already there only when its text is the same, and that a changed one replaces or supersedes the earlier `From <plan> <D<n>>` entry.",
+    "failure_scenario": "Plan A sends D5, and plan B appends `From A D5: use format X`. The user then changes that ruling in A to format Y, and A sends D5 again, as *Passing a decision* says for a changed ruling. B finds `From A D5` in its `decisions`, treats the message as one that came twice and does nothing. B goes on building with format X.",
+    "severity": "important"
+  }
+]
+```

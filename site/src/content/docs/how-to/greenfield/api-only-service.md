@@ -182,7 +182,9 @@ directory, keyed by its version, alongside every entity schema, keyed by date.
 What that buys is enforcement everywhere the contract could quietly change
 afterwards: the blueprint sweep's coherence review and `execute`'s code review
 both start checking every later change against the snapshot and blocking
-anything that is not additive, unless you consciously cut a new major version.
+anything that is not additive, unless you consciously cut a new major version,
+or accept the break as your answer when a review loop has
+[stalled](../../plugins/vwf.md#the-stalled-loop) after three fresh attempts.
 Before the first release, breaking your own API is a judgement call nobody is
 making; after it, it is a gate. The snapshot rules and what enforcement looks
 like on each side: [`/vwf:verify`](../../plugins/vwf.md#vwfverify).

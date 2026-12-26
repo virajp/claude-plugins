@@ -1,0 +1,49 @@
+# Security review: `63d543bf..ee5aa727`
+
+No HIGH or MEDIUM vulnerabilities found.
+
+Scope: the engine collected its diff from the main checkout, which lacks this
+branch. The review read `git diff 63d543bf..ee5aa727` in the worktree instead.
+It was a static review: no test and no part of `all.mjs` was run. One sub-task
+looked for vulnerabilities. It reported none, so no false-positive sub-task ran.
+
+## Examined
+
+- `plugins/vwf/skills/execute/scripts/all.mjs`, mainly the new `sender` verb,
+  with `hasId`, `onlySession`, `shortId`, `isSafe` and the three new regexes.
+- `plugins/vwf/skills/execute/scripts/lib/sessions.mjs` and `lib/files.mjs`,
+  `ID_RE` in `schema.mjs`, and the start of `resolveBase` in `queue.mjs`.
+- The diffs of `references/sessions.md`, `references/questions.md` and
+  `workflows/all.md`.
+- Not reviewed in depth: `scripts/src/execute-all.test.ts` (a test file). The
+  change of the plan's `index.json` is status, decision and gap data.
+
+## Candidates rejected
+
+1. Command injection through the sender value. The instructions limit the value
+   to letters, digits and `_ - . / :`, with no `-` at the start, before a
+   command holds it, and then quote it. In `sender` it reaches no subprocess,
+   and `agents()` and `ps` use `spawnSync` with argument arrays and no shell.
+2. Path traversal through `uds:/tmp/cc-socks/<pid>.sock`. `SOCKET_RE` is
+   anchored at both ends, only the pid is used, and the path is never opened.
+3. One session accepted as the parent or as another plan. A socket needs a live
+   pid that belongs to exactly one session in `claude agents`, and that session
+   must be the recorded one. The `ref` prefix counts only for a `cli` member
+   with no recorded session. Ambiguous, unknown and unreadable cases all give
+   `member: null`.
+4. The prefix match `who.session.startsWith(value)`. A very short id could match
+   one member, but the value comes from the message tag, and no way was found
+   for a peer to choose it.
+5. Reuse of a pid between the send and the check. This is a theoretical race,
+   which the scope excludes; the instructions also forbid keeping an answer.
+6. A forged `from` attribute. How Claude Code fills it in was not checked. A
+   process of the same user could already edit `all.json` directly, so that
+   case crosses no privilege boundary.
+7. The relaxed HELLO rules. `from-name` is now tested only on the first HELLO;
+   later ones rely on the identity that `sender` gives. The session id in the
+   body of a desktop HELLO is not proven to be its own, but the id of the parent
+   or of another plan is refused, so a sender changes only its own entry.
+8. The handling of a lost message. It leads only to a request to send again, a
+   note with a fixed text, or a read of the plan's own folder. No content of the
+   message is used.
+9. Data exposure. `sender` prints session ids, refs, the plan and the host only.

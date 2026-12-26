@@ -72,11 +72,14 @@ files; never restate the rules, and never write raw git in place of a task.
 
 `skills/plan-management/scripts/lib/land.mjs` is only the queue library: it
 starts a `git:land:*` task and reads its JSON, and `queue.mjs` is its one
-caller. A run's lock, its update between waves and the cleanup are
-`git-rules.md` too, with the steps of the update in
-`skills/execute/references/update.md`. Every branch name, path and message in a
-command follows *Values in a command* there, and free text in a `plan.mjs` or
-`log.mjs` call goes in single quotes.
+caller. The lock of a run's worktree, its update between waves and at the
+landing, and the cleanup are `git-rules.md` too, with the steps of the update in
+`skills/execute/references/update.md`. Each claim and each landing takes the
+**landing lock**, so that they go one at a time: *The landing lock* of
+`skills/execute/references/sessions.md`, through
+`skills/execute/scripts/all.mjs`. Every branch name, path and message in a
+command follows *Values in a command* of `assets/git-rules.md`, and free text in
+a `plan.mjs` or `log.mjs` call goes in single quotes.
 
 ## Foundations & ordering
 
@@ -99,18 +102,26 @@ and every plan of either kind is one row of the base repo's
 archive move and the action-log prune after it are written by one skill-invoked
 skill, `plan-management` — its `references/plan-index.md` is the contract and
 the procedure, its `scripts/plan.mjs` (`get`, `set`, `append`, `remove`,
-`rewave`, `validate`, `node:` builtins only; a unit moving above wave 1 gets its
-`waits` from `set` before `rewave`) the one reader and writer of both JSON
-files, and the planners and the executor call its verbs (`add`, `claim`,
-`status`, `complete`, `archive`, `next`, `resolve`,
-`priority <folder | requires…>`, `list`) rather than carrying it: `plan` and
-`change-plan` append the row at hand-off with a derived priority and push the
-folder; the **one executor**, `execute <folder>` — or `execute next`, which
-reads the index with no `kind` filter, or `execute all`, which repeats `next`
-and hands each pick to an `execute-runner` subagent, one at a time, until one
-stops — starts with one script call in the main checkout, `start.mjs` (the
+`rewave`, `validate`, and the queue verbs
+`pick`, `resolve`, `graph` and `claim`, of which only `claim` writes; `node:`
+builtins only; a unit moving above wave 1 gets its `waits` from `set` before
+`rewave`) the one reader and writer of both JSON files, and the planners and the
+executor call its verbs (`add`, `claim`, `status`, `complete`, `archive`,
+`next`, `resolve`, `graph [folder]`, `list`) rather than carrying it — `unclaim`
+and `accept <folder> <gap id>… [reason]` are requests of the user that a session
+runs, not calls of a planner or the executor. The plans form a **graph**: `plan`
+and `change-plan` append the row at hand-off, its `requires` naming the parents
+of the plan, none, one or many, and push the folder; a plan can start when each
+parent is satisfied. The **one executor** is `execute <folder>`, or
+`execute next`, which reads the index with no `kind` filter and takes the oldest
+plan that can start, or `execute all`, which finds the plans with
+`plan.mjs graph` and starts one full Claude session for each plan that can
+start, all at the same time, with no limit on their number. The session where
+the user typed `all` is the **parent**: it starts the sessions, asks the user,
+passes messages and reports, and runs no plan and lands none. Each run starts
+with one script call in the main checkout, `start.mjs` (the
 format test, the pick or resolve, `checks.mjs`'s blocking checks, the log start
-and the claim, no doctor skill), which claims it `RUNNING` through
+and the claim, no doctor skill), which claims the plan `RUNNING` through
 bootstrap's `git:land:*` tasks (their own worktree and branch, never a direct
 commit; a pull request only when that branch's `repo.branches.<b>.landing` is
 `pr`) before cutting
@@ -124,30 +135,44 @@ alone, the security half alone on a row covering `edit` units alone — the `edi
 units of a wave concurrently under the wave review, the acceptance and UX pass
 and the blueprint reconcile only when the plan has `covers`), runs the folder's
 unit gate before each unit commit, its wave gate after each wave and its plan
-gate once at the end, merges the core branch into its worktree between waves
-with `git:worktree:update` (`references/update.md`), and sets the row `COMPLETE`
-after the merge lands — moving
-the folder to `archived/` and re-pointing the row when no gap is open, leaving
-it live when one is, for the `archive` verb once the user asks in prose, raising
+gate once at the end, merges the core
+branch into its worktree with `git:worktree:update` (`references/update.md`)
+between waves and at the landing, where it runs the plan gate again when
+something moved, and sets the row `COMPLETE` after the merge lands — moving the
+folder to `archived/` and re-pointing the row when no gap is open, leaving it
+live when one is, for the `archive` verb once the user asks in prose, which asks
+about each open gap and moves the folder only when none is open, and raising
 the folder's `release_levels` in `.config/bootstrap/releases.toml` through
 `bootstrap config set`, moving an old `.config/releases.yaml` there at first
 sight, in that same commit and bumping no version — and runs each after-landing
-step without a prompt on a green landing — every one is recorded `run` at the
-interview, none releases, and the `.config/vwf.yaml` `after_landing:` commands
-follow — and at run time it asks the user only what the plan missed, per the
-execute skill's `references/questions.md`: a unit or reviewer returns
+step without a prompt on a green landing — every
+one is recorded `run` at the interview, none releases, and the
+`.config/vwf.yaml` `after_landing:` commands follow; with a live parent the plan
+session runs none, and the parent runs each distinct step once, at the end of
+its run. At run time it asks the user what the plan missed, and about each gap
+that still blocks after three fresh attempts of its review loop — fix it in a
+direction, or accept it (`assets/gap-severity.md`) — per the execute skill's
+`references/questions.md`: a unit or reviewer returns
 `QUESTION Q<n>:`, `OPTIONS Q<n>:` and `WHY Q<n>:` lines in place of the old
 `GAP:` and `UNRESOLVED:`, the orchestrator asks each with `AskUserQuestion`, one
 at a time, records the answer as a `decisions` entry and resumes the unit; a
 headless run records each as an open `QUESTION Q<n>:` gap and stops at the final
-report; under `all` the runner returns `OUTCOME: QUESTION` with the question
-lines and the loop asks and resumes it. Beside them stay the run-level rules of
-`execute all`, asked nothing before its first plan — one shared worktree, each
-plan held and landed together in a landing phase at the end (earlier only when
-the next plan requires a held one), each after-landing step once after the last
-landing, and one question there only when a held plan recorded not to merge —
-each an override for that run only. A stop lands nothing by itself and prints
-the recommended next steps. A resume after the user stopped a run asks nothing
+report. Under `all` a plan session sends each question to the
+parent as a `QUESTION` message, and the parent asks and sends `ANSWER` or
+`NO-ANSWER`; what needs the user's own approval, such as the landing of a plan
+whose `consent.merge` is `false`, is asked in the plan session itself. Each plan
+has its own worktree and lands itself, one landing at a time. A plan that stops
+leaves the other sessions running, only its descendants wait, and the parent
+prints its resume command at once. Which member of the run sent a message comes
+from the read-only verb `all.mjs sender <value>` alone, never from the name in
+the message: a sender in a terminal shows only a socket path, which the verb
+resolves by its process id. A lost message is sent again once, a repeated one
+does nothing, and for a session that ended the parent reads the plan index and
+the plan folder. A `DECISION` or a note is only a pointer to the `decisions` of
+the plan that made it, and a changed ruling of another plan is always asked. The
+rules are `workflows/all.md` and `references/sessions.md` of the execute skill.
+A resume after the user stopped a
+run asks nothing
 first (`start.mjs`'s `open_questions.stopped_outside`). On the old markdown plan
 format — a `docs/plans/index.md` in the base repo, or a live folder with
 `index.md` and no `index.json` — `execute` and every `plan-management` verb stop
@@ -333,16 +358,19 @@ anything delegates to it, user-only when nothing does.
 The planners and the executor are the one place the rule is applied by hand
 rather than read off the delegation graph. `execute` is **user and model**,
 though nothing delegates to it: it must run in a fresh context — a fresh
-session, or a runner that `all` dispatches — which no caller can guarantee, so
+session, or a session that `all` starts — which no caller can guarantee, so
 when the model invokes it rather than the person typing it, its first step asks
 one question — start a **new session** (the host's session tool where it has
 one, else the launch line printed) or **continue in this session** — before the
-format test. The plan's own launch line is the usual invocation, and the folder
+format test; a call with `--parent` is not asked, because that key answers it
+with *continue here*. The plan's own launch line is the usual invocation, and
+the folder
 that line names arrives **already committed and pushed** on the integration
 branch, because `plan` and `change-plan` commit it at hand-off with its index
 row; a folder that is not on that branch is refused rather than swept into a
-wave commit. `all`'s `execute-runner` reads the skill file it is handed rather
-than invoking the skill, so a runner never meets the question. `execute` was
+wave commit. The session that `all` starts invokes the skill with `--parent`, so
+it
+never meets the question. `execute` was
 user-only from 2026-09-16, when `/vwf:plan`'s in-session execute hand-off was
 retired, until 2026-11-03, when the user ruled that the model may start a run
 as long as it asks where. `recall` still prints a cap-paused run's launch line
@@ -366,7 +394,10 @@ vwf's `init`, called by `/vwf:setup` (Step 0's offer, or `/vwf:setup reshape`);
 vwf's
 `plan-management`, called by `plan`, `change-plan` and `execute` at every write
 to the plan index or a folder's `status` or `run`, and by a session when the
-user asks in prose to archive a folder or list the queue — the typed archive
+user asks in prose to archive or unclaim a folder, list the queue, or accept a
+gap of a landed plan — that verb writes the gap's `state` and `text`, the
+accepted record and an implementation stamp that only the gap held back — the
+typed archive
 command it replaced was retired on 2026-09-18; and stackgen's
 `stackgen-stack-menu` and `stackgen-stack-template`, called by vwf through the
 adapter contract. Both keys are load-bearing together: `user-invocable: false`
@@ -437,8 +468,12 @@ id `<YYYYMMDD-HHMMSS>-<session8>` — never committed, and never cleared by macO
 `plan-management archive` runs `log.mjs prune`, which deletes the log of an
 archived plan once it is more than 30 days old, and `start` sweeps dead markers.
 The claim writes the log path, with a literal `~`, and the worktree path into
-the folder's `run`. `$VWF_LOG_ROOT` moves the root, for the tests. Both scripts
-are tested for real in `scripts/src/execute-log.test.ts`.
+the folder's `run`. Two other files are in `~/Library/Caches/vwf/<repo>/`:
+`all.json`, the run file of `/vwf:execute all`, and `landing.lock`, the landing
+lock of each run. `skills/execute/scripts/all.mjs` writes both, and `start.mjs`
+takes and releases the lock around the claim. `$VWF_LOG_ROOT` moves the root,
+for the tests, of these two files too. Both log scripts are tested for real in
+`scripts/src/execute-log.test.ts`.
 
 The host rules a hook must satisfy (BSD `sed`, the per-event verdict shapes),
 are `plugins/stackgen/assets/artifact-doctrine.md` §4 and the `plugin-authoring`
@@ -447,42 +482,85 @@ skill.
 The same `hooks/hooks.json` also lists one **hooks module** under `modules`:
 `hooks/monitor/register.tsx`, a Claude Code mod that draws the `/vwf:execute`
 progress pane and registers `/vwf-monitor` (no colon: a registered command name
-refuses one). It reads three sources and nothing else: the rows of the base
-repo's `docs/plans/index.json`, with each plan's `started` and `ended`, or a
-folder with no row under `docs/plans/` or `docs/plans/archived/`; the folder's
-`index.json` for the state and every unit, wave and stage time, which
-`plan.mjs` stamps on each status set — the copy at `run.worktree` (or archived
-there during the landing), else the main checkout's or its archived copy; and
-the log at `run.log`, `~` expanded from `HOME`, replayed whole at each read
-(from its last 4,000,000 bytes, through `tail`, when it is over 4 MiB) for each
-unit's agent and its liveness, the transcript, the session and the open
-questions alone — it computes no time and no run end. A folder `BLOCKED` or
-`COMPLETE`, or the row
-`COMPLETE`, is an ended run; a `RUNNING` one is live while an agent is live or
-the log's last line is under 10 minutes old, and the header reads
-`paused or stopped` otherwise; a `question` event with no later `answer`, after
-the last `run.start` and with no `run.end` after it, makes the phase `question`
-— `waiting for your answer` and the question text, however old the last line —
-and once a `run.end` follows, the usual phase with one line per open question,
-`open question: Q<n>, asked at the resume`; a row `APPROVED` or `DRAFT` is
-`not-run`. It
-never
-searches a worktree. `/vwf:execute <folder>` shows that plan with
-`claim in progress`; `/vwf:execute next` or `all` shows the plan list until a
-`RUNNING` row outside the opening's `baseline`, or one with this session's
-`run.start`, is the claim; `/vwf-monitor <plan>` shows any plan in any status; a
-bare `/vwf-monitor` keeps a live run, else shows the running or latest plan,
-else
-the list. A landed plan stays on screen, and an `all` run moves on at the next
-claim. Only the old markdown format and a missing `docs/plans/index.json` show
-one message for 10 s and close. The pane hook branches on `e.surface`: the
-terminal keeps its cell-padded `fit()` columns, block-character bar and key
-hints; every other surface draws `view.tsx`'s `drawTimeline`, bars of
-whole-percent
-`Box` parts on one axis (the engine refuses a fractional percent) with the unit
-id as the `Button`, and a `role: "dismiss"` Close; `drawList` draws the plan
-list
-on all surfaces, `drawChip` draws the `AbovePrompt` band from the
+refuses one).
+
+**What it reads**, and never writes: the rows of the base repo's
+`docs/plans/index.json`, with each plan's `started`, `ended` and parents, or a
+folder with no row under `docs/plans/` or `docs/plans/archived/`, and the names
+in `docs/plans/archived/` of the base repo and of each member, which count as
+complete plans; the folder's `index.json` for the state, the gaps and every
+unit, wave and stage time, which `plan.mjs` stamps on each status set — the copy
+at `run.worktree` (or archived there during the landing), else the main
+checkout's or its archived copy; the log at `run.log`, `~` expanded from `HOME`,
+replayed whole at each read (from its last 4,000,000 bytes, through `tail`, when
+it is over 4 MiB) for each unit's agent and its liveness, the transcript, the
+last tool call and its age, the sessions that started the run and the open
+questions alone — it computes no time from it; and
+`~/Library/Caches/vwf/<repo>/all.json`, the run file of `/vwf:execute all`, for
+the parent and the session and state of each plan of the run. It does not honour
+`$VWF_LOG_ROOT` and never searches a worktree.
+
+**The role of the session** (`roleOf` in `plan.ts`, by `$.session.id()`, read
+again at each refresh) decides what shows by itself:
+
+- **parent** — the parent in `all.json` of a run that has not ended: the graph
+  of all plans;
+- **plan** — the last `run.start` of a plan whose row reads `RUNNING`, or
+  `COMPLETE` and not archived, names this session, the latest one when there are
+  several: the details of that plan;
+- **none** — each other session: no plan.
+
+A session that is both is the parent until its run ends.
+
+**What a command opens.** `/vwf:execute <folder>` shows the details of that plan
+with `claim in progress`; `/vwf:execute next` shows `Waiting for the claim`,
+then the details of the plan that this session started since, or
+`No plan was claimed` after ten minutes; `/vwf:execute all` shows the graph.
+`/vwf-monitor <plan>`
+shows the details of a plan in any status, save one that runs in another live
+session, and a bare `/vwf-monitor` starts over with what the role gives: the
+plan, else the graph, and it keeps only a wait for a claim. A plan that runs in
+another live session gives one line, `<plan> runs in the session <name>`, and so
+does the graph in a session that is not the parent while a run of `all` with a
+live parent goes on.
+`live` comes from `claude agents --json --all` and `ps`, tested once for each
+command and never waited for; a failed test counts as live and the line says so.
+Only the old markdown format and a missing `docs/plans/index.json` show one
+message for 10 s and close.
+
+**The graph** (`layout` in `plan.ts`, `drawGraph` in `view.tsx`) has a box for
+each plan that is not complete, each plan of the run and each complete direct
+parent of those, in the column after the last of its parents, with a line from
+each parent that another parent does not already cover. A loop or an unknown
+parent goes to the last column with its text in red. The other complete plans
+are one line that opens their names. A column under 22 characters, or on the
+desktop more than six columns, gives an indented list instead. A box shows the
+sign, the name, the state (`stateOf`), the wave and units while the plan goes
+on, and the open gaps as four counts, `C 0 · H 1 · M 0 · S 2`; its name opens a
+**summary** under the graph, with the session of the plan and a button that
+copies what opens it. When the run of a parent ends, its graph keeps the last
+state and reads nothing more, until the pane closes or a `/clear`.
+
+**The details.** A folder `BLOCKED` or `COMPLETE`, or the row `COMPLETE`, is an
+ended run; a `RUNNING` one is live while an agent is live or the log's last line
+is under 10 minutes old, and the header reads `paused or stopped` otherwise; a
+`question` event with no later `answer`, after the last `run.start` and with no
+`run.end` after it, makes the phase `question` — `waiting for your answer` and
+the question text, however old the last line — and once a `run.end` follows, the
+usual phase with one line per open question,
+`open question: Q<n>, asked at the resume`; a row `APPROVED` is `not-run`. The
+open gaps are grouped by category, the highest first, with the number of
+accepted ones. A landed plan stays on screen.
+
+The pane hook branches on `e.surface`: the terminal keeps its cell-padded
+`fit()` columns, block-character bar and key hints; every other surface draws
+the details with `view.tsx`'s `drawTimeline`, its tracks and bars as `Svg` and
+the unit id as the `Button`, since an `Svg` takes no press, and a
+`role: "dismiss"` Close. `drawGraph` and `drawLine` draw the graph and the one
+line on all surfaces, the lines between two columns an `Svg` strip or
+box-drawing characters.
+
+**The row above the prompt.** `drawChip` draws the `AbovePrompt` band from the
 `monitorIdentity` and `monitorLive` states, which `refreshLive` reads on its own
 5 s timer in every session, separate from what the pane shows; outside a git
 repository there is no band. On the left, `project.ts` gives the project block
@@ -493,39 +571,48 @@ defaults, then `~/.config/claude-status/config.json` whole, then `projectName`
 alone from the repo's `.config/claude-status.json`) and its colour resolve; the
 terminal draws them as claude-status's powerline, every other surface as
 text in each segment's `bg` color, a dim `·` between, with the private-use
-glyphs dropped. Then the
-plan's colored `Text` glyphs, its name, its open gaps and a `Monitor`
-`Button`, since a desktop `Button` draws one plain label; the last live plan
-stays with its final status until its row points under `docs/plans/archived/`
-or `session.end` says `clear`. A
-`notify` in `register.tsx` raises the toast and the status
-line
-when a followed run changes, and
-`pane.test.tsx` mounts it on both. `plan.ts` beside it holds the parsers, the
-queue order and the
-replay, and strips terminal control characters from plan and log text before it
-renders; `plan.test.ts`, `project.test.ts`, `pane.test.tsx`, `refresh.test.tsx`
-and `agents.test.tsx` are its tests. Its `$.state` keys (`monitorRun`,
-`monitorQuiet`, `monitorViewing`, `monitorLive`, `monitorIdentity`) sit under
-the plugin name `vwf` and are
-declared in `types/index.d.ts`, which the manifest's `types` key names. It ties
-an agent to a unit through the log: the Agent call's `tool.start` summary names
-a unit (`U<n>`, `U<n>-late<k>`) or a wave review (`R<wave>`, `R<wave>-late`,
-`R-late`), or a `vwf:execute-*` review-row reviewer, and `tool.end` gives the
-child id. The per-plan log is the scope of an `all` run.
+glyphs dropped. In the role none there is nothing more. In a plan session come
+the plan's colored `Text` glyphs, its name, its state, its open gaps by category
+with no zeros, and a `Monitor` `Button`, since a desktop `Button` draws one
+plain label; that plan stays with its final status until its row points under
+`docs/plans/archived/` or `session.end` says `clear`. In the parent come the
+counts of the plans of the run — running, waiting, done, failed, need you — and
+the button, until the run ends.
+
+`notify` in `register.tsx` raises a toast when a followed run changes, and
+`settleStatus` holds the status line of a plan that is blocked, paused or asks,
+while the pane shows that plan. `plan.ts` holds the parsers, the replay, the
+roles, the states and the layout, and strips terminal control characters from
+plan and log text before it renders; `view.tsx` holds the drawing.
+`plan.test.ts`, `project.test.ts`, `pane.test.tsx`, `graph.test.tsx`,
+`refresh.test.tsx` and `agents.test.tsx` are its tests. Its `$.state` keys
+(`monitorRun`, `monitorNoted`, `monitorQuiet`, `monitorViewing`, `monitorLive`,
+`monitorIdentity`) sit under the plugin name `vwf` and are declared in
+`types/index.d.ts`, which the manifest's `types` key names. It ties an agent to
+a unit through the log: the Agent call's `tool.start` summary names a unit
+(`U<n>`, `U<n>-late<k>`) or a wave review (`R<wave>`, `R<wave>-late`, `R-late`),
+or a `vwf:execute-*` review-row reviewer, and `tool.end` gives the child id. In
+an `all` run each plan has a log of its own.
+
 `claude plugin test plugins/vwf` and
 `claude plugin validate --strict plugins/vwf` are its gates, run locally — CI
-has no `claude`. Why it lives inside vwf rather than as its own plugin is
+has no `claude`, and `p:plugins:check` does not run the tests, so a plan that
+changes the module names the first one as a gate line. Why it lives inside vwf
+rather than as its own plugin is
 `docs/memory/decisions/2026-10-21-execute-monitor-inside-vwf.md`; how it reads
-its sources, ties agents to units and ends the run is
+the log and ties agents to units is
 `docs/memory/decisions/2026-10-25-pane-replays-the-log.md`, amended there by its
-*times live in the JSON* section.
+*times live in the JSON* section; the roles, the graph and the run file are
+`docs/memory/decisions/2026-12-25-plan-monitor.md`.
 
 ## Documentation
 
 Any change to vwf's behaviour must reconcile `readme.md`, `CLAUDE.md` and
 `site/src/content/docs/plugins/vwf.md` in the **same commit** — the repo's hard
-rule. Delegate the sweep to `/vwf:docs-sync` (its surveyor agent reads the docs)
+rule. In a request with several plans, the last plan corrects the
+documents, from the `docs-owed.md` of each earlier plan; a request with one plan
+keeps the rule. Delegate the sweep to `/vwf:docs-sync` (its surveyor agent reads
+the docs)
 rather than reading those files inline; that file is large enough that loading
 it costs the rest of the session. A behaviour change also bumps `version` in
 `plugin.json` (plain `X.Y.Z`, and never onto a **13 or 17 component** — those

@@ -1,0 +1,46 @@
+```json
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 908,
+    "summary": "In a multi-repo product, a press on a member repo's archived plan in the new \"more complete plans\" list shows a red \"Cannot find docs/plans/archived/<id>/index.json\" and no details. `loadNamed` finds the folder in the member repo, then calls `loadPlan` with `rowFromFolder(...)`, whose `target_repo` is null, so only the base repo is searched. The `loadNamed` code is old, but this change now lists member archives through `archivedOf`, which makes it reachable by a click. Fix: set `target_repo` on the row when `repo !== base`, as `loadArchived` does.",
+    "failure_scenario": "The base repo has `[members.api]` with `../api/docs/plans/archived/2026-01-02-x/index.json` and no row for it in the base index. The graph lists 2026-01-02-x under `more`. A press calls `pick(id)`, then `loadNamed`, then `loadPlan(base, row with target_repo null)`. `reposOf` returns [base], `mainCopy` finds nothing, and the pane shows the problem line.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 786,
+    "summary": "The session that runs a long plan loses its own details and its row above the prompt once the action log passes 4 MiB. `readLog` then reads only the tail, which has no `run.start`, so `roleOf` gives no role. `planSession` is undefined too for a plan started by hand, and `elsewhere` returns \"runs in a session with no known name\". Decision D1 says such a log gives no role, but the old code fell back to the session of the last log line. Fix: keep the `run.start` lines already seen for that log, or read them separately when the log is read from its tail.",
+    "failure_scenario": "A user runs `/vwf:execute <folder>` by hand and the log grows past 4194304 bytes in one run. At the next refresh `starts` is [], `scene.own` is undefined and the row is RUNNING. The open details are replaced by the \"no known name\" line, the plan chip and the Monitor button disappear, and `/vwf-monitor <plan>` in the running session gives the same line.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/view.tsx",
+    "line": 1061,
+    "summary": "The terminal graph draws dependencies that do not exist. In `stripRows` each parent gets a turn column by its order alone, so a line that arrives on a row from an earlier turn column joins a line that leaves from the same row and turns later. The two read as one straight line from that parent to that plan. Fix: choose the turn columns so that a parent leaving from a row turns to the left of a line that arrives on it, or leave a visible break where two lines share a row.",
+    "failure_scenario": "Column 0 has P (place 0) and Q (place 1). Column 1 has X (place 0, requires Q) and Y (place 1, requires P). P turns in column 1 and Q in column 2, so row 8 is \"─┴┴─\". That is an unbroken line from Q to Y, although Y does not require Q. The strip test uses this same case but checks only row 5.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 979,
+    "summary": "The parent session of `/vwf:execute all` parses every action log of the run again at each tick, even when no file changed. `survey` calls `loadPlan` for each open plan and each plan of all.json, complete ones too, and `loadPlan` always runs `replay(log.lines)`, which calls JSON.parse on every line. It runs every 5 s for the row, and twice per 3 s refresh while the graph is open (`loadGraph`, then `refreshLive`). Fix: cache the replay by its `lines` array and folder object, as `startsOfLog` does for the starts.",
+    "failure_scenario": "A run has 8 plans whose logs are 1 to 4 MB each, with the graph open. Each 3 s refresh parses all the logs twice, tens of MB of JSON. The session can stutter for the whole run, and it gets worse as more plans complete.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1418,
+    "summary": "A typed `/vwf:execute` can hang before the prompt is submitted and before the pane shows. The `prompt.submit` hook awaits `start`, which now awaits `livenessOf`. That runs `claude agents --json --all` for up to three binaries with a 10 s timeout each, then `ps` for each pid. The Skill hook at line 1439 awaits the same path before the skill runs. Fix: open the pane and call `next(e)` without waiting for the liveness test, or run the test in the background with a short total limit.",
+    "failure_scenario": "The user types `/vwf:execute <folder>` to resume a RUNNING plan whose old session ended, or `/vwf:execute all` with an open all.json of another parent, while `claude agents` is slow or hangs. The prompt is held for up to about 30 s with no pane and no message.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1719,
+    "summary": "The pane can crash on state that the previous version of the plugin stored. The render spreads `state.accepted`, a new key that an old stored `monitorRun.plan.replay` does not have, and spreading undefined throws. The same spread is in `drawTimeline` (view.tsx line 459). `drawChip` already guards against old stored values, but the pane does not. Fix: use `state.accepted ?? []`, or drop a stored run with no `replay.accepted` at `session.start`. Check whether plugin state survives an update and reload.",
+    "failure_scenario": "The pane is open on a plan, the plugin is updated, and the hooks module reloads with the pane still up. The first render reads the old `monitorRun`, whose `replay` has no `accepted`, and throws \"undefined is not iterable\". For an ended plan no timer runs, so the pane stays broken until the next tool call or a new opening.",
+    "severity": "important"
+  }
+]
+```

@@ -1,0 +1,49 @@
+# Security review: `cd304e44..5287cf8c`
+
+**No HIGH or MEDIUM vulnerabilities found.**
+
+Scope: the branch delta in the worktree, read with `git diff cd304e44..HEAD`,
+because the diff that the engine collected came from the main checkout, which
+lacks this branch. One sub-task did the identification pass over the whole
+delta. The plugin changes of the newest range, `f147b68c..5287cf8c`, were also
+read inline. Neither gave a candidate, so no false-positive filter ran. The
+review was a static read: no code and no test ran.
+
+Paths below are in `plugins/vwf/hooks/monitor/`.
+
+## Newest range, `f147b68c..5287cf8c`
+
+- It changes the `repeat` state, `claimOf`, `followed`, `settled` and the
+  `Skill` hook in `register.tsx`. They choose which plan the pane follows and
+  whether the pane opens.
+- It adds no new kind of sink. `claimOf` uses the same `lookAt` and `loadPlan`
+  reads as before. The `Skill` arguments reach only `folderIn`, the comparison
+  with `all` and `next`, and the shown mode, which is stripped of control
+  characters when drawn.
+
+## Flows and sinks checked (by the sub-task)
+
+- Subprocesses: every call passes an argument array.
+  - `claude agents --json --all` and `git rev-parse` have constant arguments.
+  - `ps -p <pid>` takes only positive integers, which `sessionOf` checks.
+  - `tail -c 4000000 <path>` takes a path from `run.log`. `logOf` accepts only a
+    path that starts with `/`, so it cannot be read as an option.
+- Clipboard: `openerOf` accepts only an 8-digit hex id or `local_<uuid>`, and
+  `resumeOf` only a path that matches the anchored `PLAN_PATH`. When a check
+  fails, nothing is copied.
+- Terminal control characters: `str` strips them, except tab and newline, from
+  the text of the files as it is parsed. Directory names are stripped in
+  `layout` or when drawn.
+- SVG markup: only computed numbers and constant colours go into it.
+- File paths: `folder`, `run.worktree`, `run.log` and member folders can point
+  outside the repository. The module only reads these files and shows selected
+  fields in the local user's own pane. No write, delete or network call uses
+  these paths.
+- Parsing: `JSON.parse` with explicit field reads. No eval or dynamic import.
+- Session identity: a forged log or run file can change which view shows. It
+  authorizes no action, so it is not an access-control bypass.
+
+## Not checked
+
+- The host engine is not in this repository: how `$.process.run`, `$.ui.*` and
+  `Svg` work inside. That no shell runs is taken from the argument arrays.

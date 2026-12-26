@@ -227,7 +227,10 @@ test(
     expect(await ui.find({ type: "Text", text: /^Wave 1$/ })).toBeDefined();
     expect(await ui.find({ type: "Text", text: /Started \d\d:\d\d/ }))
       .toBeDefined();
-    expect(await ui.find({ key: "plans" })).toBeDefined();
+    // The gaps by category; an entry with no severity counts as medium.
+    expect(await ui.find({ type: "Text", text: /^C 0 · H 0 · M 1 · S 0$/ })).toBeDefined();
+    expect(await ui.find({ type: "Text", text: /^medium$/ })).toBeDefined();
+    expect(await ui.find({ key: "graph" })).toBe(undefined);
     const drawn = JSON.stringify(await ui.drawn());
     // One segment for each unit: U1 green, U2 pending, U3 skipped gray.
     expect(drawn).toContain("#3fa66a");

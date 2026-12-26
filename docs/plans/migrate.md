@@ -151,7 +151,7 @@ row, in the order of the rows.
 | `Kind`        | `kind`: `change` or `cycle`                                                                                                                                 |
 | `Plan`        | `title`                                                                                                                                                     |
 | `Target repo` | `target_repo`: the repo name; `—` → `null`                                                                                                                  |
-| `Priority`    | `priority`, as a number                                                                                                                                     |
+| `Priority`    | nothing — leave the column out: the key is optional, nothing reads it, and `add` writes a row without it                                                    |
 | `Status`      | `status`: `APPROVED`, `RUNNING` or `COMPLETE` (a `RUNNING` row becomes `APPROVED`; see "A running plan")                                                    |
 | `Gaps`        | `gaps`: `-` → `null`; `<n>` → `{"open": <n>, "moved_to": []}`; `0 — moved to <a>, <b>` → `{"open": 0, "moved_to": ["<a>", "<b>"]}`                       |
 | `Requires`    | `requires`: the basenames in the cell; `—` → `[]`                                                                                                           |

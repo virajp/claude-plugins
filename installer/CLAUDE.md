@@ -222,4 +222,6 @@ Publisher and validates the entry-point filename.
 
 Behaviour changes here must reconcile `readme.md`, the root `CLAUDE.md`, this
 file and `site/src/content/docs/installer/` in the same commit. Delegate that
-sweep to `/vwf:docs-sync`.
+sweep to `/vwf:docs-sync`. One exception: when one request gives several plans,
+each earlier plan lists the untrue passages in its `docs-owed.md`, and the last
+plan corrects them.

@@ -215,14 +215,16 @@ A resource-cap pause (H5) with a question still open records it the same way, be
 - every `question` event in the plan's action log with no `answer` event of the same id.
 
 Do not ask a question of an update conflict, whose owner is `W<n>` or `landing`, here. The first update of the
-resume decides: with the same conflict, ask it again under its own id; when that update merged or read `current`, close
-the gap, per *After an update* in [update.md](update.md).
+resume decides: with the same conflict and no answer yet, ask it again under its own id; when that update merged or read
+`current`, close the gap, per *After an update* in [update.md](update.md).
 
-Re-ask from the event's `text`, `options` and `why`, and fill `rejected` from its `options`. Write the
-`answer` event, and the `decisions` entry, per *Recording*. Then close the gap: `gaps.G<n>.state` to
+When such a gap already has the `answer` event of its question, ask nothing: its `decisions` entry is the answer.
+Else re-ask from the event's `text`, `options` and `why`, fill `rejected` from its `options`, and write the
+`answer` event and the `decisions` entry, per *Recording*. Then close the gap: `gaps.G<n>.state` to
 `closed`, and its `text` ended with the ruling. An answer to accept sets it to `accepted` instead, per *A gap
-that still blocks*. A question whose answer never came back from the parent lives
-only in the action log — this is why the resume reads it.
+that still blocks*. A unit owner runs again with the answer in its prompt, and a stage owner continues with the
+answer, `setup` and `W<n>` included, per *Resuming the owner*. A question whose answer never came back from the parent
+lives only in the action log — this is why the resume reads it.
 
 ## An answer that stops
 
@@ -265,8 +267,18 @@ session accepts* in [sessions.md](sessions.md):
   send `ANSWERED` again.
 - The user answers in this session → record that answer the same way, and send `ANSWERED`. The parent drops the
   question.
-- `NO-ANSWER` → do *No one to answer*.
-- `SESSIONS` from a new parent → send it each open question again, under its own id.
+- `NO-ANSWER` → do *No one to answer*, once. When the question already has an answer, send `ANSWERED` instead.
+- `SESSIONS` from a new parent, or with the line `send again` → send it all that is still true, per *A lost message* in
+  [sessions.md](sessions.md). While the run goes on, that has each open question under its own id, so an answer that is
+  lost comes back this way.
+
+**An answer after a `NO-ANSWER`**, from the parent or typed in this session, is only recorded, per *Recording*. *No one to
+answer* is done: each unit and stage keeps its mark, the gap stays `open`, and the run still stops at its final report.
+The resume then takes the answer up, per *On a resume*, or, for an update conflict, the next update finds it in the
+`decisions`. Only an answer that says to stop is done at once: close the gap, then do *An answer that stops*.
+
+Once the run landed, failed or stopped, a pause included, an `ANSWER` or a `NO-ANSWER` does nothing: the resume asks
+each open question again.
 
 After a recorded answer, compare it with the other plans, per *Passing a decision* in [sessions.md](sessions.md).
 

@@ -1,0 +1,48 @@
+# Security review: `cd304e44..0c46b50a`
+
+**No HIGH or MEDIUM vulnerabilities found.**
+
+Scope: the branch delta in the worktree, read with `git diff cd304e44..HEAD`,
+because the diff that the engine collected came from the main checkout, which
+lacks this branch. One sub-task did the identification pass; it reports that it
+read `plan.ts`, `register.tsx`, `view.tsx`, `project.ts` and the types diff in
+full. It found no candidate, so no false-positive filter ran. The main pass read
+the whole newest range without its tests, and checked these points of the
+sub-task in the source: the copy patterns, `logOf`, the `git`, `tail` and `ps`
+calls, and the SVG helpers. The other points below rest on the sub-task alone.
+The review was a static read: no code and no test ran. The test files were not
+reviewed for vulnerabilities.
+
+Paths below are in `plugins/vwf/hooks/monitor/`.
+
+## Newest range, `d980fc75..0c46b50a`
+
+In `register.tsx` it changes only the conditions of the refresh timer
+(`isClaimDue`, `needsRefresh`) and the order in which a reload restores the
+stored plan of the status line (`isNoteCalled`). It adds no process call, file
+access, clipboard text or markup, and no new untrusted input. The rest is tests.
+
+## Sinks traced over the whole delta
+
+- **Process calls** use argument arrays, with no shell. `git` gets constant
+  `rev-parse` forms. The path for `tail` comes from `run.log`, and `logOf`
+  refuses one that does not start with `/`, so it cannot read as an option. The
+  pid for `ps` must be a positive integer. `claude agents` has constant
+  arguments.
+- **File reads**: a hostile clone can name a folder, a worktree or a log outside
+  the repository. The text is parsed and shown only in the user's own pane, and
+  the module writes no file and makes no network call, so there is no way out for
+  the data. The run file `all.json` is read from the cache folder of the user,
+  not from the repository.
+- **Clipboard**: `openerOf` accepts only 8 hexadecimal digits or `local_<uuid>`,
+  and `resumeOf` only a plain folder name below `docs/plans/`. Both use patterns
+  anchored at each end, so a space, a newline, a shell character or a `..` part
+  gives no command to copy.
+- **SVG**: only computed numbers, constants and colors of a fixed map go into the
+  markup. Plan text does not.
+- **Terminal escape sequences**: control characters are removed from the text of
+  plans, logs and the run file, when it is read or when it is drawn.
+- **Prompts and permissions**: the module submits no text to a session, and its
+  handlers do not allow, deny or rewrite a tool call.
+- There is no `eval`, no dynamic import, and no handling of authentication,
+  cryptography or secrets.

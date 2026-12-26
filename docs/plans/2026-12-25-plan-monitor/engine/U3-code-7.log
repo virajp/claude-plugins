@@ -1,0 +1,32 @@
+```json
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 215,
+    "summary": "A press on Monitor during the wait for a named plan drops that wait for good, so the pane never moves to the plan the person just started. `openFromChip` now calls `start($, \"attached\", false)`, which builds a new run without `named` and `waiting`, and `repeat` is already undefined after a typed `/vwf:execute`. Nothing then links the later claim to the pane. Fix: show the row's plan but keep the pending claim, for example by recording a `repeat`-like entry with `onClaim: \"show\"` for the named folder.",
+    "failure_scenario": "Alpha is this session's plan in the row. The person types `/vwf:execute docs/plans/…-gamma`, and the pane shows gamma with `claim in progress`. Before `start.mjs` claims it, the person presses Monitor: the pane goes to alpha with `named = alpha`. Seconds later gamma reads RUNNING in this session, but the pane stays on alpha and gives no toast or status line for gamma until the person presses Monitor again. Before this change `attach` kept the wait and gamma's run showed.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1679,
+    "summary": "After a plugin reload, a status line appears for an old plan that the person only opened to read. `session.start` sets `noted` for any plan in the open pane that is blocked, paused or asking, not only for one that had a status line before. The next refresh then shows the line. Fix: store `noted` in an atom and restore that value, instead of deriving it from the plan the pane shows.",
+    "failure_scenario": "The person runs `/vwf-monitor old-plan` on a plan that was BLOCKED days ago. No status line shows, as intended. The plugin reloads with the pane still open: `statusOf(r.plan)` is defined, so `noted` becomes that folder, and the next `refresh` shows `vwf · old-plan · BLOCKED · …`. The same happens for a followed plan whose line the person ended by closing the pane and then opening it again. This breaks the comment of `notify` and the manual: \"Opening an old plan says nothing\".",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1678,
+    "summary": "A reload while the pane is not up removes the status line of a run that still waits for the person. `noted` is restored only when `isOpen` is true, but the pane steps aside exactly while a question waits. The first refresh then has `statusText === null` and `noted === undefined`, so `settleStatus` clears the line. Fix: persist `noted` across a reload, and do not require an open pane to restore it.",
+    "failure_scenario": "A followed run asks a question: the AskUserQuestion hook closes the pane, and the status line reads `waiting for your answer`. The plugin reloads. `isOpen` is false, so `noted` is not set. The timer starts because the phase is `question`, and the next `refresh` calls `$.ui.status(undefined)`. The line is gone while the question still waits, and `notify` does not set it again because the phase did not change. Before this change the status changed only at a transition, so the line stayed.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1813,
+    "summary": "The pane can open on top of a question that is still waiting. The `turn.complete` hook first awaits `next(e)` and only then runs `asking.clear()` and `openDue($)`, so it also drops a question that a newer turn asked in the meantime. Not confirmed: check whether the host can start the next turn while the `turn.complete` handlers still run. Fix: take a snapshot of `asking` before `await next(e)` and delete only those entries afterwards.",
+    "failure_scenario": "Turn 1 ends, and another plugin's `turn.complete` handler is slow, so `await next(e)` is pending. A queued prompt starts turn 2, which calls AskUserQuestion: the pane closes, `asking` has one entry and `isOpenDue` is true. The handler of turn 1 then resumes, clears `asking`, and `openDue` opens the full-size pane over the unanswered question.",
+    "severity": "important"
+  }
+]
+```

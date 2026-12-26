@@ -1,0 +1,32 @@
+```json
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1456,
+    "summary": "After a claimed run is interrupted while a subagent is working, a new `/vwf:execute next` from the model is taken as a repeat, and the pane stays on the old plan. `isClaimGoing` uses the phase from `loadPlan`, which never goes through `settle()`. An agent with no `agent.end` in the log therefore counts as live forever, while `view()` settles the same agent and shows the plan as paused. Fix: in `isClaimGoing`, settle the replay with `$.agent.list()` and the session, then run `phased()` again, as `view()` and `chipOf()` do.",
+    "failure_scenario": "`/vwf:execute next` claims plan A. The user interrupts during a unit agent, so the log has `agent.start` but no `agent.end` and no `run.end`. More than 10 minutes later the pane shows A as `paused or stopped`. The user asks for the next plan, and the model calls Skill `next`. `replay.live` is not empty, so the phase is `live` and `isSame` returns true. `start` is skipped, plan B is claimed and runs, and the pane stays on A.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1455,
+    "summary": "A claimed run that stopped without a `run.end` still counts as going, so the next `next` does not start a new wait. `isClaimGoing` relies on `isOver`, which only a `run.end` sets, or on 10 minutes of log silence. An interrupted session keeps its run marker, so the action-log hook adds each later tool call, probably also the Skill call itself, to the old plan's log and keeps it fresh. A `session.end` line does not set `isOver`, and an unanswered question gives the phase `question` at any age. Fix: treat `session.end` as an end, and do not use log freshness alone as proof that the claimed run goes on. The new test with no `run.end` only advances the clock and adds no log lines, so it misses this.",
+    "failure_scenario": "`next` claims plan A, and the user presses Esc, so no `run.end` is written. Even 30 minutes later, the user asks for something small and then for the next plan. The model's Bash or Read call appends `tool.start` and `tool.end` to A's log, so `lastAt` is seconds old and the phase is `live`. Skill `next` is judged a repeat, B is claimed, and the pane keeps showing A as live.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1443,
+    "summary": "After the plugin is updated or reloaded during a `next` run, a repeated Skill `next` drops the running plan from the pane. A `Run` that the older version stored has no `nextAt`, and `isOutdated` does not cover that, so `isClaimGoing` returns false at once. The new wait can never match, because the plan's `run.start` is older than the new `startedAt`. Fix: when a stored run has no `nextAt`, set it from the run's own opening (for `mode` `next`, its `startedAt`).",
+    "failure_scenario": "The old version stored the run for `/vwf:execute next`, with plan A `RUNNING`. The plugin reloads in the same session, and the model calls Skill `next` again. `nextAt` is undefined, so `start` runs. The pane shows `Waiting for the claim` for 10 minutes and then `No plan was claimed`, while A still runs. The replaced `isOwnGoing` kept the view here.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1559,
+    "summary": "A repeated Skill call for a plan folder with no date in its name drops the running plan from the pane. `folderIn` finds no dated name in such an argument, so the opening is a queue wait whose `mode` is the argument itself. The deleted `isShown` clause kept the view for any repeated argument while the shown plan had not ended, but the new check covers a claimed plan only when the token is exactly `next`. Fix: for any other token, keep the old check that `r.mode === token` and the shown plan has not ended, or use `isClaimGoing` for each queue opening with the same token.",
+    "failure_scenario": "The user types `/vwf:execute docs/plans/my-plan`, a folder that `start.mjs` accepts because `resolveFolder` asks for no date. The plan is claimed and the pane shows it, with `isQueue` gone. The model calls Skill with the same argument again. `isWaiting` is false and the token is not `next`, so `start` runs. The plan's `run.start` is older than the new `startedAt`, so the pane shows `Waiting for the claim` for 10 minutes and then `No plan was claimed`, while the plan runs.",
+    "severity": "important"
+  }
+]
+```

@@ -86,7 +86,10 @@ describes.
 read it. The log carries the same facts as events, the real-time feed for
 `log.mjs summary`, debugging and timing statistics. The progress pane reads the
 states and the times from `index.json` and the plan's row. From the log it reads
-only each unit's agent and whether the run is still writing.
+each unit's agent, whether the run is still writing, the open questions, and the
+session of each `run.start`. From `all.json`, the run file of
+`/vwf:execute all`, it reads the parent, and the session and the state of each
+plan. It writes none of these files.
 
 - After each `set` of a unit's `status`, `commit`, `rounds` or `range`, or of a
   stage, run `log.mjs event row` with the JSON on stdin.

@@ -125,8 +125,10 @@ retired, which is the intended direction whenever an entry stops feeling
 arguable. And **the guard's MCP rule is matched by prefix alone**: any
 `mcp__<server>__` or `mcp__plugin_design-tools_`
 prefix in vwf prose is a finding, because vwf reaches no MCP server the user
-installed — save the one named exemption, `mcp__claude-artifacts__`, the
-host's own server for Claude Design.
+installed — save three named exemptions: `mcp__claude-artifacts__`, the
+host's own server for Claude Design, and `mcp__ccd_session__` and
+`mcp__ccd_session_mgmt__` of the desktop app, through which `/vwf:execute all`
+starts its sessions.
 
 **There is no CI dependency edge at all any more.** vwf owns the
 delivery-pipeline **contract** (`assets/delivery-pipeline.md`), which states

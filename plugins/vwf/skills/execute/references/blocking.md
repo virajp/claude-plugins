@@ -89,6 +89,8 @@ A re-run against `BLOCKED` or `RUNNING`:
    - every `open` gap whose `text` starts `QUESTION Q<n>: `;
    - every `question` event in the plan's action log with no `answer` event of the same id.
 
+   A gap whose question has its `answer` event already is never asked: that section takes the answer up, also when
+   `stopped_outside` is `true`.
    Leave a question of an update conflict, whose owner is `W<n>` or `landing`, to the first update, as that section says.
    Record each answer, and close its gap. A `STOPPED: ` gap stays `open` until a person rules on it in the unit file or
    the `decisions` list of `index.json`. If none is there, stop and name it. Once it is ruled on, it closes when the

@@ -118,8 +118,8 @@ progress. The one exception is the wait for an answer to step 2.
 - **The base**. When the run has no commit of its own, the update can be a fast-forward. The `<base>` of its commit
   range is then the new HEAD, per *scope* in [review-unit.md](review-unit.md).
 - **An earlier gap**. After an update that merged, close each open gap of an earlier conflict whose files are now
-  merged: `gaps.G<n>.state` to `closed`, its `text` ended with how. When the gap carries a question, also write its
-  `decisions` entry, the ruling `settled by the update of wave <n>`, and its `answer` event, per *Recording* in
+  merged: `gaps.G<n>.state` to `closed`, its `text` ended with how. When the gap carries a question that has no answer yet, also
+  write its `decisions` entry, the ruling `settled by the update of wave <n>`, and its `answer` event, per *Recording* in
   [questions.md](questions.md). Without the `answer` event, a later resume asks the question again.
 
 ## At the landing
