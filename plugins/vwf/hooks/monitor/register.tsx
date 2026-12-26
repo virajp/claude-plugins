@@ -132,6 +132,9 @@ const TALLEST = 200;
 // Whether the pane is up: it gates the compact tool rows, and tells the
 // AskUserQuestion hook whether there is a pane to reopen.
 let isOpen = false;
+// The questions for the person that wait now, and whether the pane opens after the last one.
+let asking = 0;
+let isOpenDue = false;
 
 async function open($: $, columns = WIDEST) {
   const opened = await $.ui.open({
@@ -146,14 +149,41 @@ async function open($: $, columns = WIDEST) {
   return opened;
 }
 
+/** Opens the pane where nobody asked for it: never on top of a question, but after its answer. */
+async function openAside($: $) {
+  if (asking > 0) {
+    isOpenDue = true;
+  } else {
+    await open($);
+  }
+}
+
 async function close($: $) {
   isOpen = false;
+  isOpenDue = false;
   await $.ui.close({ id: PANE });
 }
 
 /** True while a run of /vwf:execute all goes on with this session as its parent. */
 async function isRunGoing($: $): Promise<boolean> {
   return (await read($, live))?.kind === "run";
+}
+
+/**
+ * /vwf-monitor with no name. It starts over, but it keeps the wait for a claim:
+ * a plan of another session, or a problem, is no such wait.
+ */
+async function attach($: $, columns?: number) {
+  const r = await current($);
+  if (r?.waiting !== undefined && (r.line === undefined || r.line.kind === "wait")) {
+    if (!isOpen) {
+      // The person closed the pane: the last state of an ended run went with it.
+      await update($, run, (value) => value ? forgotten(value) : value);
+    }
+    await open($, columns);
+  } else {
+    await start($, "attached", false, () => open($, columns));
+  }
 }
 
 /** A press on Monitor: the pane shows what the row does, as /vwf-monitor with no name. */
@@ -165,7 +195,7 @@ async function openFromChip($: $) {
     : chip?.kind === "plan" && r?.plan !== undefined && nameOf(r.plan.folder) === chip.folder;
   // The person closed the pane: the last state of an ended run went with it.
   if (!isShown || (!isOpen && r?.frozen !== undefined)) {
-    await start($, "attached", false);
+    await attach($);
   } else {
     await open($);
   }
@@ -361,10 +391,12 @@ const newProbe = (): Probe => ({ isAsking: true, asked: new Map(), verdicts: new
 let probe: Probe = { ...newProbe(), isAsking: false };
 /**
  * The last skill call that read as a repeat of the claim of `folder`. No file
- * tells it from a new next, so a plan that this session starts since then takes
- * the pane. A new opening or a press on another view drops it.
+ * tells it from a new next, so a plan that this session starts since then is a
+ * new claim. `onClaim` is what the pane does then: `open` opens it for that
+ * plan, `show` changes it to that plan, and `keep` leaves the view that the
+ * person picked since. A new /vwf:execute drops it.
  */
-let repeat: { folder: string; at: number; isPaneOpen: boolean } | undefined;
+let repeat: { folder: string; at: number; onClaim: "open" | "show" | "keep" } | undefined;
 
 /** True while the pane waits for a claim or follows a run that did not end. */
 function isLive(r: Run | null): boolean {
@@ -446,7 +478,11 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
   texts.clear();
   const mine = newProbe();
   probe = mine;
-  repeat = undefined;
+  if (isExecute) {
+    repeat = undefined;
+  } else if (repeat !== undefined) {
+    repeat = { ...repeat, onClaim: named === undefined ? "show" : "keep" };
+  }
   opening++;
   const isAll = isExecute && named === undefined && mode === "all";
   await update($, run, (before) => {
@@ -480,12 +516,16 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
       value.waitStartedAt = now;
       if (named === undefined) {
         value.isQueue = true;
+      }
+      if (mode === "next") {
         value.nextAt = now;
       }
     }
 
     return value;
   });
+  // The status line was for the plan that showed before.
+  $.ui.status(undefined);
   startTimer($);
   await openPane();
   await poke($, true);
@@ -507,6 +547,7 @@ async function finish($: $, message: string) {
         refreshedAt: now,
       }
       : value);
+  $.ui.status(undefined);
   closer?.cancel();
   closer = $.clock.after(CLOSE_MS, () => {
     closer = undefined;
@@ -1213,11 +1254,12 @@ function lastState(r: Run, frozen: Run): Run {
   return r.nextAt === undefined ? next : { ...next, nextAt: r.nextAt };
 }
 
-/** The run that shows the plan which a new next claimed, in place of any view (D3). */
-function followed(r: Run, folder: string): Run {
+/** The run that shows the plan which the next at `nextAt` claimed, in place of any view (D3). */
+function followed(r: Run, folder: string, nextAt: number): Run {
   return {
     ...cleared(r),
     named: nameOf(folder),
+    nextAt,
     ...(r.isGraphOpen ? { hasGraphBefore: true } : {}),
     ...(r.isFrozen ? { frozen: r } : {}),
   };
@@ -1396,13 +1438,23 @@ async function refresh($: $) {
   const { own } = scene;
   const again = repeat;
   const isNewClaim = again !== undefined && own !== undefined && own.folder !== again.folder && isSince(own, again.at);
+  if (isNewClaim && again.onClaim === "keep") {
+    if (mine === opening) {
+      // The view stays, but the next call compares with this claim.
+      repeat = undefined;
+      await update($, run, (value) => value ? { ...value, nextAt: again.at } : value);
+      await refresh($);
+    }
+
+    return;
+  }
   if (shown.isFrozen && !isNewClaim) {
     return;
   }
   const r = isNewClaim
-    ? followed(shown, own.folder)
-    : isAnswered && shown.line?.kind === "session"
-    ? replaced ?? shown
+    ? followed(shown, own.folder, again.at)
+    : isAnswered && shown.line?.kind === "session" && replaced !== undefined
+    ? lastState(shown, replaced)
     : shown;
   if (!scene.hasIndex) {
     await finish($, `No docs/plans/index.json in ${base}.`);
@@ -1421,6 +1473,9 @@ async function refresh($: $) {
     delete test.replaced;
   } else if (next.line?.kind === "session" && shown.line?.kind !== "session") {
     test.replaced = shown;
+  }
+  if (isNewClaim) {
+    repeat = undefined;
   }
   await update($, run, (value) => {
     if (!value || isNewClaim) {
@@ -1442,17 +1497,18 @@ async function refresh($: $) {
       ...(isMoreOpen === undefined ? {} : { isMoreOpen }),
     };
   });
-  if (isNewClaim) {
-    repeat = undefined;
-    if (!again.isPaneOpen && !isOpen) {
-      void open($);
-    }
+  if (mine !== opening) {
+    // An opening or a press came during the write: it reads the pane itself.
+    return;
   }
-  notify($, shown.plan, next.plan);
-  if (shown.plan !== undefined && next.plan === undefined) {
-    // The plan went to another session: its status line goes too.
+  if (isNewClaim && again.onClaim === "open" && !isOpen) {
+    void openAside($);
+  }
+  if (shown.plan !== undefined && shown.plan.folder !== next.plan?.folder) {
+    // Another plan or a line took its place: its status line goes too.
     $.ui.status(undefined);
   }
+  notify($, shown.plan, next.plan);
   await refreshLive($);
   const after = await current($);
   if (needsRefresh(after)) {
@@ -1467,8 +1523,11 @@ async function refresh($: $) {
 /** Changes the view of the pane on a press, and reads it. */
 async function show($: $, change: (value: Run) => Run) {
   opening++;
-  repeat = undefined;
+  if (repeat !== undefined) {
+    repeat = { ...repeat, onClaim: "keep" };
+  }
   await update($, run, (value) => value ? change(value) : value);
+  $.ui.status(undefined);
   if ((await current($))?.isFrozen) {
     stopTimer();
 
@@ -1478,20 +1537,33 @@ async function show($: $, change: (value: Run) => Run) {
   await poke($, true);
 }
 
+/** True when a skill argument with no date names the plan of `folder`: a row of that very name wins. */
+function isNamed(rows: PlanIndexRow[], folder: string, token: string): boolean {
+  const name = nameOf(token.replace(/\/index\.(md|json)$/, ""));
+  const own = nameOf(folder);
+
+  return own === name
+    || (own.replace(/^\d{4}-\d{2}-\d{2}-(\d{4}-)?/, "") === name && !rows.some((row) => nameOf(row.folder) === name));
+}
+
 /**
- * The folder of the plan that the last `next` claimed, while that plan still
- * runs, whatever the pane shows. A plan that its folder started is no such
- * claim, and a run that paused is over.
+ * The folder of the plan that a skill call names again while it still runs,
+ * whatever the pane shows: for `next` the plan that the last `next` claimed,
+ * else the plan of this session with that name. A plan that its folder started
+ * is no claim of `next`, and a run that paused is over.
  */
-async function claimOf($: $, { nextAt }: Run): Promise<string | undefined> {
-  if (nextAt === undefined) {
+async function claimOf($: $, { nextAt }: Run, token: string): Promise<string | undefined> {
+  const isNext = token === "next";
+  if (isNext && nextAt === undefined) {
     return undefined;
   }
   const now = await $.clock.now();
   const listed = await $.agent.list().catch(() => undefined);
   const cwd = await $.session.cwd();
   const { base, rows, own, session } = await lookAt($, (await baseOf($, cwd)) ?? cwd);
-  const row = own !== undefined && isSince(own, nextAt) ? rows.find((one) => one.folder === own.folder) : undefined;
+  const isClaim = own !== undefined
+    && (isNext ? isSince(own, nextAt ?? Infinity) : isNamed(rows, own.folder, token));
+  const row = isClaim ? rows.find((one) => one.folder === own.folder) : undefined;
   if (row?.status !== "RUNNING") {
     return undefined;
   }
@@ -1564,14 +1636,10 @@ export const register: Register = (on) => {
 
       return { text: "The vwf:execute monitor is closed." };
     }
-    const r = await current($);
-    // It always starts over, but a bare /vwf-monitor keeps the wait for a claim:
-    // a plan of another session, or a problem, is no such wait.
-    const isWaiting = r?.waiting !== undefined && (r.line === undefined || r.line.kind === "wait");
-    if (!isWaiting || e.args.trim() !== "") {
-      await start($, e.args || "attached", false, () => open($, e.presentation.columns));
+    if (e.args.trim() === "") {
+      await attach($, e.presentation.columns);
     } else {
-      await open($, e.presentation.columns);
+      await start($, e.args, false, () => open($, e.presentation.columns));
     }
 
     return { text: "The vwf:execute monitor is open." };
@@ -1606,12 +1674,15 @@ export const register: Register = (on) => {
       const at = await $.clock.now();
       const folder = shown === null || named !== undefined
         ? undefined
-        : await claimOf($, shown).catch(() => undefined);
+        : await claimOf($, shown, token).catch(() => undefined);
       if (folder === undefined) {
-        await start($, args, true, () => void open($));
-      } else if (repeat === undefined || repeat.folder === folder) {
-        // With another folder, the pane did not read the new claim yet: the first call shows it.
-        repeat = { folder, at, isPaneOpen: isOpen };
+        await start($, args, true, () => void openAside($));
+      } else {
+        if (repeat !== undefined && repeat.folder !== folder) {
+          // The pane did not read the claim of the call before this one yet.
+          await poke($, true);
+        }
+        repeat = { folder, at, onClaim: isOpen ? "show" : "open" };
       }
     }
 
@@ -1629,19 +1700,28 @@ export const register: Register = (on) => {
     return result;
   });
 
-  // A question for the person: an open pane steps aside until it is answered.
+  // A question for the person: an open pane steps aside until it is answered,
+  // and no claim opens one meanwhile.
   on("tool.call", { tool: "AskUserQuestion" }, async ($, e, next) => {
-    const r = await current($);
-    if (
-      !r || r.endedAt !== undefined || e.agentId !== undefined || !isOpen
-    ) {
+    if (e.agentId !== undefined) {
       return next(e);
     }
-    await close($);
-    const answered = await next(e);
-    void open($);
+    asking++;
+    try {
+      const r = await current($);
+      if (r && r.endedAt === undefined && isOpen) {
+        await close($);
+        isOpenDue = true;
+      }
 
-    return answered;
+      return await next(e);
+    } finally {
+      asking--;
+      if (asking === 0 && isOpenDue) {
+        isOpenDue = false;
+        void open($);
+      }
+    }
   });
 
   // The person closed the pane.
@@ -1650,6 +1730,7 @@ export const register: Register = (on) => {
     if (e.id === PANE) {
       isOpen = false;
       if (e.origin.kind === "person") {
+        isOpenDue = false;
         $.ui.status(undefined);
       }
     }

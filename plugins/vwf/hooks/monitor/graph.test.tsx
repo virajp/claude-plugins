@@ -131,6 +131,10 @@ type World = {
   closed: string[];
   /** How many times a pane opened. */
   opened: number;
+  /** What the status line shows. */
+  status?: string;
+  /** The person answers a question when this settles. */
+  answer?: Promise<unknown>;
 };
 
 function world(on: On, init: Partial<World> = {}): World {
@@ -210,6 +214,10 @@ function world(on: On, init: Partial<World> = {}): World {
     return { value: { isCopied: true } };
   });
   on("ui.toast", () => ({ value: undefined as never }));
+  on("ui.status", (_, e) => {
+    w.status = e.text;
+    return { value: undefined as never };
+  });
   on("command.register", () => ({ value: undefined as never }));
   on("session.start", () => ({ cwd: MAIN }));
   on("session.end", () => ({ sessionId: ME }));
@@ -1260,7 +1268,13 @@ test("D3: the skill next again keeps the view while the claimed plan runs, whate
 async function claims($: Engine, on: On) {
   const clock = mock.clock(on, { now: NOW });
   const w = world(on);
-  on("tool.call", () => ({ result: "ok" }) as never);
+  on("tool.call", async (_, e) => {
+    if (e.tool === "AskUserQuestion") {
+      await w.answer;
+    }
+
+    return { result: "ok" } as never;
+  });
   await $.session.start({ cwd: MAIN, surface: "terminal", isInteractive: true });
   const log = async (id: string, text: string) => {
     w.files[`${CACHE}/${id}.jsonl`] = text;
@@ -1466,8 +1480,175 @@ test("D3, D11: the last state of an old run does not lose which plan next claime
   expect(await ui.find({ type: "Text", text: new RegExp(`Title of ${ALPHA}`) })).toBeDefined();
   await ui.press({ key: "graph" });
   expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
+  // That plan goes, and the one before it still asks: a next is a new wait, also from the last state.
+  w.files[`${MAIN}/docs/plans/index.json`] = index([{ id: GAMMA, status: "RUNNING" }]);
+  w.files[`${CACHE}/${GAMMA}.jsonl`] = start(ME, now) + asked(now);
+  await skill($, "next");
+  expect(await ui.find({ type: "Text", text: /^Waiting for the claim$/ })).toBeDefined();
   await ui.unmount();
 });
+
+const asked = (minutes: number) => line(minutes, "question", { id: "Q1", unit: "U2", text: "Which one?" });
+const ask = ($: Engine) => $.tool.call({ tool: "AskUserQuestion" } as never);
+
+test("the status line of a plan goes at the new claim, at a new wait and at a press on another view", async ($, on) => {
+  const { w, clock, log, claim, shows, waits } = await claims($, on);
+  const ui = await pane($);
+  const asks = async (minutes: number) => {
+    await log(ALPHA, start(ME, minutes));
+    await shows(ui, ALPHA);
+    await log(ALPHA, start(ME, minutes) + asked(minutes));
+    expect(w.status).toContain("alpha");
+  };
+  await monitor($);
+  await execute($, "next");
+  await asks(0);
+  await skill($, "next");
+  await claim(1);
+  await shows(ui, GAMMA);
+  expect(w.status).toBe(undefined);
+  // A new command starts over.
+  await clock.advance(5 * 60_000);
+  await execute($, "next");
+  await asks((await clock.now() - NOW) / 60_000);
+  await execute($, "next");
+  await waits(ui);
+  expect(w.status).toBe(undefined);
+  await asks((await clock.now() - NOW) / 60_000);
+  await ui.press({ key: "graph" });
+  expect(w.status).toBe(undefined);
+  await ui.unmount();
+});
+
+test("D3: a bare /vwf-monitor after a repeated next keeps its claim", async ($, on) => {
+  const { log, claim, shows } = await claims($, on);
+  const ui = await pane($);
+  await execute($, "next");
+  await log(ALPHA, start(ME, 0));
+  await skill($, "next");
+  await monitor($);
+  await shows(ui, ALPHA);
+  await claim(1);
+  await shows(ui, GAMMA);
+  await ui.unmount();
+});
+
+test("D3: a press on Monitor after a repeated next, or in the wait for a claim, keeps the claim", async ($, on) => {
+  const { clock, log, claim, shows, waits } = await claims($, on);
+  const ui = await pane($);
+  const row = await band($);
+  await execute($, "next");
+  await log(ALPHA, start(ME, 0));
+  await claim(-1);
+  await shows(ui, ALPHA);
+  await skill($, "next");
+  // The details of another plan would stay at the claim; Monitor gives the pane back to it.
+  await monitor($, OLD);
+  await shows(ui, OLD);
+  await row.press({ key: "vwf-chip" });
+  await shows(ui, ALPHA);
+  await claim(1);
+  await shows(ui, GAMMA);
+  await clock.advance(2 * 60_000);
+  await execute($, "next");
+  await waits(ui);
+  await row.press({ key: "vwf-chip" });
+  await waits(ui);
+  await row.unmount();
+  await ui.unmount();
+});
+
+test("D3: /vwf-monitor with a plan after a repeated next keeps that plan at the new claim", async ($, on) => {
+  const { log, claim, shows } = await claims($, on);
+  const ui = await pane($);
+  await execute($, "next");
+  await log(ALPHA, start(ME, 0));
+  await skill($, "next");
+  await monitor($, OLD);
+  await claim(1);
+  await shows(ui, OLD);
+  await ui.unmount();
+});
+
+test("D3: the new claim does not open the pane on a question, but after its answer", async ($, on) => {
+  const { w, clock, log, claim, shows } = await claims($, on);
+  await execute($, "next");
+  await log(ALPHA, start(ME, 0));
+  await monitor($, "close");
+  await skill($, "next");
+  w.opened = 0;
+  const { gate, open: answer } = gated();
+  w.answer = gate;
+  const question = ask($);
+  await claim(1);
+  expect(w.opened).toBe(0);
+  answer();
+  await question;
+  await clock.advance(100);
+  expect(w.opened).toBe(1);
+  const ui = await pane($);
+  await shows(ui, GAMMA);
+  // With the pane closed and no new claim, an answer opens nothing.
+  await monitor($, "close");
+  await ask($);
+  await clock.advance(100);
+  expect(w.opened).toBe(1);
+  await ui.unmount();
+});
+
+test("D3: the skill with another plan by a folder that has no date waits for its claim", async ($, on) => {
+  const { w, clock, log, claim, shows, waits } = await claims($, on);
+  await execute($, "next");
+  await log(ALPHA, start(ME, 0));
+  await monitor($, "close");
+  w.opened = 0;
+  await skill($, "docs/plans/gamma");
+  expect(w.opened).toBe(1);
+  const ui = await pane($);
+  await waits(ui);
+  await claim(1);
+  await shows(ui, GAMMA);
+  // A folder started it: a next is a new wait.
+  await clock.advance(2 * 60_000);
+  await skill($, "next");
+  await waits(ui);
+  await ui.unmount();
+});
+
+test(
+  "D3: the skill next after the end of a followed claim does not read as a repeat of the older one",
+  async ($, on) => {
+    const { w, clock, log, claim, shows, waits } = await claims($, on);
+    const ui = await pane($);
+    await monitor($);
+    for (const isKept of [false, true]) {
+      const minutes = (await clock.now() - NOW) / 60_000;
+      const alpha = start(ME, minutes) + asked(minutes);
+      delete w.files[`${CACHE}/${GAMMA}.jsonl`];
+      delete w.files[`${MAIN}/docs/plans/archived/${GAMMA}/index.json`];
+      await execute($, "next");
+      await log(ALPHA, alpha);
+      await shows(ui, ALPHA);
+      await clock.advance(60_000);
+      await skill($, "next");
+      if (isKept) {
+        await ui.press({ key: "graph" });
+      }
+      await claim(minutes + 2);
+      if (!isKept) {
+        await shows(ui, GAMMA);
+      }
+      // It completes and goes to the archive: the plan of this session is alpha again.
+      w.files[`${MAIN}/docs/plans/index.json`] = index([{ id: ALPHA, status: "RUNNING" }]);
+      w.files[`${MAIN}/docs/plans/archived/${GAMMA}/index.json`] = folder(GAMMA, "COMPLETE");
+      delete w.files[`${MAIN}/docs/plans/${GAMMA}/index.json`];
+      await clock.advance(3500);
+      await skill($, "next");
+      await waits(ui);
+    }
+    await ui.unmount();
+  },
+);
 
 test("D9: no escape byte of a folder name or a typed name is drawn", async ($, on) => {
   mock.clock(on, { now: NOW });

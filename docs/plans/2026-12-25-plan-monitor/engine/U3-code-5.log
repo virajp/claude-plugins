@@ -1,0 +1,39 @@
+```json
+[
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1451,
+    "summary": "When the pane moves from an interrupted plan to the newly claimed one, the status line keeps the old plan's text, such as `vwf · alpha · <waiting for your answer>` or `paused or stopped`. In the new-claim path of `refresh`, `notify(shown.plan, next.plan)` returns early because the folders differ, and the clear below it runs only when `next.plan` is undefined. Fix: when `isNewClaim` is true (or the two plan folders differ), call `$.ui.status(undefined)`, then set the new plan's status if it needs one.",
+    "failure_scenario": "`/vwf:execute next` claims alpha. Alpha asks a question, so the status line shows that it waits for an answer. The user presses Esc and asks for the next plan. The model calls Skill `next`. Alpha's phase is still `question`, so the call reads as a repeat. Gamma is claimed and the pane follows it, but the status line still says that alpha waits for an answer. It stays until gamma changes phase, which can be the whole run.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1570,
+    "summary": "A bare `/vwf-monitor` typed after a repeated `next`, but before its claim, makes the pane stay on the old plan for good. The command keeps a pending wait only when `r.waiting` is set. A pending `repeat` is the same wait but is not checked, so `start(\"attached\")` runs, clears `repeat` and fixes `named` to the old plan. `openFromChip` calls the same `start` when the row's plan is not the one shown. Fix: treat a set `repeat` as a pending wait here and only open the pane, or carry `repeat` through a bare or attached opening.",
+    "failure_scenario": "Alpha was claimed by `next` and interrupted, its log is still fresh, and the pane is closed. The model calls Skill `next`, which stores `repeat` and does not open the pane. The user sees no pane and types `/vwf-monitor`. `start` drops `repeat` and sets `named` to alpha. Gamma is claimed and runs, but the pane keeps showing alpha.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1448,
+    "summary": "The pane can open on top of a question that waits for the user. The new-claim path in `refresh` calls `open($)` from a timer or a poke whenever `isOpen` is false. The `AskUserQuestion` hook closes the pane only if it is open when the question starts, so it does not protect against this later opening. Fix: keep a flag while a question is pending, and delay this `open` until the answer.",
+    "failure_scenario": "The pane is closed, and Skill `next` reads as a repeat with `isPaneOpen: false`. `start.mjs` claims gamma within 3 s of the last refresh, so the poke after that call is throttled. The model then calls `AskUserQuestion`; the pane is not open, so the hook just passes the call on. The 3 s timer fires, finds the new claim and opens the full-size pane while the question waits.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1609,
+    "summary": "A skill call that names a different plan by a folder with no date is now taken as a repeat of the running `next` claim. The old check allowed this only for the token `next`. The new code calls `claimOf` for every token that is not `all` and not a dated folder, and never compares the token with the claimed folder. The pane then shows no wait, and a closed pane does not open. Fix: use the repeat path only when the token is `next`, or when its last path part matches the claimed folder.",
+    "failure_scenario": "`/vwf:execute next` claimed alpha, which still counts as live. The model calls Skill `vwf:execute docs/plans/my-plan`. `claimOf` returns alpha, so `start` is skipped. If `start.mjs` refuses my-plan, or it is never claimed, the pane goes on showing alpha as live. Before this change it showed `Waiting for the claim` and then `No plan was claimed`.",
+    "severity": "important"
+  },
+  {
+    "file": "plugins/vwf/hooks/monitor/register.tsx",
+    "line": 1217,
+    "summary": "After the pane follows a new claim, the run still has the `nextAt` of the older `next`. `followed()` copies it, so `claimOf` can later accept the earlier, interrupted plan as the current claim. Fix: set `nextAt` to `again.at` when the new claim is followed.",
+    "failure_scenario": "`next` claims alpha, which is interrupted at an open question and stays RUNNING. A repeated `next` claims gamma, and the pane follows it. Gamma completes and is archived, so this session's newest unarchived plan is alpha again, and its start is later than the old `nextAt`. The next Skill `next` reads as a repeat of alpha, because an open question gives the phase `question` at any age. The pane stays on the ended gamma. It shows no `Waiting for the claim`, a closed pane does not open, and `No plan was claimed` never comes if nothing is runnable.",
+    "severity": "important"
+  }
+]
+```

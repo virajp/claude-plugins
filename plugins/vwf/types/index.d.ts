@@ -87,8 +87,9 @@ export type Run = {
   /** An opening by /vwf:execute next: the claim changes the pane to its plan. */
   isQueue?: boolean;
   /**
-   * When the last /vwf:execute next opened the pane, through each later view and
-   * /vwf-monitor: a plan that this session started since is the one it claimed.
+   * When the last /vwf:execute next came that opened the pane or claimed another
+   * plan, through each later view and /vwf-monitor: a plan that this session
+   * started since is the one it claimed.
    */
   nextAt?: number;
   /** The graph of all plans, read while it is open. */
