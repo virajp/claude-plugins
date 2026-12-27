@@ -718,7 +718,7 @@ test(
     expect(await band.find({ type: "Text", text: /^repo$/ })).toBeDefined();
     expect(await band.find({ type: "Text", text: /plan$/ })).toBe(undefined);
     expect(await band.find({ type: "Text", text: /^▰$/ })).toBe(undefined);
-    expect(await band.find({ key: "vwf-chip" })).toBe(undefined);
+    expect(await band.find({ key: "vwf-chip" })).toBeDefined();
     // This session starts B.
     w.files[logOf(B)] += line("run.start", { mode: "fresh" });
     await clock.advance(5500);
@@ -743,28 +743,31 @@ test(
     expect(await band.find({ type: "Text", text: /^b-plan$/ })).toBe(undefined);
     await clock.advance(5500);
     expect(await band.find({ type: "Text", text: /^b-plan$/ })).toBe(undefined);
-    expect(await band.find({ key: "vwf-chip" })).toBe(undefined);
+    expect(await band.find({ key: "vwf-chip" })).toBeDefined();
     await band.unmount();
   },
 );
 
 test(
-  "outside a git repository there is no row above the prompt",
+  "outside a git repository the row has the Monitor button alone, and it opens the Plans screen",
   async ($, on) => {
     mock.clock(on, { now: NOW });
     const w = world(on, { cwd: "/elsewhere" });
     delete w.files[`${MAIN}/.git/HEAD`];
     await $.session.start({ cwd: "/elsewhere", surface: "desktop", isInteractive: true });
-    // The hook passes the band on: no project, no plan and no Monitor.
-    const band = await $.ui.mount(BAND as unknown as Parameters<typeof $.ui.mount>[0]).catch(() => undefined);
-    expect(await band?.find({ key: "vwf-chip" })).toBe(undefined);
-    expect(await band?.find({ type: "Text" })).toBe(undefined);
-    await band?.unmount();
+    const band = await $.ui.mount(BAND as unknown as Parameters<typeof $.ui.mount>[0]);
+    expect(await band.find({ type: "Text" })).toBe(undefined);
+    await band.press({ key: "vwf-chip" });
+    expect(w.opened).toEqual(["vwf-monitor"]);
+    await band.unmount();
+    const ui = await $.ui.mount(PANE);
+    expect(await ui.find({ type: "Text", text: /^No plan is open\.$/ })).toBeDefined();
+    await ui.unmount();
   },
 );
 
 test(
-  "a git repo with no plan index shows its project block alone",
+  "a git repo with no plan index shows its project block and the Monitor button",
   async ($, on) => {
     mock.clock(on, { now: NOW });
     world(on);
@@ -780,7 +783,7 @@ test(
     const boxes = await band.findAll({ type: "Box" });
     expect(boxes.some((one) => one.props?.backgroundColor !== undefined || one.props?.borderStyle !== undefined))
       .toBe(false);
-    expect(await band.find({ key: "vwf-chip" })).toBe(undefined);
+    expect(await band.find({ key: "vwf-chip" })).toBeDefined();
     expect(await band.find({ type: "Text", text: /^▰$/ })).toBe(undefined);
     await band.unmount();
   },
@@ -864,7 +867,7 @@ test(
     await clock.advance(5500);
     expect(await band.find({ type: "Text", text: /^b-plan$/ })).toBe(undefined);
     expect(await band.find({ type: "Text", text: /^repo$/ })).toBeDefined();
-    expect(await band.find({ key: "vwf-chip" })).toBe(undefined);
+    expect(await band.find({ key: "vwf-chip" })).toBeDefined();
     await band.unmount();
   },
 );

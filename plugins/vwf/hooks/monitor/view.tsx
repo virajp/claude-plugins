@@ -899,14 +899,15 @@ function runParts(chip: RunChip): { key: string; text: string; color?: string }[
  * The row above the prompt: the project and worktree blocks; then, in the
  * session of a plan, the plan in colored text, in the parent of a run the
  * counts of its plans; then, in each session, the counts of the backlog; and
- * with one of the three a Monitor button on the right.
+ * always a Monitor button on the right. Outside a git repository there is no
+ * identity, and so no backlog.
  * The glyphs sit outside the Button, since a desktop Button draws one plain
  * label.
  */
 export function drawChip(
   ui: Ui,
   isTerminal: boolean,
-  identity: Identity,
+  identity: Identity | null,
   shown: LiveChip | RunChip | null,
   open: () => unknown,
   backlog: BacklogCounts | null,
@@ -918,6 +919,7 @@ export function drawChip(
   const counts = shown?.kind === "run" ? shown : null;
   const hasPlan = chip !== null || counts !== null;
   const hasBacklog = backlog !== null
+    && identity !== null
     && width >= (hasPlan ? BACKLOG_WIDTH.withPlan : BACKLOG_WIDTH.alone)
     && hasRoom(isTerminal, identity, chip, counts, backlog, width);
 
@@ -929,8 +931,8 @@ export function drawChip(
       gap="sm"
     >
       <Box flexDirection="row" alignItems="center" gap="xs" flexShrink={1} overflow="hidden">
-        {drawBlocks(ui, isTerminal, identity)}
-        {!isTerminal && hasPlan && <Text dimColor>·</Text>}
+        {identity !== null && drawBlocks(ui, isTerminal, identity)}
+        {!isTerminal && identity !== null && hasPlan && <Text dimColor>·</Text>}
         {counts !== null && (
           <Box flexShrink={1} overflow="hidden">
             <Text wrap="truncate">
@@ -973,11 +975,9 @@ export function drawChip(
           </Box>
         )}
       </Box>
-      {(hasPlan || backlog !== null) && (
-        <Box flexShrink={0}>
-          <Button key="vwf-chip" label="Monitor" onPress={open} />
-        </Box>
-      )}
+      <Box flexShrink={0}>
+        <Button key="vwf-chip" label="Monitor" onPress={open} />
+      </Box>
     </Box>
   );
 }
@@ -1064,15 +1064,15 @@ export type BacklogList = {
   view: BacklogView;
   now: number;
   isTerminal: boolean;
-  back: () => unknown;
+  /** The list is a screen of its own, with these two buttons; without it, it is a part of the Plans screen. */
+  over?: { back: () => unknown; close: () => unknown };
   refresh: () => unknown;
-  close: () => unknown;
   /** Opens the text of an item, or closes it. */
   toggle: (id: string) => unknown;
   copyCommand: (command: string, surface: string) => unknown;
 };
 
-/** The list of the backlog, in place of the view of the pane. */
+/** The list of the backlog, in place of the view of the pane or under the plans. */
 export function drawBacklog(ui: Ui, p: BacklogList) {
   const { Box, Text, Button } = ui;
   const { backlog, isTerminal } = p;
@@ -1125,18 +1125,26 @@ export function drawBacklog(ui: Ui, p: BacklogList) {
   };
 
   return (
-    <Box key="backlog-list" flexDirection="column" gap={isTerminal ? 0 : "sm"}>
+    <Box
+      key={p.over === undefined ? "backlog-inline" : "backlog-list"}
+      flexDirection="column"
+      gap={isTerminal ? 0 : "sm"}
+    >
       <Box key="backlog-head" flexDirection="row" flexWrap="wrap" alignItems="center" gap={isTerminal ? 1 : "sm"}>
-        <Button key="backlog-back" label="Back" {...hotkey("b")} onPress={p.back} />
-        {backlog.counts !== null && backlogCounts(ui, backlog.counts)}
+        {p.over === undefined
+          ? <Text key="backlog-title" bold>Backlog</Text>
+          : <Button key="backlog-back" label="Back" {...hotkey("b")} onPress={p.over.back} />}
+        {p.over !== undefined && backlog.counts !== null && backlogCounts(ui, backlog.counts)}
         <Text key="backlog-age" dimColor>{age}</Text>
         <Button key="backlog-refresh" label="Refresh" {...hotkey("r")} onPress={p.refresh} />
-        <Button
-          key="close"
-          label="Close"
-          {...(isTerminal ? { hotkey: "c" } : { role: "dismiss" as const })}
-          onPress={p.close}
-        />
+        {p.over !== undefined && (
+          <Button
+            key="close"
+            label="Close"
+            {...(isTerminal ? { hotkey: "c" } : { role: "dismiss" as const })}
+            onPress={p.over.close}
+          />
+        )}
       </Box>
       {backlog.problem !== null && <Text key="backlog-problem" color={FILL["red"]!}>{backlog.problem}</Text>}
       {backlog.problem !== null && backlog.items.length > 0 && (
@@ -1235,6 +1243,8 @@ export type GraphView = {
   copyOpener: (id: string, surface: string) => unknown;
   /** The summary of the backlog, from `drawBacklogLine`. */
   backlog: RenderChildren;
+  /** The items of the backlog, from `drawBacklog`. */
+  items: RenderChildren;
 };
 
 /** The least characters of text in a column; with less, the graph is a list. */
@@ -1660,6 +1670,7 @@ export function drawGraph(ui: Ui, p: GraphView) {
           {graph.more.map((id) => <Button key={`more-${id}`} plain label={flat(id)} onPress={() => p.pick(id)} />)}
         </Box>
       )}
+      {p.items}
       <Text key="read" mono dimColor size="caption" wrap="truncate">
         {`${p.isFrozen ? "The run ended · read" : "Read"} ${readTime(p.readAt)}`}
       </Text>

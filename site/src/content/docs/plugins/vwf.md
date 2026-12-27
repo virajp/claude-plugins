@@ -3094,15 +3094,25 @@ the terminal. `/vwf-monitor` opens it by hand, also for a run already in
 progress. The command is `/vwf-monitor`, not `/vwf:monitor`, because a
 registered command name cannot contain a colon.
 
-**Your session decides what you see.** The pane shows the **graph** of all plans
-or the **details** of one plan, and in each session the **list** of the backlog
-can open over them. A session has one of three roles:
+**The names of the screens.** Use these names when you talk about the monitor:
 
-| This session                                                  | The pane shows                                                                     |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| is the parent of a run of `/vwf:execute all`                  | the graph, until the run ends                                                      |
-| runs a plan, or ran one that is complete and not yet archived | the details of that plan                                                           |
-| neither                                                       | nothing, until you press **Monitor** in the row above the prompt or type a command |
+| Name                | What it is                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| **Prompt row**      | the row above the prompt, with the **Monitor** button; the only part that is not in the pane     |
+| **Plans**           | the graph of all plans, with the backlog items below it; the default screen                      |
+| **Plan summary**    | the part of **Plans** that opens under the graph when you select a plan                          |
+| **Plan details**    | one plan: its units, waves, stages, times and gaps                                               |
+| **Backlog**         | the backlog items alone, in place of the screen below                                            |
+| **Notice**          | one line in place of a screen, such as `Waiting for the claim` or `<plan> runs in the session …` |
+| **Closing message** | one message for 10 seconds, then the pane closes                                                 |
+
+**Your session decides what you see.** A session has one of three roles:
+
+| This session                                                  | The pane shows                                                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| is the parent of a run of `/vwf:execute all`                  | the graph, until the run ends                                                                                      |
+| runs a plan, or ran one that is complete and not yet archived | the details of that plan                                                                                           |
+| neither                                                       | nothing, until you press **Monitor** in the row above the prompt or type a command: then the graph and the backlog |
 
 **What each command shows.**
 
@@ -3122,13 +3132,14 @@ can open over them. A session has one of three roles:
   that fits nothing gives one line that says so.
 - `/vwf-monitor` alone opens the plan of this session, or the graph in a parent
   session, also when the pane showed another plan. In a session with no role it
-  opens the graph too, save while a parent of `/vwf:execute all` lives: then it
-  names that session. Only while the pane waits for a claim does it keep
-  what the pane shows.
+  opens the graph and the backlog too, also while `/vwf:execute all` runs in
+  another session. Only while the pane waits for a claim does it keep what the
+  pane shows.
 
 **A plan that runs in another session.** Its details belong in that session, so
-the pane shows one line, `<plan> runs in the session <name>`, and for a run of
-`all`, `/vwf:execute all runs in the session <name>`. The monitor tests once per
+the pane shows one line, `<plan> runs in the session <name>`, and when you type
+`/vwf:execute all` while another session is the parent,
+`/vwf:execute all runs in the session <name>`. The monitor tests once per
 command whether that session is live. When it is not, the pane opens the
 details. When it cannot tell, the line says so.
 
@@ -3172,8 +3183,10 @@ Plans
   below its parents and says `after <parents>`. This happens when a column is
   too narrow, and on the desktop also with more than six columns.
 
-With no plan to show, it says `No plan is open.` The last line gives the time of
-the last read.
+With no plan to show, it says `No plan is open.` Below the plans come the items
+of [the backlog](#the-progress-pane), with the same groups, texts and buttons as
+the list that the **Backlog** button opens. The last line gives the time of the
+last read of the plans.
 
 **The summary.** Select the name in a box to open a summary under the graph, and
 select it again to close it. It gives the title, the state and its detail, the
@@ -3218,7 +3231,8 @@ Backlog P0 7 · P1 14 · P2 30
   project has more items than the 500 that the monitor reads.
 - **Before the first good read.** The line says `Backlog: reading…`, or
   `Backlog: not read` when the read failed. A failure never shows as zero.
-- **The list.** The **Backlog** button opens it in place of the view. It holds
+- **The list.** It shows below the graph, and the **Backlog** button opens it
+  alone, in place of the view. It holds
   each item that is not `Done` and not `Closed`, in the groups `P0`, `P1`, `P2`
   and `No priority`, in the order of the ids. A word after an item gives its
   state: `planned`, `partially done`, `partially done, planned`, `no status`, or
@@ -3257,7 +3271,7 @@ toast says so, and you can read the command in the pane.
 
 **The row above the prompt.** In the terminal and the desktop app, in any git
 repository, a small row sits directly above the prompt, with no command to
-start it. Outside a git repository there is no row.
+start it. Outside a git repository the row has only the **Monitor** button.
 
 - **The project.** On the left, the row names the project the way the
   [claude-status](https://claude-status.virajp.dev) status line does: the
@@ -3292,10 +3306,9 @@ start it. Outside a git repository there is no row.
   leaves them out below 80 columns, or below 120 with a plan or the counts of a
   run, and also when they do not fit whole beside the other parts: a cut count
   would read as another number. With a plan they often need 125 to 150 columns.
-- **Monitor.** With a plan, the counts of a run or the counts of the backlog,
-  the **Monitor** button on the right opens the pane on the plan or the run that
-  the row shows. In any other session it opens what `/vwf-monitor` alone opens.
-  The button stays when the row has no room for the counts of the backlog.
+- **Monitor.** The **Monitor** button on the right is there in every session. It
+  opens the pane on the plan or the run that the row shows. In any other session
+  it opens what `/vwf-monitor` alone opens: the graph and the backlog.
 
 A question takes that band, and the row returns after your answer.
 
@@ -3378,9 +3391,10 @@ otherwise, with one line per open question:
 then `c` in the terminal; the **Close** button on any surface. `/clear` closes a
 graph whose run has ended. When the run asks you a question, the pane steps
 aside until you answer; while the list of the backlog is open, it does so for
-each question. With nothing to show — no `docs/plans/index.json`, or a
-repo still on the old markdown plan format — it shows one message for 10 seconds
-and closes. It does not close while the list of the backlog is open over that
+each question. With nothing to show — `/vwf:execute` or a named plan with no
+`docs/plans/index.json`, or a repo still on the old markdown plan format — it
+shows one message for 10 seconds and closes. It does not close while the list of
+the backlog is open over that
 message: when you close the list, the 10 seconds start again.
 
 **Its limits.**

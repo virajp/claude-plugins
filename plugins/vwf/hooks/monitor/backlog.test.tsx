@@ -407,7 +407,59 @@ test(
   },
 );
 
-test("D2, D3: with no good read the row has no counts and no button, and the pane says so", async ($, on) => {
+test("the Plans screen has the plans and the backlog, also with no plan index, on each surface", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on);
+  await begin($);
+  await clock.settle();
+  const id = ITEMS[0]!.id;
+  for (const surface of SURFACES) {
+    for (const hasIndex of [true, false]) {
+      w.files = files();
+      if (!hasIndex) {
+        delete w.files[`${MAIN}/docs/plans/index.json`];
+      }
+      const row = await band($, surface, 200);
+      await row.press({ key: "vwf-chip" });
+      await row.unmount();
+      const ui = await pane($, surface);
+      expect(await has(ui, /^Plans$/)).toBe(true);
+      expect(await has(ui, /^No plan is open\.$/)).toBe(!hasIndex);
+      expect(await ui.find({ key: "backlog-inline" })).toBeDefined();
+      // An item opens in its place: the list does not go over the plans.
+      await ui.press({ key: `item-${id}` });
+      expect(await openText(ui)).toBeDefined();
+      expect(await has(ui, /^Plans$/)).toBe(true);
+      expect(await isListOpen(ui)).toBe(false);
+      await ui.press({ key: `item-${id}` });
+      expect(await openText(ui)).toBe(undefined);
+      // The pane does not close by itself.
+      w.closed = 0;
+      await clock.advance(11_000);
+      expect(w.closed).toBe(0);
+      await monitor($, "close");
+      await ui.unmount();
+    }
+  }
+});
+
+test("an open item of the Plans screen does not keep a closing message on screen", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on);
+  await begin($);
+  await clock.settle();
+  await monitor($);
+  const ui = await pane($);
+  await ui.press({ key: `item-${ITEMS[0]!.id}` });
+  w.files = { ...files(), [`${MAIN}/docs/plans/index.md`]: "## Plans\n" };
+  await clock.advance(3500);
+  expect(await has(ui, /old plan format/)).toBe(true);
+  await clock.advance(10_500);
+  expect(w.closed).toBe(1);
+  await ui.unmount();
+});
+
+test("D2, D3: with no good read the row has the button and no counts, and the pane says so", async ($, on) => {
   const clock = mock.clock(on, { now: NOW });
   const { gate, open } = gated();
   // session.start does not wait for GitHub.
@@ -432,12 +484,12 @@ test("D2, D3: with no good read the row has no counts and no button, and the pan
   await ui.press({ key: "backlog-back" });
   expect(await has(ui, /^Backlog: not read$/)).toBe(true);
   expect(await row.find({ key: "backlog" })).toBe(undefined);
-  expect(await row.find({ key: "vwf-chip" })).toBe(undefined);
+  expect(await row.find({ key: "vwf-chip" })).toBeDefined();
   await row.unmount();
   await ui.unmount();
 });
 
-test("D3, D5: a repo with no project, and one that is not on github.com, show nothing of it", async ($, on) => {
+test("D3, D5: a repo with no project, and one that is not on github.com, show only the button", async ($, on) => {
   const clock = mock.clock(on, { now: NOW });
   const w = world(on, { hasProject: false });
   await begin($);
@@ -447,7 +499,8 @@ test("D3, D5: a repo with no project, and one that is not on github.com, show no
   const row = await band($, "terminal", 200);
   const isBare = async () => {
     expect(await ui.find({ key: "backlog-line" })).toBe(undefined);
-    expect(await row.find({ key: "vwf-chip" })).toBe(undefined);
+    expect(await row.find({ key: "backlog" })).toBe(undefined);
+    expect(await row.find({ key: "vwf-chip" })).toBeDefined();
   };
   await isBare();
   w.files[`${MAIN}/.git/config`] = CONFIG.replace("github.com", "gitlab.com");

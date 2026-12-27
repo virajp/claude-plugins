@@ -497,10 +497,10 @@ session: the parent of a running `/vwf:execute all` gets the graph of all plans
 of `docs/plans/index.json`, each with its state and its open gaps for each
 category; a session that runs a plan gets the details of that plan; any other
 session gets no pane until `/vwf-monitor` or a press on the Monitor button of
-its row, which shows with the counts of the backlog: both open the graph, and
-the command also a named plan in any status, of the archive too — save while a
-run of `all` with a live parent goes on, for the graph, and save a plan that
-runs in another live session: the pane then names that session. The details give
+its row, which is there in every session: both open the graph with the backlog
+items below it, and the command also a named plan in any status, of the archive
+too — save a plan that runs in another live session: the pane then names that
+session. The details give
 the plan's times from its row, its state and the unit, wave and stage times from
 that folder's `index.json` — the copy in the run's worktree, else the main
 checkout's; `plan.mjs` stamps every `started` and `ended` as it sets a status —

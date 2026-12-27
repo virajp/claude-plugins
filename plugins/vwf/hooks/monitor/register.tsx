@@ -13,6 +13,7 @@ import {
 import type {
   AgentRun,
   Backlog,
+  BacklogView,
   GraphNode,
   LiveChip,
   PlanFolder,
@@ -102,10 +103,13 @@ const viewing = atom({ plugin: "vwf", key: "monitorViewing" } as const, null);
 const live = atom({ plugin: "vwf", key: "monitorLive" } as const, null);
 const identity = atom({ plugin: "vwf", key: "monitorIdentity" } as const, null);
 const backlog = atom({ plugin: "vwf", key: "monitorBacklog" } as const, null);
-// The list of the backlog: null while it is closed.
+// The list of the backlog, or the open item of the Plans screen: null for neither.
 const list = atom({ plugin: "vwf", key: "monitorBacklogView" } as const, null);
 
 type $ = EngineInterface;
+
+/** True while the list of the backlog is over the view; an open item of the Plans screen is not. */
+const isListOver = (view: BacklogView | null): view is BacklogView => view !== null && view.isInline !== true;
 
 /** True for a run that an older version of the plugin stored: its replay has no `accepted` or no `starts`. */
 function isOutdated(r: Run | null): boolean {
@@ -318,6 +322,17 @@ async function toggleItem($: $, id: string) {
       : { item: { id, text } });
 }
 
+/** The same for an item of the list on the Plans screen. */
+async function toggleInline($: $, id: string) {
+  const text = here && textOf(seen.get(keyOf(here)), id);
+  await update($, list, (value) =>
+    isListOver(value) || (value?.item?.id !== id && text === undefined)
+      ? value
+      : value?.item?.id === id || text === undefined
+      ? null
+      : { isInline: true, item: { id, text } });
+}
+
 /**
  * The repo of the backlog (D5): the base repo, else that of the session's
  * folder, and no `repo` for none on github.com. Undefined when a call failed,
@@ -412,16 +427,24 @@ async function showBacklog($: $) {
     await update(
       $,
       list,
-      (open) => open?.item?.id !== item.id ? open : text === undefined ? {} : { item: { id: item.id, text } },
+      (open) =>
+        open?.item?.id !== item.id
+          ? open
+          : text !== undefined
+          ? { ...open, item: { id: item.id, text } }
+          : open.isInline
+          ? null
+          : {},
     );
   }
 }
 
-/** Each 5 seconds: looks while the list or a first read shows, and draws the list again when its time changes. */
+/** Each 5 seconds: looks while the list or a first read shows, and draws each list again when its time changes. */
 async function tickBacklog($: $) {
   const shown = await read($, backlog);
-  const isShown = isOpen && (await read($, list)) !== null;
-  if (isShown && shown?.readAt != null) {
+  const isShown = isOpen && isListOver(await read($, list));
+  const isDrawn = isShown || (isOpen && (await current($))?.isGraphOpen === true);
+  if (isDrawn && shown?.readAt != null) {
     const age = Math.round((await $.clock.now() - shown.readAt) / 60_000);
     if (age !== drawnAge) {
       drawnAge = age;
@@ -857,7 +880,7 @@ function closeLater($: $) {
     closer = undefined;
     // Nothing can cancel this any more: an opening during the read keeps the pane.
     const before = [opening, listings];
-    const isListShut = (await read($, list)) === null;
+    const isListShut = !isListOver(await read($, list));
     if (isListShut && before[0] === opening && before[1] === listings) {
       await close($);
     }
@@ -1666,7 +1689,7 @@ async function view(
     delete next.frozen;
   }
 
-  if (next.hasGraphBefore && open !== undefined && role.kind !== "parent") {
+  if (next.hasGraphBefore && next.mode === "all" && open !== undefined && role.kind !== "parent") {
     // The button back to the graph tests nothing: the command asks for its parent.
     livenessOf(test, open.parent);
   }
@@ -1720,8 +1743,8 @@ async function view(
   }
 
   if (next.isGraphOpen) {
-    // Only the parent has the graph while its run goes on (D1).
-    if (open !== undefined && role.kind !== "parent") {
+    // An `all` that another live parent refused names that parent; each other opening shows the plans.
+    if (next.mode === "all" && open !== undefined && role.kind !== "parent") {
       const verdict = livenessOf(test, open.parent);
       if (verdict !== "ended") {
         delete next.isParent;
@@ -1847,7 +1870,9 @@ async function refresh($: $) {
     : isAnswered && shown.line?.kind === "session" && replaced !== undefined
     ? lastState(shown, replaced)
     : shown;
-  if (!scene.hasIndex) {
+  // With no index the Plans screen still has the backlog; each other view has nothing to show.
+  const isBare = r.named === undefined && r.isQueue !== true && r.mode !== "all";
+  if (!scene.hasIndex && !isBare) {
     await finish($, `No docs/plans/index.json in ${base}.`);
     return;
   }
@@ -2187,18 +2212,17 @@ export const register: Register = (on) => {
   });
 
   // The row above the prompt: the project and worktree blocks, the live plan,
-  // the counts of the backlog, and Monitor. A question takes the band, and outside a git repository there
-  // is no row.
+  // the counts of the backlog, and Monitor. A question takes the band, and
+  // outside a git repository the row has the button alone.
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
-    const blocks = await read($, identity);
-    if (e.props.hasSurvey || blocks === null) {
+    if (e.props.hasSurvey) {
       return next(e);
     }
 
     return drawChip(
       $.ui.resolve(e),
       e.surface === "terminal",
-      blocks,
+      await read($, identity),
       await read($, live),
       () => openFromChip($),
       (await read($, backlog))?.counts ?? null,
@@ -2258,17 +2282,19 @@ export const register: Register = (on) => {
 
     const items = await read($, backlog);
     const openedList = await read($, list);
-    if (items !== null && openedList !== null) {
+    const listOf = (backlog: Backlog, now: number) => ({
+      backlog,
+      view: openedList ?? {},
+      now,
+      isTerminal,
+      refresh: () => void lookAtBacklog($, "refresh"),
+      copyCommand: (command: string, surface: string) => copy($, "the plan command", command, surface),
+    });
+    if (items !== null && isListOver(openedList)) {
       return drawBacklog($.ui.resolve(e), {
-        backlog: items,
-        view: openedList,
-        now: await $.clock.now(),
-        isTerminal,
-        back: () => closeList($),
-        refresh: () => void lookAtBacklog($, "refresh"),
-        close: () => dismiss($),
+        ...listOf(items, await $.clock.now()),
+        over: { back: () => closeList($), close: () => dismiss($) },
         toggle: (id) => toggleItem($, id),
-        copyCommand: (command, surface) => copy($, "the plan command", command, surface),
       });
     }
     const backlogLine = drawBacklogLine($.ui.resolve(e), items, isTerminal, () => openList($));
@@ -2352,6 +2378,10 @@ export const register: Register = (on) => {
           return copy($, "what opens the session", entry && openerOf(entry), surface);
         },
         backlog: backlogLine,
+        items: items !== null && drawBacklog($.ui.resolve(e), {
+          ...listOf(items, await $.clock.now()),
+          toggle: (id) => toggleInline($, id),
+        }),
       });
     }
     if (!p || r.line !== undefined) {

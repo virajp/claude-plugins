@@ -300,7 +300,7 @@ test("D1, D2: the row of a parent counts the plans of its run, and goes at the e
   w.files[`${CACHE}/all.json`] = runFile(ME, RUN, { ended: at(0) });
   await clock.advance(5500);
   expect(await ui.find({ type: "Text", text: /running/ })).toBe(undefined);
-  expect(await ui.find({ key: "vwf-chip" })).toBe(undefined);
+  expect(await ui.find({ key: "vwf-chip" })).toBeDefined();
   await ui.unmount();
 });
 
@@ -534,7 +534,7 @@ test("D4: the details open when the session is not live; no list is no proof of 
 });
 
 test(
-  "D4: with no name, a live parent gives its line; with none, the graph with no summary of what runs",
+  "with no name, the graph shows with no summary of what runs, also while another parent lives",
   async ($, on) => {
     const clock = mock.clock(on, { now: NOW });
     const w = world(on, {
@@ -543,14 +543,7 @@ test(
       pids: [72],
     });
     await monitor($);
-    let ui = await pane($);
-    expect(await ui.find({ type: "Text", text: /^\/vwf:execute all runs in the session the parent$/ })).toBeDefined();
-    expect(await ui.find({ key: `plan-${ALPHA}` })).toBe(undefined);
-    await ui.unmount();
-    // The parent is gone.
-    w.pids = [];
-    await monitor($);
-    ui = await pane($);
+    const ui = await pane($);
     await ui.press({ key: `plan-${ALPHA}` });
     expect(await ui.find({ key: "summary", text: /alpha runs in the session vwf alpha 0a1b/ })).toBeDefined();
     expect(await ui.find({ key: "summary", text: /Wave|units|Title|accepted/ })).toBe(undefined);
@@ -562,11 +555,11 @@ test(
     expect(await ui.find({ type: "Text", text: /not run/ })).toBeDefined();
     await ui.press({ key: "graph" });
     expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
-    // Another parent starts: its line replaces the graph, with no new call.
+    // Another parent starts: the graph stays, with no call.
     w.ran = [];
     w.files[`${CACHE}/all.json`] = runFile("ffffffff-6666", RUN);
     await clock.advance(3500);
-    expect(await ui.find({ type: "Text", text: /^\/vwf:execute all runs in the session the parent$/ })).toBeDefined();
+    expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
     expect(w.ran).toEqual([]);
     await ui.unmount();
   },
@@ -700,7 +693,7 @@ test(
     expect(plans()).toEqual(once);
     expect(w.ran).toEqual([]);
     const ui = await band($);
-    expect(await ui.find({ key: "vwf-chip" })).toBe(undefined);
+    expect(await ui.find({ key: "vwf-chip" })).toBeDefined();
     await ui.unmount();
   },
 );
@@ -730,13 +723,13 @@ test("D4: a bare /vwf-monitor starts over from the line of a plan that a typed c
   expect(await ui.find({ type: "Text", text: new RegExp(`^${ALPHA} runs in the session`) })).toBeDefined();
   await monitor($);
   expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
-  // The same with a live parent: its line comes.
+  // The same with a live parent.
   w.files[`${CACHE}/all.json`] = runFile(PARENT, RUN);
   w.agents = [{ sessionId: OTHER, pid: 71 }, { sessionId: PARENT, pid: 72 }];
   w.pids = [71, 72];
   await execute($, `docs/plans/${ALPHA}`);
   await monitor($);
-  expect(await ui.find({ type: "Text", text: /^\/vwf:execute all runs in the session the parent$/ })).toBeDefined();
+  expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
   // And from a line with a problem.
   delete w.files[`${CACHE}/all.json`];
   await execute($, "docs/plans/2026-10-24-nothing");
@@ -886,7 +879,7 @@ test("D11: a run that ends while its parent shows a plan leaves its last state o
   await ui.unmount();
 });
 
-test("D1: a parent with a plan of its own that lost its run shows the line too", async ($, on) => {
+test("a parent that opened the graph by /vwf-monitor keeps it when it lost its run", async ($, on) => {
   const clock = mock.clock(on, { now: NOW });
   const w = world(on, {
     files: files({ [`${CACHE}/all.json`]: runFile(ME, [RUN[1]]), [`${CACHE}/${ALPHA}.jsonl`]: start(ME) }),
@@ -896,8 +889,7 @@ test("D1: a parent with a plan of its own that lost its run shows the line too",
   expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
   w.files[`${CACHE}/all.json`] = runFile(PARENT, [RUN[1]]);
   await clock.advance(3500);
-  expect(await ui.find({ type: "Text", text: /^\/vwf:execute all runs in the session the parent$/ })).toBeDefined();
-  expect(await ui.find({ key: `box-${ALPHA}` })).toBe(undefined);
+  expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
   await ui.unmount();
 });
 
@@ -1108,7 +1100,7 @@ test("D3: all opens the graph when the answer says that the old parent ended, ov
   await ui.unmount();
 });
 
-test("D3: a press on Graph during the test gives the graph when the old parent ended", async ($, on) => {
+test("D3: a press on Graph gives the graph at once, before the test of the parent ends", async ($, on) => {
   const clock = mock.clock(on, { now: NOW });
   const w = world(on, {
     files: files({ [`${CACHE}/${DONE}.jsonl`]: start(ME, -25) }),
@@ -1122,7 +1114,7 @@ test("D3: a press on Graph during the test gives the graph when the old parent e
   w.gate = gate;
   await monitor($, OLD);
   await ui.press({ key: "graph" });
-  expect(await ui.find({ type: "Text", text: /runs in the session the parent$/ })).toBeDefined();
+  expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
   open();
   await clock.advance(100);
   expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();

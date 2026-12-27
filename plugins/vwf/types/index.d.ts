@@ -488,8 +488,10 @@ export type Backlog = {
   last: string | null;
 };
 
-/** The list of the backlog while it is open. */
+/** The list of the backlog while it is open, or the open item of the one on the Plans screen. */
 export type BacklogView = {
+  /** The item is open on the Plans screen: the list is not over the view. */
+  isInline?: boolean;
   /** The item that is open in the list, by the id of GitHub, with its text. */
   item?: { id: string; text: string };
 };
@@ -508,7 +510,7 @@ declare module "claude-code" {
       monitorIdentity: Identity | null;
       /** The backlog of the base repo; null when it has none, and before the first look at the store. */
       monitorBacklog: Backlog | null;
-      /** The list of the backlog, over each other view; null while it is closed. */
+      /** The list of the backlog, over each other view, or an open item of the Plans screen; null for neither. */
       monitorBacklogView: BacklogView | null;
     };
   }
