@@ -964,13 +964,13 @@ test("D6: a diamond, and a line that another path covers", async () => {
 });
 
 test("D6: a path through a plan that is not in the graph covers a line", async () => {
-  // C is complete and not shown: D requires A and B, B requires C, C requires A.
+  // C is archived and not shown: D requires A and B, B requires C, C requires A.
   const graph = layout([
     planRow(A, "COMPLETE"),
     planRow(B, "COMPLETE", [C]),
     planRow(C, "COMPLETE", [A]),
     planRow(D, "APPROVED", [A, B]),
-  ]);
+  ], { archived: [{ id: C }] });
   expect(graph.more).toEqual([C]);
   expect(boxes(graph)).toEqual([[A, B], [D]]);
   expect(drawn(graph)).toEqual([`${B} > ${D}`]);
@@ -999,14 +999,14 @@ test("D9: a member folder name has no control character in a node", async () => 
   expect(graph.nodes[0]).toMatchObject({ id, member: "api[31m" });
 });
 
-test("D6: complete plans show as a parent or as a plan of the run, else in the list", async () => {
+test("D6: archived plans show as a parent or as a plan of the run, else in the list; others always show", async () => {
   const rows = [
     planRow(A, "COMPLETE"),
     planRow(B, "COMPLETE", [A, "2020-01-01-swept"]),
     planRow(C, "APPROVED", [B, "2025-01-01-old"]),
     planRow(D, "COMPLETE"),
   ];
-  const archived = [{ id: "2025-01-01-old", member: "api" }, { id: "2025-01-02-older" }, { id: D }];
+  const archived = [{ id: "2025-01-01-old", member: "api" }, { id: "2025-01-02-older" }, { id: A }, { id: D }];
   const graph = layout(rows, { archived });
   expect(boxes(graph)).toEqual([["2025-01-01-old", B], [C]]);
   expect(graph.nodes[0]).toMatchObject({
@@ -1018,6 +1018,8 @@ test("D6: complete plans show as a parent or as a plan of the run, else in the l
   expect(graph.nodes[2]!.openParents).toEqual([]);
   expect(graph.more).toEqual([D, A, "2025-01-02-older"]);
   expect(boxes(layout(rows, { archived, inRun: [D] }))).toEqual([["2025-01-01-old", B, D], [C]]);
+  // Complete and not archived, with nothing that needs it.
+  expect(boxes(layout([planRow(A, "COMPLETE")]))).toEqual([[A]]);
 });
 
 test("D6: a loop, an unknown parent and what waits for them are in the last column", async () => {

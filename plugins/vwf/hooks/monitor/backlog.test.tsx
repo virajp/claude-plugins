@@ -407,7 +407,7 @@ test(
   },
 );
 
-test("the Plans screen has the plans and the backlog, also with no plan index, on each surface", async ($, on) => {
+test("Home has the plans and the backlog items that wait, also with no plan index, on each surface", async ($, on) => {
   const clock = mock.clock(on, { now: NOW });
   const w = world(on);
   await begin($);
@@ -426,6 +426,14 @@ test("the Plans screen has the plans and the backlog, also with no plan index, o
       expect(await has(ui, /^Plans$/)).toBe(true);
       expect(await has(ui, /^No plan is open\.$/)).toBe(!hasIndex);
       expect(await ui.find({ key: "backlog-inline" })).toBeDefined();
+      // The planned items are not there; those below P1 are one line, that opens the whole list.
+      const rows = (await ui.findAll({ type: "Box" })).filter((one) => one.key?.startsWith("row-"));
+      expect(rows.map((one) => one.key)).toEqual(["row-i2"]);
+      expect(await ui.find({ key: "backlog-rest", text: /1 more item: no priority/ })).toBeDefined();
+      await ui.press({ key: "backlog-rest" });
+      expect(await isListOpen(ui)).toBe(true);
+      expect(await ui.find({ key: "row-i1" })).toBeDefined();
+      await ui.press({ key: "backlog-back" });
       // An item opens in its place: the list does not go over the plans.
       await ui.press({ key: `item-${id}` });
       expect(await openText(ui)).toBeDefined();
@@ -443,7 +451,7 @@ test("the Plans screen has the plans and the backlog, also with no plan index, o
   }
 });
 
-test("an open item of the Plans screen does not keep a closing message on screen", async ($, on) => {
+test("an open item of Home does not keep a closing message on screen", async ($, on) => {
   const clock = mock.clock(on, { now: NOW });
   const w = world(on);
   await begin($);

@@ -493,22 +493,22 @@ session's run marker), plus one hooks module, `hooks/monitor/register.tsx`,
 listed under `modules` in `hooks/hooks.json`, which draws the `/vwf:execute`
 progress pane against the state contract the manifest's `types` key names — and
 is the [`vwf-plugin`][vwf] skill's. What the pane shows by itself depends on the
-session: the parent of a running `/vwf:execute all` gets the graph of all plans
-of `docs/plans/index.json`, each with its state and its open gaps for each
-category; a session that runs a plan gets the details of that plan; any other
-session gets no pane until `/vwf-monitor` or a press on the Monitor button of
-its row, which is there in every session: both open the graph with the backlog
-items below it, and the command also a named plan in any status, of the archive
-too — save a plan that runs in another live session: the pane then names that
-session. The details give
-the plan's times from its row, its state and the unit, wave and stage times from
-that folder's `index.json` — the copy in the run's worktree, else the main
-checkout's; `plan.mjs` stamps every `started` and `ended` as it sets a status —
-and from the plan's action log only each unit's agent, the log's freshness,
-which tells a live run from a paused one, the last tool call and its age, the
-session that started the run, and the open questions — a `question` event with
-no later `answer` — which show a run waiting for your answer. The parent and the
-session of each plan come from the run file of `all`,
+session: the parent of a running `/vwf:execute all` gets Home, the graph of the
+plans that are not archived, each with its state and its open gaps for each
+category, and below it the backlog items that wait for a plan; a session that
+runs a plan gets the details of that plan; any other session gets no pane until
+`/vwf-monitor` or a press on the Monitor button of its row, which is there in
+every session: both open Home, as they do once the plan of the session is
+complete, and the command also a named plan in any status, of the archive too —
+save a plan that runs in another live session: the pane then names that session.
+The details give the plan's times from its row, its state and the unit, wave and
+stage times from that folder's `index.json` — the copy in the run's worktree,
+else the main checkout's; `plan.mjs` stamps every `started` and `ended` as it
+sets a status — and from the plan's action log only each unit's agent, the log's
+freshness, which tells a live run from a paused one, the last tool call and its
+age, the session that started the run, and the open questions — a `question`
+event with no later `answer` — which show a run waiting for your answer. The
+parent and the session of each plan come from the run file of `all`,
 `~/Library/Caches/vwf/<repo>/all.json`. In any git repository its row above the
 prompt names the project and the worktree as
 [claude-status](https://claude-status.virajp.dev) does, with a port of its logic

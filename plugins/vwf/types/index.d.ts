@@ -36,6 +36,8 @@ export type LiveChip = {
   name: string;
   count: string;
   word: string;
+  /** The plan is complete: Monitor opens Home. */
+  isComplete?: boolean;
   color: string;
   took: string;
   /** The open gaps; the row leaves out a category with none. */
@@ -97,8 +99,6 @@ export type Run = {
   /** The summary of each plan in `graph`, by its id. */
   summaries?: Record<string, PlanSummary>;
   isGraphOpen?: boolean;
-  /** The graph was open before the details or the line: they have a button back. */
-  hasGraphBefore?: boolean;
   /** The graph shows, or showed before the details, the run of which this session is the parent. */
   isParent?: boolean;
   /** That run ended: the graph keeps its last state, and nothing is read. */
@@ -276,6 +276,8 @@ export type PlanSummary = {
   started: string;
   ended: string;
   gaps: GapCounts;
+  /** The open gaps, with their texts. */
+  openGaps?: PlanGap[];
   /** The session that runs or ran the plan, or the entry of a refused start. */
   session?: PlanSession;
   /** It runs in another session, and this one is not its parent: only its session shows. */
@@ -488,9 +490,9 @@ export type Backlog = {
   last: string | null;
 };
 
-/** The list of the backlog while it is open, or the open item of the one on the Plans screen. */
+/** The list of the backlog while it is open, or the open item of the one on Home. */
 export type BacklogView = {
-  /** The item is open on the Plans screen: the list is not over the view. */
+  /** The item is open on Home: the list is not over the view. */
   isInline?: boolean;
   /** The item that is open in the list, by the id of GitHub, with its text. */
   item?: { id: string; text: string };
@@ -510,7 +512,7 @@ declare module "claude-code" {
       monitorIdentity: Identity | null;
       /** The backlog of the base repo; null when it has none, and before the first look at the store. */
       monitorBacklog: Backlog | null;
-      /** The list of the backlog, over each other view, or an open item of the Plans screen; null for neither. */
+      /** The list of the backlog, over each other view, or an open item of Home; null for neither. */
       monitorBacklogView: BacklogView | null;
     };
   }

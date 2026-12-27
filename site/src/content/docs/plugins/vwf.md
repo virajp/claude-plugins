@@ -3096,23 +3096,23 @@ registered command name cannot contain a colon.
 
 **The names of the screens.** Use these names when you talk about the monitor:
 
-| Name                | What it is                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------ |
-| **Prompt row**      | the row above the prompt, with the **Monitor** button; the only part that is not in the pane     |
-| **Plans**           | the graph of all plans, with the backlog items below it; the default screen                      |
-| **Plan summary**    | the part of **Plans** that opens under the graph when you select a plan                          |
-| **Plan details**    | one plan: its units, waves, stages, times and gaps                                               |
-| **Backlog**         | the backlog items alone, in place of the screen below                                            |
-| **Notice**          | one line in place of a screen, such as `Waiting for the claim` or `<plan> runs in the session …` |
-| **Closing message** | one message for 10 seconds, then the pane closes                                                 |
+| Name                | What it is                                                                                                  |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Prompt row**      | the row above the prompt, with the **Monitor** button; the only part that is not in the pane                |
+| **Home**            | the default screen: the graph of the plans with their open gaps, and the backlog items that wait for a plan |
+| **Plan summary**    | the part of **Home** that opens under the graph when you select a plan, with the text of its open gaps      |
+| **Plan details**    | one plan: its units, waves, stages, times and gaps                                                          |
+| **Backlog**         | the whole list of the backlog; it opens only when you press a button for it                                 |
+| **Notice**          | one line in place of a screen, such as `Waiting for the claim` or `<plan> runs in the session …`            |
+| **Closing message** | one message for 10 seconds, then the pane closes                                                            |
 
 **Your session decides what you see.** A session has one of three roles:
 
-| This session                                                  | The pane shows                                                                                                     |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| is the parent of a run of `/vwf:execute all`                  | the graph, until the run ends                                                                                      |
-| runs a plan, or ran one that is complete and not yet archived | the details of that plan                                                                                           |
-| neither                                                       | nothing, until you press **Monitor** in the row above the prompt or type a command: then the graph and the backlog |
+| This session                                 | The pane shows                                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| is the parent of a run of `/vwf:execute all` | **Home**, until the run ends                                                                      |
+| runs a plan                                  | the **Plan details** of that plan; after its end they stay until you close them                   |
+| neither                                      | nothing, until you press **Monitor** in the row above the prompt or type a command: then **Home** |
 
 **What each command shows.**
 
@@ -3125,16 +3125,15 @@ registered command name cannot contain a colon.
   `Waiting for the claim` again at once. When the model starts `next`
   again while the last plan still runs, the pane keeps that plan until the new
   claim lands, then changes to the new plan.
-- `/vwf:execute all` opens the graph. When another session is already the
-  parent, the pane names that session instead.
+- `/vwf:execute all` opens **Home**. When another session is already the parent,
+  the pane names that session instead.
 - `/vwf-monitor <plan>` opens the details of the named plan, in any status,
   archived too. The name is the folder name, or its part after the date. A name
   that fits nothing gives one line that says so.
-- `/vwf-monitor` alone opens the plan of this session, or the graph in a parent
-  session, also when the pane showed another plan. In a session with no role it
-  opens the graph and the backlog too, also while `/vwf:execute all` runs in
-  another session. Only while the pane waits for a claim does it keep what the
-  pane shows.
+- `/vwf-monitor` alone opens the plan that this session runs, else **Home**,
+  also when the pane showed another plan, when the plan of this session is
+  complete, or while `/vwf:execute all` runs in another session. Only while the
+  pane waits for a claim does it keep what the pane shows.
 
 **A plan that runs in another session.** Its details belong in that session, so
 the pane shows one line, `<plan> runs in the session <name>`, and when you type
@@ -3143,50 +3142,55 @@ the pane shows one line, `<plan> runs in the session <name>`, and when you type
 command whether that session is live. When it is not, the pane opens the
 details. When it cannot tell, the line says so.
 
-**The graph.** One box for each plan that is not complete, for each plan of the
-run, and for each complete plan that one of them needs directly. A plan sits in
-the column after its last parent, and the first column holds the plans with no
-parent. A line runs from each parent, save one that another parent already
-covers:
+**Home, the plans.** One box for each plan that is not archived, for each plan
+of the run, and for each archived plan that an open one needs directly. A plan
+sits in the column after its last parent, and the first column holds the plans
+with no parent. A line runs from each parent, save one that another parent
+already covers:
 
 ```text
+Home
 Plans
 
 ╭──────────────────────────╮   ╭──────────────────────────╮
 │ ▶ cart-totals            │   │ · cart-emails            │
 │ running · wave 2 of 4    │─┬─│ waits for 1              │
 │ 3/7 units                │ │ │                          │
-│ C 0 · H 1 · M 0 · S 2    │ │ │ C 0 · H 0 · M 0 · S 0    │
+│ gaps: 1 high · 2 small   │ │ │                          │
 ╰──────────────────────────╯ │ ╰──────────────────────────╯
 ╭──────────────────────────╮ │ ╭──────────────────────────╮
 │ ○ docs-search            │ │ │ · cart-export            │
 │ ready                    │ └─│ waits for 1              │
 │                          │   │                          │
-│ C 0 · H 0 · M 0 · S 0    │   │ C 0 · H 0 · M 0 · S 0    │
+│                          │   │                          │
 ╰──────────────────────────╯   ╰──────────────────────────╯
-▸ 12 more complete plans
+▸ 12 archived plans
 ```
 
 - **The sign and the state.** `✓` done, `?` needs you, `✗` failed, `‖` paused,
   `▶` running, `…` starting, `○` ready, and `·` waits for the number of parents
   that hold it. A plan that goes on also shows its wave and its units.
-- **The counts.** The open gaps of each [category](#the-categories-of-a-gap):
-  `C` critical in red, `H` high in yellow, `M` medium in blue, `S` small in
-  gray. A zero is dim.
+- **The gaps.** The open gaps of each [category](#the-categories-of-a-gap), such
+  as `gaps: 1 high · 2 small`: critical in red, high in yellow, medium in blue,
+  small in gray. A complete plan with none says `no open gaps`. Where the words
+  have no room, letters replace them: `gaps: C 1 · H 1 · M 2 · S 3`.
 - **A plan with a problem.** A plan in a [loop](#plans-form-a-graph) or with an
   unknown parent sits in the last column, with `loop: …` or `unknown parent: …`
   in red. Each plan that waits for such a plan sits there too. No line runs
   inside that column.
-- **The other complete plans.** `▸ <n> more complete plans` opens their names,
-  and a name opens the details of that plan.
+- **The archived plans.** `▸ <n> archived plans` opens their names, and a name
+  opens the details of that plan.
 - **No room for columns.** The pane then draws a list: each plan is indented
   below its parents and says `after <parents>`. This happens when a column is
   too narrow, and on the desktop also with more than six columns.
 
-With no plan to show, it says `No plan is open.` Below the plans come the items
-of [the backlog](#the-progress-pane), with the same groups, texts and buttons as
-the list that the **Backlog** button opens. The last line gives the time of the
-last read of the plans.
+With no plan to show, it says `No plan is open.`
+
+**Home, the backlog.** Below the plans come the backlog items that wait for a
+plan, in the groups `P0` and `P1`. The others are one line, such as
+`▸ 30 more items: P2`, that opens the **Backlog** screen. Items that are
+planned, done or closed do not show here. The last line of Home gives the time
+of the last read of the plans.
 
 **The summary.** Select the name in a box to open a summary under the graph, and
 select it again to close it. It gives the title, the state and its detail, the
@@ -3194,10 +3198,10 @@ parents, the wave, the number of units, the times, the counts, the number of
 accepted gaps, and the session that runs the plan. The button **Copy attach
 command** in the terminal, or **Copy session link** on the desktop, copies what
 opens that session. A plan that you started by hand shows `started by hand` and
-the start of its session id, with no button. The summary shows no single unit,
-no agent and no gap text: those are in the session of the plan. In a session
-that is not the parent, the summary of a plan that runs in another session shows
-one line and nothing else: `<plan> runs in the session <name>`.
+the start of its session id, with no button. It lists the text of each open gap
+by category. It shows no single unit and no agent: those are in the details. In
+a session that is not the parent, the summary of a plan that runs in another
+session shows one line and nothing else: `<plan> runs in the session <name>`.
 
 **The details.** The plan, its start and end times, its status, and one progress
 segment per unit — pending dim, running blue, failed red, skipped gray, finished
@@ -3210,10 +3214,9 @@ ended, or not run. Before a run has written its log, the pane shows the plan
 with every unit pending and the line `no run data yet`. Plan text and log text
 are stripped of terminal control characters before they render. In the terminal,
 select a unit row or a wave-review line to open that subagent's transcript; the
-**Main transcript** button goes back. When you came from the graph, the
-**Graph** button (key `g` in the terminal) goes back to it. The **Now** card
-also shows the log's last tool call and its age, so a stuck command is easy to
-find.
+**Main transcript** button goes back. The **Home** button (key `h` in the
+terminal) opens Home. The **Now** card also shows the log's last tool call and
+its age, so a stuck command is easy to find.
 
 **The backlog.** Each view of the pane has one line with the number of backlog
 items that wait for a plan, for each priority, and a **Backlog** button (key `b`
@@ -3231,8 +3234,7 @@ Backlog P0 7 · P1 14 · P2 30
   project has more items than the 500 that the monitor reads.
 - **Before the first good read.** The line says `Backlog: reading…`, or
   `Backlog: not read` when the read failed. A failure never shows as zero.
-- **The list.** It shows below the graph, and the **Backlog** button opens it
-  alone, in place of the view. It holds
+- **The list.** The **Backlog** button opens it, in place of the view. It holds
   each item that is not `Done` and not `Closed`, in the groups `P0`, `P1`, `P2`
   and `No priority`, in the order of the ids. A word after an item gives its
   state: `planned`, `partially done`, `partially done, planned`, `no status`, or
@@ -3307,8 +3309,7 @@ start it. Outside a git repository the row has only the **Monitor** button.
   run, and also when they do not fit whole beside the other parts: a cut count
   would read as another number. With a plan they often need 125 to 150 columns.
 - **Monitor.** The **Monitor** button on the right is there in every session. It
-  opens the pane on the plan or the run that the row shows. In any other session
-  it opens what `/vwf-monitor` alone opens: the graph and the backlog.
+  opens the **Plan details** while the session runs a plan, else **Home**.
 
 A question takes that band, and the row returns after your answer.
 

@@ -724,7 +724,7 @@ test(
     await clock.advance(5500);
     expect(await band.find({ type: "Text", text: /^b-plan$/ })).toBeDefined();
     expect(await band.find({ type: "Text", text: /^a-plan$/ })).toBe(undefined);
-    // It lands: the row keeps its last status, and the press opens that plan.
+    // It lands: the row keeps its last status, and the press opens Home, which has that plan and its gaps.
     w.files[`${MAIN}/docs/plans/index.json`] = plans([A, "RUNNING"], [B, "COMPLETE"]);
     w.files[`${MAIN}/docs/plans/${B}/index.json`] = plan(B, ["green"], undefined, {
       state: "COMPLETE",
@@ -736,7 +736,9 @@ test(
     await band.press({ key: "vwf-chip" });
     expect(w.opened).toEqual(["vwf-monitor"]);
     const ui = await $.ui.mount(PANE);
-    expect(await ui.find({ key: "unit-U1", text: /green/ })).toBeDefined();
+    expect(await ui.find({ type: "Text", text: /^Home$/ })).toBeDefined();
+    expect(await ui.find({ key: "unit-U1" })).toBe(undefined);
+    expect(await ui.find({ key: `box-${B}`, text: /done.*no open gaps/ })).toBeDefined();
     await ui.unmount();
     // A /clear: the project alone, also at the next read.
     await $.session.end({ reason: "clear", sessionId: SESSION } as Parameters<typeof $.session.end>[0]);
@@ -749,7 +751,7 @@ test(
 );
 
 test(
-  "outside a git repository the row has the Monitor button alone, and it opens the Plans screen",
+  "outside a git repository the row has the Monitor button alone, and it opens Home",
   async ($, on) => {
     mock.clock(on, { now: NOW });
     const w = world(on, { cwd: "/elsewhere" });
@@ -943,8 +945,8 @@ test("D4: a bare /vwf-monitor shows the plan of this session", async ($, on) => 
   await $.command.run(monitor("") as Parameters<typeof $.command.run>[0]);
   const ui = await $.ui.mount(PANE);
   expect(await ui.find({ key: "unit-U1" })).toBeDefined();
-  // The graph was not open before: no button goes back to it.
-  expect(await ui.find({ key: "graph" })).toBe(undefined);
+  await ui.press({ key: "home" });
+  expect(await ui.find({ type: "Text", text: /^Home$/ })).toBeDefined();
   await ui.unmount();
 });
 

@@ -103,12 +103,12 @@ const viewing = atom({ plugin: "vwf", key: "monitorViewing" } as const, null);
 const live = atom({ plugin: "vwf", key: "monitorLive" } as const, null);
 const identity = atom({ plugin: "vwf", key: "monitorIdentity" } as const, null);
 const backlog = atom({ plugin: "vwf", key: "monitorBacklog" } as const, null);
-// The list of the backlog, or the open item of the Plans screen: null for neither.
+// The list of the backlog, or the open item of Home: null for neither.
 const list = atom({ plugin: "vwf", key: "monitorBacklogView" } as const, null);
 
 type $ = EngineInterface;
 
-/** True while the list of the backlog is over the view; an open item of the Plans screen is not. */
+/** True while the list of the backlog is over the view; an open item of Home is not. */
 const isListOver = (view: BacklogView | null): view is BacklogView => view !== null && view.isInline !== true;
 
 /** True for a run that an older version of the plugin stored: its replay has no `accepted` or no `starts`. */
@@ -231,10 +231,11 @@ async function attach($: $, columns?: number) {
   }
 }
 
-/** A press on Monitor: the pane shows what the row does, as /vwf-monitor with no name. */
+/** A press on Monitor: the plan or the run of the row, else Home, as /vwf-monitor with no name. */
 async function openFromChip($: $) {
   await closeList($);
-  const chip = await read($, live);
+  const shown = await read($, live);
+  const chip = shown?.kind === "plan" && shown.isComplete === true ? null : shown;
   const r = await current($);
   const isShown = chip?.kind === "run"
     ? r?.isGraphOpen === true && !r.isFrozen
@@ -322,7 +323,7 @@ async function toggleItem($: $, id: string) {
       : { item: { id, text } });
 }
 
-/** The same for an item of the list on the Plans screen. */
+/** The same for an item of the list on Home. */
 async function toggleInline($: $, id: string) {
   const text = here && textOf(seen.get(keyOf(here)), id);
   await update($, list, (value) =>
@@ -815,9 +816,6 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
       value.isGraphOpen = true;
 
       return value;
-    }
-    if (before?.isGraphOpen === true || before?.hasGraphBefore === true) {
-      value.hasGraphBefore = true;
     }
     if (wasOpen && before) {
       // The last state of an ended run stays until the pane closes (D11).
@@ -1537,6 +1535,7 @@ async function loadGraph($: $, scene: Scene, file: RunFile | undefined): Promise
       started: plan?.row.started ?? "",
       ended: plan?.row.ended ?? "",
       gaps: gapCounts(plan?.row ?? node.row, plan && [...plan.replay.gaps, ...plan.replay.accepted]),
+      openGaps: plan?.replay.gaps ?? [],
       isHidden: runs && !isParent && (session === undefined || of?.id !== session),
     };
     if (plan !== undefined && plan.replay.units.length > 0) {
@@ -1666,7 +1665,6 @@ function followed(r: Run, folder: string, nextAt: number | undefined): Run {
     ...cleared(r),
     named: nameOf(folder),
     ...(nextAt === undefined ? {} : { nextAt }),
-    ...(r.isGraphOpen ? { hasGraphBefore: true } : {}),
     ...(r.isFrozen ? { frozen: r } : {}),
   };
 }
@@ -1687,11 +1685,6 @@ async function view(
   if (role.kind === "parent") {
     // This session has a new run: the last state of the old one goes.
     delete next.frozen;
-  }
-
-  if (next.hasGraphBefore && next.mode === "all" && open !== undefined && role.kind !== "parent") {
-    // The button back to the graph tests nothing: the command asks for its parent.
-    livenessOf(test, open.parent);
   }
 
   // /vwf:execute next: the plan whose last run.start names this session.
@@ -1733,9 +1726,11 @@ async function view(
     }
   }
 
-  // /vwf-monitor with no name: the plan of this session, else the graph.
+  // /vwf-monitor with no name: the plan that this session runs, else Home.
   if (next.named === undefined && !next.isGraphOpen) {
-    if (role.kind === "plan") {
+    const isRunning = role.kind === "plan"
+      && scene.rows.some((row) => row.folder === role.folder && row.status !== "COMPLETE");
+    if (role.kind === "plan" && isRunning) {
       next.named = nameOf(role.folder);
     } else {
       next.isGraphOpen = true;
@@ -1748,9 +1743,6 @@ async function view(
       const verdict = livenessOf(test, open.parent);
       if (verdict !== "ended") {
         delete next.isParent;
-        if (next.frozen === undefined) {
-          delete next.hasGraphBefore;
-        }
 
         return {
           ...cleared(next),
@@ -1870,7 +1862,7 @@ async function refresh($: $) {
     : isAnswered && shown.line?.kind === "session" && replaced !== undefined
     ? lastState(shown, replaced)
     : shown;
-  // With no index the Plans screen still has the backlog; each other view has nothing to show.
+  // With no index Home still has the backlog; each other view has nothing to show.
   const isBare = r.named === undefined && r.isQueue !== true && r.mode !== "all";
   if (!scene.hasIndex && !isBare) {
     await finish($, `No docs/plans/index.json in ${base}.`);
@@ -2318,7 +2310,7 @@ export const register: Register = (on) => {
         </Box>
       );
     }
-    const toGraph = r.hasGraphBefore === true && !r.isGraphOpen
+    const toHome = !r.isGraphOpen
       ? async () => {
         // While a new run of this session goes on, the graph is the live one.
         const isRunning = await isRunGoing($);
@@ -2328,7 +2320,10 @@ export const register: Register = (on) => {
           }
           const next = cleared(value);
           delete next.named;
-          delete next.hasGraphBefore;
+          if (!isRunning) {
+            // The person asked for Home, not for the run of another session.
+            next.mode = "attached";
+          }
           delete next.waiting;
           delete next.waitStartedAt;
           delete next.isQueue;
@@ -2369,7 +2364,6 @@ export const register: Register = (on) => {
           show($, (value) => ({
             ...cleared(value),
             named: id,
-            hasGraphBefore: true,
             ...(value.isFrozen ? { frozen: value } : {}),
           })),
         copyOpener: (id, surface) => {
@@ -2377,9 +2371,9 @@ export const register: Register = (on) => {
 
           return copy($, "what opens the session", entry && openerOf(entry), surface);
         },
-        backlog: backlogLine,
-        items: items !== null && drawBacklog($.ui.resolve(e), {
+        backlog: items !== null && drawBacklog($.ui.resolve(e), {
           ...listOf(items, await $.clock.now()),
+          home: { open: () => openList($) },
           toggle: (id) => toggleInline($, id),
         }),
       });
@@ -2391,7 +2385,7 @@ export const register: Register = (on) => {
         isTerminal,
         width,
         close: () => dismiss($),
-        graph: toGraph,
+        home: toHome,
         backlog: backlogLine,
       });
     }
@@ -2477,7 +2471,7 @@ export const register: Register = (on) => {
         isMainView,
         close: () => dismiss($),
         back,
-        graph: toGraph,
+        home: toHome,
         toggleQuiet: () => update($, isQuiet, (value) => !value),
         show: showAgent,
         ...(r.openUnit === undefined ? {} : { openUnit: r.openUnit }),
@@ -2518,8 +2512,8 @@ export const register: Register = (on) => {
         {backlogLine}
         <Box>
           {buttons}
-          {toGraph !== undefined && <Text>{" "}</Text>}
-          {toGraph !== undefined && <Button key="graph" label="Graph" hotkey="g" onPress={toGraph} />}
+          {toHome !== undefined && <Text>{" "}</Text>}
+          {toHome !== undefined && <Button key="home" label="Home" hotkey="h" onPress={toHome} />}
           {isResumable && <Text>{" "}</Text>}
           {isResumable && (
             <Button

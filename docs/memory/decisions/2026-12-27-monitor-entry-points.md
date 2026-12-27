@@ -1,7 +1,7 @@
 DECISION 2026-12-27 ★4 | plugin:vwf | the Monitor button is in the row of every
-session, and it opens the plans with the backlog below them when no plan runs in
-that session → the plan graph is not only for the parent of `all` | alt the
-button and the graph only where the role gives them, rejected
+session, and it opens Home, the plans with the backlog below them, when no plan
+runs in that session → the plan graph is not only for the parent of `all` | alt
+the button and the graph only where the role gives them, rejected
 
 **Date** 2026-12-27 · **Branch** `develop`
 
@@ -16,8 +16,16 @@ plans and the backlog, and with one the details of that plan.
 - **The button** shows always, also with no backlog, with no plan, and outside a
   git repository, where the row has nothing else. A question still takes the
   band.
-- **The default screen**, Plans, is the graph with the backlog items below it.
-  An item opens in its place. The Backlog button still opens the list alone.
+- **The default screen is Home**, first named Plans: a bit of everything, to
+  keep the monitor simple, easy and relevant. The graph has each plan that is
+  not archived, also the complete ones. The Backlog screen comes only on demand.
+- **The gaps**: the box of a plan counts its open gaps by category, in words,
+  and its summary gives their texts. Rejected: the texts always on Home; the
+  closed gaps in the counts.
+- **The backlog on Home**: only the items that wait for a plan, P0 and P1 in
+  full and the others as one line.
+- **A complete plan** of the session no longer holds the button: it opens Home.
+- **A Home button** is on each other view, also with no graph before.
 - **Another live parent of `all`** no longer hides the graph. Only a typed
   `/vwf:execute all` that it refuses names that session. The summary of a plan
   that runs elsewhere still gives one line, and so do its details.
@@ -27,6 +35,7 @@ plans and the backlog, and with one the details of that plan.
 ## Supersedes
 
 - In [`2026-12-25-plan-monitor`](./2026-12-25-plan-monitor.md): D1 and D4, for
-  the graph in a session that is not the parent, and D2, the row with no button.
+  the graph in a session that is not the parent; D2, the row with no button; D6,
+  the complete plans as one line; and D7, the summary with no gap text.
 - In [`2026-12-26-monitor-backlog`](./2026-12-26-monitor-backlog.md): D2, the
-  button only with counts, and D3, for the Plans screen.
+  button only with counts, and D3, for Home.

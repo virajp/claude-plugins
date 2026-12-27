@@ -523,61 +523,64 @@ again at each refresh) decides what shows by itself:
   of all plans;
 - **plan** — the last `run.start` of a plan whose row reads `RUNNING`, or
   `COMPLETE` and not archived, names this session, the latest one when there are
-  several: the details of that plan;
+  several: the details of that plan, but Monitor and a bare `/vwf-monitor` open
+  Home once its row is `COMPLETE`;
 - **none** — each other session: no plan by itself; Monitor and a bare
-  `/vwf-monitor` open the graph with the backlog below it.
+  `/vwf-monitor` open Home.
 
 A session that is both is the parent until its run ends.
 
 **The names of the screens**, for each discussion and document: **Prompt row**
-(`drawChip`), **Plans** (`drawGraph`, with the backlog items below it), **Plan
-summary** (`drawSummary`, a part of Plans), **Plan details** (`drawTimeline`,
-and
-the terminal tree in `register.tsx`), **Backlog** (`drawBacklog` over a view),
-**Notice** (`drawLine`) and **Closing message** (`finish`).
+(`drawChip`), **Home** (`drawGraph`, with `drawBacklog` and its `home` below the
+plans), **Plan summary** (`drawSummary`, a part of Home), **Plan details**
+(`drawTimeline`, and the terminal tree in `register.tsx`), **Backlog**
+(`drawBacklog` over a view), **Notice** (`drawLine`) and **Closing message**
+(`finish`).
 
 **What a command opens.** `/vwf:execute <folder>` shows the details of that plan
 with `claim in progress`; `/vwf:execute next` shows `Waiting for the claim`,
 then the details of the plan that this session started since, or
 `No plan was claimed` after ten minutes; `/vwf:execute all` shows the graph.
-`/vwf-monitor <plan>`
-shows the details of a plan in any status, save one that runs in another live
-session, and a bare `/vwf-monitor` starts over with what the role gives: the
-plan, else the graph, and it keeps only a wait for a claim. A plan that runs in
-another live session gives one line, `<plan> runs in the session <name>`, and so
-does `/vwf:execute all` while another live session is the parent. Each other
-opening shows the graph, in every session.
-`live` comes from `claude agents --json --all` and `ps`, tested once for each
-command and never waited for; a failed test counts as live and the line says so.
-Only the old markdown format, and a missing `docs/plans/index.json` under
-`/vwf:execute` or a named plan, show one message for 10 s and close, but not
-while the list of the backlog is open over
-the message: the 10 s start again when the list closes.
+`/vwf-monitor <plan>` shows the details of a plan in any status, save one that
+runs in another live session, and a bare `/vwf-monitor` starts over with what
+the role gives: the plan that it runs, else Home, and it keeps only a wait for a
+claim. A plan that runs in another live session gives one line,
+`<plan> runs in the session <name>`, and so does `/vwf:execute all` while
+another live session is the parent. Each other opening shows the graph, in every
+session. `live` comes from `claude agents --json --all` and `ps`, tested once
+for each command and never waited for; a failed test counts as live and the line
+says so. Only the old markdown format, and a missing `docs/plans/index.json`
+under `/vwf:execute` or a named plan, show one message for 10 s and close, but
+not while the list of the backlog is open over the message: the 10 s start again
+when the list closes.
 
-**The backlog in the pane.** `drawBacklogLine` gives each view one line with the
-counts and a `Backlog` button, and `drawBacklog` draws the list in place of the
-view, in each role, and below the graph too, without `over`: an item open there
-is the atom with `isInline`, which `isListOver` does not count as an open list.
-The list has its own atom, apart from `monitorRun`, because
-a refresh builds that one again: a change of the view below does not close the
-list. Back, Close, Esc, each `/vwf-monitor` command, a press on Monitor, a new
-start of `/vwf:execute`, a `/clear` and another repo close it. A question closes
-the pane while the list is open, whatever is below, and the list is there again
-after the answer. An item opens its text, and an item that waits for a plan and
-has an id has a button that copies `/vwf:change-plan <id> <title>`.
+**The backlog in the pane.** `drawBacklogLine` gives each view but Home one line
+with the counts and a `Backlog` button, and `drawBacklog` draws the list in
+place of the view, in each role. With `home` it draws a part of Home: the P0 and
+P1 items that wait for a plan, and one line for the others that opens the list.
+An item open there is the atom with `isInline`, which `isListOver` does not
+count as an open list. The list has its own atom, apart from `monitorRun`,
+because a refresh builds that one again: a change of the view below does not
+close the list. Back, Close, Esc, each `/vwf-monitor` command, a press on
+Monitor, a new start of `/vwf:execute`, a `/clear` and another repo close it. A
+question closes the pane while the list is open, whatever is below, and the list
+is there again after the answer. An item opens its text, and an item that waits
+for a plan and has an id has a button that copies
+`/vwf:change-plan <id> <title>`.
 
 **The graph** (`layout` in `plan.ts`, `drawGraph` in `view.tsx`) has a box for
-each plan that is not complete, each plan of the run and each complete direct
-parent of those, in the column after the last of its parents, with a line from
-each parent that another parent does not already cover. A loop or an unknown
-parent goes to the last column with its text in red. The other complete plans
+each plan that is not archived, each plan of the run and each archived direct
+parent of an open one, in the column after the last of its parents, with a line
+from each parent that another parent does not already cover. A loop or an
+unknown parent goes to the last column with its text in red. The archived plans
 are one line that opens their names. A column under 22 characters, or on the
 desktop more than six columns, gives an indented list instead. A box shows the
 sign, the name, the state (`stateOf`), the wave and units while the plan goes
-on, and the open gaps as four counts, `C 0 · H 1 · M 0 · S 2`; its name opens a
-**summary** under the graph, with the session of the plan and a button that
-copies what opens it. When the run of a parent ends, its graph keeps the last
-state and reads nothing more, until the pane closes or a `/clear`.
+on, and the open gaps in words, `gaps: 1 high · 2 small`, or as letters where
+these have no room (`gapWords`); its name opens a **summary** under the graph,
+with the text of each open gap, the session of the plan and a button that copies
+what opens it. When the run of a parent ends, its graph keeps the last state and
+reads nothing more, until the pane closes or a `/clear`.
 
 **The details.** A folder `BLOCKED` or `COMPLETE`, or the row `COMPLETE`, is an
 ended run; a `RUNNING` one is live while an agent is live or the log's last line
@@ -602,11 +605,10 @@ box-drawing characters.
 `monitorIdentity` and `monitorLive` states, which `refreshLive` reads on its own
 5 s timer in every session, separate from what the pane shows, and from the
 counts of `monitorBacklog`; outside a git repository the band has the `Monitor`
-button alone. On the
-left, `project.ts` gives the project block and, in a folder under one that
-matches `worktreePattern`, the worktree block: a port of claude-status's
-`git.rs` identity (a linked worktree names its main checkout, a submodule its
-outermost superproject), its config layers (shipped defaults, then
+button alone. On the left, `project.ts` gives the project block and, in a folder
+under one that matches `worktreePattern`, the worktree block: a port of
+claude-status's `git.rs` identity (a linked worktree names its main checkout, a
+submodule its outermost superproject), its config layers (shipped defaults, then
 `~/.config/claude-status/config.json` whole, then `projectName` alone from the
 repo's `.config/claude-status.json`) and its colour resolve; the terminal draws
 them as claude-status's powerline, every other surface as text in each segment's
@@ -619,9 +621,9 @@ status until its row points under `docs/plans/archived/` or `session.end` says
 waiting, done, failed, need you — until the run ends. In every role the counts
 of the backlog come last, from 80 columns in the role none and 120 in the
 others, and only when `hasRoom` finds their whole place: a cut count reads as
-another number. The `Monitor` button shows in every session. In the role none it
-opens what a bare `/vwf-monitor` opens, and so keeps a wait for a
-claim.
+another number. The `Monitor` button shows in every session. In the role none,
+and after the plan of the session is complete, it opens what a bare
+`/vwf-monitor` opens, and so keeps a wait for a claim.
 
 `notify` in `register.tsx` raises a toast when a followed run changes, and
 `settleStatus` holds the status line of a plan that is blocked, paused or asks,

@@ -210,8 +210,8 @@ export type Timeline = {
   isMainView: boolean;
   close: () => unknown;
   back: () => unknown;
-  /** Back to the graph, when it was open before. */
-  graph?: (() => unknown) | undefined;
+  /** Opens Home. */
+  home?: (() => unknown) | undefined;
   toggleQuiet: () => unknown;
   show: (label: string, agent: AgentRun | undefined) => unknown;
   openUnit?: string | undefined;
@@ -707,7 +707,7 @@ export function drawTimeline(ui: GraphicUi, p: Timeline) {
           </Text>
         </Box>
         <Box flexDirection="row" flexShrink={0} gap="xs">
-          {p.graph !== undefined && <Button key="graph" label="Graph" onPress={p.graph} />}
+          {p.home !== undefined && <Button key="home" label="Home" onPress={p.home} />}
           {!p.isMainView && <Button key="back" label="Main transcript" onPress={p.back} />}
           {p.isLive && (
             <Button
@@ -763,6 +763,7 @@ export function chipProps(plan: PlanRun, now: number): LiveChip {
     name: shortName(nameOf(plan.folder)),
     count: `${done}/${units.length}`,
     word,
+    ...(word === "Complete" ? { isComplete: true } : {}),
     color: FILL[badgeOf(plan, false).color]!,
     took: span(startedAt, time(plan.row.ended) ?? (isEnded ? undefined : now)),
     gaps: gapCounts(plan.row, [...state.gaps, ...state.accepted]),
@@ -1012,6 +1013,28 @@ export function countsOf(ui: Ui, key: string, gaps: GapCounts, options: { isShor
   );
 }
 
+/** The open gaps of a plan of the graph, `gaps: 2 medium · 3 small`; as letters where the words have no room. */
+function gapWords(ui: Ui, gaps: GapCounts, isComplete: boolean, room: number) {
+  const { Text } = ui;
+  const shown = SEVERITIES.filter((one) => gaps[one] > 0);
+  if (shown.length === 0) {
+    return <Text key="gaps" size="caption" dimColor>{isComplete ? "no open gaps" : " "}</Text>;
+  }
+  const length = "gaps: ".length + shown.map((one) => `${gaps[one]} ${one}`).join(" · ").length;
+
+  return length > room
+    ? countsOf(ui, "gaps", gaps, { isShort: true, lead: "gaps: " })
+    : (
+      <Text key="gaps" size="caption" wrap="truncate">
+        <Text key="lead" dimColor>{"gaps: "}</Text>
+        {shown.flatMap((one, i) => [
+          ...(i === 0 ? [] : [<Text key={`dot-${one}`} dimColor>{" · "}</Text>]),
+          <Text key={one} color={hueOf(one)}>{`${gaps[one]} ${one}`}</Text>,
+        ])}
+      </Text>
+    );
+}
+
 /** The least characters of the row above the prompt that has the counts of the backlog. */
 const BACKLOG_WIDTH = { alone: 80, withPlan: 120 };
 
@@ -1064,18 +1087,37 @@ export type BacklogList = {
   view: BacklogView;
   now: number;
   isTerminal: boolean;
-  /** The list is a screen of its own, with these two buttons; without it, it is a part of the Plans screen. */
+  /** The list is a screen of its own, with these two buttons. */
   over?: { back: () => unknown; close: () => unknown };
+  /** The list is a part of Home: the P0 and P1 items that wait for a plan, and a button that opens the whole list. */
+  home?: { open: () => unknown };
   refresh: () => unknown;
   /** Opens the text of an item, or closes it. */
   toggle: (id: string) => unknown;
   copyCommand: (command: string, surface: string) => unknown;
 };
 
-/** The list of the backlog, in place of the view of the pane or under the plans. */
+/** How many items that wait for a plan Home does not draw, and where they are; undefined for none. */
+function restOf({ counts }: Backlog, drawn: number): string | undefined {
+  const count = counts === null ? 0 : counts.P0 + counts.P1 + counts.P2 + counts.none - drawn;
+  if (counts === null || count <= 0) {
+    return undefined;
+  }
+  const names = [...(counts.P2 > 0 ? ["P2"] : []), ...(counts.none > 0 ? ["no priority"] : [])];
+
+  return `▸ ${count}${counts.hasMore ? "+" : ""} more item${count === 1 ? "" : "s"}${
+    names.length === 0 ? "" : `: ${names.join(", ")}`
+  }`;
+}
+
+/** The list of the backlog, in place of the view of the pane or as a part of Home. */
 export function drawBacklog(ui: Ui, p: BacklogList) {
   const { Box, Text, Button } = ui;
-  const { backlog, isTerminal } = p;
+  const { backlog, isTerminal, over, home } = p;
+  const items = home === undefined
+    ? backlog.items
+    : backlog.items.filter((item) => item.isCounted && ["P0", "P1"].includes(item.priority));
+  const rest = home === undefined ? undefined : restOf(backlog, items.length);
   const hotkey = (key: string) => isTerminal ? { hotkey: key } : {};
   const age = backlog.isReading
     ? "reading…"
@@ -1126,41 +1168,53 @@ export function drawBacklog(ui: Ui, p: BacklogList) {
 
   return (
     <Box
-      key={p.over === undefined ? "backlog-inline" : "backlog-list"}
+      key={home === undefined ? "backlog-list" : "backlog-inline"}
       flexDirection="column"
       gap={isTerminal ? 0 : "sm"}
     >
-      <Box key="backlog-head" flexDirection="row" flexWrap="wrap" alignItems="center" gap={isTerminal ? 1 : "sm"}>
-        {p.over === undefined
-          ? <Text key="backlog-title" bold>Backlog</Text>
-          : <Button key="backlog-back" label="Back" {...hotkey("b")} onPress={p.over.back} />}
-        {p.over !== undefined && backlog.counts !== null && backlogCounts(ui, backlog.counts)}
+      <Box
+        key={home === undefined ? "backlog-head" : "backlog-line"}
+        flexDirection="row"
+        flexWrap="wrap"
+        alignItems="center"
+        gap={isTerminal ? 1 : "sm"}
+      >
+        {over !== undefined && <Button key="backlog-back" label="Back" {...hotkey("b")} onPress={over.back} />}
+        {backlog.counts !== null
+          ? backlogCounts(ui, backlog.counts)
+          : home !== undefined && (
+            <Text dimColor>{backlog.problem === null ? "Backlog: reading…" : "Backlog: not read"}</Text>
+          )}
         <Text key="backlog-age" dimColor>{age}</Text>
         <Button key="backlog-refresh" label="Refresh" {...hotkey("r")} onPress={p.refresh} />
-        {p.over !== undefined && (
+        {home !== undefined && <Button key="backlog" label="Backlog" {...hotkey("b")} onPress={home.open} />}
+        {over !== undefined && (
           <Button
             key="close"
             label="Close"
             {...(isTerminal ? { hotkey: "c" } : { role: "dismiss" as const })}
-            onPress={p.over.close}
+            onPress={over.close}
           />
         )}
       </Box>
       {backlog.problem !== null && <Text key="backlog-problem" color={FILL["red"]!}>{backlog.problem}</Text>}
-      {backlog.problem !== null && backlog.items.length > 0 && (
+      {backlog.problem !== null && items.length > 0 && (
         <Text key="backlog-old" dimColor>These are the last items that were read.</Text>
       )}
       {backlog.readAt === null && backlog.isReading && <Text key="backlog-wait" dimColor>Reading the backlog…</Text>}
-      {backlog.readAt !== null && backlog.items.length === 0 && (
-        <Text key="backlog-empty" dimColor>The backlog is empty.</Text>
+      {backlog.readAt !== null && items.length === 0 && rest === undefined && (
+        <Text key="backlog-empty" dimColor>
+          {home === undefined ? "The backlog is empty." : "No item waits for a plan."}
+        </Text>
       )}
-      {groupsOf(backlog.items).map(({ section, items }) => (
+      {groupsOf(items).map(({ section, items }) => (
         <Box key={`section-${section}`} flexDirection="column" {...(isTerminal ? { marginTop: 1 } : {})}>
           <Text bold color={priorityHue(section)}>{section}</Text>
           {items.map(itemRow)}
         </Box>
       ))}
-      {backlog.last !== null && <Text key="backlog-last" dimColor>{backlog.last}</Text>}
+      {home !== undefined && rest !== undefined && <Button key="backlog-rest" plain label={rest} onPress={home.open} />}
+      {home === undefined && backlog.last !== null && <Text key="backlog-last" dimColor>{backlog.last}</Text>}
     </Box>
   );
 }
@@ -1171,22 +1225,22 @@ export type LineView = {
   isTerminal: boolean;
   width: number;
   close: () => unknown;
-  /** Back to the graph, when it was open before. */
-  graph?: (() => unknown) | undefined;
+  /** Opens Home. */
+  home?: (() => unknown) | undefined;
   /** The summary of the backlog, from `drawBacklogLine`. */
   backlog: RenderChildren;
 };
 
-/** The Graph and Close buttons of the line, the details and the graph. */
-function controlsOf(ui: Ui, p: { isTerminal: boolean; close: () => unknown; graph?: (() => unknown) | undefined }) {
+/** The Home and Close buttons of the line and of Home. */
+function controlsOf(ui: Ui, p: { isTerminal: boolean; close: () => unknown; home?: (() => unknown) | undefined }) {
   const { Box, Text, Button } = ui;
 
   return (
     <Box key="controls" flexDirection="row" flexShrink={0} gap="xs">
-      {p.graph !== undefined && (
-        <Button key="graph" label="Graph" {...(p.isTerminal ? { hotkey: "g" } : {})} onPress={p.graph} />
+      {p.home !== undefined && (
+        <Button key="home" label="Home" {...(p.isTerminal ? { hotkey: "h" } : {})} onPress={p.home} />
       )}
-      {p.isTerminal && p.graph !== undefined && <Text>{" "}</Text>}
+      {p.isTerminal && p.home !== undefined && <Text>{" "}</Text>}
       <Button
         key="close"
         label="Close"
@@ -1241,10 +1295,8 @@ export type GraphView = {
   /** Opens the details of a complete plan that is not in the columns. */
   pick: (id: string) => unknown;
   copyOpener: (id: string, surface: string) => unknown;
-  /** The summary of the backlog, from `drawBacklogLine`. */
+  /** The items of the backlog that wait, from `drawBacklog`. */
   backlog: RenderChildren;
-  /** The items of the backlog, from `drawBacklog`. */
-  items: RenderChildren;
 };
 
 /** The least characters of text in a column; with less, the graph is a list. */
@@ -1433,7 +1485,7 @@ function wordsOf(node: GraphNode, summary: PlanSummary) {
   };
 }
 
-/** The graph of all plans: columns with lines, or a list where they do not fit. */
+/** Home: the graph of the plans, in columns with lines or as a list where they do not fit, and the backlog. */
 export function drawGraph(ui: Ui, p: GraphView) {
   const { Box, Text, Button } = ui;
   const { graph, isTerminal } = p;
@@ -1509,7 +1561,7 @@ export function drawGraph(ui: Ui, p: GraphView) {
     nameButton(one, size - 4),
     stateText(one),
     moreText(one),
-    countsOf(ui, "gaps", one.summary.gaps),
+    gapWords(ui, one.summary.gaps, one.summary.state === "done", size - 4),
   ];
 
   const list = () =>
@@ -1524,7 +1576,9 @@ export function drawGraph(ui: Ui, p: GraphView) {
             {stateText(one)}
           </Box>
           <Box flexDirection="row" gap={1} paddingLeft={2}>
-            <Box flexShrink={0}>{countsOf(ui, "gaps", one.summary.gaps)}</Box>
+            <Box flexShrink={0}>
+              {gapWords(ui, one.summary.gaps, one.summary.state === "done", Math.floor(p.width / 2))}
+            </Box>
             <Box flexShrink={1} overflow="hidden">
               {moreText(one, parents === "" ? "" : `after ${parents}`)}
             </Box>
@@ -1645,10 +1699,10 @@ export function drawGraph(ui: Ui, p: GraphView) {
   return (
     <Box flexDirection="column" gap="sm">
       <Box key="head" flexDirection="row" justifyContent="space-between" gap="sm">
-        <Text size="heading" weight="medium">Plans</Text>
+        <Text size="heading" weight="medium">Home</Text>
         {controlsOf(ui, { isTerminal, close: p.close })}
       </Box>
-      {p.backlog}
+      <Text key="plans-title" bold>Plans</Text>
       {p.problem !== undefined && <Text key="problem" color={FILL["red"]!}>{flat(p.problem)}</Text>}
       {drawn.length === 0 && <Text key="empty" dimColor>No plan is open.</Text>}
       {drawn.length > 0 && (isList
@@ -1661,7 +1715,7 @@ export function drawGraph(ui: Ui, p: GraphView) {
         <Button
           key="more"
           plain
-          label={`${p.isMoreOpen ? "▾" : "▸"} ${more} more complete plan${more === 1 ? "" : "s"}`}
+          label={`${p.isMoreOpen ? "▾" : "▸"} ${more} archived plan${more === 1 ? "" : "s"}`}
           onPress={p.toggleMore}
         />
       )}
@@ -1670,7 +1724,7 @@ export function drawGraph(ui: Ui, p: GraphView) {
           {graph.more.map((id) => <Button key={`more-${id}`} plain label={flat(id)} onPress={() => p.pick(id)} />)}
         </Box>
       )}
-      {p.items}
+      {p.backlog}
       <Text key="read" mono dimColor size="caption" wrap="truncate">
         {`${p.isFrozen ? "The run ended · read" : "Read"} ${readTime(p.readAt)}`}
       </Text>
@@ -1704,6 +1758,10 @@ function drawSummary(ui: Ui, p: GraphView, node: GraphNode, summary: PlanSummary
       }`,
     ),
     countsOf(ui, "gaps", summary.gaps),
+    ...gapGroups(summary.openGaps ?? []).flatMap(({ severity, gaps }) => [
+      <Text key={`gaps-${severity}`} size="footnote" color={hueOf(severity)}>{severity}</Text>,
+      ...gaps.map((gap) => line(`gap-${gap.id}`, `- ${gap.id} · ${gap.unit || gap.stage} · ${gap.text}`)),
+    ]),
     summary.gaps.accepted > 0 && line("accepted", `${summary.gaps.accepted} accepted`),
     session !== undefined && who !== undefined && line(
       "session",

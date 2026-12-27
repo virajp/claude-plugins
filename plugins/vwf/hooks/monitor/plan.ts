@@ -1271,11 +1271,13 @@ export function layout(
   const inRun = new Set((options.inRun ?? []).map(nameOf));
   const shown = new Map<string, GraphNode>();
   for (const node of all.values()) {
-    if (!node.isComplete || inRun.has(node.id)) {
+    const isArchived = node.folder.startsWith(ARCHIVED) || archived.has(node.id);
+    if (!node.isComplete || inRun.has(node.id) || !isArchived) {
       shown.set(node.id, node);
     }
   }
-  for (const node of [...shown.values()]) {
+  // The parents of a complete plan outside the run say nothing any more.
+  for (const node of [...shown.values()].filter((one) => !one.isComplete || inRun.has(one.id))) {
     for (const parent of node.parents.map((id) => all.get(id))) {
       if (parent !== undefined) {
         shown.set(parent.id, parent);

@@ -326,31 +326,32 @@ test("D6, D7: the parent sees the columns, the lines and a summary, on the termi
   expect(await ui.find({ key: `box-${ALPHA}`, text: /alpha/ })).toBeDefined();
   expect(await ui.find({ key: `box-${ALPHA}`, text: /running · wave 2 of 3/ })).toBeDefined();
   expect(await ui.find({ key: `box-${ALPHA}`, text: /1\/3 units/ })).toBeDefined();
-  expect(await ui.find({ key: `box-${ALPHA}`, text: /C 0 · H 1 · M 0 · S 0/ })).toBeDefined();
+  expect(await ui.find({ key: `box-${ALPHA}`, text: /gaps: 1 high/ })).toBeDefined();
   expect(await ui.find({ key: `box-${BETA}`, text: /needs you/ })).toBeDefined();
   expect(await ui.find({ key: `box-${GAMMA}`, text: /waits for 2/ })).toBeDefined();
   expect(await ui.find({ key: `box-${DONE}`, text: /done/ })).toBeDefined();
   expect(await drawn(ui)).toContain("┬");
-  // A press opens the summary, with no unit and no gap text; a second one closes it.
+  // A press opens the summary, with the open gaps and no unit; a second one closes it.
   expect(await ui.find({ key: "summary" })).toBe(undefined);
   await ui.press({ key: `plan-${ALPHA}` });
   for (const text of [/Title of 2026-10-21-alpha/, /Parents: done/, /Wave 2 of 3/, /1 of 3 units/, /1 accepted/]) {
     expect(await ui.find({ key: "summary", text })).toBeDefined();
   }
   expect(await ui.find({ key: "summary", text: /Session vwf alpha 0a1b · cli/ })).toBeDefined();
-  expect(await drawn(ui)).not.toContain("ecret");
+  expect(await ui.find({ key: "summary", text: /high.*- G1 · U1 · secret gap/ })).toBeDefined();
+  expect(await ui.find({ key: "summary", text: /taken/ })).toBe(undefined);
   await ui.press({ key: "copy-opener" });
   await ui.press({ key: `plan-${ALPHA}` });
   expect(await ui.find({ key: "summary" })).toBe(undefined);
   await ui.press({ key: `plan-${BETA}` });
   await ui.press({ key: "copy-opener" });
   expect(w.copies).toEqual(["claude attach bbbbbbbb", `claude://claude.ai/epitaxy/${APP}`]);
-  // The other complete plans are one line, that opens their names; a name opens its details.
-  expect((await ui.find({ key: "more" }))?.props).toMatchObject({ label: "▸ 1 more complete plan" });
+  // The archived plans are one line, that opens their names; a name opens its details.
+  expect((await ui.find({ key: "more" }))?.props).toMatchObject({ label: "▸ 1 archived plan" });
   await ui.press({ key: "more" });
   await ui.press({ key: `more-${OLD}` });
   expect(await ui.find({ key: "unit-U1" })).toBeDefined();
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
   await ui.unmount();
 });
@@ -553,7 +554,7 @@ test(
     // A named plan has a button back to the graph.
     await monitor($, GAMMA);
     expect(await ui.find({ type: "Text", text: /not run/ })).toBeDefined();
-    await ui.press({ key: "graph" });
+    await ui.press({ key: "home" });
     expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
     // Another parent starts: the graph stays, with no call.
     w.ran = [];
@@ -754,24 +755,47 @@ test("D4: a bare /vwf-monitor in the parent opens the graph", async ($, on) => {
   // The parent too gets only the line for a plan of another session, with the button back.
   await monitor($, ALPHA);
   expect(await ui.find({ type: "Text", text: /runs in the session vwf alpha 0a1b/ })).toBeDefined();
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
   await ui.unmount();
 });
 
-test("D4: the line has the button back only when the graph was open before", async ($, on) => {
+test("the line always has the Home button, also the one that names another parent", async ($, on) => {
   mock.clock(on, { now: NOW });
-  world(on, { agents: [{ sessionId: OTHER, pid: 71 }], pids: [71] });
-  await monitor($, ALPHA);
+  const w = world(on, { agents: [{ sessionId: OTHER, pid: 71 }, { sessionId: PARENT, pid: 72 }], pids: [71, 72] });
   const ui = await pane($);
-  expect(await ui.find({ type: "Text", text: /runs in the session/ })).toBeDefined();
-  expect(await ui.find({ key: "graph" })).toBe(undefined);
-  await monitor($);
   for (const name of [ALPHA, "nothing"]) {
     await monitor($, name);
     expect(await ui.find({ type: "Text", text: /runs in the session|No plan named/ })).toBeDefined();
-    await ui.press({ key: "graph" });
+    await ui.press({ key: "home" });
     expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
+  }
+  w.files[`${CACHE}/all.json`] = runFile(PARENT, RUN);
+  await execute($, "all");
+  expect(await ui.find({ type: "Text", text: /^\/vwf:execute all runs in the session the parent$/ })).toBeDefined();
+  await ui.press({ key: "home" });
+  expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
+  await ui.unmount();
+});
+
+test("many gaps of a plan show as letters where the words have no room", async ($, on) => {
+  mock.clock(on, { now: NOW });
+  const severities = ["critical", "high", "medium", "small"];
+  const gaps = severities.map((severity, i) => ({
+    id: `G${i}`,
+    unit: "U1",
+    stage: "",
+    text: `text ${i}`,
+    state: "open",
+    severity,
+  }));
+  world(on, { files: files({ [`${MAIN}/docs/plans/${DONE}/index.json`]: folder(DONE, "COMPLETE", { gaps }) }) });
+  await monitor($);
+  const ui = await pane($);
+  expect(await ui.find({ key: `box-${DONE}`, text: /gaps: C 1 · H 1 · M 1 · S 1/ })).toBeDefined();
+  await ui.press({ key: `plan-${DONE}` });
+  for (const [i, one] of severities.entries()) {
+    expect(await ui.find({ key: "summary", text: new RegExp(`${one}.*- G${i} · U1 · text ${i}`) })).toBeDefined();
   }
   await ui.unmount();
 });
@@ -784,7 +808,7 @@ test("D4: next and a bare /vwf-monitor keep the button back to the graph", async
   expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
   await execute($, "next");
   expect(await ui.find({ type: "Text", text: /^Waiting for the claim$/ })).toBeDefined();
-  expect(await ui.find({ key: "graph" })).toBeDefined();
+  expect(await ui.find({ key: "home" })).toBeDefined();
   w.files[`${MAIN}/docs/plans/${GAMMA}/index.json`] = folder(GAMMA, "RUNNING");
   w.files[`${CACHE}/${GAMMA}.jsonl`] = start(ME, 0);
   w.files[`${MAIN}/docs/plans/index.json`] = index([
@@ -793,11 +817,11 @@ test("D4: next and a bare /vwf-monitor keep the button back to the graph", async
   ]);
   await clock.advance(3500);
   expect(await ui.find({ key: "unit-U1" })).toBeDefined();
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
   await monitor($);
   expect(await ui.find({ key: "unit-U1" })).toBeDefined();
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
   await ui.unmount();
 });
@@ -836,7 +860,7 @@ test("D11: the last state comes back after the details of another plan, until th
   };
   const back = async () => {
     w.reads = [];
-    await ui.press({ key: "graph" });
+    await ui.press({ key: "home" });
     await isLast();
     expect(await ui.find({ key: "summary", text: /Wave 2 of 3/ })).toBeDefined();
     await clock.advance(10_000);
@@ -867,13 +891,13 @@ test("D11: a run that ends while its parent shows a plan leaves its last state o
   await monitor($, OLD);
   w.files[`${CACHE}/all.json`] = runFile(ME, [entry(ALPHA, OTHER, "failed"), RUN[1]], { ended: at(0) });
   await clock.advance(3500);
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
   expect(await ui.find({ key: `box-${ALPHA}`, text: /failed/ })).toBeDefined();
   // A /clear drops it, also from behind the details.
   await monitor($, OLD);
   await $.session.end({ reason: "clear", sessionId: ME } as Parameters<typeof $.session.end>[0]);
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBe(undefined);
   expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
   await ui.unmount();
@@ -1007,7 +1031,7 @@ test("D11: the button back gives the live graph of a new run, not the last state
   await ui.press({ key: "more" });
   await ui.press({ key: `more-${OLD}` });
   await again();
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   await isLiveGraph();
   await isNewEnd();
   await ui.unmount();
@@ -1113,7 +1137,7 @@ test("D3: a press on Graph gives the graph at once, before the test of the paren
   const { gate, open } = gated();
   w.gate = gate;
   await monitor($, OLD);
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
   open();
   await clock.advance(100);
@@ -1196,7 +1220,7 @@ test("the next plan opens with no unit and no gap of the last one expanded", asy
   await ui.press({ key: "gap-toggle-G1" });
   expect(await ui.find({ key: "details-U1" })).toBeDefined();
   expect((await ui.find({ key: "gap-toggle-G1" }))?.props).toMatchObject({ label: "▾ G1" });
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   await ui.press({ key: `more-${API_TWO}` });
   expect(await ui.find({ key: "unit-U1" })).toBeDefined();
   expect(await ui.find({ key: "details-U1" })).toBe(undefined);
@@ -1250,7 +1274,7 @@ test("D3: the skill next again keeps the view while the claimed plan runs, whate
   w.files[`${CACHE}/${GAMMA}.jsonl`] = start(ME, 0);
   await claim("RUNNING");
   expect(await ui.find({ key: "unit-U1" })).toBeDefined();
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   await clock.advance(3500);
   await skill($, "next");
   expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
@@ -1260,7 +1284,7 @@ test("D3: the skill next again keeps the view while the claimed plan runs, whate
   await skill($, "next");
   expect(await ui.find({ type: "Text", text: new RegExp(`Title of ${OLD}`) })).toBeDefined();
   // The plan ended: a next is a new wait, also from the graph.
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   await claim("COMPLETE");
   await skill($, "next");
   expect(await ui.find({ type: "Text", text: /^Waiting for the claim$/ })).toBeDefined();
@@ -1414,7 +1438,7 @@ test("D3: a repeated skill next keeps a view that the person picked since, also 
   await log(ALPHA, start(ME, 0));
   await skill($, "next");
   await shows(ui, ALPHA);
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   await claim(1);
   expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
   await ui.unmount();
@@ -1451,7 +1475,7 @@ test("D3: a press or /vwf-monitor before the claim does not lose which plan next
   await monitor($);
   await execute($, "next");
   const ui = await pane($);
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   await claim(0);
   await skill($, "next");
   expect(await ui.find({ key: `box-${GAMMA}` })).toBeDefined();
@@ -1470,7 +1494,7 @@ test("D3, D11: the last state of an old run does not lose which plan next claime
   w.files[`${CACHE}/${GAMMA}.jsonl`] = start(ME, now);
   await clock.advance(3500);
   expect(await ui.find({ key: "unit-U1" })).toBeDefined();
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
   await skill($, "next");
   expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
@@ -1481,7 +1505,7 @@ test("D3, D11: the last state of an old run does not lose which plan next claime
   await $.tool.call({ tool: "Bash", command: "ls" } as never);
   await clock.advance(100);
   expect(await ui.find({ type: "Text", text: new RegExp(`Title of ${ALPHA}`) })).toBeDefined();
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
   // That plan goes, and the one before it still asks: a next is a new wait, also from the last state.
   w.files[`${MAIN}/docs/plans/index.json`] = index([{ id: GAMMA, status: "RUNNING" }]);
@@ -1518,7 +1542,7 @@ test("the status line of a plan goes at the new claim, at a new wait and at a pr
   await waits(ui);
   expect(w.status).toBe(undefined);
   await asks((await clock.now() - NOW) / 60_000);
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(w.status).toBe(undefined);
   await ui.unmount();
 });
@@ -1540,7 +1564,7 @@ test("the status line stays while the pane shows its plan, and comes back with i
     await isKept();
     await monitor($, ALPHA);
     await isKept();
-    await ui.press({ key: "graph" });
+    await ui.press({ key: "home" });
     expect(w.status).toBe(undefined);
     await monitor($);
     await isKept();
@@ -1581,7 +1605,7 @@ test("the status line goes at once when the last state of an ended run shows", a
   w.files[`${CACHE}/${ALPHA}.jsonl`] = start(ME, now) + asked(now);
   await clock.advance(3500);
   expect(w.status).toContain("alpha");
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBeDefined();
   expect(w.status).toBe(undefined);
   await ui.unmount();
@@ -1669,7 +1693,7 @@ test("D3: a plan picked after that press on Monitor stays at the claim, which is
   await ui.unmount();
 });
 
-/** A session whose plan is complete, and that waits for a named plan behind the view of the first one. */
+/** A session that waits for a named plan behind the view of its first one, which then completes. */
 async function waitsBehind($: Engine, on: On) {
   const { w, clock, log, shows } = await claims($, on);
   const ui = await pane($);
@@ -1679,11 +1703,13 @@ async function waitsBehind($: Engine, on: On) {
   };
   await execute($, ALPHA);
   await log(ALPHA, start(ME, 0));
-  ends([{ id: GAMMA, status: "APPROVED" }]);
-  w.files[`${MAIN}/docs/plans/${ALPHA}/index.json`] = folder(ALPHA, "COMPLETE");
   await clock.advance(6000);
   await execute($, GAMMA);
   await row.press({ key: "vwf-chip" });
+  await shows(ui, ALPHA);
+  ends([{ id: GAMMA, status: "APPROVED" }]);
+  w.files[`${MAIN}/docs/plans/${ALPHA}/index.json`] = folder(ALPHA, "COMPLETE");
+  await clock.advance(6000);
   await shows(ui, ALPHA);
   // Only the timer reads the claim.
   const claimAfter = async (minutes: number) => {
@@ -1837,7 +1863,7 @@ test("D11: a read in progress does not bring the last state back after the pane 
   open();
   await opened;
   await clock.advance(100);
-  await ui.press({ key: "graph" });
+  await ui.press({ key: "home" });
   expect(await ui.find({ type: "Text", text: /^The run ended/ })).toBe(undefined);
   expect(await ui.find({ key: `box-${ALPHA}` })).toBeDefined();
   await ui.unmount();
@@ -1983,7 +2009,7 @@ test(
       await clock.advance(60_000);
       await skill($, "next");
       if (isKept) {
-        await ui.press({ key: "graph" });
+        await ui.press({ key: "home" });
       }
       await claim(minutes + 2);
       if (!isKept) {
