@@ -27,8 +27,14 @@ plans and the backlog, and with one the details of that plan.
 - **A complete plan** of the session no longer holds the button: it opens Home.
 - **A Home button** is on each other view, also with no graph before.
 - **Another live parent of `all`** no longer hides the graph. Only a typed
-  `/vwf:execute all` that it refuses names that session. The summary of a plan
-  that runs elsewhere still gives one line, and so do its details.
+  `/vwf:execute all` that it refuses names that session. The details of a plan
+  that runs elsewhere still give one line.
+- **What runs, on Home**: several plans run at the same time, so the top of Home
+  has a block for each one: its units, what runs now with its agent, the last
+  tool call, the questions and the session. The ones that wait for the user come
+  first. It shows in each session, also when it is not the parent.
+- **`[-]` and `[+]`** collapse and expand such a block, and the plans under one
+  in the list. The boxes with lines have none.
 - **No `docs/plans/index.json`** no longer closes the pane for Monitor or a bare
   `/vwf-monitor`: the backlog still shows.
 
@@ -36,6 +42,7 @@ plans and the backlog, and with one the details of that plan.
 
 - In [`2026-12-25-plan-monitor`](./2026-12-25-plan-monitor.md): D1 and D4, for
   the graph in a session that is not the parent; D2, the row with no button; D6,
-  the complete plans as one line; and D7, the summary with no gap text.
+  the complete plans as one line; and D7, the summary with no gap text and, for
+  a plan that runs elsewhere, one line only.
 - In [`2026-12-26-monitor-backlog`](./2026-12-26-monitor-backlog.md): D2, the
   button only with counts, and D3, for Home.

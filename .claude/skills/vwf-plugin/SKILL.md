@@ -574,7 +574,13 @@ parent of an open one, in the column after the last of its parents, with a line
 from each parent that another parent does not already cover. A loop or an
 unknown parent goes to the last column with its text in red. The archived plans
 are one line that opens their names. A column under 22 characters, or on the
-desktop more than six columns, gives an indented list instead. A box shows the
+desktop more than six columns, gives a tree instead (`treeOf`): a plan sits
+under the
+last of its parents, and `[-]` and `[+]` hide and show the plans under one.
+Above the graph, `drawRunning` gives each plan that goes on a block that
+collapses too: its units, what runs now with its agent, the last tool call, the
+questions and the session, from `PlanSummary.activity`. `Run.collapsed` holds
+what is collapsed, through each new opening. A box shows the
 sign, the name, the state (`stateOf`), the wave and units while the plan goes
 on, and the open gaps in words, `gaps: 1 high · 2 small`, or as letters where
 these have no room (`gapWords`); its name opens a **summary** under the graph,

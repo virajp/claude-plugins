@@ -36,7 +36,6 @@ import {
   nameOf,
   openerOf,
   resumeOf,
-  sessionLine,
   SEVERITIES,
   shortName,
   str,
@@ -1282,6 +1281,9 @@ export type GraphView = {
   summaries: Record<string, PlanSummary>;
   openSummary?: string | undefined;
   isMoreOpen: boolean;
+  /** `Run.collapsed`. */
+  collapsed: string[];
+  toggleCollapsed: (key: string) => unknown;
   /** The run ended: the graph keeps its last state. */
   isFrozen: boolean;
   problem?: string | undefined;
@@ -1485,6 +1487,141 @@ function wordsOf(node: GraphNode, summary: PlanSummary) {
   };
 }
 
+/** The `[-]` or `[+]` button of a part of Home that collapses. */
+function foldButton(ui: Ui, p: GraphView, key: string) {
+  const { Button } = ui;
+
+  return (
+    <Button
+      key={`fold-${key.replace(" ", "-")}`}
+      plain
+      label={p.collapsed.includes(key) ? "[+]" : "[-]"}
+      onPress={() => p.toggleCollapsed(key)}
+    />
+  );
+}
+
+type Branch = { node: GraphNode; depth: number; below: number; isCollapsed: boolean };
+
+/**
+ * The plans as a tree, without those under a collapsed one. A plan sits under
+ * the last of its parents, the one that holds it the longest; `below` counts
+ * the plans under it at all depths.
+ */
+export function treeOf(nodes: GraphNode[], collapsed: string[]): Branch[] {
+  const children = new Map<string | undefined, GraphNode[]>();
+  for (const node of nodes) {
+    // A parent is in an earlier column, so no loop can come in.
+    const above = nodes.filter((one) => node.parents.includes(one.id) && one.column < node.column).pop()?.id;
+    children.set(above, [...(children.get(above) ?? []), node]);
+  }
+  const under = (id: string | undefined, depth: number): Branch[] =>
+    (children.get(id) ?? []).flatMap((node) => {
+      const rest = under(node.id, depth + 1);
+      const isCollapsed = rest.length > 0 && collapsed.includes(`tree ${node.id}`);
+
+      return [{ node, depth, below: rest.length, isCollapsed }, ...(isCollapsed ? [] : rest)];
+    });
+
+  return under(undefined, 0);
+}
+
+/** The time since `at`, in seconds below one minute. */
+const ageOf = (at: number, now: number) =>
+  now - at < 60_000 ? `${Math.max(0, Math.round((now - at) / 1000))}s` : span(at, now);
+
+/** The Running part of Home: each plan that goes on, and what it does now. Those that need the user come first. */
+function drawRunning(ui: Ui, p: GraphView) {
+  const { Box, Text } = ui;
+  const now = p.readAt ?? 0;
+  const going = p.graph.nodes.flatMap((node) => {
+    const summary = p.summaries[node.id];
+
+    return summary !== undefined && (summary.activity !== undefined || summary.state === "starting")
+      ? [{ node, summary }]
+      : [];
+  });
+  if (p.isFrozen || going.length === 0) {
+    return false;
+  }
+  const order = [...going].sort((a, b) =>
+    Number(b.summary.state === "needs-you") - Number(a.summary.state === "needs-you")
+  );
+
+  return (
+    <Box key="running" flexDirection="column" gap={p.isTerminal ? 0 : "xs"}>
+      <Text key="running-title" bold>{`Running · ${going.length} plan${going.length === 1 ? "" : "s"}`}</Text>
+      {order.map(({ node, summary }) => {
+        const words = wordsOf(node, summary);
+        const { activity } = summary;
+        const hue = words.color === undefined ? {} : { color: words.color };
+        const line = (key: string, text: string, more: { color?: string; dimColor?: boolean } = {}) => (
+          <Text key={key} size="caption" wrap="truncate" {...more}>{flat(text)}</Text>
+        );
+        const who = summary.session === undefined ? "" : callOf(whoOf(summary.session));
+        const tool = activity?.tool;
+        const facts = [words.state, words.units, activity?.chip.took ?? ""].filter((one) => one !== "").join(" · ");
+
+        return (
+          <Box key={`run-${node.id}`} flexDirection="column">
+            <Box flexDirection="row" gap={1} alignItems="center">
+              {foldButton(ui, p, `run ${node.id}`)}
+              <Box flexShrink={1} overflow="hidden">
+                <Text wrap="truncate" bold>{`${words.sign} ${flat(node.name)}`}</Text>
+              </Box>
+              <Box flexShrink={0}>
+                <Text key="facts" {...hue}>{facts}</Text>
+              </Box>
+            </Box>
+            {!p.collapsed.includes(`run ${node.id}`) && (
+              <Box key="run-open" flexDirection="column" paddingLeft={p.isTerminal ? 4 : 2}>
+                {activity !== undefined && activity.chip.glyphs.length > 0 && (
+                  <Text key="glyphs">
+                    {activity.chip.glyphs.map((color, i) => (
+                      <Text key={`glyph-${i}`} {...(color === null ? { dimColor: true } : { color })}>▰</Text>
+                    ))}
+                  </Text>
+                )}
+                {activity?.questions.map((text, i) => line(`ask-${i}`, text, { color: FILL["purple"]! }))}
+                {activity?.work.map((one) => {
+                  const from = time(one.started);
+
+                  return line(
+                    `work-${one.id}`,
+                    [
+                      [one.id, one.title].filter((text) => text !== "").join(" "),
+                      one.kind,
+                      one.agent ?? "",
+                      from === undefined ? "" : ageOf(from, now),
+                    ]
+                      .filter((text) => text !== "")
+                      .join(" · "),
+                  );
+                })}
+                {activity !== undefined
+                  && activity.work.length === 0
+                  && summary.state === "running"
+                  && line("idle", "between two steps", { dimColor: true })}
+                {tool !== undefined && line(
+                  "tool",
+                  `Last call: ${[tool.tool, tool.summary].filter((one) => one !== "").join(" — ")}${
+                    tool.at === undefined ? "" : ` · ${ageOf(tool.at, now)} ago`
+                  }`,
+                  { dimColor: true },
+                )}
+                {summary.state === "paused" && summary.detail !== "" && line("why", summary.detail)}
+                {line("run-session", who === "" ? "In a session with no known name" : `Session ${who}`, {
+                  dimColor: true,
+                })}
+              </Box>
+            )}
+          </Box>
+        );
+      })}
+    </Box>
+  );
+}
+
 /** Home: the graph of the plans, in columns with lines or as a list where they do not fit, and the backlog. */
 export function drawGraph(ui: Ui, p: GraphView) {
   const { Box, Text, Button } = ui;
@@ -1565,17 +1702,22 @@ export function drawGraph(ui: Ui, p: GraphView) {
   ];
 
   const list = () =>
-    drawn.map((one) => {
-      const indent = Math.min(12, 2 * one.node.column);
-      const parents = one.node.parents.map(shortName).map(flat).join(", ");
+    treeOf(drawn.map((one) => one.node), p.collapsed).map(({ node, depth, below, isCollapsed }) => {
+      const one = byId.get(node.id)!;
+      const indent = Math.min(12, 2 * depth);
+      const parents = node.parents.map(shortName).map(flat).join(", ");
 
       return (
-        <Box key={`item-${one.node.id}`} flexDirection="column" paddingLeft={indent}>
+        <Box key={`item-${node.id}`} flexDirection="column" paddingLeft={indent}>
           <Box flexDirection="row" gap={1} alignItems="center">
-            {nameButton(one, Math.min(flat(one.node.name).length, Math.max(8, p.width - indent - 26)))}
+            {below === 0
+              ? <Text key="leaf" dimColor>{isTerminal ? " · " : "·"}</Text>
+              : foldButton(ui, p, `tree ${node.id}`)}
+            {nameButton(one, Math.min(flat(node.name).length, Math.max(8, p.width - indent - 40)))}
             {stateText(one)}
+            {isCollapsed && <Text key="hidden" dimColor size="caption">{`+${below} hidden`}</Text>}
           </Box>
-          <Box flexDirection="row" gap={1} paddingLeft={2}>
+          <Box flexDirection="row" gap={1} paddingLeft={isTerminal ? 6 : 2}>
             <Box flexShrink={0}>
               {gapWords(ui, one.summary.gaps, one.summary.state === "done", Math.floor(p.width / 2))}
             </Box>
@@ -1702,6 +1844,7 @@ export function drawGraph(ui: Ui, p: GraphView) {
         <Text size="heading" weight="medium">Home</Text>
         {controlsOf(ui, { isTerminal, close: p.close })}
       </Box>
+      {drawRunning(ui, p)}
       <Text key="plans-title" bold>Plans</Text>
       {p.problem !== undefined && <Text key="problem" color={FILL["red"]!}>{flat(p.problem)}</Text>}
       {drawn.length === 0 && <Text key="empty" dimColor>No plan is open.</Text>}
@@ -1789,7 +1932,7 @@ function drawSummary(ui: Ui, p: GraphView, node: GraphNode, summary: PlanSummary
       paddingX={p.isTerminal ? 1 : "sm"}
       paddingY={p.isTerminal ? 0 : "xs"}
     >
-      {summary.isHidden ? line("session", sessionLine(node.name, who)) : lines()}
+      {lines()}
     </Box>
   );
 }

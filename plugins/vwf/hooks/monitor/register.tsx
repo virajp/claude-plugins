@@ -16,6 +16,7 @@ import type {
   BacklogView,
   GraphNode,
   LiveChip,
+  PlanActivity,
   PlanFolder,
   PlanIndexRow,
   PlanRun,
@@ -830,6 +831,9 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
     if (named !== undefined) {
       value.named = named;
     }
+    if (before?.collapsed !== undefined) {
+      value.collapsed = before.collapsed;
+    }
     if (!isExecute && before?.nextAt !== undefined) {
       value.nextAt = before.nextAt;
     }
@@ -1507,12 +1511,47 @@ async function survey($: $, scene: Scene, file: RunFile | undefined) {
   return { archived, found, states, inRun, look };
 }
 
+/** What a plan that goes on does now. */
+function activityOf(plan: PlanRun, now: number): PlanActivity {
+  const { units, reviews, stages, lastTool } = plan.replay;
+
+  return {
+    chip: chipProps(plan, now),
+    work: [
+      ...units
+        .filter((unit) => unit.status === "running" || (unit.agent?.live === true && !FINISHED.includes(unit.status)))
+        .map(({ id, title, kind, started, agent }) => ({
+          id,
+          title,
+          kind,
+          started,
+          ...(agent?.live === true ? { agent: agent.type } : {}),
+        })),
+      ...Object.entries(reviews).filter(([, agent]) => agent.live).map(([id, agent]) => ({
+        id,
+        title: "",
+        kind: "review",
+        started: agent.startedAt === undefined ? "" : new Date(agent.startedAt).toISOString(),
+        agent: agent.type,
+      })),
+      ...stages.filter((stage) => stage.state === "running").map(({ name, started }) => ({
+        id: name,
+        title: "",
+        kind: "stage",
+        started,
+      })),
+    ],
+    ...(lastTool === undefined ? {} : { tool: lastTool }),
+    questions: plan.phase === "question" ? questionLines(plan) : [],
+  };
+}
+
 /** The graph of all plans, and the summary of each one in it (D6, D7). */
 async function loadGraph($: $, scene: Scene, file: RunFile | undefined): Promise<Pick<Run, "graph" | "summaries">> {
-  const { base, rows, session } = scene;
+  const { base, rows } = scene;
+  const now = await $.clock.now();
   const { archived, found, inRun, look } = await survey($, scene, file);
   const graph = layout(rows, { archived, inRun });
-  const isParent = file !== undefined && file.parent.session === session;
   const summaries: Record<string, PlanSummary> = {};
   for (const node of graph.nodes) {
     const one = found.get(node.id)
@@ -1525,7 +1564,6 @@ async function loadGraph($: $, scene: Scene, file: RunFile | undefined): Promise
     const of: PlanSession | undefined = planSession(file ?? scene.file, node.id, starts);
     // Also that of a refused start, which has no session.
     const entry = entryOf(file ?? scene.file, node.id, starts);
-    const runs = node.row?.status === "RUNNING" || ["running", "paused", "needs-you", "starting"].includes(state);
     const summary: PlanSummary = {
       id: node.id,
       title: plan?.replay.title || node.title,
@@ -1536,7 +1574,9 @@ async function loadGraph($: $, scene: Scene, file: RunFile | undefined): Promise
       ended: plan?.row.ended ?? "",
       gaps: gapCounts(plan?.row ?? node.row, plan && [...plan.replay.gaps, ...plan.replay.accepted]),
       openGaps: plan?.replay.gaps ?? [],
-      isHidden: runs && !isParent && (session === undefined || of?.id !== session),
+      ...(plan !== undefined && ["running", "paused", "needs-you"].includes(state)
+        ? { activity: activityOf(plan, now) }
+        : {}),
     };
     if (plan !== undefined && plan.replay.units.length > 0) {
       const { units, waves } = plan.replay;
@@ -1546,7 +1586,7 @@ async function loadGraph($: $, scene: Scene, file: RunFile | undefined): Promise
         summary.wave = { at: at + 1, of: waves.length };
       }
     }
-    if (entry !== undefined && !summary.isHidden) {
+    if (entry !== undefined) {
       summary.session = { id: of?.id ?? "", entry };
     } else if (of !== undefined) {
       summary.session = of;
@@ -1891,11 +1931,12 @@ async function refresh($: $) {
     }
     // A press during this read stays.
     const merged: Run = { ...next };
-    const { openUnit, openGaps, openSummary, isMoreOpen } = value;
+    const { openUnit, openGaps, openSummary, isMoreOpen, collapsed } = value;
     delete merged.openUnit;
     delete merged.openGaps;
     delete merged.openSummary;
     delete merged.isMoreOpen;
+    delete merged.collapsed;
 
     return {
       ...merged,
@@ -1903,6 +1944,7 @@ async function refresh($: $) {
       ...(openGaps === undefined ? {} : { openGaps }),
       ...(openSummary === undefined ? {} : { openSummary }),
       ...(isMoreOpen === undefined ? {} : { isMoreOpen }),
+      ...(collapsed === undefined ? {} : { collapsed }),
     };
   });
   if (mine !== opening) {
@@ -2339,6 +2381,16 @@ export const register: Register = (on) => {
         summaries: r.summaries ?? {},
         openSummary: r.openSummary,
         isMoreOpen: r.isMoreOpen === true,
+        collapsed: r.collapsed ?? [],
+        toggleCollapsed: (key) =>
+          update($, run, (value) => {
+            if (!value) {
+              return value;
+            }
+            const held = value.collapsed ?? [];
+
+            return { ...value, collapsed: held.includes(key) ? held.filter((one) => one !== key) : [...held, key] };
+          }),
         isFrozen: r.isFrozen === true,
         problem: r.problem,
         readAt: r.refreshedAt,

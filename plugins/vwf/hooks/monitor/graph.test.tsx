@@ -535,7 +535,7 @@ test("D4: the details open when the session is not live; no list is no proof of 
 });
 
 test(
-  "with no name, the graph shows with no summary of what runs, also while another parent lives",
+  "with no name, the graph shows with the summary of what runs, also while another parent lives",
   async ($, on) => {
     const clock = mock.clock(on, { now: NOW });
     const w = world(on, {
@@ -546,9 +546,9 @@ test(
     await monitor($);
     const ui = await pane($);
     await ui.press({ key: `plan-${ALPHA}` });
-    expect(await ui.find({ key: "summary", text: /alpha runs in the session vwf alpha 0a1b/ })).toBeDefined();
-    expect(await ui.find({ key: "summary", text: /Wave|units|Title|accepted/ })).toBe(undefined);
-    expect(await ui.find({ key: "copy-opener" })).toBe(undefined);
+    expect(await ui.find({ key: "summary", text: /Session vwf alpha 0a1b/ })).toBeDefined();
+    expect(await ui.find({ key: "summary", text: /1 of 3 units/ })).toBeDefined();
+    expect(await ui.find({ key: "copy-opener" })).toBeDefined();
     await ui.press({ key: `plan-${GAMMA}` });
     expect(await ui.find({ key: "summary", text: /Parents: alpha, beta/ })).toBeDefined();
     // A named plan has a button back to the graph.
@@ -1373,6 +1373,79 @@ test("D3: the skill next after a pause of the claimed plan is a new wait", async
 
 const line = (minutes: number, event: string, extra: Record<string, unknown>) =>
   JSON.stringify({ ts: at(minutes), session: ME, event, ...extra }) + "\n";
+
+test("Home shows what each running plan does, the one with a question first, and folds it", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const question = { id: "Q1", unit: "U2", text: "Which name?" };
+  const w = world(on, {
+    files: files({
+      [`${CACHE}/all.json`]: runFile(ME, RUN),
+      [`${CACHE}/${ALPHA}.jsonl`]: start(OTHER)
+        + line(-2, "tool.start", { tool: "Agent", tool_use_id: "a", summary: "vwf:execute-coder :: U2 :: U2 the unit" })
+        + line(-2, "tool.end", { tool: "Agent", tool_use_id: "a", child: "a1" })
+        + line(-2, "agent.start", { agent: "a1", agent_type: "vwf:execute-coder" })
+        + line(-1, "tool.start", { tool: "Bash", tool_use_id: "x", summary: "mise run test" }),
+      [`${CACHE}/${BETA}.jsonl`]: start("dddddddd-4444") + line(-2, "question", question),
+    }),
+  });
+  await execute($, "all");
+  for (const surface of ["terminal", "desktop"] as const) {
+    const ui = await pane($, surface);
+    expect(await ui.find({ type: "Text", text: /Running · 2 plans/ })).toBeDefined();
+    const text = await drawn(ui);
+    expect(text.indexOf(`"run-${BETA}"`)).toBeLessThan(text.indexOf(`"run-${ALPHA}"`));
+    expect(await ui.find({ key: `run-${BETA}`, text: /Q1 U2 — Which name\?/ })).toBeDefined();
+    for (const one of [
+      /U2 Secret unit 2 · vwf:execute-coder/,
+      /Last call: Bash — mise run test · 1m ago/,
+      /Session vwf alpha 0a1b/,
+      /1\/3 units/,
+    ]) {
+      expect(await ui.find({ key: `run-${ALPHA}`, text: one })).toBeDefined();
+    }
+    // Its head stays when it is collapsed, and a read of the files keeps it so.
+    await ui.press({ key: `fold-run-${ALPHA}` });
+    await clock.advance(3500);
+    expect(await ui.find({ key: `run-${ALPHA}`, text: /Last call/ })).toBe(undefined);
+    expect(await ui.find({ key: `run-${ALPHA}`, text: /1\/3 units/ })).toBeDefined();
+    expect(await ui.find({ key: `run-${BETA}`, text: /Which name/ })).toBeDefined();
+    await ui.press({ key: `fold-run-${ALPHA}` });
+    expect(await ui.find({ key: `run-${ALPHA}`, text: /Last call/ })).toBeDefined();
+    await ui.unmount();
+  }
+  // With nothing that runs, the part is not there.
+  w.files = files({ [`${MAIN}/docs/plans/index.json`]: index([{ id: GAMMA, status: "APPROVED" }]) });
+  await monitor($);
+  const ui = await pane($);
+  expect(await ui.find({ type: "Text", text: /^Running · / })).toBe(undefined);
+  await ui.unmount();
+});
+
+test("the list of the plans is a tree: [-] hides the plans under one and [+] shows them", async ($, on) => {
+  mock.clock(on, { now: NOW });
+  world(on, { files: files({ [`${CACHE}/all.json`]: runFile(ME, RUN) }) });
+  await execute($, "all");
+  for (const surface of ["terminal", "desktop"] as const) {
+    const ui = await pane($, surface, 60);
+    // Gamma waits for alpha and beta: it is under the last one, and has nothing below it.
+    expect((await ui.find({ key: `item-${GAMMA}` }))?.props).toMatchObject({ paddingLeft: 4 });
+    expect(await ui.find({ key: `fold-tree-${GAMMA}` })).toBe(undefined);
+    expect(await ui.find({ key: `fold-tree-${ALPHA}` })).toBe(undefined);
+    expect((await ui.find({ key: `fold-tree-${DONE}` }))?.props).toMatchObject({ label: "[-]" });
+    await ui.press({ key: `fold-tree-${DONE}` });
+    expect((await ui.find({ key: `fold-tree-${DONE}` }))?.props).toMatchObject({ label: "[+]" });
+    expect(await ui.find({ key: `item-${DONE}`, text: /\+3 hidden/ })).toBeDefined();
+    for (const id of [ALPHA, BETA, GAMMA]) {
+      expect(await ui.find({ key: `item-${id}` })).toBe(undefined);
+    }
+    await ui.press({ key: `fold-tree-${DONE}` });
+    await ui.press({ key: `fold-tree-${BETA}` });
+    expect(await ui.find({ key: `item-${ALPHA}` })).toBeDefined();
+    expect(await ui.find({ key: `item-${GAMMA}` })).toBe(undefined);
+    await ui.press({ key: `fold-tree-${BETA}` });
+    await ui.unmount();
+  }
+});
 
 test("D3: the skill next after an interrupted run with an open agent waits for the new claim", async ($, on) => {
   const { clock, log, claim, shows, waits } = await claims($, on);

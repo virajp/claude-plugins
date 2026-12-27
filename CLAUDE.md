@@ -493,8 +493,9 @@ session's run marker), plus one hooks module, `hooks/monitor/register.tsx`,
 listed under `modules` in `hooks/hooks.json`, which draws the `/vwf:execute`
 progress pane against the state contract the manifest's `types` key names — and
 is the [`vwf-plugin`][vwf] skill's. What the pane shows by itself depends on the
-session: the parent of a running `/vwf:execute all` gets Home, the graph of the
-plans that are not archived, each with its state and its open gaps for each
+session: the parent of a running `/vwf:execute all` gets Home, what each running
+plan does now, then the graph of the plans that are not archived, each with its
+state and its open gaps for each
 category, and below it the backlog items that wait for a plan; a session that
 runs a plan gets the details of that plan; any other session gets no pane until
 `/vwf-monitor` or a press on the Monitor button of its row, which is there in

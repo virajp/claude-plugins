@@ -107,7 +107,9 @@ export type Run = {
   frozen?: Run;
   /** The id of the plan whose summary shows under the graph. */
   openSummary?: string;
-  /** The names of the other complete plans show. */
+  /** What the person collapsed on Home: `run <id>` for a running plan, `tree <id>` for the plans under one. */
+  collapsed?: string[];
+  /** The names of the archived plans show. */
   isMoreOpen?: boolean;
   /** The one line that shows in place of the graph and the details. */
   line?: PaneLine;
@@ -280,8 +282,20 @@ export type PlanSummary = {
   openGaps?: PlanGap[];
   /** The session that runs or ran the plan, or the entry of a refused start. */
   session?: PlanSession;
-  /** It runs in another session, and this one is not its parent: only its session shows. */
-  isHidden: boolean;
+  /** What the plan does now; only while it goes on. */
+  activity?: PlanActivity;
+};
+
+/** What a plan that goes on does now, for the Running part of Home. */
+export type PlanActivity = {
+  /** Its glyphs, its units, its state in words and its elapsed time, as in the row above the prompt. */
+  chip: LiveChip;
+  /** The units, the wave reviews and the stages that run now; `agent` is the type of its live subagent. */
+  work: { id: string; title: string; kind: string; started: string; agent?: string }[];
+  /** The last tool call of the log. */
+  tool?: { tool: string; summary: string; at?: number };
+  /** The questions that wait for the user. */
+  questions: string[];
 };
 
 /** The session of a plan. */
