@@ -650,6 +650,8 @@ const UNREAD_MS = 2500;
 // was found: it holds for FALLBACK_MS, because the file can be readable again.
 const fallbacks = new Map<string, { base: string | undefined; at: number }>();
 const FALLBACK_MS = 60_000;
+// The checkouts whose backlog can be that of a fallback. A start forgets the fallbacks, but not this.
+const doubted = new Set<string>();
 // Goes up when the looks start again: one that began before that changes none of these maps.
 let lookEra = 0;
 // The folder of the session at the last read of the row: a new one starts these counts again.
@@ -793,12 +795,7 @@ async function start($: $, args: string, isExecute: boolean, openPane: () => unk
   closer?.cancel();
   closer = undefined;
   bases.clear();
-  const hadFallback = fallbacks.has(cwd);
   forgetUnread();
-  if (hadFallback) {
-    // The backlog can be that of the fallback: without this, it changes only after the list is open.
-    void lookAtBacklog($, "timer");
-  }
   states.clear();
   logs.clear();
   texts.clear();
@@ -979,7 +976,8 @@ async function findBase($: $, cwd: string): Promise<{ base?: string | undefined;
     if (era === lookEra) {
       bases.set(cwd, base);
       unread.delete(cwd);
-      if (fallbacks.delete(cwd)) {
+      fallbacks.delete(cwd);
+      if (doubted.delete(cwd)) {
         // The backlog can be that of the fallback: its own timer is slow.
         void lookAtBacklog($, "timer");
       }
@@ -995,6 +993,7 @@ async function findBase($: $, cwd: string): Promise<{ base?: string | undefined;
     return { base, isSure: false };
   }
   fallbacks.set(cwd, { base, at: now });
+  doubted.add(cwd);
 
   return { base, isSure: true };
 }

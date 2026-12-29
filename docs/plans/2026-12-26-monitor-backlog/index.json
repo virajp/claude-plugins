@@ -416,9 +416,9 @@
       "id": "G2",
       "unit": "U2",
       "stage": "",
-      "text": "register.tsx:957: when /vwf:execute or /vwf-monitor starts while the config file of the base repo still cannot be read, the counts of the member repo can stay for up to 30 seconds after the file is readable again, because the start removes the mark of the fallback. The fix: in the good-look branch of findBase, always look at the backlog again",
+      "text": "register.tsx:957: when /vwf:execute or /vwf-monitor starts while the config file of the base repo still cannot be read, the counts of the member repo can stay for up to 30 seconds after the file is readable again, because the start removes the mark of the fallback. The fix: in the good-look branch of findBase, always look at the backlog again · closed: corrected on 2026-12-29 with a test; the checkouts whose backlog can be that of a fallback are now kept through a start, and the first good look reads the backlog again",
       "severity": "small",
-      "state": "open"
+      "state": "closed"
     }
   ],
   "overrides": [],

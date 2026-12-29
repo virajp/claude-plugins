@@ -817,6 +817,26 @@ test("D9: a start gives a member its base repo back before the list opens", asyn
   await ui.unmount();
 });
 
+test("G2: a start while the config file cannot be read does not hold the base repo back after it", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW });
+  const w = world(on, { cwd: OTHER, files: memberFiles() });
+  await begin($);
+  await clock.settle();
+  const row = await band($, "terminal", 200);
+  w.broken = [BASE_CONFIG];
+  await monitor($);
+  await clock.advance(35_000);
+  expect(await row.find({ key: "backlog", text: COUNTS })).toBe(undefined);
+  // This start forgets the base that the failed looks gave, but the backlog is still of that one.
+  await monitor($);
+  await clock.advance(1000);
+  w.broken = [];
+  // The timer of the backlog is slower than this.
+  await clock.advance(8000);
+  expect(await row.find({ key: "backlog", text: COUNTS })).toBeDefined();
+  await row.unmount();
+});
+
 test("D4: the list has its groups, its lines, and the text and the command of one open item", async ($, on) => {
   const clock = mock.clock(on, { now: NOW });
   const w = world(on);
