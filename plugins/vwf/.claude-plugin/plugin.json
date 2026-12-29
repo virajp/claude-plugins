@@ -31,5 +31,5 @@
   "name": "vwf",
   "repository": "https://github.com/virajp/claude-plugins",
   "types": "./types/index.d.ts",
-  "version": "26.2.0"
+  "version": "27.0.0"
 }
