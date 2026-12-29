@@ -907,6 +907,9 @@ describe("watch", () => {
   });
 });
 
+/** Node 26 names its main thread node-MainThread, and ps on Linux gives that name, not the symlink's. */
+const AS_CLAUDE = process.platform === "linux" ? `process.title = "claude"; ` : "";
+
 describe("the landing lock", () => {
   const lockFile = () => join(logs, "harbor", "landing.lock");
   const holder = (): Json => JSON.parse(readFileSync(lockFile(), "utf8"));
@@ -1002,7 +1005,7 @@ describe("the landing lock", () => {
       mkdirSync(host, { recursive: true });
       rmSync(join(host, "claude"), { force: true });
       symlinkSync(process.execPath, join(host, "claude"));
-      const code = `const { spawnSync } = require("node:child_process");`
+      const code = `${AS_CLAUDE}const { spawnSync } = require("node:child_process");`
         + `for (const a of ${JSON.stringify(calls)}) process.stdout.write(`
         + `spawnSync(${JSON.stringify(process.execPath)}, [${
           JSON.stringify(ALL)
@@ -1047,7 +1050,7 @@ describe("the landing lock", () => {
     const host = join(root, "host");
     mkdirSync(host);
     symlinkSync(process.execPath, join(host, "claude"));
-    const code = `const r = require("node:child_process").spawnSync(${JSON.stringify(process.execPath)}, `
+    const code = `${AS_CLAUDE}const r = require("node:child_process").spawnSync(${JSON.stringify(process.execPath)}, `
       + `${JSON.stringify([ALL, "lock", A])}, { encoding: "utf8" }); process.stdout.write(String(process.pid));`;
     const r = spawnSync(join(host, "claude"), ["-e", code], { cwd: base, env, encoding: "utf8" });
     expect(holder()).toMatchObject({ pid: Number(r.stdout), pid_started: expect.stringMatching(/\d{4}$/) });
