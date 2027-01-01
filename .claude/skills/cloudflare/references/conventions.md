@@ -8,21 +8,16 @@ The next sync writes it again, and each change in this file is lost.
 **Not used:** Pages, Workers Sites, Stream and Turnstile. WAF, DNS, tunnels and
 Logpush are config of the account, not of this repository.
 
-**One host for each project.** A project uses Containers or a Worker with
-SSR, not the two together.
+**One host for each project:** Containers or a Worker with SSR, not the two.
 
-**One account token for each workload.** The account owns it, and it has only
-the permissions of that workload. Do not use the Global API Key or the token of
-a person.
+**One account token for each workload,** with only its permissions. Do not use
+the Global API Key or the token of a person.
 
-**Secrets.** A deployed Worker reads Secrets Store, a developer uses the secrets
-tool of the repository, and CI uses the secrets of the forge.
+**Secrets.** `cf` reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. All
+repositories of the account share them, so the secrets tool keeps them as
+`GLB_CLOUDFLARE_API_TOKEN` and `GLB_CLOUDFLARE_ACCOUNT_ID`. A deployed Worker
+reads Secrets Store, a developer uses the secrets tool of the repository, and
+CI uses the secrets of the forge.
 
-**Zero Trust Access is for operators, not for customers.** Give the role
-`Cloudflare Access`, not `Cloudflare Zero Trust`. The origin has no public
-address, and the project also verifies the identity assertion.
-
-**Do not simulate the Access proxy locally.** Only the local or test setup gives
-the project a false assertion, at the point where the project reads the real
-one. The application code has no branch for "local", and a deployed build always
-verifies the real assertion. Test the proxy in a deployed environment.
+**`run_worker_first` stays off for static assets.** When it is on, each asset
+request runs the script, and each run costs money.

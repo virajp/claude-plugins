@@ -65,10 +65,16 @@ paths:
 - The gate `code:check:80-tsc` runs `tsc --noEmit` with `tsconfig.json`, and
   the build checks with `tsconfig.build.json`.
 - Set `noUncheckedIndexedAccess`, `noUnusedLocals` and `noUnusedParameters`
-  in addition to `strict`.
+  in addition to `strict`. The base also sets `ESNext`,
+  `moduleResolution: bundler` and `verbatimModuleSyntax`.
 - In `tsconfig.build.json`, set the `base-url` replacer of `tsc-alias` to off,
   so that it changes only the `@/*` paths.
 - When an `@/` import fails at runtime, `tsc-alias` did not run on `dist/`.
 
-Read `references/conventions.md` for the conventions, and
+## Documentation
+
+- Context7: `/microsoft/typescript-website` and `/vitest-dev/vitest`.
+- <https://www.typescriptlang.org/docs/> and <https://vitest.dev>
+
+Read `references/conventions.md` for a CLI with `parseArgs`, and
 `references/local.md` for the own rules of this repository.

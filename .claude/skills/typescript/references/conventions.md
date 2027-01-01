@@ -8,16 +8,22 @@ The next sync writes it again, and each change in this file is lost.
 New code is TypeScript with `strict` on. A JavaScript file gets the same rules,
 without the type rules, and it is a candidate for a move to TypeScript.
 
-**Errors are values at a boundary and exceptions inside a module.** One place
-maps an internal failure to a coded response of the product.
+## A CLI with parseArgs
 
-**Config is read one time, at the composition root.** The rest of the code
-gets a typed object. A missing value stops the start, and a secret has no
-default.
+Use this form for a small CLI with a flat set of flags. For a tree of
+subcommands, or for a CLI in an Effect codebase, use the `effect` skill.
 
-**Telemetry is OTLP.** The product does not import the SDK of a vendor.
-
-**Tests are Vitest**, with v8 coverage at 100% through `include`, in sequence.
-
-**The `@/` alias inside a package, and three tsconfig layers.** The build
-checks with `tsconfig.build.json`, emits, then runs `tsc-alias` on `dist/`.
+- Parse with `parseArgs` of `node:util`, always with `strict: true`. Then an
+  unknown or a removed flag is an error that names the flag.
+- Give `multiple: true` to each flag that a user can repeat. Without it, the
+  last value wins and the parser gives no error. A test keeps both values.
+- One table of flags gives the parser and the help text.
+- A call that does nothing prints the help and exits with a code that is not 0.
+- The exit codes, stderr and the `--json` output are a contract.
+- Bundle with tsup to one `.mjs` file, so that `engines.node` does not go up.
+- Test the built file: run it, and examine stdout, stderr and the exit code.
+- Put each runtime package in `dependencies`. The bundler inlines a
+  `devDependency` and gives no warning.
+- The `bin` key of `package.json` is the command. A change of it breaks users.
+- Docs: Node `/nodejs/node` (<https://nodejs.org/api/util.html>), tsup
+  `/egoist/tsup` (<https://tsup.egoist.dev>).
