@@ -133,6 +133,8 @@ git	.config/mise/tasks/release/vwf/production.py
 git	.gitattributes
 git	.gitignore	{"kind":"item","path":[],"value":"**/brag-output*/"}
 git	.gitignore	{"kind":"item","path":[],"value":".impeccable/"}
+github	.claude/skills/github-actions/SKILL.md
+github	.claude/skills/github-actions/references/conventions.md
 github	.config/mise/conf.d/github/mise.ci.toml
 github	.config/mise/conf.d/github/mise.dev.toml
 github	.config/mise/tasks/code/lint/07-pinact.py

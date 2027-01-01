@@ -79,5 +79,5 @@ def placeholder_notice(task, reason):
 
   helpers.print_yellow("To configure them:")
   helpers.print_yellow("  /vwf:architecture   pin this repo's stack axes (do this first)")
-  helpers.print_yellow("  /stackgen           materialize the packs that fill them")
+  helpers.print_yellow("  bootstrap add tool  no tool of this repo fills them yet; add one")
   helpers.print_newline()

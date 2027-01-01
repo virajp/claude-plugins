@@ -19,15 +19,20 @@ paths:
 - In a monorepo, link a workspace package with `workspace:*`. Put a shared
   dependency in the catalog of `pnpm-workspace.yaml`, and refer to it with
   `catalog:`. Run the fan-out scripts from the root `package.json`.
+- In a workspace with turbo, the members are `projects/*` and `packages/*`.
+- In a workspace with no build orchestrator, list each member by name in
+  `pnpm-workspace.yaml`. No tool orders the builds, so build a member after its
+  workspace dependencies with `pnpm --filter "<name>..." run build`.
 - The supply-chain settings are in the seed `pnpm-workspace.yaml`
-  (`minimumReleaseAge`, `strictDepBuilds`, `trustPolicy` and
-  `blockExoticSubdeps`).
+  (`minimumReleaseAge`, `strictDepBuilds`, `trustPolicy`, `blockExoticSubdeps`
+  and `verifyDepsBeforeRun`).
 - `pnpm audit` is advisory only. The gate for a known vulnerability is
   `code:sec:30-osv-scanner`.
 - `pnpm outdated` is a report only. It fails when it finds an old package, so
   it is not a gate.
 - The install, upgrade, range and lockfile rules are in the bootstrap section
   of `CLAUDE.md`.
+- Docs: Context7 `/pnpm/pnpm.io`, and <https://pnpm.io>.
 
 Read `references/conventions.md` for the conventions, and
 `references/local.md` for the own rules of this repository.
